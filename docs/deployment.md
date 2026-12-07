@@ -57,7 +57,7 @@ A later start keeps both volumes and applies only new migrations. **Removing the
 ## The static site
 
 The site is rebuilt at every start of the stack, from what the API answers at that moment. A build that fails keeps the pages built
-before. It writes a `robots.txt` that keeps crawlers out (`TSR_SITE_NO_CRAWL` in `docker-compose.yml`). It starts only after `content-load` has succeeded, so it is built from the content of the deployed version; when the load fails the pages built before stay.
+before. It writes a `robots.txt` that keeps crawlers out (`TSR_SITE_NO_CRAWL` in `docker-compose.yml`). It writes the Google Analytics tag into every page, with the measurement ID of the present website (`TSR_SITE_GA_ID` in `docker-compose.yml`, not a secret); a build without that setting, such as a test stack's or a local one, writes no tag and reports no visit. It starts only after `content-load` has succeeded, so it is built from the content of the deployed version; when the load fails the pages built before stay.
 The content is part of the API image: a change of content reaches production only by a deploy. Until the first build has finished, `site` answers 403 and is reported unhealthy. A load that fails also makes the deploy command report a failure; `api`, `workers` and `site` still start on the new version and serve the content and pages they had.
 
 ### The site server and the old addresses
@@ -74,6 +74,8 @@ The server's configuration is the file `hosts/site/nginx.conf`, copied into the 
 | `/home` | 301 to `/` |
 | `/articles/importance-reality-awaiting-intezaar-imam-mahdi` | 301 to `/articles/importance-virtue-awaiting-intezaar-imam-mahdi/` |
 | `/<slug>` that is no file or folder of the site, when `/articles/<slug>/` exists | 301 to `/articles/<slug>/` |
+| `/account`, `/my-account`, `/register`, `/registration` (the old website's account pages) | 301 to `/` |
+| An address with a comma, also written `%2C` (a bad index entry of the old website, `/articles/<slug>, /articles/<slug>`) | 301 to the part before the comma |
 
 A shared join or quiz link, `/join/<code>` or `/mcq/<code>`, answers 307 to the same path on `https://account.thestrongrope.com`, with its query string, as today's website does. Once members have moved, the target becomes the web app (a change of those two lines).
 

@@ -5,7 +5,8 @@ using Tsr.Shared.Site;
 // which folder. Usage: dotnet run --project hosts/site [outDir]  (default build/site).
 // TSR_BASE_URL picks the API (default: the synthetic test stack's gateway, never the dev stack, which may hold
 // real data). TSR_SITE_NO_CRAWL=true adds a robots.txt
-// that keeps crawlers out (the production stack sets it). Any failure exits non-zero and leaves no claim
+// that keeps crawlers out (the production stack sets it). TSR_SITE_GA_ID is the Google Analytics measurement ID written into
+// every page; empty (the default) writes no tag. Any failure exits non-zero and leaves no claim
 // of a finished site.
 
 var outDir = args.Length > 0 ? args[0] : Path.Combine("build", "site");
@@ -17,7 +18,8 @@ var api = new SiteApi(http);
 
 try
 {
-    var count = await SiteBuilder.BuildAsync(SiteModules.All, api, outDir, Environment.GetEnvironmentVariable("TSR_SITE_NO_CRAWL"), cancel.Token);
+    var count = await SiteBuilder.BuildAsync(SiteModules.All, api, outDir, Environment.GetEnvironmentVariable("TSR_SITE_NO_CRAWL"),
+        Environment.GetEnvironmentVariable("TSR_SITE_GA_ID"), cancel.Token);
     Console.WriteLine($"site: {count} pages from {baseUrl} written to {Path.GetFullPath(outDir)}");
     return 0;
 }
