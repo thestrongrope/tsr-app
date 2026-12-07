@@ -100,12 +100,14 @@ internal static partial class MemberLookup
     public static async Task<List<Now>> ClassesNowAsync(DbTx tx, int token, CancellationToken ct) =>
         await tx.ListAsync(
             $"""
-                select distinct c.id as "Id", c.code::text as "Code", c.name as "Name", l.name as "Level"
-                from classes.class_students cs
-                join classes.classes c on c.id = cs.class_id and c.status = 'A'
-                left join classes.class_levels l on l.id = c.class_level_id
-                where cs.token_no = {token} and cs.removed_at is null and cs.status = 'A'
-                order by c.code::text
+                select * from (
+                    select distinct c.id as "Id", c.code::text as "Code", c.name as "Name", l.name as "Level"
+                    from classes.class_students cs
+                    join classes.classes c on c.id = cs.class_id and c.status = 'A'
+                    left join classes.class_levels l on l.id = c.class_level_id
+                    where cs.token_no = {token} and cs.removed_at is null and cs.status = 'A'
+                ) now
+                order by rtrim(now."Code") collate "geo_ci_ai" nulls first
                 limit {MaxClasses}
                 """,
             row => new Now(row.Int("Id"), row.Text("Code"), row.Text("Name"), row.TextOrNull("Level")),

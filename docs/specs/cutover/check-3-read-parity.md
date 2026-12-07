@@ -187,10 +187,18 @@ emulator is slow. The emulator is not part of production; the read timeout is a 
 
 Open, found on the way:
 
-- Neither side removes trailing spaces from an MCQ code when the standard MCQs are updated from the sheet. PHP does not need to;
-  this API would lose the question again if a sheet's code ended with a space.
-- Seven other lists are still sorted by a text column in the database's default order (`MemberLookup`, `StudentLink`, `Geo`,
-  `GeoCountries`, `SearchFacts`, `ClassStudentsPerformance`, and `StudentCard` on purpose). None differed in a replay.
+- Done 8 Dec 2026: **the sheet update of the standard MCQs**. PHP needs nothing (MariaDB's `=` ignores trailing spaces, only U+0020; a tab or a
+  leading space is part of the text). `StandardMcqRows.Group` (`domains/assessment/api/domain/StandardMcqRows.cs`) now removes trailing spaces
+  from the code, and the one code is used for the MCQ and its questions, so they join. Tests: `StandardMcqRows.Tests.cs`; `db/tests/TestSheetsTests.cs`
+  `A_code_that_ends_with_spaces_is_stored_without_them_so_the_mcq_still_joins_its_questions` (failed first).
+- Done 8 Dec 2026: **the seven lists in the default order**. Three changed to `rtrim(x::text) collate "geo_ci_ai" nulls first`, where PHP sorts by that column:
+  the member card's classes (`MemberLookup.ClassesNowAsync`, PHP `order by c.code`; test `NameOrderTests.The_classes_of_a_member_card_are_in_MariaDB_code_order`),
+  the extra student's classes (`StudentLink.ExtraClassesAsync`, PHP `order by c.code`; `NameOrderTests.The_classes_of_an_extra_student_...`) and the country list
+  (`GeoCountries`, PHP `order by name`; `GeoTests.Countries_whose_names_differ_only_by_a_trailing_space_...`). Each failed first. Left as they are:
+  `Geo` (`order by c.code limit 1` only picks among countries of one name; the code is a two-letter key and PHP has no order there),
+  `SearchFacts` (PHP's query has no `ORDER BY`, so there is no PHP order to match), `ClassStudentsPerformance` (the topics are re-sorted in code afterwards;
+  see the note below), and `StudentCard` (sorts by `collate "C"`, ordinal, on purpose; its header says only "the classes are in code order" and no written reason was found; not changed).
+  Note: that code re-sort puts the topics other than the four named in ordinal order, where PHP keeps MariaDB's `GROUP BY` order; not checked on real data, not changed.
 - Still mostly refusals: the extra-student claim state (no live claim in the copy), the parent candidate, and the three class
   report downloads without their dates (their answers with dates were compared in the fourth run).
 

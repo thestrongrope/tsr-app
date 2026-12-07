@@ -32,6 +32,14 @@ internal sealed class StandardMcqRowsTests
     }
 
     [Test]
+    public void A_code_loses_its_trailing_spaces_but_not_its_leading_ones()
+    {
+        var quizzes = StandardMcqRows.Group([Row(" c1  ", "T", "q1")]);
+
+        Assert.That(quizzes.Single().Code, Is.EqualTo(" c1"));
+    }
+
+    [Test]
     public void A_short_row_reads_null_for_the_missing_cells()
     {
         var quizzes = StandardMcqRows.Group([["c", "T", "S", "1", "N", "question", "A"]]);

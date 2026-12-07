@@ -212,7 +212,7 @@ internal static class StudentLink
                 from classes.class_students cs join classes.classes c on c.id = cs.class_id
                 where cs.token_no = {token}
                 group by c.id, c.code, c.name
-                order by c.code::text limit {MaxClasses}
+                order by rtrim(c.code::text) collate "geo_ci_ai" nulls first limit {MaxClasses}
                 """,
             row => new ExtraClass(row.Int("Id"), row.Text("Code"), PhpCast.Text(row.TextOrNull("Name")), row.Int("IsCurrent") == 1),
             ct);
