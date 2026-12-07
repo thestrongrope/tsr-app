@@ -1,7 +1,8 @@
 @using System.Net
 @* The one page frame, as tsr-web's app/layout.tsx: head, header, the page (which writes its own <main>), footer.
    Two scripts only: the before-paint theme snippet, word for word from layout.tsx, and /site.js; a page that names one more
-   (SitePage.Script) gets it after site.js. No analytics. *@
+   (SitePage.Script) gets it after site.js. Google Analytics is loaded last, as layout.tsx loads it, and only when the build
+   was given a measurement ID (TSR_SITE_GA_ID). *@
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -24,6 +25,7 @@
     <Footer />
     @SiteScript
     @PageScript
+    @Analytics
 </body>
 </html>
 
@@ -41,12 +43,24 @@
         ? default
         : new MarkupString($"<script src=\"{WebUtility.HtmlEncode(Page.Script)}\" defer></script>");
 
+    // SiteBuilder.AnalyticsId has checked the ID (G- and capitals or digits), so it is safe inside the script.
+    private MarkupString Analytics => AnalyticsId is null
+        ? default
+        : new MarkupString(
+            $"<script async src=\"https://www.googletagmanager.com/gtag/js?id={AnalyticsId}\"></script>"
+            + "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());"
+            + $"gtag('config','{AnalyticsId}');</script>");
+
     [Parameter, EditorRequired]
     public SitePage Page { get; set; } = default!;
 
     /// <summary>The categories of the menu, read from the API when the site was built.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<MenuCategory> Menu { get; set; } = default!;
+
+    /// <summary>The checked Google Analytics measurement ID, or null for a build that reports no visit.</summary>
+    [Parameter]
+    public string? AnalyticsId { get; set; }
 
     private static Dictionary<string, object> ToMutable(IReadOnlyDictionary<string, object?> parameters) =>
         parameters.ToDictionary(p => p.Key, p => p.Value!);

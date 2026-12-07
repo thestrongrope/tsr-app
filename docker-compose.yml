@@ -196,6 +196,9 @@ services:
       TSR_BASE_URL: http://api:8080
       # A robots.txt that keeps crawlers out, until the site is more than a sample.
       TSR_SITE_NO_CRAWL: "true"
+      # Google Analytics on every page: the web stream of the present website (tsr-web, app/layout.tsx). Not a secret: it is in
+      # every page's source. Only this stack names it, so a test stack or a local build reports no visit.
+      TSR_SITE_GA_ID: "G-7Z8GKNR2MB"
     volumes:
       - site-data:/site
     depends_on:
