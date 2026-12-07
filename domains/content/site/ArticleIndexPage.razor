@@ -1,5 +1,5 @@
 @* The list of published articles, newest first, as the API returns them: the markup and classes of tsr-web's
-   app/articles/page.tsx, components/ArticlesList.tsx and components/CategoryFilter.tsx. The search box is not here yet.
+   app/articles/page.tsx, components/ArticlesList.tsx and components/CategoryFilter.tsx. The search box and its results are hidden until site.js shows them (below).
    Written for a reader without scripts: every card, "All Articles" over them, the panel open. What a filter shows (the
    reset link, the nothing-found box, the chips) is written hidden. site.js reads ?category= and ?tag=, hides the cards that
    do not match (each card's data-categories and data-tags, written when the site was built), words the heading from
@@ -7,9 +7,28 @@
    looks are in its data- attributes. *@
 <main class="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-950 dark:to-gray-900" data-article-list data-article-filters="@FilterData" data-parent-class="text-3xl opacity-70">
     <div class="max-w-7xl mx-auto px-4 py-12">
+        <div class="mb-8" data-search-box hidden>
+            <form action="/articles/" method="get" class="relative" data-article-search>
+                <div class="relative">
+                    <input type="text" name="q" placeholder="Search articles..." aria-label="Search articles" class="w-full px-4 py-3 pl-12 pr-12 text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm transition-colors">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-gray-400">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <button type="button" data-search-clear aria-label="Clear search" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors" hidden>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </form>
+        </div>
+
         <div class="mb-12 text-center">
             <h1 class="text-5xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 bg-clip-text text-transparent" data-filter-heading>@ArticleFilters.AllArticles</h1>
             <p class="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto" data-filter-description>@ArticleFilters.DefaultDescription</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2" data-search-found hidden></p>
             <div class="mt-4" data-filter-reset hidden>
                 <a href="/articles/" class="inline-flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -19,6 +38,13 @@
                 </a>
             </div>
         </div>
+
+        <div class="text-center py-8" data-search-loading hidden>
+            <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <p class="mt-2 text-gray-600 dark:text-gray-400" data-search-loading-text></p>
+        </div>
+
+        <div class="mb-8 px-6 py-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-center" role="alert" data-search-error hidden></div>
 
         @if (Panel.Count > 0)
         {
@@ -135,6 +161,17 @@
                 }
             </div>
         }
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" data-search-results hidden></div>
+
+        <template data-article-result>
+            <a class="group block p-6 bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300" data-result-card>
+                <div class="flex flex-wrap gap-2 mb-3" data-slot="categories" data-badge-class="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-md font-medium"></div>
+                <h2 class="text-xl font-bold mb-3 line-clamp-2 text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" data-slot="title"></h2>
+                <p class="text-gray-600 dark:text-gray-400 line-clamp-3 text-sm leading-relaxed mb-3" data-slot="excerpt"></p>
+                <div class="text-xs text-gray-400 dark:text-gray-500 mt-2" data-slot="relevance"></div>
+            </a>
+        </template>
     </div>
 </main>
 

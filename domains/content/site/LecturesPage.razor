@@ -1,17 +1,31 @@
 @using static Tsr.Content.Site.Lectures
-@* The Lectures page, in browse mode: the markup and classes of tsr-web's app/lectures/page.tsx and components/LecturesList.tsx
-   (commit 0093ac3); search, highlights, matching moments and analytics are not here (capabilities/lectures.md). Every lecture is
+@* The Lectures page: the markup and classes of tsr-web's app/lectures/page.tsx and components/LecturesList.tsx. Every lecture is
    written into the page, the newest 24 shown. site.js shows and hides the cards, from the group in each card's data-language, and
    fills the count line from data-count-text. A reader without script sees the newest 24, the chapters (a details element) and
-   no control that does nothing: the filter and "Load more" are written hidden. *@
+   no control that does nothing: the search box, the filter and "Load more" are written hidden. With script, a search asks the
+   API (/api/v1/lectures/search) and writes its results into the grid after the page's own, from the three templates at the end;
+   every sentence it shows is a data-text- attribute of main (capabilities/lectures.md). *@
 <main class="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-950 dark:to-gray-900" data-lectures data-page-size="@PageSize"
       data-count-text="Showing {shown} of {total} lectures"
+      data-text-searching="Searching…" data-text-none-title="No lectures found for “{query}”" data-text-none-hint="Try different or broader terms."
+      data-text-top="Showing top {count}" data-text-one="1 result" data-text-many="{count} results" data-text-loading-more="Loading…"
+      data-text-chapters-one="1 chapter" data-text-chapters-many="{count} chapters"
+      data-text-failed="The lecture search is not available right now. Please try again in a moment."
       data-active-class="bg-blue-600 text-white border-blue-600"
       data-idle-class="bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:border-blue-400">
   <div class="max-w-7xl mx-auto px-4 py-12">
     <div class="mb-8 text-center">
       <h1 class="text-4xl md:text-5xl font-bold mb-3 bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 bg-clip-text text-transparent">Lectures</h1>
-      <p class="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">Browse our library of lectures, with timestamped chapters that link straight into the video.</p>
+      <p class="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">Search across our library of lectures — with timestamped chapters that link straight into the video.</p>
+    </div>
+
+    <div class="relative mb-4" data-lecture-search-box hidden>
+      <input type="text" name="q" placeholder="Search lectures — topics, names, questions…" aria-label="Search lectures" class="w-full px-4 py-3 pl-12 text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm transition-colors" />
+      <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-gray-400">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 mb-8">
@@ -24,7 +38,75 @@
       <span class="ml-auto text-sm text-gray-500 dark:text-gray-400" data-lecture-count>Showing @Math.Min(PageSize, Lectures.Count) of @Lectures.Count lectures</span>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="text-center py-8" data-search-loading hidden>
+      <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <p class="mt-2 text-gray-600 dark:text-gray-400" data-search-loading-text></p>
+    </div>
+
+    <div class="mb-8 px-6 py-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-center" role="alert" data-search-error hidden></div>
+
+    <div class="text-center py-20 text-gray-600 dark:text-gray-400" data-search-none hidden>
+      <p class="text-xl font-medium" data-search-none-title></p>
+      <p class="text-sm mt-1" data-search-none-hint></p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-search-results hidden></div>
+
+    <template data-lecture-result>
+      <div class="group flex flex-col bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 overflow-hidden hover:shadow-2xl transition-all duration-300">
+        <a target="_blank" rel="noopener noreferrer" class="relative block aspect-video bg-gray-100 dark:bg-gray-800 overflow-hidden" data-slot="thumb-link">
+          <img loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" data-slot="thumb" />
+          <span class="absolute inset-0 flex items-center justify-center">
+            <span class="flex items-center justify-center w-14 h-14 rounded-full bg-black/60 group-hover:bg-red-600/90 transition-colors">
+              <svg viewBox="0 0 24 24" fill="white" class="w-6 h-6 ml-1"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          </span>
+          <span class="absolute bottom-2 right-2 px-1.5 py-0.5 text-xs font-medium text-white bg-black/75 rounded" data-slot="duration"></span>
+        </a>
+
+        <div class="flex flex-col flex-1 p-5">
+          <a target="_blank" rel="noopener noreferrer" data-slot="title-link">
+            <h2 class="text-lg font-bold mb-2 line-clamp-2 text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" data-slot="title"></h2>
+          </a>
+          <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-3 mb-3" data-slot="excerpt"></p>
+          <div class="flex flex-wrap gap-1.5 mb-3" data-slot="tags" data-tag-class="text-xs px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-md"></div>
+
+          <div class="mt-auto pt-2 space-y-2">
+            <div class="rounded-lg bg-amber-50 dark:bg-amber-900/15 border border-amber-100 dark:border-amber-900/30 p-2.5" data-slot="moments-box">
+              <p class="flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1.5">
+                <svg viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z" /></svg>
+                Matching moments
+              </p>
+              <ul class="space-y-1" data-slot="moments"></ul>
+            </div>
+            <details data-slot="chapters-box">
+              <summary class="text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer" data-slot="chapters-label"></summary>
+              <ul class="mt-2 space-y-1 border-l-2 border-gray-100 dark:border-gray-800 pl-3" data-slot="chapters"></ul>
+            </details>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <template data-lecture-moment>
+      <li>
+        <a target="_blank" rel="noopener noreferrer" class="flex gap-2 text-sm text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" data-slot="link">
+          <span class="font-mono text-xs text-blue-600 dark:text-blue-400 shrink-0 pt-0.5" data-slot="time"></span>
+          <span class="line-clamp-1" data-slot="title"></span>
+        </a>
+      </li>
+    </template>
+
+    <template data-lecture-chapter>
+      <li>
+        <a target="_blank" rel="noopener noreferrer" class="flex gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" data-slot="link">
+          <span class="font-mono text-xs text-blue-600 dark:text-blue-400 shrink-0 pt-0.5" data-slot="time"></span>
+          <span class="line-clamp-1" data-slot="title"></span>
+        </a>
+      </li>
+    </template>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-lecture-browse>
       @for (var index = 0; index < Lectures.Count; index++)
       {
         var lecture = Lectures[index];

@@ -1,21 +1,21 @@
 # Lectures (the Lectures page of the static site)
 
-Owner domain: `content` · Status: partial (browse only; search is issue 22)
+Owner domain: `content` · Status: built (browse from the data file; search through the API, 8 Dec 2026)
 
 <!-- Living document: describes TODAY. Rewrite in every PR that changes behaviour. Template: docs/templates/capability.md -->
 
 ## 1. Purpose
-A visitor to the new website browses every published lecture, newest first, filters by language and opens a lecture, or one
-of its chapters, on YouTube. The page is built from one data file in the repository when the site is built.
+A visitor to the new website browses every published lecture, newest first, filters by language, searches by topic, name or question and opens a lecture, or one
+of its chapters, on YouTube. The browse list is built from one data file in the repository when the site is built; a search asks the API.
 
 ## 2. Actors and scope
 - **Actors:** a visitor; the maintainer (runs the content import); the system (the site build).
 - **In scope:** `/lectures/`; the data file `content/lectures/lectures.ndjson` (the full file, which the search feed also reads: `domains/search/capabilities/library-search.md`); its import, its mask and its guard.
-- **Out of scope:** keyword search and the search box; the lecture search route the app calls (issue 22); the home page's search form, which still sends `?q=` to `/lectures` where it is ignored; checking that a video is still public (a video made private stays listed until the next import); producing the data (the lecture pipeline stays in the website repository).
+- **Out of scope:** the lecture search route itself and its ranking (`domains/search/capabilities/library-search.md`); checking that a video is still public (a video made private stays listed until the next import); producing the data (the lecture pipeline stays in the website repository).
 
 ## 3. Requirements (current behaviour)
 Tests: `LT` = `hosts/site/tests/LecturesTests.cs`, `JS` = `hosts/site/tests/js/site.test.js`, `GT` = `domains/content/api/tests/ContentGuardTests.cs`,
-`GR` = `domains/content/api/tests/RepositoryContentTests.cs`, `PI` = `tools/prove-content-import.sh`.
+`GR` = `domains/content/api/tests/RepositoryContentTests.cs`, `PI` = `tools/prove-content-import.sh`, `SB` = `hosts/site/tests/SearchBoxTests.cs`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -29,6 +29,13 @@ Tests: `LT` = `hosts/site/tests/LecturesTests.cs`, `JS` = `hosts/site/tests/js/s
 | LEC-R8 | The lecture data SHALL be copied from the website repository by the content import, every line copied whole, the transcript, the search phrases, the key points and the embedding too, as the search feed reads them (lecture search, issue 22), except for the mask of LEC-R10 | one import for all content; the site reads eight keys and ignores the rest; the owner accepts the transcripts as public (issue 22, decision a) | Must | Test: `PI` cases 12 and 14 |
 | LEC-R9 | IF the repository's lecture data holds a key outside the thirteen (`slug`, `title`, `url`, `excerpt`, `content`, `search_phrases`, `key_points`, `tags`, `language`, `publishedDate`, `durationSec`, `chapters`, `embedding`), or a chapter key but `start_sec`, `title`, `summary` and `url`, THEN the content guard SHALL fail, naming the line, the lecture and the key | LEC-R8 is checked, not trusted | Must | Test: `GT` `A_lecture_with_a_key_outside_the_thirteen_is_a_problem_that_names_it`, `A_lecture_with_the_thirteen_keys_of_the_full_file_is_not_a_problem`; `GR` `The_repository_content_has_no_problem` |
 | LEC-R10 | The content import SHALL replace each phone-like run in a text key of a lecture (`title`, `excerpt`, `content`, `search_phrases`, `key_points`, `tags`, a chapter's `title` and `summary`) with `[number removed]` and change no other key or byte; IF a text key of the repository's lecture data holds a phone-like run THEN the content guard SHALL fail, naming the line, the lecture and the key. A phone-like run is (1) an optional `+` and 10 to 13 digits in all, a single space, dot, hyphen or parenthesis allowed between digits, no digit before or after (a letter ends it); or (2) a run of 4 or more digits in all, written the same way, that begins within 80 characters after the words whatsapp, phone, mobile or contact and then number or no (any case), or after a `[number removed]`; the window opens again after each mask, so the groups of a number said in pieces go one after the other; the import repeats rule 2 until nothing changes, at most 10 passes (the real file needs 2) and refuses if it still matches; 1 to 3 digits stay | the lectures say a WhatsApp number aloud; the repository is public and holds no personal data; the vectors stay as computed from the unmasked text | Must | Test: `PI` cases 14 to 17; `GT` `A_phone_like_run_in_a_text_key_is_a_problem_that_names_the_line_the_lecture_and_the_key`, `A_figure_after_a_masked_run_is_a_problem_when_it_begins_within_80_characters_of_the_mask`, `A_figure_more_than_80_characters_after_the_last_mask_is_not_a_problem`, `A_masked_run_and_figures_that_are_not_phone_like_are_not_a_problem`, `Short_figures_and_figures_far_from_the_words_are_not_a_problem_after_a_number_word`, `The_embedding_is_not_read_for_phone_like_runs`; `GR` `The_repository_content_has_no_problem` |
+| LEC-R11 | The page SHALL have a search box. WHEN the visitor types, 300 ms after the last key, or opens `/lectures/?q=` (the home page's lecture form sends it) THEN the page SHALL ask `GET /api/v1/lectures/search` for the first 24 results for the trimmed text and the chosen language (Urdu / Hindi is sent as `hi`, the present site's value) and show them in place of the browse list; WHEN the box is empty THEN the browse list SHALL return, starting again at 24 | the present site's search; a blank box browses | Must | Test: `JS` `TC-LEC-R11-01`; `SB` `TC_LEC_R11_02`; Demonstration: a browser against the API |
+| LEC-R12 | Each search result SHALL show the thumbnail, the title and excerpt with the matching words marked, the duration, up to four tags, the chapters that matched ("Matching moments") and all chapters, linking to the video and to each chapter's second; the count line SHALL read "Showing top N" while the API holds more, else "1 result" or "N results"; WHERE more exist, "Load more" SHALL add the next 24; IF there is no result THEN the page SHALL say none was found for the text. Text from the API SHALL be written as text: only the literal `<em>` and `</em>` of a highlight become marks, entities are decoded once, and every address is built from the 11 character video id and the whole number of seconds, never taken from the answer | the present site's cards; the repository is public and the answer is untrusted input | Must | Test: `JS` `TC-SITE-R61-01`, `TC-SITE-R61-02`, `TC-LEC-R12-01`, `TC-LEC-R12-02`; `SB` `TC_LEC_R12_03`; Demonstration: the cards in a browser |
+| LEC-R13 | IF the browser runs no script THEN the page SHALL show the browse list as before and no search box, status line or search control | the site is static | Must | Test: `SB` `TC_LEC_R13_01`; Demonstration: script switched off |
+| LEC-R14 | The page's subtitle and description SHALL be the present site's, which name the search | same words as the old page | Should | Test: `SB` `TC_LEC_R14_01` |
+| LEC-R15 | The home page's lecture search form SHALL send the text as `q` to `/lectures`, which reads it | the present site's behaviour | Must | Test: `SB` `TC_LEC_R15_01`; `HomePageTests` `TC_SITE_R50_07` |
+| LEC-R16 | IF a search cannot be had (no answer in 10 seconds, a status outside 2xx such as the 429, an answer that is not JSON, or an answer that is not a success with a list of results) THEN the page SHALL show a sentence saying so, log the cause to the browser console, and keep the browse list reachable by emptying the box; an answer to a search that is no longer the newest SHALL be dropped without a message | no silent failure; the site's host forwards nothing on the synthetic stacks, so the answer there is not JSON | Must | Test: `JS` `TC-SITE-R62-01`, `TC-SITE-R64-01` to `TC-SITE-R64-06`; Demonstration: a stopped API |
+| LEC-R17 | WHEN the visitor follows the thumbnail, the title or a matching moment of a result THEN the page SHALL send one `search_click` event (surface, text, slug, rank) to `POST /api/v1/events` with the beacon; IF it cannot be sent THEN the page SHALL log it and go on | the present site's click report; analytics must never break the page | Should | Test: `JS` `TC-SITE-R65-01` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -39,8 +46,8 @@ Tests: `LT` = `hosts/site/tests/LecturesTests.cs`, `JS` = `hosts/site/tests/js/s
 Public content; no sign-in, no `access` check. All text goes through Razor's encoding.
 
 ## 6. Interfaces
-- **Page:** `/lectures/` (`domains/content/site/LecturesPage.razor`, `Lectures.cs`); the script part is in `hosts/site/wwwroot/site.js` (`lecturesToShow`, `setUpLecturesPage`).
-- **API / events:** none.
+- **Page:** `/lectures/` (`domains/content/site/LecturesPage.razor`, `Lectures.cs`); the script part is in `hosts/site/wwwroot/site.js` (`lecturesToShow`, `setUpLecturesPage`, `createLectureSearch`). The page writes the box, the status lines, three templates for a result and every sentence (`data-text-` attributes of `main`) hidden; the script fills the templates with text.
+- **API / events:** calls `GET /api/v1/lectures/search?limit=24&offset=&q=&language=` (public, `domains/search`) and `POST /api/v1/events` from the browser, at the page's own address: on production the site's host forwards `/api/v1/*` to the API (`docs/deployment.md`).
 
 ## 7. Data
 `content/lectures/lectures.ndjson`: tsr-web's full file (917 lectures, about 22.7 MB), one JSON object per line, one line per lecture, with these keys. The page reads the first eight and ignores the rest. `slug` (the YouTube video id, `^[A-Za-z0-9_-]{11}$`, unique), `title` (not blank), `excerpt` (may be empty), `tags` (array of strings; a blank one is not shown), `language` (a string, may be empty; `en`, `hi`, `ur`, `ar` are the ones the filter knows), `publishedDate` (exactly `yyyy-MM-ddTHH:mm:ssZ`), `durationSec` (integer of 0 or more), `chapters` (array of `{start_sec: integer of 0 or more, title: not blank}`, and `summary` and `url`, which the page ignores). The five keys only the search reads: `url`, `content` (the transcript), `search_phrases`, `key_points` and `embedding` (384 numbers, last key; 19 lectures have none). At most 5,000 lectures and 64,000,000 bytes (the site's bound and the feed's). Public data; phone-like runs in the text keys are masked at import (LEC-R10), so the text differs from tsr-web's in those characters and the vectors, computed from the unmasked text, are kept as they are. Copied by `tools/content-import.sh` (the source's `lectures/lectures.ndjson`); see `content/README.md`.
@@ -48,10 +55,12 @@ Public content; no sign-in, no `access` check. All text goes through Razor's enc
 ## 8. Decisions in force
 | ID | Decision | Reason |
 |---|---|---|
-| LEC-D1 | The page is built from a file, not from the API, until lecture search (issue 22) is built (owner, 20 Nov 2026) | the app reads lectures only through search; the named exception to `domains/CLAUDE.md` rule 9 |
+| LEC-D1 | The browse list is built from a file, not from the API (owner, 20 Nov 2026); only a search asks the API (8 Dec 2026) | keeps the page working with no API and no script; the named exception to `domains/CLAUDE.md` rule 9 |
 | LEC-D2 | Every lecture is written into the page; the script only shows and hides cards | no data file to fetch, no card built in script, no change to the site host's code |
 | LEC-D3 | `ur` lectures are shown with `hi` under "Urdu / Hindi" | the old page left the 27 `ur` lectures out of every language button |
 
 ## 9. Known limitations, gaps and open questions
-- The script's `render()` (count line, the more element, the reset to 24 on a language change) and the page without script have no automated test; the repository has no browser test for the site.
+- The script's `render()` and the search's DOM code (`createLectureSearch`, the cards made from the templates) have no automated test; the repository has no browser test for the site. The pure parts (addresses, highlight text, count line, fetch failures) have JS tests. On 8 Dec 2026 the page was also run once in headless Chrome against a stand-in API (results, load more, none, failure); that is not repeatable from the repository.
+- In search mode "Urdu / Hindi" sends `hi`, as the present site does, so `ur` lectures (LEC-D3) are not found under it; the browse list includes them.
+- A lecture whose video id is not 11 characters is left out of the results and logged; the count line still counts it.
 - A video made private stays listed until the next import.

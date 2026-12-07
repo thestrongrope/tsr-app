@@ -42,6 +42,8 @@ public sealed partial class ArticleFilterTests
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
+    private static readonly string[] ScriptAddresses = ["/api/v1/events", "/api/v1/lectures/search", "/api/v1/search"];
+
     private static readonly (string, string, int)[] CoreChild = [("core-terms", "Core Terms", 1)];
 
     private static readonly string[] OtherChild = ["other-child"];
@@ -285,16 +287,18 @@ public sealed partial class ArticleFilterTests
     }
 
     [Test]
-    public async Task TC_SITE_R44_01_Nothing_in_the_page_or_the_script_asks_for_anything_after_the_page_has_loaded()
+    public async Task TC_SITE_R44_01_Nothing_in_the_page_or_the_script_asks_for_anything_after_the_page_has_loaded_but_a_search_the_reader_made()
     {
         var html = await RenderAsync();
         var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "wwwroot", "site.js"));
+        var addresses = Regex.Matches(script, "'(?<address>/api/[^']*)'").Select(match => match.Groups["address"].Value).Distinct().Order().ToList();
 
         Assert.Multiple(() =>
         {
             Assert.That(html, Does.Not.Contain("search-index"));
-            Assert.That(script, Does.Not.Contain("fetch("));
             Assert.That(script, Does.Not.Contain("XMLHttpRequest"));
+            Assert.That(Regex.Count(script, @"\bfetch\("), Is.EqualTo(1), "one request function, fetchJson, with a timeout");
+            Assert.That(addresses, Is.EqualTo(ScriptAddresses), "the two search routes and the click beacon: nothing else");
         });
     }
 
