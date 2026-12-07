@@ -407,3 +407,69 @@ test('TC-SITE-R65-01 a click on a result is reported with the beacon, and a beac
   site.reportClick(click, { sendBeacon: () => false }, (message) => logged.push(message));
   assert.equal(logged.length, 2);
 });
+
+// The home page's videos: the answer of GET /api/v1/youtube is checked, written as text, and replaces the cards of the build only when it differs.
+function videoAnswer(videos) {
+  return { success: true, data: { videos: videos }, meta: {} };
+}
+
+var firstVideo = { videoId: 'AAAAAAAAAAA', title: 'First <b>video</b>', description: 'About it.', publishedDateFormatted: 'Oct 5, 2026', views: 1234567 };
+
+test('TC-SITE-R70-01 a valid answer gives one view per video: text only, the address built from the checked id', () => {
+  var views = site.videoViews(videoAnswer([firstVideo, { videoId: 'BBBBBBBBBBB', title: 'Second', publishedDateFormatted: 'Invalid Date', views: 0 }]));
+  assert.deepEqual(views, [
+    { id: 'AAAAAAAAAAA', title: 'First <b>video</b>', description: 'About it.', date: 'Oct 5, 2026', views: '1,234,567 views' },
+    { id: 'BBBBBBBBBBB', title: 'Second', description: '', date: '', views: '' },
+  ]);
+  assert.equal(site.videoUrl(views[0].id), 'https://www.youtube.com/watch?v=AAAAAAAAAAA');
+  assert.equal(site.thumbnailUrl(views[0].id, 'hqdefault'), 'https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg');
+});
+
+test('TC-SITE-R70-02 a video without a checked id or a title is left out; at most six are kept', () => {
+  var odd = [
+    { videoId: 'short', title: 'x' },
+    { videoId: 'A"><script>', title: 'x' },
+    { videoId: 'CCCCCCCCCCC', title: '  ' },
+    null,
+    'text',
+  ];
+  var seven = [0, 1, 2, 3, 4, 5, 6].map((n) => ({ videoId: 'DDDDDDDDDD' + n, title: 'T' + n }));
+  assert.deepEqual(site.videoViews(videoAnswer(odd.concat([firstVideo]))).map((view) => view.id), ['AAAAAAAAAAA']);
+  assert.equal(site.videoViews(videoAnswer(seven)).length, 6);
+});
+
+test('TC-SITE-R70-03 an answer of another shape, or with no usable video, is rejected with a reason', () => {
+  assert.throws(() => site.videoViews(null), /unexpected answer/);
+  assert.throws(() => site.videoViews({ success: false, data: { videos: [firstVideo] } }), /unexpected answer/);
+  assert.throws(() => site.videoViews({ success: true, data: { videos: 'x' } }), /unexpected answer/);
+  assert.throws(() => site.videoViews(videoAnswer([])), /no usable video/);
+  assert.throws(() => site.videoViews(videoAnswer([{ videoId: 'bad', title: 'x' }])), /no usable video/);
+});
+
+test('TC-SITE-R70-04 the cards are replaced only when the answer differs from the ones of the build', async () => {
+  var built = JSON.stringify(site.videoViews(videoAnswer([firstVideo])).map(site.videoKey));
+  var shown = [];
+  var logged = [];
+  var get = (body) => () => Promise.resolve(body);
+  await site.refreshVideos(get(videoAnswer([firstVideo])), built, (views) => shown.push(views), (message) => logged.push(message));
+  assert.deepEqual(shown, [], 'the same answer changes nothing');
+  var newer = Object.assign({}, firstVideo, { views: 1234999 });
+  await site.refreshVideos(get(videoAnswer([newer])), built, (views) => shown.push(views), (message) => logged.push(message));
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0][0].views, '1,234,999 views');
+  assert.deepEqual(logged, []);
+});
+
+test('TC-SITE-R70-05 when the answer cannot be had or is wrong the cards stay and the problem is logged, never thrown', async () => {
+  var shown = [];
+  var logged = [];
+  var run = (get) => site.refreshVideos(get, '[]', (views) => shown.push(views), (message, error) => logged.push([message, String(error)]));
+  await run(() => Promise.reject(new Error('status 502')));
+  await run(() => Promise.resolve({ success: false }));
+  await run(() => Promise.resolve(videoAnswer([])));
+  assert.deepEqual(shown, []);
+  assert.equal(logged.length, 3);
+  assert.match(logged[0][1], /status 502/);
+  assert.match(logged[1][1], /unexpected answer/);
+  assert.match(logged[2][1], /no usable video/);
+});
