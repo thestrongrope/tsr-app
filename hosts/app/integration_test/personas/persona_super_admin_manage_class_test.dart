@@ -52,7 +52,7 @@ void main() {
     // --- Details: edit and save, then reopen to see it stored ---------------
     const newCity = 'Patrol Test City';
     await manage.detailsTab.waitUntilVisible();
-    await manage.cityField.scrollTo();
+    await manage.cityField.scrollTo(view: manage.tabList);
     await manage.cityField.enterText(newCity);
     await manage.saveButton.waitUntilVisible();
     await manage.saveButton.tap();
@@ -79,7 +79,7 @@ void main() {
     await manage.scheduleTab.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 10));
     final slotsBefore = manage.removeDayButtons.evaluate().length;
-    await manage.addDayButton.scrollTo();
+    await manage.addDayButton.scrollTo(view: manage.tabList);
     await manage.addDayButton.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 10));
     expect(manage.removeDayButtons.evaluate().length, slotsBefore + 1);
@@ -119,7 +119,12 @@ void main() {
     await manage.studentMenus.first.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 10));
     await manage.removeItem.tap();
-    await $.pumpAndSettle(timeout: const Duration(seconds: 10));
+    // Not pumpAndSettle: the reason field takes the focus, and on iOS a focused
+    // field's cursor fades with an animation that never ends, so the app never
+    // settles while the dialog is open.
+    await manage.reasonField.waitUntilVisible(
+      timeout: const Duration(seconds: 10),
+    );
     await manage.reasonField.enterText('Patrol journey removal');
     await manage.confirmRemoveButton.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));

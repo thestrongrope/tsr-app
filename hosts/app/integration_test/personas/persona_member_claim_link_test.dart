@@ -38,7 +38,9 @@ void main() {
 
     // Signed out: the link asks for sign-in, then shows the same claim.
     await openAppLink($, '/claim/$_openCode');
-    await login.signInButton.waitUntilVisible(
+    // waitUntilExists: on an iPhone the form's Sign In button sits under the fold until
+    // signInOnLoginScreen scrolls to it, so it exists without being hit-testable.
+    await login.signInButton.waitUntilExists(
       timeout: const Duration(seconds: 30),
     );
     await signInOnLoginScreen($, Persona.member);

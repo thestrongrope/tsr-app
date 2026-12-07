@@ -35,6 +35,12 @@ class ManageClassScreenObject {
 
   // --- Details and Schedule (saved together) --------------------------------
 
+  /// The list of the tab on screen. `scrollTo` needs it named: the first
+  /// `Scrollable` of this screen is the tab view's sideways pager, which a
+  /// vertical drag does not move, so a field under the fold was never reached
+  /// (seen on an iPhone, where City starts outside the list's built range).
+  PatrolFinder get tabList => $(TabBarView).$(ListView).$(Scrollable);
+
   /// `labelText: 'City'` on the Details tab.
   PatrolFinder get cityField => $(TextFormField).containing('City');
 
