@@ -84,6 +84,8 @@ public sealed partial class HomePageTests
             .Concat(AllSlugs.Select(ArticleAnswer))
             .ToArray());
 
+    private static readonly string[] VideoSlots = ["image", "title", "description", "date", "views"];
+
     private static async Task<string> RenderAsync(string videos)
     {
         var api = Api(videos, out _);
@@ -327,7 +329,7 @@ public sealed partial class HomePageTests
         var api = Api(VideosJson, out var fake);
         var pages = await SiteBuilder.CollectAsync(SiteModules.All, api, CancellationToken.None);
         var html = await SiteBuilder.RenderAsync(pages.Single(p => p.Path == Address), []);
-        var section = Section(html, "Latest Videos", null);
+        var section = Section(html, "Latest Videos", "<template data-video-card>");
 
         Assert.Multiple(() =>
         {
@@ -342,7 +344,7 @@ public sealed partial class HomePageTests
             // The second video has no thumbnail, date or view count: none is written, and the placeholder icon is.
             Assert.That(section, Does.Contain("href=\"https://www.youtube.com/watch?v=BBBBBBBBBBB\""));
             Assert.That(section, Does.Not.Contain("Invalid Date"));
-            Assert.That(Regex.Count(section, " views"), Is.EqualTo(1));
+            Assert.That(Regex.Count(section, "views</span>"), Is.EqualTo(1));
             Assert.That(Regex.Count(section, "<img "), Is.EqualTo(1));
             Assert.That(Regex.Count(section, "text-red-500"), Is.EqualTo(1));
         });
@@ -404,6 +406,47 @@ public sealed partial class HomePageTests
         var videos = Home.Videos(data, FakeApi.VideosPath, _ => Assert.Fail("no warning expected"));
 
         Assert.That(videos.Single().Thumbnail, Is.EqualTo(url));
+    }
+
+    [Test]
+    public async Task TC_SITE_R70_01_The_videos_are_marked_for_the_script_with_a_template_and_the_key_of_each_card()
+    {
+        var html = await RenderAsync(VideosJson);
+        var grid = Regex.Match(html, "<div[^>]*data-video-cards[^>]*>").Value;
+        var template = Section(html, "<template data-video-card>", "</template>");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Regex.Count(html, "data-video-cards"), Is.EqualTo(1));
+            Assert.That(WebUtility.HtmlDecode(grid), Does.Contain("[{\"id\":\"AAAAAAAAAAA\",\"title\":\"First \\u003Cvideo\\u003E \\u0026 more\",\"date\":\"Oct 5, 2026\",\"views\":\"1,234,567 views\"},")
+                .And.Contain("{\"id\":\"BBBBBBBBBBB\",\"title\":\"Second video\",\"date\":\"\",\"views\":\"\"}]"));
+            foreach (var slot in VideoSlots)
+            {
+                Assert.That(template, Does.Contain("data-slot=\"" + slot + "\""));
+            }
+
+            Assert.That(Regex.Count(Section(html, "data-video-cards", "<template"), "data-slot=\"title\""), Is.EqualTo(0), "the cards written at build time need no slots: the script replaces them whole");
+        });
+    }
+
+    [Test]
+    public async Task TC_SITE_R70_02_With_no_video_the_page_has_neither_the_grid_nor_the_template()
+    {
+        var html = await RenderAsync(FakeApi.NoVideosJson);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Not.Contain("data-video-cards"));
+            Assert.That(html, Does.Not.Contain("data-video-card"));
+        });
+    }
+
+    [Test]
+    public void TC_SITE_R70_03_The_script_asks_for_the_same_address_the_build_does()
+    {
+        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "wwwroot", "site.js"));
+
+        Assert.That(script, Does.Contain("'" + Home.VideosPath + "'"));
     }
 
     [Test]

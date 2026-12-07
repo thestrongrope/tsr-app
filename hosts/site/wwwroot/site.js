@@ -133,6 +133,8 @@
   var SEARCH_ADDRESS = '/api/v1/search';
   var LECTURE_SEARCH_ADDRESS = '/api/v1/lectures/search';
   var EVENTS_ADDRESS = '/api/v1/events';
+  var VIDEOS_ADDRESS = '/api/v1/youtube?limit=6';
+  var VIDEOS_SHOWN = 6;
   var ARTICLE_LIMIT = 50;
   var LECTURE_LIMIT = 24;
   var SEARCH_TIMEOUT_MS = 10000;
@@ -257,8 +259,52 @@
     return videoUrl(slug) !== '' && Number.isInteger(seconds) && seconds >= 0 ? videoUrl(slug) + '&t=' + seconds + 's' : '';
   }
 
-  function thumbnailUrl(slug) {
-    return videoUrl(slug) === '' ? '' : 'https://i.ytimg.com/vi/' + slug + '/mqdefault.jpg';
+  function thumbnailUrl(slug, quality) {
+    return videoUrl(slug) === '' ? '' : 'https://i.ytimg.com/vi/' + slug + '/' + (quality || 'mqdefault') + '.jpg';
+  }
+
+  function textOf(value) {
+    return typeof value === 'string' ? value : '';
+  }
+
+  // The home page's videos from the answer of the videos route: the first six with a checked id and a title, as text only.
+  // Throws when the answer is not the route's or holds no usable video.
+  function videoViews(body) {
+    if (!body || body.success !== true || !body.data || !Array.isArray(body.data.videos)) {
+      throw new Error('unexpected answer');
+    }
+    var views = body.data.videos.filter(function (video) {
+      return video && typeof video === 'object' && videoUrl(video.videoId) !== '' && textOf(video.title).trim() !== '';
+    }).slice(0, VIDEOS_SHOWN).map(function (video) {
+      var date = textOf(video.publishedDateFormatted);
+      return {
+        id: video.videoId,
+        title: video.title,
+        description: textOf(video.description),
+        date: date === 'Invalid Date' ? '' : date,
+        views: typeof video.views === 'number' && video.views > 0 ? video.views.toLocaleString('en-US') + ' views' : '',
+      };
+    });
+    if (views.length === 0) {
+      throw new Error('no usable video');
+    }
+    return views;
+  }
+
+  // What the page writes into data-videos for each card of the build (Home.VideoKeys): the card is replaced when these differ.
+  function videoKey(view) {
+    return { id: view.id, title: view.title, date: view.date, views: view.views };
+  }
+
+  // Asks for the videos and shows them when they differ from the build's (builtKeys, the page's JSON). Never rejects: a failure is logged.
+  function refreshVideos(get, builtKeys, show, log) {
+    return get().then(videoViews).then(function (views) {
+      if (JSON.stringify(views.map(videoKey)) !== JSON.stringify(JSON.parse(builtKeys))) {
+        show(views);
+      }
+    }).catch(function (error) {
+      log('the home page videos were not refreshed', error);
+    });
   }
 
   function pad(number) {
@@ -327,6 +373,9 @@
       videoUrl: videoUrl,
       chapterUrl: chapterUrl,
       thumbnailUrl: thumbnailUrl,
+      videoViews: videoViews,
+      videoKey: videoKey,
+      refreshVideos: refreshVideos,
       timestamp: timestamp,
       searchCountText: searchCountText,
       reportClick: reportClick,
@@ -625,6 +674,40 @@
       sendClick({ surface: 'articles', query: context.query, slug: item.slug, rank: rank });
     });
     return card;
+  }
+
+  // One video card from the page's template; the text goes in as text, the addresses are made from the checked id.
+  function videoCard(template, view) {
+    var card = template.content.firstElementChild.cloneNode(true);
+    card.setAttribute('href', videoUrl(view.id));
+    var image = slot(card, 'image');
+    image.setAttribute('src', thumbnailUrl(view.id, 'hqdefault'));
+    image.setAttribute('alt', view.title);
+    slot(card, 'title').textContent = view.title;
+    ['description', 'date', 'views'].forEach(function (name) {
+      if (view[name] === '') {
+        slot(card, name).remove();
+      } else {
+        slot(card, name).textContent = view[name];
+      }
+    });
+    return card;
+  }
+
+  // The home page's videos (HomePage.razor) are written at build time; once loaded the script asks the API for the newest.
+  function setUpHomeVideos() {
+    var grid = document.querySelector('[data-video-cards]');
+    var template = document.querySelector('template[data-video-card]');
+    if (!grid || !template) {
+      return;
+    }
+    refreshVideos(function () {
+      return fetchJson(VIDEOS_ADDRESS, SEARCH_TIMEOUT_MS, new AbortController());
+    }, grid.getAttribute('data-videos'), function (views) {
+      grid.replaceChildren.apply(grid, views.map(function (view) {
+        return videoCard(template, view);
+      }));
+    }, logSearchProblem);
   }
 
   // The article list's search (domains/content/site/ArticleIndexPage.razor). ?q= in the address is searched through the API; the
@@ -1129,4 +1212,5 @@
   attempt('article list filters', setUpArticleFiltersPage, reportToConsole);
   attempt('article list search', setUpArticleListSearchPage, reportToConsole);
   attempt('lectures page', setUpLecturesPage, reportToConsole);
+  attempt('home page videos', setUpHomeVideos, reportToConsole);
 })();

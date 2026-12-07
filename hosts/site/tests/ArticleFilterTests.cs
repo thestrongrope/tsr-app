@@ -42,7 +42,7 @@ public sealed partial class ArticleFilterTests
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private static readonly string[] ScriptAddresses = ["/api/v1/events", "/api/v1/lectures/search", "/api/v1/search"];
+    private static readonly string[] ScriptAddresses = ["/api/v1/events", "/api/v1/lectures/search", "/api/v1/search", "/api/v1/youtube?limit=6"];
 
     private static readonly (string, string, int)[] CoreChild = [("core-terms", "Core Terms", 1)];
 
@@ -298,7 +298,7 @@ public sealed partial class ArticleFilterTests
             Assert.That(html, Does.Not.Contain("search-index"));
             Assert.That(script, Does.Not.Contain("XMLHttpRequest"));
             Assert.That(Regex.Count(script, @"\bfetch\("), Is.EqualTo(1), "one request function, fetchJson, with a timeout");
-            Assert.That(addresses, Is.EqualTo(ScriptAddresses), "the two search routes and the click beacon: nothing else");
+            Assert.That(addresses, Is.EqualTo(ScriptAddresses), "the two search routes, the click beacon and the home page's videos: nothing else");
         });
     }
 
