@@ -67,6 +67,26 @@ public sealed class GeoTests
         Assert.That(first.EnumerateObject().Count(), Is.EqualTo(3));
     }
 
+    [Test]
+    public async Task Countries_whose_names_differ_only_by_a_trailing_space_tie_as_they_do_in_MariaDB_and_then_go_by_code()
+    {
+        // Code order is the reverse of the default text order of the two names, so the trailing space must be ignored for the codes to decide.
+        await TestDatabase.ExecuteAsync(
+            "insert into platform.geo_countries (code, name, has_postal_codes) values ('ZA', 'Zed Land ', false), ('ZB', 'Zed Land', false)");
+        try
+        {
+            var (status, json) = await SendAsync(1, HttpMethod.Get, "/geo/countries", null);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            var codes = json.GetProperty("countries").EnumerateArray().Select(c => c.GetProperty("code").GetString()).ToList();
+            Assert.That(string.Join("|", codes.Where(c => c is "ZA" or "ZB")), Is.EqualTo("ZA|ZB"));
+        }
+        finally
+        {
+            await TestDatabase.ExecuteAsync("delete from platform.geo_countries where code in ('ZA', 'ZB')");
+        }
+    }
+
     [TestCase("CH", "8001", true, "Zürich", "Zürich")]
     [TestCase("ch", "8001", true, "Zürich", "Zürich")]
     [TestCase("GB", "sw1a 2aa", true, "Westminster", "England")]

@@ -46,4 +46,47 @@ public sealed class NameOrderTests
         var tokens = reply.Json!["students"]!.AsArray().Select(s => s!["token"]!.GetValue<int>()).ToList();
         Assert.That(tokens, Is.EqualTo(expected.Select(e => e.Token).ToList()));
     }
+
+    // Class codes, in the order MariaDB gives: a hyphen before a digit, an accent and case ignored. The ids are the reverse of
+    // that order and the default order puts the accented code last, so neither a sort by id nor the default order can pass.
+    private static readonly (int Id, string Code)[] CodesInMariaDbOrder =
+    [
+        (916419, "AB-9"),
+        (916418, "ab1"),
+        (916417, "\u00c4b2"),
+        (916416, "AC1"),
+    ];
+
+    private static async Task AddClassesAsync(int token)
+    {
+        foreach (var (id, code) in CodesInMariaDbOrder)
+        {
+            await LinkKit.AddClassAsync(id, code, 1);
+            await LinkKit.EnrolAsync(id, token);
+        }
+    }
+
+    [Test]
+    public async Task The_classes_of_a_member_card_are_in_MariaDB_code_order()
+    {
+        await AddClassesAsync(LinkKit.Member);
+
+        var reply = await kit.SendAsync(LinkKit.Admin, HttpMethod.Get, $"/admin/members/{LinkKit.Member}");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var ids = reply.Json!["classesNow"]!.AsArray().Select(c => c!["id"]!.GetValue<int>()).ToList();
+        Assert.That(ids, Is.EqualTo(CodesInMariaDbOrder.Select(c => c.Id).ToList()));
+    }
+
+    [Test]
+    public async Task The_classes_of_an_extra_student_in_the_link_preview_are_in_MariaDB_code_order()
+    {
+        await AddClassesAsync(LinkKit.Extra);
+
+        var reply = await kit.SendAsync(LinkKit.Admin, HttpMethod.Get, LinkKit.Path(LinkKit.Extra, LinkKit.Member));
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var ids = reply.Json!["extra"]!["classes"]!.AsArray().Select(c => c!["id"]!.GetValue<int>()).ToList();
+        Assert.That(ids, Is.EqualTo(CodesInMariaDbOrder.Select(c => c.Id).ToList()));
+    }
 }
