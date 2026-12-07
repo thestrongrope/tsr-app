@@ -28,8 +28,9 @@ public sealed class ContentFailureTests
             "/api/v1/taxonomies/categories",
             CountsOff,
             "/api/v1/taxonomies/tags",
+            "/api/v1/taxonomies/categories/practice/articles",
         ],
-        ["categories"] = ["/api/v1/taxonomies/categories", "/api/v1/taxonomies/categories?includeArticleCounts=false&hierarchical=false"],
+        ["categories"] = ["/api/v1/taxonomies/categories", "/api/v1/taxonomies/categories/practice/articles","/api/v1/taxonomies/categories?includeArticleCounts=false&hierarchical=false"],
         ["publications"] = ["/api/v1/publications", "/api/v1/publications?language=english"],
     };
 

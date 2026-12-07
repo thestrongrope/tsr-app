@@ -23,6 +23,7 @@ internal static class RouteCatalog
         "GET /api/v1/articles",
         "GET /api/v1/articles/{}",
         "GET /api/v1/taxonomies/categories",
+        "GET /api/v1/taxonomies/categories/{}/articles",
         "GET /api/v1/taxonomies/tags",
         "GET /api/v1/publications",
         "GET /api/v1/lectures/search",

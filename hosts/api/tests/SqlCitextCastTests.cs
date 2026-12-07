@@ -23,6 +23,7 @@ public sealed partial class SqlCitextCastTests
         ("domains/classes/api/domain/ConductionData.cs", "where ca.session_id = {sessionId}", "classes.class_attendance.session_id is an integer; only platform's session_id is citext"),
         ("domains/classes/api/domain/LinkConflicts.cs", "and session_id = any({items}", "classes.class_attendance.session_id is an integer; only platform's session_id is citext"),
         ("domains/classes/api/domain/LinkMove.cs", "and session_id = {item}", "classes.class_attendance.session_id is an integer; only platform's session_id is citext"),
+        ("domains/content/api/features/v1-category-articles/V1CategoryArticles.cs", "where slug = {slug}", "content.categories.slug is case-sensitive text on purpose (LIB-D13): tsr-web matches a category slug exactly"),
         ("domains/platform/api/Geo.cs", "where c.name = {wanted}", "platform.geo_countries.name is text with the geo_ci_ai collation (case and accents ignored); a citext cast would stop it ignoring accents"),
     ];
 
