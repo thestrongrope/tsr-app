@@ -97,6 +97,8 @@ var texts = {
   noneWithTag: ' with tag "{name}"',
   hintTag: 'Try selecting a different tag',
   hintCategory: 'Try selecting a different category',
+  noneForQuery: ' for "{query}"',
+  hintQuery: 'Try adjusting your search terms',
 };
 
 var data = {
@@ -226,4 +228,182 @@ test('TC-LEC-R5-01 a language shows only its lectures', () => {
   assert.deepEqual(site.lecturesToShow(groups, '', 24), { show: [0, 1, 2, 3, 4], total: 5 });
   assert.deepEqual(site.lecturesToShow(groups, 'ar', 24), { show: [4], total: 1 });
   assert.deepEqual(site.lecturesToShow(groups, 'ur-hi', 1), { show: [0], total: 2 });
+});
+
+// Search on the article list and the Lectures page (SITE-R60 to R67, LEC-R11 to R15). The words and the cards are the pages';
+// these are the script's own pure parts: what the address and the answer hold, what is sent, what is written as text.
+
+test('TC-SITE-R60-01 the article search sends the trimmed text, the page size of the present site and the category when there is one', () => {
+  assert.equal(site.articleSearchUrl('  ahl bait ', ''), '/api/v1/search?q=ahl+bait&limit=50');
+  assert.equal(site.articleSearchUrl('a&b=c', 'core-terms'), '/api/v1/search?q=a%26b%3Dc&limit=50&category=core-terms');
+});
+
+test('TC-SITE-R60-02 the search text is read from the address trimmed, empty when absent or blank', () => {
+  assert.equal(site.readQuery(''), '');
+  assert.equal(site.readQuery('?q=%20ahl%20bait%20'), 'ahl bait');
+  assert.equal(site.readQuery('?category=a&q=x+y'), 'x y');
+  assert.equal(site.readQuery('?q=%20%20'), '');
+  assert.equal(site.readQuery('?q=a&q=b'), 'a');
+});
+
+test('TC-SITE-R61-01 a highlight is written as text pieces: the marks are the only markup, everything else is text', () => {
+  assert.deepEqual(site.markedSegments('The <em>Zorvath</em> Timetable'), [
+    { text: 'The ', mark: false },
+    { text: 'Zorvath', mark: true },
+    { text: ' Timetable', mark: false },
+  ]);
+  assert.deepEqual(site.markedSegments('no marks'), [{ text: 'no marks', mark: false }]);
+  assert.deepEqual(site.markedSegments(''), []);
+  // Anything else that looks like markup stays text (the API encodes the article's own markup: &lt;script&gt;).
+  assert.deepEqual(site.markedSegments('<img src=x onerror=alert(1)> <em>a</em>'), [
+    { text: '<img src=x onerror=alert(1)> ', mark: false },
+    { text: 'a', mark: true },
+  ]);
+  assert.deepEqual(site.markedSegments('&lt;script&gt;<em>x</em>&lt;/script&gt;'), [
+    { text: '<script>', mark: false },
+    { text: 'x', mark: true },
+    { text: '</script>', mark: false },
+  ]);
+});
+
+test('TC-SITE-R61-02 entities the search answer holds are decoded once, as text: named, decimal and hex', () => {
+  assert.equal(site.decodeEntities('Tom &amp; Jerry &quot;x&quot; &#39;y&#39; &#x27;z&#x27; &#x2F;'), 'Tom & Jerry "x" \'y\' \'z\' /');
+  assert.equal(site.decodeEntities('&#1602;&#x631;&#1570;&#1606;'), 'قرآن');
+  assert.equal(site.decodeEntities('&amp;lt;'), '&lt;');
+  assert.equal(site.decodeEntities('&unknown; &#xZZ; &#99999999999;'), '&unknown; &#xZZ; &#99999999999;');
+  assert.equal(site.decodeEntities('plain'), 'plain');
+});
+
+test('TC-SITE-R62-01 a search answer is used only when it says success and holds a list of results', () => {
+  assert.deepEqual(site.searchData({ success: true, data: { results: [], searchEngine: 'elasticsearch' } }), { results: [], searchEngine: 'elasticsearch' });
+  assert.throws(() => site.searchData({ success: false, error: { code: 'X', message: 'm' } }), /unexpected answer/);
+  assert.throws(() => site.searchData({ success: true, data: {} }), /unexpected answer/);
+  assert.throws(() => site.searchData({ success: true, data: { results: 'x' } }), /unexpected answer/);
+  assert.throws(() => site.searchData(null), /unexpected answer/);
+  assert.throws(() => site.searchData([]), /unexpected answer/);
+});
+
+test('TC-SITE-R62-02 the results a card can be made of: a safe slug, and the tag filter of the address', () => {
+  var results = [
+    { slug: 'good-one', tags: ['Sample Tag'] },
+    { slug: '../evil', tags: ['Sample Tag'] },
+    { slug: 'javascript:alert(1)', tags: [] },
+    { slug: 'with space', tags: [] },
+    { slug: '', tags: [] },
+    { slug: 'untagged' },
+    { slug: 'قرآن-slug', tags: ['x'] },
+    { slug: 'a%20b', tags: [] },
+  ];
+  assert.deepEqual(site.articleResults(results, '').map((r) => r.slug), ['good-one', 'untagged', 'قرآن-slug', 'a%20b']);
+  assert.deepEqual(site.articleResults(results, 'sample TAG').map((r) => r.slug), ['good-one']);
+  assert.deepEqual(site.articleResults(results, 'nope').map((r) => r.slug), []);
+  assert.equal(site.articleHref('good-one'), '/articles/good-one/');
+  assert.equal(site.articleHref('a/b'), '');
+});
+
+test('TC-SITE-R62-03 the relevance is the score times ten, to one decimal', () => {
+  assert.equal(site.relevance(1.234), '12.3');
+  assert.equal(site.relevance(0), '0.0');
+});
+
+test('TC-SITE-R63-01 the nothing-found words of a search name the text, then the category and the tag, with the hint for a search', () => {
+  assert.deepEqual(site.noMatchText({ category: '', tag: '', query: 'zorvath' }, texts), {
+    title: 'No articles found for "zorvath"',
+    hint: 'Try adjusting your search terms',
+  });
+  assert.deepEqual(site.noMatchText({ category: 'a', tag: 'x', query: 'q' }, texts), {
+    title: 'No articles found in this category with tag "x" for "q"',
+    hint: 'Try adjusting your search terms',
+  });
+  assert.equal(site.noMatchText({ category: '', tag: 'x' }, texts).title, 'No articles found with tag "x"');
+});
+
+test('TC-LEC-R11-01 the lecture search sends the page size, the offset, the trimmed text only when there is some, and Urdu / Hindi as hi', () => {
+  assert.equal(site.lectureSearchUrl('patience', '', 0), '/api/v1/lectures/search?limit=24&offset=0&q=patience');
+  assert.equal(site.lectureSearchUrl('  a b ', 'en', 24), '/api/v1/lectures/search?limit=24&offset=24&q=a+b&language=en');
+  assert.equal(site.lectureSearchUrl('x', 'ur-hi', 0), '/api/v1/lectures/search?limit=24&offset=0&q=x&language=hi');
+  assert.equal(site.lectureSearchUrl('x', 'ar', 0), '/api/v1/lectures/search?limit=24&offset=0&q=x&language=ar');
+});
+
+test('TC-LEC-R12-01 the count line of a search: the top results while more exist, else how many', () => {
+  var words = { top: 'Showing top {count}', one: '1 result', many: '{count} results' };
+  assert.equal(site.searchCountText(24, true, words), 'Showing top 24');
+  assert.equal(site.searchCountText(1, false, words), '1 result');
+  assert.equal(site.searchCountText(7, false, words), '7 results');
+  assert.equal(site.searchCountText(1, true, words), 'Showing top 1');
+});
+
+test('TC-LEC-R12-02 a lecture card links are built from the slug and the second, never from the answer', () => {
+  assert.equal(site.videoUrl('SYNTHLEC001'), 'https://www.youtube.com/watch?v=SYNTHLEC001');
+  assert.equal(site.chapterUrl('SYNTHLEC001', 210), 'https://www.youtube.com/watch?v=SYNTHLEC001&t=210s');
+  assert.equal(site.thumbnailUrl('SYNTHLEC001'), 'https://i.ytimg.com/vi/SYNTHLEC001/mqdefault.jpg');
+  assert.equal(site.videoUrl('x"><script>'), '');
+  assert.equal(site.videoUrl('short'), '');
+  assert.equal(site.chapterUrl('SYNTHLEC001', '1;x'), '');
+  assert.equal(site.chapterUrl('SYNTHLEC001', -1), '');
+  assert.equal(site.thumbnailUrl('bad slug!!'), '');
+  assert.equal(site.timestamp(78), '1:18');
+  assert.equal(site.timestamp(4081), '1:08:01');
+});
+
+// fetchJson: the one place a search request is made. Each failure is a rejection with a reason; none is swallowed.
+function answerWith(status, body) {
+  return () => Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status: status,
+    json: () => (body === undefined ? Promise.reject(new SyntaxError('Unexpected token <')) : Promise.resolve(body)),
+  });
+}
+
+test('TC-SITE-R64-01 a good answer is its JSON', async () => {
+  globalThis.fetch = answerWith(200, { success: true });
+  assert.deepEqual(await site.fetchJson('/x', 1000, new AbortController()), { success: true });
+});
+
+test('TC-SITE-R64-02 a status outside 2xx rejects, naming the status', async () => {
+  globalThis.fetch = answerWith(429, { success: false });
+  await assert.rejects(site.fetchJson('/x', 1000, new AbortController()), /status 429/);
+  globalThis.fetch = answerWith(404, undefined);
+  await assert.rejects(site.fetchJson('/x', 1000, new AbortController()), /status 404/);
+});
+
+test('TC-SITE-R64-03 an answer that is not JSON rejects, as the host that forwards nothing gives', async () => {
+  globalThis.fetch = answerWith(200, undefined);
+  await assert.rejects(site.fetchJson('/x', 1000, new AbortController()), /not JSON/);
+});
+
+test('TC-SITE-R64-04 a network failure rejects with its own error', async () => {
+  globalThis.fetch = () => Promise.reject(new TypeError('fetch failed'));
+  await assert.rejects(site.fetchJson('/x', 1000, new AbortController()), /fetch failed/);
+});
+
+test('TC-SITE-R64-05 a request that takes longer than the limit is cut off and rejects as a timeout', async () => {
+  globalThis.fetch = (url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  });
+  await assert.rejects(site.fetchJson('/x', 20, new AbortController()), /timeout/);
+});
+
+test('TC-SITE-R64-06 a request the page itself cancels rejects as an abort, which the page does not show as a failure', async () => {
+  globalThis.fetch = (url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  });
+  var controller = new AbortController();
+  var pending = site.fetchJson('/x', 5000, controller);
+  controller.abort();
+  await assert.rejects(pending, (error) => error.name === 'AbortError');
+});
+
+test('TC-SITE-R65-01 a click on a result is reported with the beacon, and a beacon that cannot be sent is logged, not swallowed', () => {
+  var sent = [];
+  var logged = [];
+  var click = { surface: 'articles', query: ' zorvath ', slug: 'a', rank: 2 };
+  site.reportClick(click, { sendBeacon: (url, body) => { sent.push([url, JSON.parse(body)]); return true; } }, (message, error) => logged.push(message));
+  assert.deepEqual(sent, [['/api/v1/events', { type: 'search_click', surface: 'articles', query: 'zorvath', slug: 'a', rank: 2 }]]);
+  site.reportClick({ surface: 'lectures', query: '   ', slug: 'a', rank: 0 }, { sendBeacon: () => { throw new Error('no'); } }, () => logged.push('x'));
+  assert.deepEqual(logged, [], 'a blank query is not reported at all');
+  site.reportClick(click, { sendBeacon: () => { throw new Error('no'); } }, (message) => logged.push(message));
+  assert.equal(logged.length, 1);
+  site.reportClick(click, { sendBeacon: () => false }, (message) => logged.push(message));
+  assert.equal(logged.length, 2);
 });
