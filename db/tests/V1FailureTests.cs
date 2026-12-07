@@ -38,6 +38,7 @@ public sealed class V1FailureTests
     [TestCase("/api/v1/articles")]
     [TestCase("/api/v1/articles/a-first-look-at-margin-notes")]
     [TestCase("/api/v1/taxonomies/categories")]
+    [TestCase("/api/v1/taxonomies/categories/practice/articles")]
     [TestCase("/api/v1/taxonomies/tags")]
     [TestCase("/api/v1/publications")]
     [TestCase("/api/v1/search?q=margin")]
@@ -91,7 +92,7 @@ public sealed class V1FailureTests
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/v1/", StringComparison.Ordinal))
             .ToList();
 
-        Assert.That(endpoints, Has.Count.EqualTo(9));
+        Assert.That(endpoints, Has.Count.EqualTo(10));
         Assert.That(
             endpoints.Where(endpoint => endpoint.Metadata.GetMetadata<WebsiteV1.FailureShape>() is null).Select(endpoint => endpoint.RoutePattern.RawText),
             Is.Empty,

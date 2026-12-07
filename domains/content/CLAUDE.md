@@ -12,6 +12,7 @@ content are planned (`domains/CLAUDE.md`).
 | `v1-articles` | `GET /api/v1/articles` | built; public; the list of published articles |
 | `v1-article` | `GET /api/v1/articles/{slug}` | built; public; one article as HTML with five related |
 | `v1-categories` | `GET /api/v1/taxonomies/categories` | built; public; the tree with counts |
+| `v1-category-articles` | `GET /api/v1/taxonomies/categories/{slug}/articles` | built (8 Dec 2026); public; one category and a page of its articles; the query and items of `domain/PublishedArticleList.cs` |
 | `v1-tags` | `GET /api/v1/taxonomies/tags` | built; public; tags by use |
 | `v1-publications` | `GET /api/v1/publications` | built; public; the publications with their links |
 | `v1-videos` | `GET /api/v1/youtube` | built; public; the channel's latest videos, kept in memory |
@@ -41,7 +42,7 @@ Each is marked `security: []` in `spec/api.yaml`. Why each is public, and why it
 | `GET /api/v1/youtube` | the same; the home screen shows it to guests | it sends what the channel's public feed lists; no database |
 | `GET /articles` (stub) | it was the site spike's list; no reader today | the published rule is in the query of `ListPublishedArticles` |
 
-The six `/api/v1/` routes answer in the website's shape, `{success, data, meta, pagination}`, and fail as
+The `/api/v1/` Library routes answer in the website's shape, `{success, data, meta, pagination}`, and fail as
 `{success: false, error: {code, message}, meta}` (`shared/api/WebsiteV1.cs`): the named exception to the `{"detail"}` rule
 (root `CLAUDE.md` rule 7). Map a new one in its own slice with `routes.MapGet(pattern, HandleAsync).WithV1Failures()` (see `api/features/v1-tags/V1Tags.cs`), so an unexpected failure is answered in that shape too. `db/tests/V1FailureTests.cs` fails when a `/api/v1/` endpoint lacks it.
 
@@ -78,8 +79,9 @@ None is required: the API starts without them.
 | The HTTP contract, field shapes and limits | `spec/api.yaml` |
 | Behaviour over HTTP | `spec/tests/v1-*.hurl` (test stack; `tools/contract-website.sh test`), `list-published-articles.hurl`, `holy-quran.hurl` |
 | Module: registration, routes, workers, dependencies | `api/ContentModule.cs` |
-| One Library slice end to end | `api/features/v1-articles/V1Articles.cs` (the others: `v1-article`, `v1-categories`, `v1-tags`, `v1-publications`, `v1-videos`) |
+| One Library slice end to end | `api/features/v1-articles/V1Articles.cs` (the others: `v1-article`, `v1-categories`, `v1-category-articles`, `v1-tags`, `v1-publications`, `v1-videos`) |
 | The `/api/v1/` answer shape, ETag, 304, number clamps | `shared/api/WebsiteV1.cs` (shared with search) |
+| The query and paging behind the article lists (`v1-articles`, `v1-category-articles`) | `api/domain/PublishedArticleList.cs` |
 | The fields of an article in a list | `api/domain/ArticleListItem.cs` |
 | Reading the content files, their bounds and failures | `api/domain/ContentFiles.cs`, `FrontMatter.cs` |
 | Markdown to safe HTML (CommonMark with footnotes, pipe tables and bare web addresses as links, LIB-D18), reading time | `api/domain/ArticleHtml.cs` |
