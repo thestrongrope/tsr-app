@@ -101,6 +101,8 @@ using Tsr.Classes.Api.Features.ReportSummary;
 using Tsr.Classes.Api.Features.ReportSummaryDownload;
 using Tsr.Classes.Api.Features.ReportTsr;
 using Tsr.Classes.Api.Features.ReportTsrDownload;
+using Tsr.Classes.Api.Domain;
+using Tsr.Classes.Api.Features.ReportMissingConduction;
 using Tsr.Classes.Api.Features.ReportThisWeek;
 using Tsr.Classes.Api.Features.ReportThisWeekClass;
 using Tsr.Classes.Api.Features.ReportWeekly;
@@ -134,6 +136,7 @@ public static class ClassesModule
         services.AddTsrDataSource();
         services.Replace(ServiceDescriptor.Scoped<IClassScopes, ClassScopes>());
         services.TryAddSingleton<MemberRateLimit>();
+        ReportApiKey.AddReportApiKey(services);
         return services;
     }
 
@@ -232,6 +235,7 @@ public static class ClassesModule
         routes.MapReportQuranLeaderboardDownload();
         routes.MapReportStudents();
         routes.MapReportStudentsDownload();
+        routes.MapReportMissingConduction();
         routes.MapReportThisWeek();
         routes.MapReportThisWeekClass();
         routes.MapReportSubjectConduction();

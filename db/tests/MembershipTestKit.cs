@@ -82,6 +82,20 @@ internal sealed class MembershipTestKit : IDisposable
         return new Reply(response.StatusCode, text);
     }
 
+    /// <summary>A GET as nobody that sends only the <c>X-API-Key</c> header (none when <paramref name="key"/> is null): the notifier's way in.</summary>
+    public async Task<Reply> SendWithKeyAsync(string path, string? key)
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (key is not null)
+        {
+            request.Headers.Add("X-API-Key", key);
+        }
+
+        using var response = await client.SendAsync(request);
+        return new Reply(response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
     /// <summary>A request as nobody (no credentials): 401 expected.</summary>
     public async Task<Reply> SendUnsignedAsync(HttpMethod method, string path, string? json = null)
     {

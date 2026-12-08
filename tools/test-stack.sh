@@ -27,6 +27,9 @@ cd "$ROOT"
 # shellcheck disable=SC1091
 . tools/stack-env.sh
 
+# The synthetic report key (one copy: docker-compose.test.yml) for the lane stacks too, whose override does not read that file.
+TSR_REPORT_API_KEY="$(sed -n 's/^ *TSR_REPORT_API_KEY: *//p' docker-compose.test.yml | head -1)"
+export TSR_REPORT_API_KEY
 OVERRIDE="docker-compose.test.yml"
 if [ -n "${TSR_STACK:-}" ]; then
   OVERRIDE="$TSR_TEST_VARS_DIR/compose.override.yml"

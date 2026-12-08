@@ -1,4 +1,4 @@
-namespace Tsr.Classes.Api.Features.ReportThisWeek;
+namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
 /// A member's saved number as a dialer needs it: PHP <c>PhoneNumberModel::dialable</c> (models/phonenumber.php).

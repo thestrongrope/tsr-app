@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 105 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 106 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -17,7 +17,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
 | `admin-*` | 19 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `claim-*` | 2 | a member opens a claim link, and accepts it (`GET /claims/{code}`, `POST /claims/{code}/accept`; `capabilities/claim-link.md`) |
-| `report-*` | 36 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge, the Student Matrix and its download (`capabilities/student-matrix.md`) |
+| `report-*` | 37 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge, the Student Matrix and its download (`capabilities/student-matrix.md`) |
 
 | Part | State |
 |---|---|
@@ -58,7 +58,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 
 ## Rules specific to this domain
 
-- Every route but the join preview is `create`: PHP signs the caller in with the member-creating sign-in.
+- Every route but the join preview and the missing-conduction report is `create`: PHP signs the caller in with the member-creating sign-in.
 - Each write writes its rows and one outbox row in one transaction.
 - The admin audit row PHP writes for privileged callers (manage, update, create, bulk add) is platform's published command, called through `ClassGuards.LogAdminAccessAsync` right after the permission check.
 - PHP's push, WhatsApp and search-outbox touches on enrolment changes are not sent (conduction sends nothing in PHP either): the outbox row is the hand-off.
@@ -73,11 +73,14 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 
 | Setting | Read by | Meaning |
 |---|---|---|
+| `TSR_REPORT_API_KEY` | `GET /reports/missing-conduction` | optional; at least 32 characters or the API does not start; empty, the route answers 500; the notifier sends it as `X-API-Key` (`domain/ReportApiKey.cs`) |
 | `TSR_PUBLIC_WEB_BASE` | `GET /me/guides/{slug}`, `POST /admin/extra-students/{token}/claim-link` | `share_url` is this plus `/guide.php?guide=<slug>`, null without the setting; the claim link is this plus `/claim/<code>`, and a share without the setting is 500 |
 
 ## Public routes (no sign-in), and why
 
 `GET /join/{code}` is `security: []` in `api.yaml` (domains/CLAUDE.md rule 4): the app shows the class a join link names before sign-in (PHP's reason, kept). It returns only name, level, language, gender and open, never the teacher, counts or ids, and is limited to 30 calls a minute per client address (`MemberRateLimit`, in memory; `ClientAddress` is PHP's `client_ip`).
+
+`GET /reports/missing-conduction` has no member sign-in either (`public` in the catalog): the notifier's `X-API-Key` header is the only way in, checked in constant time before any query. It returns teacher names and numbers for classes with dates to record, no emails and no records (`capabilities/missing-conduction-reminder.md`).
 
 ## Advisory locks (`pg_advisory_xact_lock(class, key)`)
 
@@ -106,6 +109,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | The extra-student link's contract: Hurl `spec/tests/extra-student-link.hurl` (one file, both sides: a super admin, a gender admin and coordinators within their reach); fixtures `db/synthetic/classes-link-fixtures.sql` and `tools/parity-php/classes-link-fixtures.sql` (tokens 902601 to 902699, classes 9811 to 9829, reset every run); what each member holds afterwards: `classes-link-holdings.sql` on each side |
 | The Student Matrix: query and rules, slices, fixtures, database tests | `api/domain/StudentMatrix.cs`, `StudentMatrixRules.cs`; `features/report-student-matrix*/`; `db/synthetic/matrix-fixtures.sql`, `tools/parity-php/matrix-fixtures.sql`; `db/tests/StudentMatrixTests.cs` |
 | The extra students' migration: slice `features/class-extra-students-migrate/`, parser `api/domain/ExtraStudentLines.cs`; Hurl `spec/tests/class-extra-students-migrate-new-api.hurl` (new API only: PHP has the page action only); fixtures `db/synthetic/classes-extra-migrate-fixtures.sql` and `-cleanup.sql` (tokens 902701 to 902703, classes 9831 to 9833) |
+| The missing-conduction reminder: slice `features/report-missing-conduction/`, rule `api/domain/MissingConductionRules.cs`, text `ConductionReminder.cs`, key `ReportApiKey.cs`, number `DialableNumber.cs` (shared with This week); Hurl `spec/tests/report-missing-conduction.hurl` run by `tools/contract-missing-conduction.sh test` (new API only; fixtures `db/synthetic/missing-conduction-fixtures.sql`, tokens 935011 and 935012, classes 99201 to 99203); database tests `db/tests/MissingConductionReportTests.cs` |
 | Fixtures of the MCQ report, leaderboard and nudge files | `db/synthetic/reports2-fixtures.sql`, `tools/parity-php/reports2-fixtures.sql` |
 | Build notes, facts and decisions | `docs/specs/initial-build/`: `fill-b1-notes.md` to `fill-b5d-notes.md`, `lane-mcq-reports-notes.md`, `lane-small-notes.md`, `test-reports2-notes.md`, `schema-phase-design.md`, `schema-phase-tables.csv`, `schema-phase-notes.md` |
 
