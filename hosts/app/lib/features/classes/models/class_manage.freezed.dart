@@ -523,7 +523,9 @@ as String,
 mixin _$ManagedClass {
 
  int get id; String get code; String get name; String get levelName; int get gender; String get genderName; int? get languageId;/// `YYYY-MM-DD`, as the API sends and accepts it.
- String? get startedOn; String get format; String? get address; String? get city; String? get country; String? get location; int get teacher; String? get teacherName; String? get joinUrl;
+ String? get startedOn; String get format; String? get address; String? get city; String? get country; String? get location; int get teacher; String? get teacherName; String? get joinUrl;/// The old free-text list of stand-in students, one per line; null when
+/// the class has none (or the server is too old to send it).
+ String? get extraStudents;
 /// Create a copy of ManagedClass
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -534,16 +536,16 @@ $ManagedClassCopyWith<ManagedClass> get copyWith => _$ManagedClassCopyWithImpl<M
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ManagedClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.genderName, genderName) || other.genderName == genderName)&&(identical(other.languageId, languageId) || other.languageId == languageId)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.format, format) || other.format == format)&&(identical(other.address, address) || other.address == address)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacher, teacher) || other.teacher == teacher)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ManagedClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.genderName, genderName) || other.genderName == genderName)&&(identical(other.languageId, languageId) || other.languageId == languageId)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.format, format) || other.format == format)&&(identical(other.address, address) || other.address == address)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacher, teacher) || other.teacher == teacher)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.extraStudents, extraStudents) || other.extraStudents == extraStudents));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,code,name,levelName,gender,genderName,languageId,startedOn,format,address,city,country,location,teacher,teacherName,joinUrl);
+int get hashCode => Object.hash(runtimeType,id,code,name,levelName,gender,genderName,languageId,startedOn,format,address,city,country,location,teacher,teacherName,joinUrl,extraStudents);
 
 @override
 String toString() {
-  return 'ManagedClass(id: $id, code: $code, name: $name, levelName: $levelName, gender: $gender, genderName: $genderName, languageId: $languageId, startedOn: $startedOn, format: $format, address: $address, city: $city, country: $country, location: $location, teacher: $teacher, teacherName: $teacherName, joinUrl: $joinUrl)';
+  return 'ManagedClass(id: $id, code: $code, name: $name, levelName: $levelName, gender: $gender, genderName: $genderName, languageId: $languageId, startedOn: $startedOn, format: $format, address: $address, city: $city, country: $country, location: $location, teacher: $teacher, teacherName: $teacherName, joinUrl: $joinUrl, extraStudents: $extraStudents)';
 }
 
 
@@ -554,7 +556,7 @@ abstract mixin class $ManagedClassCopyWith<$Res>  {
   factory $ManagedClassCopyWith(ManagedClass value, $Res Function(ManagedClass) _then) = _$ManagedClassCopyWithImpl;
 @useResult
 $Res call({
- int id, String code, String name, String levelName, int gender, String genderName, int? languageId, String? startedOn, String format, String? address, String? city, String? country, String? location, int teacher, String? teacherName, String? joinUrl
+ int id, String code, String name, String levelName, int gender, String genderName, int? languageId, String? startedOn, String format, String? address, String? city, String? country, String? location, int teacher, String? teacherName, String? joinUrl, String? extraStudents
 });
 
 
@@ -571,7 +573,7 @@ class _$ManagedClassCopyWithImpl<$Res>
 
 /// Create a copy of ManagedClass
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? name = null,Object? levelName = null,Object? gender = null,Object? genderName = null,Object? languageId = freezed,Object? startedOn = freezed,Object? format = null,Object? address = freezed,Object? city = freezed,Object? country = freezed,Object? location = freezed,Object? teacher = null,Object? teacherName = freezed,Object? joinUrl = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? name = null,Object? levelName = null,Object? gender = null,Object? genderName = null,Object? languageId = freezed,Object? startedOn = freezed,Object? format = null,Object? address = freezed,Object? city = freezed,Object? country = freezed,Object? location = freezed,Object? teacher = null,Object? teacherName = freezed,Object? joinUrl = freezed,Object? extraStudents = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -589,6 +591,7 @@ as String?,location: freezed == location ? _self.location : location // ignore: 
 as String?,teacher: null == teacher ? _self.teacher : teacher // ignore: cast_nullable_to_non_nullable
 as int,teacherName: freezed == teacherName ? _self.teacherName : teacherName // ignore: cast_nullable_to_non_nullable
 as String?,joinUrl: freezed == joinUrl ? _self.joinUrl : joinUrl // ignore: cast_nullable_to_non_nullable
+as String?,extraStudents: freezed == extraStudents ? _self.extraStudents : extraStudents // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -671,10 +674,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  String name,  String levelName,  int gender,  String genderName,  int? languageId,  String? startedOn,  String format,  String? address,  String? city,  String? country,  String? location,  int teacher,  String? teacherName,  String? joinUrl)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  String name,  String levelName,  int gender,  String genderName,  int? languageId,  String? startedOn,  String format,  String? address,  String? city,  String? country,  String? location,  int teacher,  String? teacherName,  String? joinUrl,  String? extraStudents)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ManagedClass() when $default != null:
-return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_that.genderName,_that.languageId,_that.startedOn,_that.format,_that.address,_that.city,_that.country,_that.location,_that.teacher,_that.teacherName,_that.joinUrl);case _:
+return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_that.genderName,_that.languageId,_that.startedOn,_that.format,_that.address,_that.city,_that.country,_that.location,_that.teacher,_that.teacherName,_that.joinUrl,_that.extraStudents);case _:
   return orElse();
 
 }
@@ -692,10 +695,10 @@ return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  String name,  String levelName,  int gender,  String genderName,  int? languageId,  String? startedOn,  String format,  String? address,  String? city,  String? country,  String? location,  int teacher,  String? teacherName,  String? joinUrl)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  String name,  String levelName,  int gender,  String genderName,  int? languageId,  String? startedOn,  String format,  String? address,  String? city,  String? country,  String? location,  int teacher,  String? teacherName,  String? joinUrl,  String? extraStudents)  $default,) {final _that = this;
 switch (_that) {
 case _ManagedClass():
-return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_that.genderName,_that.languageId,_that.startedOn,_that.format,_that.address,_that.city,_that.country,_that.location,_that.teacher,_that.teacherName,_that.joinUrl);}
+return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_that.genderName,_that.languageId,_that.startedOn,_that.format,_that.address,_that.city,_that.country,_that.location,_that.teacher,_that.teacherName,_that.joinUrl,_that.extraStudents);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -709,10 +712,10 @@ return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  String name,  String levelName,  int gender,  String genderName,  int? languageId,  String? startedOn,  String format,  String? address,  String? city,  String? country,  String? location,  int teacher,  String? teacherName,  String? joinUrl)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  String name,  String levelName,  int gender,  String genderName,  int? languageId,  String? startedOn,  String format,  String? address,  String? city,  String? country,  String? location,  int teacher,  String? teacherName,  String? joinUrl,  String? extraStudents)?  $default,) {final _that = this;
 switch (_that) {
 case _ManagedClass() when $default != null:
-return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_that.genderName,_that.languageId,_that.startedOn,_that.format,_that.address,_that.city,_that.country,_that.location,_that.teacher,_that.teacherName,_that.joinUrl);case _:
+return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_that.genderName,_that.languageId,_that.startedOn,_that.format,_that.address,_that.city,_that.country,_that.location,_that.teacher,_that.teacherName,_that.joinUrl,_that.extraStudents);case _:
   return null;
 
 }
@@ -723,8 +726,8 @@ return $default(_that.id,_that.code,_that.name,_that.levelName,_that.gender,_tha
 /// @nodoc
 
 
-class _ManagedClass implements ManagedClass {
-  const _ManagedClass({required this.id, required this.code, required this.name, required this.levelName, required this.gender, required this.genderName, this.languageId, this.startedOn, this.format = 'Offline', this.address, this.city, this.country, this.location, required this.teacher, this.teacherName, this.joinUrl});
+class _ManagedClass extends ManagedClass {
+  const _ManagedClass({required this.id, required this.code, required this.name, required this.levelName, required this.gender, required this.genderName, this.languageId, this.startedOn, this.format = 'Offline', this.address, this.city, this.country, this.location, required this.teacher, this.teacherName, this.joinUrl, this.extraStudents}): super._();
   
 
 @override final  int id;
@@ -744,6 +747,9 @@ class _ManagedClass implements ManagedClass {
 @override final  int teacher;
 @override final  String? teacherName;
 @override final  String? joinUrl;
+/// The old free-text list of stand-in students, one per line; null when
+/// the class has none (or the server is too old to send it).
+@override final  String? extraStudents;
 
 /// Create a copy of ManagedClass
 /// with the given fields replaced by the non-null parameter values.
@@ -755,16 +761,16 @@ _$ManagedClassCopyWith<_ManagedClass> get copyWith => __$ManagedClassCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ManagedClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.genderName, genderName) || other.genderName == genderName)&&(identical(other.languageId, languageId) || other.languageId == languageId)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.format, format) || other.format == format)&&(identical(other.address, address) || other.address == address)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacher, teacher) || other.teacher == teacher)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ManagedClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.genderName, genderName) || other.genderName == genderName)&&(identical(other.languageId, languageId) || other.languageId == languageId)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.format, format) || other.format == format)&&(identical(other.address, address) || other.address == address)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacher, teacher) || other.teacher == teacher)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.extraStudents, extraStudents) || other.extraStudents == extraStudents));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,code,name,levelName,gender,genderName,languageId,startedOn,format,address,city,country,location,teacher,teacherName,joinUrl);
+int get hashCode => Object.hash(runtimeType,id,code,name,levelName,gender,genderName,languageId,startedOn,format,address,city,country,location,teacher,teacherName,joinUrl,extraStudents);
 
 @override
 String toString() {
-  return 'ManagedClass(id: $id, code: $code, name: $name, levelName: $levelName, gender: $gender, genderName: $genderName, languageId: $languageId, startedOn: $startedOn, format: $format, address: $address, city: $city, country: $country, location: $location, teacher: $teacher, teacherName: $teacherName, joinUrl: $joinUrl)';
+  return 'ManagedClass(id: $id, code: $code, name: $name, levelName: $levelName, gender: $gender, genderName: $genderName, languageId: $languageId, startedOn: $startedOn, format: $format, address: $address, city: $city, country: $country, location: $location, teacher: $teacher, teacherName: $teacherName, joinUrl: $joinUrl, extraStudents: $extraStudents)';
 }
 
 
@@ -775,7 +781,7 @@ abstract mixin class _$ManagedClassCopyWith<$Res> implements $ManagedClassCopyWi
   factory _$ManagedClassCopyWith(_ManagedClass value, $Res Function(_ManagedClass) _then) = __$ManagedClassCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String code, String name, String levelName, int gender, String genderName, int? languageId, String? startedOn, String format, String? address, String? city, String? country, String? location, int teacher, String? teacherName, String? joinUrl
+ int id, String code, String name, String levelName, int gender, String genderName, int? languageId, String? startedOn, String format, String? address, String? city, String? country, String? location, int teacher, String? teacherName, String? joinUrl, String? extraStudents
 });
 
 
@@ -792,7 +798,7 @@ class __$ManagedClassCopyWithImpl<$Res>
 
 /// Create a copy of ManagedClass
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? name = null,Object? levelName = null,Object? gender = null,Object? genderName = null,Object? languageId = freezed,Object? startedOn = freezed,Object? format = null,Object? address = freezed,Object? city = freezed,Object? country = freezed,Object? location = freezed,Object? teacher = null,Object? teacherName = freezed,Object? joinUrl = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? name = null,Object? levelName = null,Object? gender = null,Object? genderName = null,Object? languageId = freezed,Object? startedOn = freezed,Object? format = null,Object? address = freezed,Object? city = freezed,Object? country = freezed,Object? location = freezed,Object? teacher = null,Object? teacherName = freezed,Object? joinUrl = freezed,Object? extraStudents = freezed,}) {
   return _then(_ManagedClass(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -810,6 +816,7 @@ as String?,location: freezed == location ? _self.location : location // ignore: 
 as String?,teacher: null == teacher ? _self.teacher : teacher // ignore: cast_nullable_to_non_nullable
 as int,teacherName: freezed == teacherName ? _self.teacherName : teacherName // ignore: cast_nullable_to_non_nullable
 as String?,joinUrl: freezed == joinUrl ? _self.joinUrl : joinUrl // ignore: cast_nullable_to_non_nullable
+as String?,extraStudents: freezed == extraStudents ? _self.extraStudents : extraStudents // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

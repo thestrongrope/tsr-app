@@ -201,6 +201,29 @@ class ClassManageNotifier extends StateNotifier<ClassManageState> {
     }
   }
 
+  /// Turn the legacy text into members. On success the class is read again,
+  /// so the text is gone and the new students are on the roster; a refusal
+  /// (success false) changes nothing. Throws an [ApiException] on a failure.
+  Future<ExtraStudentsMigration> migrateExtraStudents() async {
+    final result = await _repository.migrateExtraStudents(classId);
+    final payload = state.payload;
+    if (!result.success || payload == null) return result;
+    try {
+      final fresh = await _repository.getManage(classId);
+      state = state.copyWith(
+        payload: payload.copyWith(
+          classInfo: fresh.classInfo,
+          roster: fresh.roster,
+          can: fresh.can,
+        ),
+      );
+    } catch (e) {
+      // The migration is done; only the reload failed. Say that.
+      state = state.copyWith(error: userMessage(e));
+    }
+    return result;
+  }
+
   Future<void> _applyRoster(Future<ManageRoster> request) async {
     final roster = await request;
     final payload = state.payload;

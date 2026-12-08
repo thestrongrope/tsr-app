@@ -11,7 +11,7 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
 |---|---|
 | First call after sign-in | `link-account` (`POST /auth/link`: `{"me": <the GET /me answer>}`, no permission checked, as PHP) |
 | Profile, class request form, guardian self-service | 10; what each does today: `capabilities/profile.md`, `class-request.md`, `guardian-links.md` |
-| A parent's children and the staff parent links | 6: `me-children`, `member-parent-*` |
+| A parent's children and the staff parent links | 8: `me-children`, `member-parent-*`, `admin-parent-links` and `admin-parent-link-revoke` (the list and the revoke across members) |
 | Staff reads and the reject | 5: `registration-reject`, `admin-donors`, `subscriber-card`, `student-card` (rules in `domain/CardRules.cs`; the level name comes from `classes.v_classes.level_name`), `report-registrations` (the waiting list) |
 | Downloads (xlsx or PDF through platform's `ReportExport`) | 3: `report-registrations-download`, `report-registrations-allocated-download`, `admin-donors-download` |
 
@@ -26,6 +26,7 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
   the lock the handlers take.
 - PHP's enums and SET are text with CHECKs. The columns are `citext`, so a CHECK matches ignoring case (MariaDB's enums did too, but stored the listed spelling:
   a handler that stores a value must store the canonical spelling). The two JSON text columns are `jsonb`.
+- `students` (migration `Students`): PHP's table, one row per token, PHP's columns and no extra index. Nothing here writes it: the extra-student link reads `token_no` as a blocker (through `v_link_blockers`), and the data move copies it.
 
 ## Dependencies
 
@@ -52,6 +53,9 @@ Each takes the caller's `DbTx` and runs on its transaction; one that is already 
 | `RecordAcceptedRegistrationAsync(tx, token, classId, ct)`: PHP `writeEnrolment`'s first step | `classes` (add, join, place) | `db/tests/EnrolmentWritesTests.cs` |
 | `ChangeContactAsync(tx, token, name, mobile, clock, ct)`: PHP `updateStudentInClass`'s write of name and mobile | `classes` (edit a student) | `db/tests/StudentEditTests.cs` |
 | `CreateProfileAsync(tx, token, name, gender, mobile, clock, ct)`: the profile of a member just created by identity's `CreateMemberAsync` | `classes` (bulk add) | `db/tests/BulkAddTests.cs` |
+| `MoveRegistrationsAsync(tx, fromToken, toToken, dropFromClassIds, dropToClassIds, ct)`: deletes the losing side's class requests, moves the rest | `classes` (the extra-student link) | `db/tests/LinkCommandsTests.cs` |
+| `RemoveProfileAsync(tx, userId, ct)`: deletes a user's profile | `classes` (the extra-student link) | `db/tests/LinkCommandsTests.cs` |
+| `LockGuardianLinksAsync(tx, userId, ct)`: takes the guardian lock (class 3001) of a user as the child, until the transaction ends; lowest id first | `classes` (the extra-student link) | `db/tests/LinkRaceTests.cs` |
 
 ## Rules for this domain
 
@@ -108,6 +112,7 @@ PHP sends no notification for any of them.
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_members` | token, user_id, name, mobile, gender (raw text), city, state, country, zip | classes (teacher and student names, contact, gender), assessment (the caller's gender: api_require_identity), assessment reports, platform (access log: names) |
+| `v_members` | token, user_id, name, mobile, gender (raw text), city, state, country, zip, age_range (raw text), language (id; last two: migration `PublishMemberAgeRangeLanguage`) | classes (teacher and student names, contact, gender), assessment (the caller's gender: api_require_identity), assessment reports and the quiz city statistics, platform (access log: names) |
 | `v_registrations` | id, token, for_classid, class_level, class_number, preferred_location, status, created_at | classes (waiting list, placement); columns to re-check in B4 |
 | `v_guardian_links` | id, parent_token, child_token, status | classes (children routes: active link), assessment (the child scores route) |
+| `v_link_blockers` | token, user_id (null), source: one row per `user_guardians.child_token`, `user_guardians.parent_token`, `student_interests.token`, `class_registrations_languages.token` and `students.token_no` (a link in any state, invited included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169) |

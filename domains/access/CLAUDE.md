@@ -11,7 +11,7 @@ Every operation is built (no `api/Planned.cs`). Each slice's header comment name
 | Part | State |
 |---|---|
 | Interface `Permissions`: `CanAsync(caller, action, target)`, `ReachAsync(caller, action)` (managedReach, searchReach, genderLock, assignedOnlyIds in one `Reach`), `ForUserAsync(caller)`, `RoleIdAsync(caller)` (the role id for GET /me) | built; `api/Permissions.cs`, rules in `api/domain/AccessEngine.cs` |
-| Catalog (102 permissions, 7 roles, role grants), seeded from PHP | built; migration `CatalogFromPhp`; regenerate: `tools/access-catalog/export.sh` |
+| Catalog (107 permissions, 7 roles, role grants): all 106 of PHP's, and `search-report:read:all`, which PHP does not have | built; migrations `CatalogFromPhp` (regenerate: `tools/access-catalog/export.sh`), `SearchReportPermission`, `LinkAndDesktopAppPermissions` (PHP's `students:link:*` and `desktop-app:read:all`, with PHP's grants; PERM-D7) and `QuizSuperAdminRoleGrant` (the super admin role holds `quiz:admin:all` and `quiz:reset:all`; PERM-D8) |
 | User roles (`access.user_roles`), named grants, class access rules (tables) | built; written only by the ten admin routes below |
 | Class access rule matching (`RuleMatcher`) | built, unit tested; has no classes to match until `classes` exists |
 | Port `IClassScopes` (default `NoClasses`) | built; `classes` supplies the real one (`ClassFacts` also carries code and name, for the class access screens) |
@@ -86,6 +86,12 @@ Rule text (city, country, tag) matches ordinal ignore-case; PHP's `LOWER()=LOWER
 also treats `Zürich` and `Zurich` as equal. Not built; settle it when `classes` is built and class fixtures exist
 (`docs/specs/initial-build/php-parity-feedback.md`). A class two rules reach is listed twice in `assigned`, as PHP's view does.
 
+## Published commands (`api/AccessCommands.cs`)
+
+`RemoveRoleAsync(tx, userId, ct)` deletes a user's `user_roles` row on the caller's `DbTx`. Used by `classes` (the extra-student link: PHP's `users` delete took the role with it); proved by `db/tests/LinkCommandsTests.cs`. `Permissions` is scoped per request and the person removed is never the caller, so nothing is cleared from it.
+
+`LockMemberAsync(tx, token, ct)` takes class 6001 for the member on the caller's `DbTx` (below), so the caller runs after any write to that member's grants, role or class access rules that has begun, and before the next. Used by `classes` (the extra-student link: its blocker check must not be overtaken by a grant); proved by `db/tests/LinkRaceTests.cs`. Lock several members lowest number first.
+
 ## Where things are
 
 | Need | File |
@@ -115,7 +121,7 @@ tools/contract-grants.sh test              # the grant and class access routes (
 
 | Lock | Use |
 |---|---|
-| class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001. |
+| class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001; another domain takes it only through `AccessCommands.LockMemberAsync`. |
 
 ## Events
 
@@ -127,3 +133,9 @@ tools/contract-grants.sh test              # the grant and class access routes (
 | `access.class_access_rule_revoked` | ruleId, token, revokedBy | POST /admin/class-access/rules/{id}/revoke |
 
 Consumed: none. A write drops the member's cached answers (`Permissions.Forget`) before it answers with their refreshed view; the class access version is not stored (the member's role id and a fingerprint of their live rule ids).
+
+## Published views (rule 2; migration `PublishLinkBlockers`, read-only to the API role)
+
+| View | Columns | Known readers |
+|---|---|---|
+| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule counts: PHP refuses the link on any row | classes (the extra-student link, issue 169) |

@@ -51,7 +51,7 @@ internal sealed class GeoCountriesHandler(NpgsqlDataSource source, GeoGate gate,
             $"""
             select c.code::text as "Code", c.name as "Name", c.has_postal_codes as "HasPostalCodes"
             from platform.geo_countries c
-            order by c.name, c.code
+            order by rtrim(c.name::text) collate "geo_ci_ai" nulls first, c.code
             limit {MaxRows}
             """,
             row => new Country(row.Text("Code"), row.Text("Name"), row.Bool("HasPostalCodes")),

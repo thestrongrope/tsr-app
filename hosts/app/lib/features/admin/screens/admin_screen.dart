@@ -168,6 +168,15 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminFeedback,
           ),
+        if (capabilities.canReadSearchReport)
+          const _AdminTool(
+            title: 'Search report',
+            description:
+                'What people searched for in the Library, and what found nothing',
+            icon: Icons.manage_search,
+            color: AppTheme.secondaryGreen,
+            route: AppRoutes.adminSearchReport,
+          ),
       ],
     ),
     _AdminGroup(
@@ -188,6 +197,14 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             icon: Icons.swap_horiz_rounded,
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminTransfers,
+          ),
+        if (capabilities.canManageParentLinks)
+          const _AdminTool(
+            title: 'Parent links',
+            description: 'See who is linked to whom, and end a link',
+            icon: Icons.family_restroom_outlined,
+            color: AppTheme.secondaryGreen,
+            route: AppRoutes.adminParentLinks,
           ),
         if (capabilities.canReadDonors)
           const _AdminTool(

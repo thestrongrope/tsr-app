@@ -15,9 +15,23 @@ void main() {
   // Articles live on the website hosts only (#1121); parent invites on the
   // account host only (#1122), and guide links too (#1138).
   const hostPrefixes = {
-    'account.thestrongrope.com': ['/join/', '/mcq/', '/link/', '/guide.php'],
+    'account.thestrongrope.com': [
+      '/join/',
+      '/mcq/',
+      '/link/',
+      '/claim/',
+      '/guide.php',
+    ],
     'thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
     'www.thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
+  };
+
+  // The weekly teacher reminder links to exactly /classes on the website
+  // hosts; android:path is an exact match, so /classes-x does not open the app.
+  const exactPaths = {
+    'account.thestrongrope.com': <String>[],
+    'thestrongrope.com': ['/classes'],
+    'www.thestrongrope.com': ['/classes'],
   };
 
   test('Android verifies each host for its own paths only', () {
@@ -44,6 +58,14 @@ void main() {
         RegExp('pathPrefix').allMatches(filter),
         hasLength(prefixes.length),
       );
+      final paths = exactPaths[host]!;
+      for (final path in paths) {
+        expect(filter, contains('android:path="$path"'));
+      }
+      expect(
+        RegExp(r'android:path=').allMatches(filter),
+        hasLength(paths.length),
+      );
     }
     expect(manifest, contains('android:scheme="thestrongrope"'));
   });
@@ -66,7 +88,7 @@ void main() {
   // The website hosts' file is served by this repo's site. The account host's
   // file (invite and guide links) is served by the PHP app in tsr-account and
   // is checked there.
-  test('the website file claims join, MCQ and article links', () {
+  test('the website file claims join, MCQ, article and Classes links', () {
     final aasa = File(
       '../site/wwwroot/.well-known/apple-app-site-association',
     ).readAsStringSync();
@@ -77,6 +99,7 @@ void main() {
       {'/': '/join/*'},
       {'/': '/mcq/*'},
       {'/': '/articles/*'},
+      {'/': '/classes'},
     ]);
     expect(aasa, contains('6GBKBN5BK5.com.thestrongrope'));
   });

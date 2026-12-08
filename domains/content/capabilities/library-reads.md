@@ -22,9 +22,9 @@ ones into `content`'s tables and the reads answer from that copy.
 ## 3. Requirements (current behaviour)
 "Published" means the file's `status` is `publish` or `published`; the publish date is not checked. Test files:
 `HA` = `spec/tests/v1-articles.hurl`, `H1` = `v1-article.hurl`, `HC` = `v1-categories.hurl`, `HT` = `v1-tags.hurl`,
-`HP` = `v1-publications.hurl`, `HV` = `v1-videos.hurl` (case numbers are the numbered comments in each file);
+`HP` = `v1-publications.hurl`, `HV` = `v1-videos.hurl`, `HK` = `v1-category-articles.hurl` (case numbers are the numbered comments in each file);
 in `db/tests/`: `DA` = `V1ArticlesTests.cs`, `D1` = `V1ArticleTests.cs`, `DT` = `V1TaxonomiesTests.cs`,
-`DP` = `V1PublicationsTests.cs`, `DR` = `ContentRefreshTests.cs`, `CL` = `ContentLoadTests.cs`, `DF` = `ContentFilesTests.cs`,
+`DP` = `V1PublicationsTests.cs`, `DK` = `V1CategoryArticlesTests.cs`, `DR` = `ContentRefreshTests.cs`, `CL` = `ContentLoadTests.cs`, `DF` = `ContentFilesTests.cs`,
 `DV` = `LatestVideosTests.cs`, `DY` = `YouTubeFeedTests.cs`, `DX` = `ContentFailureTests.cs`;
 in `api/tests/`: `GT` = `ContentGuardTests.cs`, `GR` = `RepositoryContentTests.cs`; `PI` = `tools/prove-content-import.sh` (cases numbered as printed).
 
@@ -66,6 +66,16 @@ in `api/tests/`: `GT` = `ContentGuardTests.cs`, `GR` = `RepositoryContentTests.c
 | LIB-R7 | IF `sort` is any other value THEN the system SHALL answer 400 with `error.code` `VALIDATION_ERROR` and a message naming the valid values | builds parse it | Must | Test: `HA` cases 24 and 25; `DA` `An_unknown_sort_is_a_400_in_the_v1_error_shape_without_cache_headers` |
 | LIB-R8 | IF `limit` is below 1 or above 100 THEN the system SHALL use 1 or 100, and 20 when it is not a number, and SHALL NOT refuse | a refusal would break a build that sends one | Must | Test: `HA` cases 27 to 29; `DA` `A_number_is_read_as_javascript_reads_it_and_clamped` |
 | LIB-R26 | WHEN a reader gives `locale` THEN the system SHALL return only the articles written in exactly that language code | the website does | Must | Test: `HA` cases 31 to 33 |
+
+**GET /api/v1/taxonomies/categories/{slug}/articles** (one category and a page of its published articles; the list's query and items)
+
+| ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
+|---|---|---|---|---|
+| LIB-R38 | WHEN a reader asks for a category's articles THEN the system SHALL return `data` `{category: {slug, title, description?}, articles}`, the published articles filed under exactly that slug newest first, in the list's item shape, 20 to a page unless `limit` asks for 1 to 100 (below 1 or above 100 is 1 or 100, not a number is 20, never refused), starting at `offset` (0 when negative or not a number), with `pagination` `{total, limit, offset, hasMore}`; a page past the end is empty | the website's route; an older app build has a method for it | Should | Test: `HK` cases 1, 3, 4, 6; `DK` `A_category_answers_with_itself_and_its_published_articles_newest_first_in_the_v1_shape`, `Limit_and_offset_page_the_category_and_has_more_says_whether_a_next_page_exists`, `A_limit_is_clamped_and_never_refused` |
+| LIB-R39 | WHEN a reader gives `q`, `tag` or `locale` THEN the system SHALL apply each as the article list does, inside the category, and SHALL ignore a `category` option | the route is the list with the category fixed | Should | Test: `HK` case 5; `DK` `The_filters_q_tag_and_locale_apply_inside_the_category_and_a_category_option_is_ignored` |
+| LIB-R40 | WHEN a reader gives `sort` THEN the system SHALL read the text before the first `:` as the field (`publishedDate` or `title`; any other leaves the newest-first order) and the text after it as the direction (`desc` reverses, anything else or none is ascending), and SHALL NOT refuse any value | the website does not validate it here, unlike the list (LIB-R7) | Should | Test: `HK` case 5; `DK` `The_sort_is_read_as_tsr_web_reads_it_and_never_refused` |
+| LIB-R41 | IF no category has the slug exactly (case too) THEN the system SHALL answer 404 with `error.code` `NOT_FOUND`, the message `Category not found: <slug>` and no cache headers | an unknown subject | Should | Test: `HK` cases 7, 8; `DK` `An_unknown_category_is_a_404_in_the_v1_error_shape_without_cache_headers` |
+| LIB-R42 | WHEN a category's articles are sent THEN the system SHALL send the list's cache headers, an ETag over `data` and `pagination`, and a `Last-Modified` that is the newest change among the category's published articles (now when it has none), and SHALL answer 304 for a matching `If-None-Match` or an `If-Modified-Since` not older than it | clients keep a copy | Should | Test: `HK` cases 1 to 3; `DK` `The_cache_headers_are_those_of_the_article_list_and_last_modified_is_the_newest_change_in_the_category`, `A_matching_if_none_match_is_a_304_and_the_validators_are_those_of_this_category` |
 
 **GET /api/v1/articles/{slug}**
 
@@ -121,7 +131,7 @@ read, never truncates it (LIB-R24). A failure's cause is a fixed phrase and a fi
 - **Screens:** none here; the app's Library screens live in the tsr-account repository and call these routes.
 - **API** (`spec/api.yaml`; contract files in `spec/tests/v1-*.hurl`):
   `GET /api/v1/articles`, `GET /api/v1/articles/{slug}`, `GET /api/v1/taxonomies/categories`,
-  `GET /api/v1/taxonomies/tags`, `GET /api/v1/publications`, `GET /api/v1/youtube`.
+  `GET /api/v1/taxonomies/categories/{slug}/articles`, `GET /api/v1/taxonomies/tags`, `GET /api/v1/publications`, `GET /api/v1/youtube`.
   Success: `{success: true, data, meta: {timestamp, version, cache: {expires, maxAge}}, pagination?}`.
   Failure: `{success: false, error: {code, message}, meta}` with code `VALIDATION_ERROR` (400), `NOT_FOUND` (404) or
   `INTERNAL_ERROR` (500), and no cache headers.
@@ -168,6 +178,7 @@ website content. Nothing to erase on account deletion.
 - **Known differences from the website, kept:** `content` of an article with a footnote, a pipe table or a bare web address holds the rendered
   feature where the website's API holds the source text (LIB-D18); no app build has been run on that HTML. A bare `mailto:` address is linked and
   shown without the word `mailto:`. A slug whose `%` is encoded twice answers 404 where the website answered 200 (LIB-D7).
+  The category route's `Last-Modified` is the newest change among the category's published articles; tsr-web also counts the category's drafts, so it can be newer there. Its `ETag` is the shared one over `data` and `pagination` (LIB-D12), not tsr-web's route-specific hash.
   The list's `Last-Modified` is the newest article date, so it does not move when an article is withdrawn (the `ETag` does).
   `OPTIONS` and `HEAD` answer 405; the website answers the preflight, which is needed before a browser client uses these routes.
 - **Not verified against a real service:** the channel's feed in the automated tests (a fake at the boundary; the real

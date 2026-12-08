@@ -41,6 +41,9 @@ class ClassListScreenObject {
   /// The code is also the more stable anchor, for the reason already recorded
   /// above: the reset migration rebuilds the class and its id moves, but
   /// `AYD1` is fixed.
+  ///
+  /// Journeys reach it with `scrollTo()`, not `waitUntilVisible()`: a Grand
+  /// Quiz banner on Home pushes the card below the tab bar.
   PatrolFinder get demoClassCard => $(demoClassCode);
   PatrolFinder get miqdadClassCard => $(miqdadClassCode);
 
@@ -56,6 +59,12 @@ class ClassListScreenObject {
   /// they do not teach. A user with a single class never sees the list at all:
   /// the screen opens that class's dashboard directly.
   PatrolFinder get managingHeader => $('Managing');
+
+  /// The two how-to video buttons on Home's My Classes, shown to someone who
+  /// conducts a class. They open outside the app, so journeys only look.
+  PatrolFinder get classFormsVideoButton =>
+      $('How to fill class forms (Video)');
+  PatrolFinder get mcqVideoButton => $('How to conduct MCQs (Video)');
 
   /// The empty state of My Classes, for a user with no classes.
   PatrolFinder get noClassesYet => $('No Classes Yet');

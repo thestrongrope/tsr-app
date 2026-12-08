@@ -71,3 +71,30 @@ select pg_temp.expect('migration seed rows are kept (merge): permissions',
 select pg_temp.expect('nothing was rejected in the proof data', (select coalesce(sum(rejected_rows), 0) = 0 from staging.report));
 select pg_temp.expect('the cut was counted', (select row_count = 1 from staging.report_detail where target_table = 'membership.member_profiles' and kind = 'truncated_to_2000'));
 select pg_temp.expect('zero dates were counted', (select sum(row_count) >= 2 from staging.report_detail where kind = 'zero_date_set_null'));
+
+-- student_claims: all three time columns are read as UTC (PHP's clock is UTC; the database default is UTC), the enum becomes its text, NULL stays NULL
+select pg_temp.expect('student_claims: four rows, one per status',
+    (select count(*) = 4 and count(distinct status) = 4 from classes.student_claims where id between 960001 and 960004));
+select pg_temp.expect('student_claims: the three time columns are exact UTC instants',
+    (select expires_at = timestamptz '2026-12-21 11:30:15+00' and created_at = timestamptz '2026-12-14 11:30:15+00'
+        and updated_at = timestamptz '2026-12-15 08:00:00+00' and claimed_by_token = 960002 and status = 'used' from classes.student_claims where id = 960002));
+select pg_temp.expect('student_claims: an unclaimed row keeps a NULL claimed_by_token, the code is whole',
+    (select claimed_by_token is null and char_length(code) = 32 from classes.student_claims where id = 960001));
+
+-- place names: public GeoNames data, copied as it stands in the source (the rows of db/synthetic/geo-fixtures.sql)
+select pg_temp.expect('the three place name tables are copied',
+    (select count(*) = 8 from platform.geo_countries) and (select count(*) = 10 from platform.geo_postal_codes) and (select count(*) = 32 from platform.geo_cities));
+select pg_temp.expect('a country keeps its accented name and its flag',
+    (select name = 'Åland Islands' and has_postal_codes and postal_code_regex is null from platform.geo_countries where code = 'AX'));
+
+-- MCQ codes: trailing spaces are removed (MariaDB ignores them when it compares), so a copy still joins its standard MCQ
+select pg_temp.expect('no MCQ code ends with a space',
+    (select count(*) = 0 from assessment.standard_mcqs where code::text <> rtrim(code::text))
+    and (select count(*) = 0 from assessment.spot_quizzes where mcq_code::text <> rtrim(mcq_code::text))
+    and (select count(*) = 0 from assessment.standard_mcq_questions where mcq_code::text <> rtrim(mcq_code::text)));
+select pg_temp.expect('the question joins its standard MCQ',
+    (select count(*) = 1 from assessment.standard_mcq_questions q join assessment.standard_mcqs m on m.code = q.mcq_code where m.id = 960001 and q.id = 960001));
+select pg_temp.expect('the copy joins its standard MCQ',
+    (select count(*) = 1 from assessment.spot_quizzes q join assessment.standard_mcqs m on m.code = q.mcq_code where m.id = 960001 and q.mcq_code = 'S2-TRAIL-1'));
+select pg_temp.expect('the removed trailing spaces were counted',
+    (select count(*) = 3 from staging.report_detail where kind = 'trailing_spaces_removed' and row_count = 1));

@@ -157,6 +157,20 @@ void main() {
       expect(p.hasAdminModule, isFalse);
     });
 
+    test(
+      'search-report:read alone gives the search report and an admin module',
+      () {
+        final p = _parse(_body(['search-report:read:all']));
+        expect(p.canReadSearchReport, isTrue);
+        expect(p.hasAdminModule, isTrue);
+      },
+    );
+
+    test('without search-report:read the search report is hidden', () {
+      final p = _parse(_body(['reports:read:all']));
+      expect(p.canReadSearchReport, isFalse);
+    });
+
     test('donors:read alone gives the Donors entry and an admin module', () {
       final p = _parse(_body(['donors:read:all']));
       expect(p.canReadDonors, isTrue);
@@ -396,6 +410,17 @@ void main() {
         isTrue,
       );
       expect(_parse(_body(['parents:add:own'])).canManageOwnParents, isFalse);
+    });
+
+    test('parents:manage at all or gender grants canManageParentLinks', () {
+      for (final scope in ['all', 'gender']) {
+        final p = _parse(_body(['parents:manage:$scope']));
+        expect(p.canManageParentLinks, isTrue, reason: scope);
+        expect(p.hasAdminModule, isTrue, reason: scope);
+      }
+      final own = _parse(_body(['parents:manage:self']));
+      expect(own.canManageParentLinks, isFalse);
+      expect(own.hasAdminModule, isFalse);
     });
 
     test('unknown fields are ignored', () {

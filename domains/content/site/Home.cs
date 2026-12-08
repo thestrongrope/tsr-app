@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Tsr.Shared.Site;
 
@@ -96,6 +97,22 @@ public static partial class Home
         }
 
         return videos;
+    }
+
+    /// <summary>
+    /// The page's record of its cards for the script (site.js videoKey): it refreshes the cards only when the answer differs from this.
+    /// The field names and their order are the script's.
+    /// </summary>
+    public static string VideoKeys(IReadOnlyList<HomeVideo> videos)
+    {
+        ArgumentNullException.ThrowIfNull(videos);
+        return JsonSerializer.Serialize(videos.Select(video => new
+        {
+            id = video.VideoId,
+            title = video.Title,
+            date = video.Date ?? string.Empty,
+            views = video.Views ?? string.Empty,
+        }));
     }
 
     private static string? ProblemWith(Video video, string? thumbnail)

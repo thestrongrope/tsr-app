@@ -25,6 +25,13 @@ internal sealed class MembershipTestKit : IDisposable
     public MembershipTestKit(string setting, string value) =>
         _factory = TestApi.Create().WithWebHostBuilder(builder => builder.UseSetting(setting, value));
 
+    /// <summary>The API under test with any change to its host (settings and services together).</summary>
+    public MembershipTestKit(Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder> configure) =>
+        _factory = TestApi.Create().WithWebHostBuilder(configure);
+
+    /// <summary>A service of the API under test (for example the in-memory <c>MemberRateLimit</c>, to count who it tracks).</summary>
+    public T Service<T>() where T : notnull => _factory.Services.GetRequiredService<T>();
+
     public static Task ResetAsync() => TestDatabase.ExecuteAsync(
         """
         truncate identity.users, identity.account_deletion_requests, access.user_roles, membership.member_profiles,
@@ -73,6 +80,20 @@ internal sealed class MembershipTestKit : IDisposable
         using var response = await client.SendAsync(request, ct);
         var text = await response.Content.ReadAsStringAsync(ct);
         return new Reply(response.StatusCode, text);
+    }
+
+    /// <summary>A GET as nobody that sends only the <c>X-API-Key</c> header (none when <paramref name="key"/> is null): the notifier's way in.</summary>
+    public async Task<Reply> SendWithKeyAsync(string path, string? key)
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (key is not null)
+        {
+            request.Headers.Add("X-API-Key", key);
+        }
+
+        using var response = await client.SendAsync(request);
+        return new Reply(response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     /// <summary>A request as nobody (no credentials): 401 expected.</summary>

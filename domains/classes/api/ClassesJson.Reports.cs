@@ -4,6 +4,9 @@ namespace Tsr.Classes.Api;
 
 // The answer and event types of the report-* slices. The context itself is declared in ClassesJson.cs.
 [JsonSerializable(typeof(Features.ReportActiveTeachers.ReportActiveTeachersSlice.Answer), TypeInfoPropertyName = "ReportActiveTeachers")]
+[JsonSerializable(typeof(Features.ReportStudentMatrix.ReportStudentMatrixSlice.Answer), TypeInfoPropertyName = "ReportStudentMatrix")]
+[JsonSerializable(typeof(Domain.StudentMatrix.Row), TypeInfoPropertyName = "ReportStudentMatrixRow")]
+[JsonSerializable(typeof(IReadOnlyList<Domain.StudentMatrix.Row>), TypeInfoPropertyName = "ReportStudentMatrixRowList")]
 [JsonSerializable(typeof(Features.ReportClassSessionHistory.ReportClassSessionHistorySlice.Answer), TypeInfoPropertyName = "ReportClassSessionHistory")]
 [JsonSerializable(typeof(Features.ReportClassSessions.ReportClassSessionsSlice.Answer), TypeInfoPropertyName = "ReportClassSessions")]
 [JsonSerializable(typeof(Features.ReportConduction.ReportConductionSlice.Answer), TypeInfoPropertyName = "ReportConduction")]
@@ -19,6 +22,12 @@ namespace Tsr.Classes.Api;
 [JsonSerializable(typeof(Features.ReportStudents.ReportStudentsSlice.Answer), TypeInfoPropertyName = "ReportStudents")]
 [JsonSerializable(typeof(Features.ReportSubjectConduction.ReportSubjectConductionSlice.Answer), TypeInfoPropertyName = "ReportSubjectConduction")]
 [JsonSerializable(typeof(Features.ReportSummary.ReportSummarySlice.Answer), TypeInfoPropertyName = "ReportSummary")]
+[JsonSerializable(typeof(Features.ReportMissingConduction.ReportMissingConductionSlice.Answer), TypeInfoPropertyName = "ReportMissingConduction")]
+[JsonSerializable(typeof(Features.ReportMissingConduction.ReportMissingConductionSlice.Span), TypeInfoPropertyName = "ReportMissingConductionSpan")]
+[JsonSerializable(typeof(Features.ReportMissingConduction.ReportMissingConductionSlice.Filters), TypeInfoPropertyName = "ReportMissingConductionFilters")]
+[JsonSerializable(typeof(Features.ReportMissingConduction.ReportMissingConductionSlice.Reminder), TypeInfoPropertyName = "ReportMissingConductionReminder")]
+[JsonSerializable(typeof(IReadOnlyList<Features.ReportMissingConduction.ReportMissingConductionSlice.Reminder>), TypeInfoPropertyName = "ReportMissingConductionReminderList")]
+[JsonSerializable(typeof(Features.ReportMissingConduction.ReportMissingConductionSlice.Summary), TypeInfoPropertyName = "ReportMissingConductionSummary")]
 [JsonSerializable(typeof(Features.ReportThisWeek.ReportThisWeekSlice.Answer), TypeInfoPropertyName = "ReportThisWeek")]
 [JsonSerializable(typeof(Features.ReportThisWeekClass.ReportThisWeekClassSlice.Answer), TypeInfoPropertyName = "ReportThisWeekClass")]
 [JsonSerializable(typeof(Domain.TsrReport.Answer), TypeInfoPropertyName = "ReportTsr")]

@@ -33,6 +33,8 @@ extension ManageCapabilities on Capabilities {
   bool get canManageDeletionRequests =>
       payload?.canManageDeletionRequests ?? false;
   bool get canReviewFeedback => payload?.canReviewFeedback ?? false;
+  bool get canManageParentLinks => payload?.canManageParentLinks ?? false;
+  bool get canReadSearchReport => payload?.canReadSearchReport ?? false;
 
   // Reports and admin screens.
   bool get canReadQuranLeaderboard => payload?.canReadQuranLeaderboard ?? false;

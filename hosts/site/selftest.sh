@@ -32,6 +32,24 @@ check /articles/importance-reality-awaiting-intezaar-imam-mahdi 301 'Location: /
 check /articles/importance-reality-awaiting-intezaar-imam-mahdi/ 301 'Location: /articles/importance-virtue-awaiting-intezaar-imam-mahdi/'
 check /real-slug 301 'Location: /articles/real-slug/'
 check /real-slug/ 301 'Location: /articles/real-slug/'
+check /join/ABC123 307 'Location: https://account.thestrongrope.com/join/ABC123'
+check '/mcq/q-1_x?a=1' 307 'Location: https://account.thestrongrope.com/mcq/q-1_x?a=1'
+check /classes 302 'Location: /'
+check /classes/ 302 'Location: /'
+# The retired addresses of the old website go to the home page, and an address with a comma (a bad index entry of the old
+# website: "/articles/slug, /articles/slug") goes to the part before the comma.
+check /account 301 'Location: /'
+check /my-account/ 301 'Location: /'
+check /register 301 'Location: /'
+check /registration/ 301 'Location: /'
+check '/articles/real-slug,%20/articles/real-slug' 301 'Location: /articles/real-slug'
+check '/articles/real-slug,/articles/real-slug' 301 'Location: /articles/real-slug'
+check '/articles/real-slug%2C' 301 'Location: /articles/real-slug'
+check '/real-slug/,/x' 301 'Location: /real-slug/'
+check '/,/x' 404 'stand-in not-found page'
+check '/a.b,/x' 404 'stand-in not-found page'
+check /join/ 404 'stand-in not-found page'
+check /join/a/b 404 'stand-in not-found page'
 check /.well-known/apple-app-site-association 200 'Content-Type: application/json'
 
 # What exists keeps working; what does not exist is still the site's own 404 page.

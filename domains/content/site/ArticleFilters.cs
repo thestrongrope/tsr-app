@@ -84,12 +84,13 @@ public static partial class ArticleFilters
     private sealed record CategoryInfo(string Title, string? Parent, string? Description, string? Chip);
 
     /// <summary>
-    /// Every sentence the script shows for a filter, written once here; "{name}" is where the script puts a tag. The unfiltered
+    /// Every sentence the script shows for a filter or a search, written once here; "{name}", "{query}", "{count}", "{engine}" and "{score}" are where the script puts a value. The unfiltered
     /// heading and description in ArticleIndexPage.razor are written from <see cref="AllArticles"/> and <see cref="DefaultDescription"/>.
     /// </summary>
     private sealed record Texts(
         string AllArticles, string DefaultDescription, string TagTitle, string TagDescription, string TagChip,
-        string NoneTitle, string NoneInCategory, string NoneWithTag, string HintTag, string HintCategory);
+        string NoneTitle, string NoneInCategory, string NoneWithTag, string HintTag, string HintCategory,
+        string Searching, string Found, string NoneForQuery, string HintQuery, string Relevance, string SearchFailed);
 
     private sealed record Data(Texts Texts, Dictionary<string, CategoryInfo> Categories, Dictionary<string, string> Tags);
 
@@ -109,7 +110,13 @@ public static partial class ArticleFilters
         " in this category",
         " with tag \"{name}\"",
         "Try selecting a different tag",
-        "Try selecting a different category");
+        "Try selecting a different category",
+        "Searching...",
+        "Found {count} results using {engine} search",
+        " for \"{query}\"",
+        "Try adjusting your search terms",
+        "Relevance: {score}",
+        "Search is not available right now, so all the articles are shown. Please try again in a moment.");
 
     /// <summary>
     /// What the script needs to word the heading: the words themselves, each category's title, its parent's title, its description and the title the

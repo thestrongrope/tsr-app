@@ -57,10 +57,11 @@ public sealed partial class TestSheetsTests
     }
 
     [TearDown]
-    public void Stop()
+    public async Task StopAsync()
     {
         kit.Dispose();
         logs.Dispose();
+        await TestDatabase.ExecuteAsync("truncate identity.token_aliases");
     }
 
     // ---------------------------------------------------------------- the fakes
@@ -232,6 +233,28 @@ public sealed partial class TestSheetsTests
         var payload = await OnlyEventPayloadAsync("assessment.standard_mcqs_updated");
         Assert.That((payload["languageId"]!.GetValue<int>(), payload["levelId"]!.GetValue<int>(), payload["quizzes"]!.GetValue<int>()), Is.EqualTo((1, 2, 2)));
         Assert.That(sheets.Reads, Is.EqualTo(Of(StandardMcqCatalog.SheetId + "|English-Abuzar!A2:M")));
+    }
+
+    [Test]
+    public async Task A_code_that_ends_with_spaces_is_stored_without_them_so_the_mcq_still_joins_its_questions()
+    {
+        sheets.Set(
+            StandardMcqCatalog.SheetId,
+            "English-Abuzar!A2:M",
+            ["EA-1  ", "Topic A", "Subject", "1", "Name A", "Q1", "ans1", "o1"],
+            ["EA-1  ", "Topic A", "Subject", "1", "Name A", "Q2", "ans2", "o1"],
+            [" EA-2\t ", "Topic B", "Subject", "2", "Name B", "Q3", "ans3", "x"]);
+
+        var reply = await Post(McqEditor, "/standard-mcqs/update", UpdateBody("1", "1"));
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "code::text <> rtrim(code::text)"), Is.Zero, "no MCQ code keeps a trailing space");
+        Assert.That(await CountAsync("assessment.standard_mcq_questions", "mcq_code::text <> rtrim(mcq_code::text)"), Is.Zero, "no question code keeps a trailing space");
+        Assert.That(
+            await CountAsync("assessment.standard_mcqs m join assessment.standard_mcq_questions q on q.mcq_code = m.code", "m.code = 'EA-1'"),
+            Is.EqualTo(2),
+            "the MCQ and its two questions join");
+        Assert.That(await CountAsync("assessment.standard_mcqs", "code::text = E' EA-2\\t'"), Is.EqualTo(1), "only trailing spaces go: leading spaces and tabs stay, as MariaDB's = keeps them");
     }
 
     [Test]

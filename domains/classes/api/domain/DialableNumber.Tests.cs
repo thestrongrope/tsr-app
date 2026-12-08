@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace Tsr.Classes.Api.Features.ReportThisWeek;
+namespace Tsr.Classes.Api.Domain;
 
 /// <summary>The cases of PHP's own test of the rule (tsr-account <c>tests/web/PhoneNumberModelTest.php</c>), with invented numbers.</summary>
 [TestFixture]

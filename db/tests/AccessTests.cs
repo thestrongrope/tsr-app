@@ -46,27 +46,55 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_102_permissions_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(102));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(107));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 38)]
-    [TestCase(3, 18)]
-    [TestCase(4, 18)]
-    [TestCase(5, 13)]
+    [TestCase(1, 43)]
+    [TestCase(3, 20)]
+    [TestCase(4, 20)]
+    [TestCase(5, 15)]
     [TestCase(7, 1)]
     public async Task Each_role_grants_what_PHPs_role_permissions_grant(int role, int count)
     {
         Assert.That(await CountAsync("access.role_permissions where roleid = " + role), Is.EqualTo(count));
     }
 
-    [Test]
-    public async Task Quiz_admin_and_quiz_reset_are_granted_to_no_role()
+    [TestCase("students:link:all")]
+    [TestCase("students:link:gender")]
+    [TestCase("students:link:assigned")]
+    [TestCase("desktop-app:read:all")]
+    public async Task Each_link_and_desktop_app_permission_is_in_the_catalog_by_name(string name)
     {
-        Assert.That(await CountAsync("access.role_permissions where permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(0));
+        Assert.That(await CountAsync($"access.permissions where name = '{name}'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Each_admin_role_holds_its_link_reach_and_the_desktop_app()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
+        var superAdmin = new Caller(await UserIdAsync(900102), 900102);
+        var gents = new Caller(await UserIdAsync(900103), 900103);
+
+        var all = await permissions.ReachAsync(superAdmin, "students:link", CancellationToken.None);
+        var gender = await permissions.ReachAsync(gents, "students:link", CancellationToken.None);
+
+        Assert.That(all.All, Is.True);
+        Assert.That(gender.All, Is.False);
+        Assert.That(gender.Gender, Is.EqualTo(1));
+        Assert.That(await permissions.CanAsync(superAdmin, "desktop-app:read", AccessTarget.None, CancellationToken.None), Is.True);
+        Assert.That(await permissions.CanAsync(gents, "desktop-app:read", AccessTarget.None, CancellationToken.None), Is.True);
+    }
+
+    [Test]
+    public async Task Quiz_admin_and_quiz_reset_are_granted_to_the_super_admin_role_and_no_other()
+    {
+        Assert.That(await CountAsync("access.role_permissions where permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(2));
+        Assert.That(await CountAsync("access.role_permissions where roleid = 1 and permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(2));
     }
 
     [Test]
@@ -94,7 +122,30 @@ public sealed class AccessTests
         var access = await ForUserAsync(900102);
 
         Assert.That(access.Permissions, Does.Contain("feedback:review:all").And.Contain("classes:read:all").And.Contain("profile:read:self"));
-        Assert.That(access.Permissions, Does.Not.Contain("quiz:admin:all"));
+        Assert.That(access.Permissions, Does.Contain("quiz:admin:all").And.Contain("quiz:reset:all"));
+    }
+
+    [Test]
+    public async Task A_named_grant_gives_the_search_report()
+    {
+        var member = new Caller(await UserIdAsync(900101), 900101);
+        Assert.That(await CanReadSearchReportAsync(member), Is.False);
+
+        await TestDatabase.ExecuteAsync("insert into access.user_permissions (user_id, permission, revoked_at) select id, 'search-report:read:all', null from identity.users where token = 900101;");
+
+        Assert.That(await CanReadSearchReportAsync(member), Is.True);
+    }
+
+    [Test]
+    public async Task The_search_report_is_read_by_a_super_admin_and_not_by_a_gents_admin()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
+        var admin = new Caller(await UserIdAsync(900102), 900102);
+        var gents = new Caller(await UserIdAsync(900103), 900103);
+
+        Assert.That(await permissions.CanAsync(admin, "search-report:read", AccessTarget.None, CancellationToken.None), Is.True);
+        Assert.That(await permissions.CanAsync(gents, "search-report:read", AccessTarget.None, CancellationToken.None), Is.False);
     }
 
     [Test]
@@ -362,6 +413,13 @@ public sealed class AccessTests
 
     private static string[] Expect(params string[] items) => items;
 
+    private async Task<bool> CanReadSearchReportAsync(Caller caller)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
+        return await permissions.CanAsync(caller, "search-report:read", AccessTarget.None, CancellationToken.None);
+    }
+
     private async Task<UserAccess> ForUserAsync(int token)
     {
         await using var scope = factory.Services.CreateAsyncScope();
@@ -424,6 +482,10 @@ internal sealed class UnreadableClasses(int token, bool wrapped = false) : IClas
     public Task<ClassFacts?> ActiveClassAsync(int classId, CancellationToken ct) => Task.FromResult<ClassFacts?>(null);
 
     public Task<IReadOnlyList<ClassFacts>> ActiveClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClassFacts>>([]);
+
+    public Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int ofToken, CancellationToken ct) => Task.FromResult((0, false));
+
+    public Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct) => Task.FromResult<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)>(([], []));
 
     private sealed class StorageDown() : System.Data.Common.DbException("storage is down");
 }

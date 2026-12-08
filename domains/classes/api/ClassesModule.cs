@@ -5,6 +5,12 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Access.Api;
 using Tsr.Classes.Api.Features.AdminDeactivatedCandidates;
 using Tsr.Classes.Api.Features.AdminDeactivatedClasses;
+using Tsr.Classes.Api.Features.AdminExtraStudentClaimShare;
+using Tsr.Classes.Api.Features.AdminExtraStudentClaimState;
+using Tsr.Classes.Api.Features.AdminExtraStudentLink;
+using Tsr.Classes.Api.Features.ClaimAccept;
+using Tsr.Classes.Api.Features.ClaimInspect;
+using Tsr.Classes.Api.Features.AdminExtraStudentLinkPreview;
 using Tsr.Classes.Api.Features.AdminMemberEnrol;
 using Tsr.Classes.Api.Features.AdminMemberGet;
 using Tsr.Classes.Api.Features.AdminSyllabusCreate;
@@ -40,6 +46,7 @@ using Tsr.Classes.Api.Features.ClassStudentRemove;
 using Tsr.Classes.Api.Features.ClassStudentRestore;
 using Tsr.Classes.Api.Features.ClassStudentTransfer;
 using Tsr.Classes.Api.Features.ClassStudents;
+using Tsr.Classes.Api.Features.ClassExtraStudentsMigrate;
 using Tsr.Classes.Api.Features.ClassStudentsBulk;
 using Tsr.Classes.Api.Features.ClassStudentsPerformance;
 using Tsr.Classes.Api.Features.ClassSyllabusTopics;
@@ -66,6 +73,8 @@ using Tsr.Classes.Api.Features.ReportClassSessionHistory;
 using Tsr.Classes.Api.Features.ReportClassSessionHistoryDownload;
 using Tsr.Classes.Api.Features.ReportActiveTeachers;
 using Tsr.Classes.Api.Features.ReportActiveTeachersDownload;
+using Tsr.Classes.Api.Features.ReportStudentMatrix;
+using Tsr.Classes.Api.Features.ReportStudentMatrixDownload;
 using Tsr.Classes.Api.Features.ReportClassSessions;
 using Tsr.Classes.Api.Features.ReportClassSessionsAll;
 using Tsr.Classes.Api.Features.ReportConduction;
@@ -92,6 +101,8 @@ using Tsr.Classes.Api.Features.ReportSummary;
 using Tsr.Classes.Api.Features.ReportSummaryDownload;
 using Tsr.Classes.Api.Features.ReportTsr;
 using Tsr.Classes.Api.Features.ReportTsrDownload;
+using Tsr.Classes.Api.Domain;
+using Tsr.Classes.Api.Features.ReportMissingConduction;
 using Tsr.Classes.Api.Features.ReportThisWeek;
 using Tsr.Classes.Api.Features.ReportThisWeekClass;
 using Tsr.Classes.Api.Features.ReportWeekly;
@@ -108,8 +119,8 @@ namespace Tsr.Classes.Api;
 /// </summary>
 public static class ClassesModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). access (permissions, and the port it supplies), platform (the admin audit command), membership (the accepted-registration command), identity (membership starts only with it registered; the email command); other domains are read through their v_* views.</summary>
-    public static readonly IReadOnlyList<string> Dependencies = ["access", "platform", "membership", "identity", "notifications"];
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). access (permissions, and the port it supplies), platform (the admin audit command), membership (the accepted-registration command), identity (membership starts only with it registered; the email command), assessment (the extra-student link moves quiz records); other domains are read through their v_* views.</summary>
+    public static readonly IReadOnlyList<string> Dependencies = ["access", "platform", "membership", "identity", "notifications", "assessment"];
 
     /// <summary>Registers only classes' tables, for the one-off migrate job. The API itself starts with <see cref="AddClasses"/>, which does not call this: classes reads and writes through the data source.</summary>
     [RequiresUnreferencedCode("Entity Framework is JIT only: the migrate job.")]
@@ -125,6 +136,7 @@ public static class ClassesModule
         services.AddTsrDataSource();
         services.Replace(ServiceDescriptor.Scoped<IClassScopes, ClassScopes>());
         services.TryAddSingleton<MemberRateLimit>();
+        ReportApiKey.AddReportApiKey(services);
         return services;
     }
 
@@ -166,6 +178,7 @@ public static class ClassesModule
         routes.MapClassStudentTransfer();
         routes.MapClassStudentEdit();
         routes.MapClassStudentsBulk();
+        routes.MapClassExtraStudentsMigrate();
         routes.MapClassDeactivate();
         routes.MapClassStudentRemove();
         routes.MapClassStudentRestore();
@@ -192,6 +205,12 @@ public static class ClassesModule
         routes.MapAdminTransferSave();
         routes.MapAdminMemberGet();
         routes.MapAdminMemberEnrol();
+        routes.MapAdminExtraStudentLinkPreview();
+        routes.MapAdminExtraStudentLink();
+        routes.MapAdminExtraStudentClaimShare();
+        routes.MapAdminExtraStudentClaimState();
+        routes.MapClaimInspect();
+        routes.MapClaimAccept();
         routes.MapReportConduction();
         routes.MapReportConductionDownload();
         routes.MapReportConductionAll();
@@ -216,12 +235,15 @@ public static class ClassesModule
         routes.MapReportQuranLeaderboardDownload();
         routes.MapReportStudents();
         routes.MapReportStudentsDownload();
+        routes.MapReportMissingConduction();
         routes.MapReportThisWeek();
         routes.MapReportThisWeekClass();
         routes.MapReportSubjectConduction();
         routes.MapReportSubjectConductionDownload();
         routes.MapReportActiveTeachers();
         routes.MapReportActiveTeachersDownload();
+        routes.MapReportStudentMatrix();
+        routes.MapReportStudentMatrixDownload();
         routes.MapReportClassSessions();
         routes.MapReportClassSessionsAll();
         routes.MapReportClassSessionHistory();

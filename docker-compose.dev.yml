@@ -124,6 +124,8 @@ services:
       TSR_CONTENT_DIR: ${TSR_CONTENT_DIR:-}
       # The browser origins that may call the API (a web build of the app), comma-separated. Empty, the default, allows none.
       TSR_CORS_ORIGINS: ${TSR_CORS_ORIGINS:-}
+      # The key GET /reports/missing-conduction checks. Empty on the dev stack (the route answers 500); tools/test-stack.sh exports the synthetic one for the test stack and its lanes.
+      TSR_REPORT_API_KEY: ${TSR_REPORT_API_KEY:-}
     volumes:
       - ./domains/platform/spec/tests/app_versions.synthetic.json:/etc/tsr/app_versions.json:ro
       # Read-only. The synthetic set unless TSR_CONTENT_SRC names another directory (the website's own content files, for a parity run).

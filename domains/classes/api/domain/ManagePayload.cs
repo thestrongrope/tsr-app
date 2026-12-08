@@ -33,7 +33,8 @@ internal static class ManagePayload
         string? Location,
         int? Teacher,
         string? TeacherName,
-        string? Link);
+        string? Link,
+        string? ExtraStudents);
 
     private sealed record Option(int Id, string? Name);
 
@@ -50,7 +51,7 @@ internal static class ManagePayload
             $"""
             select c.id as "Id", c.code as "Code", c.name as "Name", c.class_level_id as "LevelId", cl.name as "LevelName", c.gender as "Gender", g.name as "GenderName",
                    c.language_id as "LanguageId", to_char(c.started_on, 'YYYY-MM-DD') as "StartedOn", c.format as "Format", c.address as "Address", c.city as "City", c.country as "Country",
-                   c.location as "Location", c.teacher as "Teacher", t.name as "TeacherName", c.link::text as "Link"
+                   c.location as "Location", c.teacher as "Teacher", t.name as "TeacherName", c.link::text as "Link", c.extra_students as "ExtraStudents"
             from classes.classes c
             join platform.v_genders g on g.id = c.gender
             join classes.class_levels cl on cl.id = c.class_level_id
@@ -66,6 +67,8 @@ internal static class ManagePayload
         }
 
         var can = await ClassRoster.CanAsync(permissions, caller, classId, ct);
+        var wireCan = can.ToWire();
+        wireCan["link"] = LinkReaches.MayLinkIn(await LinkReaches.OfAsync(permissions, caller, ct), classId, rows[0].Gender);
         var payload = new Dictionary<string, object?>
         {
             ["class"] = ClassWire(rows[0], configuration),
@@ -78,7 +81,7 @@ internal static class ManagePayload
                 ["topics"] = OptionsWire(await TopicsAsync(source, ct)),
                 ["timezones"] = Timezones.All,
             },
-            ["can"] = can.ToWire(),
+            ["can"] = wireCan,
         };
         foreach (var (key, value) in await ClassRoster.BuildAsync(source, classId, can, ct))
         {
@@ -106,7 +109,8 @@ internal static class ManagePayload
         row.TextOrNull("Location"),
         row.IntOrNull("Teacher"),
         row.TextOrNull("TeacherName"),
-        row.TextOrNull("Link"));
+        row.TextOrNull("Link"),
+        row.TextOrNull("ExtraStudents"));
 
     private static Task<List<Option>> TagsAsync(NpgsqlDataSource source, int? classId, CancellationToken ct) =>
         classId is int id
@@ -114,13 +118,13 @@ internal static class ManagePayload
                 $"""
                 select t.id as "Id", t.name as "Name" from classes.class_tags ct join classes.tags t on t.id = ct.tag_id
                 where ct.class_id = {id} and t.deleted_at is null and ct.deleted_at is null
-                order by t.name, t.id
+                order by rtrim(t.name::text) collate "geo_ci_ai" nulls first, t.id
                 limit {MaxRows}
                 """,
                 ReadOption,
                 ct)
             : source.ListAsync(
-                $"""select id as "Id", name as "Name" from classes.tags where deleted_at is null order by name, id limit {MaxRows}""",
+                $"""select id as "Id", name as "Name" from classes.tags where deleted_at is null order by rtrim(name::text) collate "geo_ci_ai" nulls first, id limit {MaxRows}""",
                 ReadOption,
                 ct);
 
@@ -197,6 +201,7 @@ internal static class ManagePayload
         ["teacher"] = c.Teacher ?? 0,
         ["teacherName"] = Text(Empty(c.TeacherName)),
         ["joinUrl"] = ClassCards.JoinUrl(configuration, c.Link),
+        ["extraStudents"] = string.IsNullOrWhiteSpace(c.ExtraStudents) ? null : c.ExtraStudents,
     };
 
     private static List<Dictionary<string, object?>> OptionsWire(List<Option> options) =>

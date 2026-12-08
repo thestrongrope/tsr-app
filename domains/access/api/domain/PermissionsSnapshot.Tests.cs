@@ -62,16 +62,18 @@ public sealed class PermissionsSnapshotTests
     [TestCase("notifications:broadcast:all", true)]
     [TestCase("syllabus:update:all", true)]
     [TestCase("syllabus:read:all", false)]
-    [TestCase("feedback:review:all", false)]
+    [TestCase("feedback:review:all", true)]
+    [TestCase("search-report:read:all", true)]
     public void An_admin_module_permission_gives_the_manage_tab_and_three_of_them_only_at_scope_all(string held, bool expected)
     {
         Assert.That(PermissionsSnapshot.NavigationOf(Access([held])).Manage, Is.EqualTo(expected));
     }
 
     [Test]
-    public void There_are_PHPs_18_admin_module_permissions()
+    public void There_are_PHPs_18_admin_module_permissions_the_search_report_and_feedback_review()
     {
-        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(18));
+        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(20));
+        Assert.That(PermissionsSnapshot.AdminModulePermissions[^1].Action, Is.EqualTo("feedback:review"));
     }
 
     // --- revision ---

@@ -78,6 +78,10 @@ abstract class AppRoutes {
   // needs an account, so a signed-out person signs in and returns to it.
   static const parentInviteLink = '/link/:code';
 
+  // A claim link (#1136), by the claim's random code. Protected: accepting
+  // needs an account, so a signed-out person signs in and returns to it.
+  static const claimLink = '/claim/:code';
+
   // A guide link: the web's guide page, `/guide.php?guide=<slug>` (#1138).
   // Protected: only students and teachers read it, so a signed-out person
   // signs in and returns to it.
@@ -150,6 +154,8 @@ abstract class AppRoutes {
   static const adminAccessLog = '/admin/access-log';
   static const adminDeletionRequests = '/admin/deletion-requests';
   static const adminFeedback = '/admin/feedback';
+  static const adminParentLinks = '/admin/parent-links';
+  static const adminSearchReport = '/admin/search-report';
   static const adminStandardMcqs = '/admin/standard-mcqs';
   static const adminQuiz = '/admin/quiz';
   static const adminMcqCopy = '/admin/mcq-copy';
@@ -166,6 +172,7 @@ abstract class AppRoutes {
   static const adminWeeklyReport = '/admin/reports/weekly';
   static const adminSummaryReport = '/admin/reports/summary';
   static const adminStudentPerformance = '/admin/reports/students';
+  static const adminStudentMatrix = '/admin/reports/student-matrix';
   static const adminTsrReport = '/admin/reports/tsr';
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
@@ -221,6 +228,8 @@ abstract class AppRoutes {
     adminAccessLog,
     adminDeletionRequests,
     adminFeedback,
+    adminParentLinks,
+    adminSearchReport,
     adminStandardMcqs,
     adminQuiz,
     adminMcqCopy,
@@ -229,6 +238,7 @@ abstract class AppRoutes {
     adminWeeklyReport,
     adminSummaryReport,
     adminStudentPerformance,
+    adminStudentMatrix,
     adminTsrReport,
     adminPendingReport,
     adminSubjectConduction,
@@ -291,17 +301,27 @@ abstract class AppRoutes {
   static bool isParentInviteLink(String path) =>
       path.startsWith('/link/') && path.length > '/link/'.length;
 
+  /// Whether a path is a claim link, `/claim/<code>` (#1136).
+  static bool isClaimLink(String path) =>
+      path.startsWith('/claim/') && path.length > '/claim/'.length;
+
   /// Whether a path is a guide link, `/guide.php` (#1138), with or without its
   /// query: the guide is named by `?guide=`, and a saved link keeps it.
   static bool isGuideLink(String path) =>
       path == guideLink || path.startsWith('$guideLink?');
 
+  /// Whether a path is the Classes link, exactly `/classes`: the weekly
+  /// teacher reminder opens it. A path beneath it is a screen, not a link.
+  static bool isClassesLink(String path) => path == classes;
+
   /// Whether a path is one of the links the app claims on the TSR hosts.
   static bool isAppLink(String path) =>
+      isClassesLink(path) ||
       isMcqLink(path) ||
       isJoinLink(path) ||
       isArticleLink(path) ||
       isParentInviteLink(path) ||
+      isClaimLink(path) ||
       isGuideLink(path);
 
   /// Check if a route path requires admin permissions.
@@ -458,6 +478,7 @@ abstract class RouteNames {
   static const mcqLink = 'mcqLink';
   static const joinLink = 'joinLink';
   static const parentInviteLink = 'parentInviteLink';
+  static const claimLink = 'claimLink';
   static const guideLink = 'guideLink';
   static const classConduction = 'classConduction';
   static const classConductionAdd = 'classConductionAdd';
@@ -494,6 +515,8 @@ abstract class RouteNames {
   static const adminGuideEditor = 'adminGuideEditor';
   static const adminDeletionRequests = 'adminDeletionRequests';
   static const adminFeedback = 'adminFeedback';
+  static const adminParentLinks = 'adminParentLinks';
+  static const adminSearchReport = 'adminSearchReport';
   static const adminStandardMcqs = 'adminStandardMcqs';
   static const adminQuiz = 'adminQuiz';
   static const adminMcqCopy = 'adminMcqCopy';
@@ -503,6 +526,7 @@ abstract class RouteNames {
   static const adminWeeklyReport = 'adminWeeklyReport';
   static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
+  static const adminStudentMatrix = 'adminStudentMatrix';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
   static const adminSubjectConduction = 'adminSubjectConduction';

@@ -20,10 +20,13 @@ public sealed class ClassesContextTests
         "class_tags",
         "classes",
         "guides",
+        "student_claims",
         "student_transfers",
         "syllabus",
         "tags",
         "teachers",
+        "class_events",
+        "class_events_registration",
         "teachers_history",
         "topics",
     ];

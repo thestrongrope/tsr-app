@@ -12,6 +12,11 @@ String? _text(dynamic value) {
   return (s == null || s.isEmpty) ? null : s;
 }
 
+String? _blankToNull(dynamic value) {
+  final s = value as String?;
+  return (s == null || s.trim().isEmpty) ? null : s;
+}
+
 List<T> _list<T>(dynamic value, T Function(Map<String, dynamic>) parse) {
   return (value as List<dynamic>? ?? const [])
       .map((e) => parse(e as Map<String, dynamic>))
@@ -44,6 +49,8 @@ sealed class ManageTimezone with _$ManageTimezone {
 /// The class fields the screen edits, plus the ones it only shows.
 @Freezed(fromJson: false, toJson: false)
 sealed class ManagedClass with _$ManagedClass {
+  const ManagedClass._();
+
   const factory ManagedClass({
     required int id,
     required String code,
@@ -63,6 +70,10 @@ sealed class ManagedClass with _$ManagedClass {
     required int teacher,
     String? teacherName,
     String? joinUrl,
+
+    /// The old free-text list of stand-in students, one per line; null when
+    /// the class has none (or the server is too old to send it).
+    String? extraStudents,
   }) = _ManagedClass;
 
   factory ManagedClass.fromJson(Map<String, dynamic> json) => ManagedClass(
@@ -82,7 +93,34 @@ sealed class ManagedClass with _$ManagedClass {
     teacher: json['teacher'] as int? ?? 0,
     teacherName: _text(json['teacherName']),
     joinUrl: _text(json['joinUrl']),
+    extraStudents: _blankToNull(json['extraStudents']),
   );
+
+  /// How many people the legacy text names: its lines that are not blank, as
+  /// the web page counts them.
+  int get legacyExtraStudentCount {
+    final text = extraStudents;
+    if (text == null) return 0;
+    return text
+        .split(RegExp(r'\r\n|\r|\n'))
+        .where((line) => line.trim().isNotEmpty)
+        .length;
+  }
+}
+
+/// The answer to turning the legacy text into members. [success] false is the
+/// server declining (nothing to migrate); [message] is for the member either way.
+class ExtraStudentsMigration {
+  final bool success;
+  final String message;
+
+  const ExtraStudentsMigration({required this.success, required this.message});
+
+  factory ExtraStudentsMigration.fromJson(Map<String, dynamic> json) =>
+      ExtraStudentsMigration(
+        success: json['success'] == true,
+        message: json['message'] as String? ?? '',
+      );
 }
 
 /// One topic attached to a schedule slot. [id] is the existing row, null when new.

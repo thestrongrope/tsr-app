@@ -203,7 +203,7 @@
                         </svg>
                     </a>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" data-video-cards data-videos="@Home.VideoKeys(Videos)">
                     @foreach (var video in Videos)
                     {
                         <a href="https://www.youtube.com/watch?v=@video.VideoId" target="_blank" rel="noopener noreferrer" class="group block bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 overflow-hidden hover:shadow-2xl hover:scale-[1.02] transition-all duration-300">
@@ -247,6 +247,21 @@
                         </a>
                     }
                 </div>
+                <template data-video-card>
+                    <a href="#" target="_blank" rel="noopener noreferrer" class="group block bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 overflow-hidden hover:shadow-2xl hover:scale-[1.02] transition-all duration-300">
+                        <div class="relative aspect-video bg-gray-100 dark:bg-gray-800">
+                            <img data-slot="image" alt="" class="w-full h-full object-cover">
+                        </div>
+                        <div class="p-4">
+                            <h3 data-slot="title" class="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors line-clamp-2 mb-2"></h3>
+                            <p data-slot="description" class="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mb-3"></p>
+                            <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-500">
+                                <span data-slot="date"></span>
+                                <span data-slot="views"></span>
+                            </div>
+                        </div>
+                    </a>
+                </template>
             </div>
         }
     </div>

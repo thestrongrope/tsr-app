@@ -9,6 +9,7 @@ using Tsr.Content.Api.Features.HolyQuran;
 using Tsr.Content.Api.Features.ListPublishedArticles;
 using Tsr.Content.Api.Features.V1Article;
 using Tsr.Content.Api.Features.V1Articles;
+using Tsr.Content.Api.Features.V1CategoryArticles;
 using Tsr.Content.Api.Features.V1Categories;
 using Tsr.Content.Api.Features.V1Publications;
 using Tsr.Content.Api.Features.V1Tags;
@@ -103,6 +104,7 @@ public static partial class ContentModule
         routes.MapV1Articles();
         routes.MapV1Article();
         routes.MapV1Categories();
+        routes.MapV1CategoryArticles();
         routes.MapV1Tags();
         routes.MapV1Publications();
         routes.MapV1Videos();

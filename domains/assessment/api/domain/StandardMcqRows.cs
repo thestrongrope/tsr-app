@@ -3,7 +3,7 @@ namespace Tsr.Assessment.Api.Domain;
 /// <summary>
 /// PHP McqModel::groupStandardMcqRows (models/mcq.php:~340): sheet rows (code, topic, subject, lesson no, name, question, answer, three options, three reasons, columns A to M)
 /// become quizzes with their questions. A row whose topic is empty or "0" (PHP's falsy) is skipped. Rows with the same topic, subject, lesson and name are one quiz, in the order first seen;
-/// its code is the code of the LAST such row (PHP overwrites the header on every row). A row shorter than 13 cells reads as null for the rest (the Sheets API drops trailing empty cells).
+/// its code is the code of the LAST such row (PHP overwrites the header on every row), without trailing spaces (MariaDB's = ignores them, PostgreSQL's does not, so the MCQ and its questions would stop joining; only U+0020, as PAD SPACE does). A row shorter than 13 cells reads as null for the rest (the Sheets API drops trailing empty cells).
 /// </summary>
 internal static class StandardMcqRows
 {
@@ -31,7 +31,7 @@ internal static class StandardMcqRows
                 questions[key] = [];
             }
 
-            headers[key] = new Quiz(Cell(row, 0), topic, Cell(row, 2), Cell(row, 3), Cell(row, 4), questions[key]);
+            headers[key] = new Quiz(Cell(row, 0)?.TrimEnd(' '), topic, Cell(row, 2), Cell(row, 3), Cell(row, 4), questions[key]);
             questions[key].Add(new Question(Cell(row, 5), Cell(row, 6), Cell(row, 7), Cell(row, 8), Cell(row, 9), Cell(row, 10), Cell(row, 11), Cell(row, 12)));
         }
 

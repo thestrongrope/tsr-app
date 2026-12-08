@@ -29,7 +29,15 @@ void main() {
     final classes = ClassListScreenObject($);
     final teacher = TeacherSurfaceScreenObject($);
 
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
+
+    // The conducting teacher is offered the two how-to videos on Home. Only
+    // looked at: a tap leaves the app.
+    await classes.classFormsVideoButton.scrollTo(
+      scrollDirection: AxisDirection.up,
+    );
+    await classes.mcqVideoButton.waitUntilExists();
+    await classes.demoClassCard.scrollTo();
 
     // Pull to refresh before opening the class. The list is fetched from the
     // server on every launch now (the saved copy is only an offline fallback),
@@ -42,7 +50,7 @@ void main() {
     );
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     await classes.demoClassCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

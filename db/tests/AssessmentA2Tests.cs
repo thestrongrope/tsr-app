@@ -347,6 +347,36 @@ public sealed class AssessmentA2Tests
     }
 
     [Test]
+    public async Task Standard_MCQs_sharing_a_code_show_the_one_row_the_first_scan_meets_never_a_mix_of_rows()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.standard_mcqs (id, code, language_id, level_id, topic, subject, lesson, name, sort_order) values (997302, 'DBS-1', 1, 3, 'Aaa topic', 'Aaa subject', 'Aaa lesson', 'Aaa name', 0)");
+
+        var reply = await GetAsync(Teacher, "/classes/9971/mcq/standard");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var quizzes = reply.Json!["topics"]!.AsArray();
+        Assert.That(quizzes, Has.Count.EqualTo(1));
+        var first = quizzes[0]!["subjects"]![0]!["quizzes"]![0]!;
+        Assert.That(((int)first["id"]!, (string?)first["name"], (string?)first["topic"]), Is.EqualTo((997301, "Std name", "Std topic")), "PHP's group by code keeps one whole row (the first by id), not the smallest of each column");
+    }
+
+    [Test]
+    public async Task Standard_MCQs_are_listed_by_code_as_MariaDB_orders_it_a_hyphen_before_a_digit()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.standard_mcqs (id, code, language_id, level_id, topic, subject, lesson, name, sort_order) values "
+            + "(997303, 'DBS-Q12', 1, 3, 'Std topic', 'Std subject', 'L', 'N', 1), (997304, 'DBS-Q-2', 1, 3, 'Std topic', 'Std subject', 'L', 'N', 1); "
+            + "insert into assessment.standard_mcq_questions (id, mcq_code, question, answer, option1) values (997313, 'DBS-Q12', 'q', 'a', 'x'), (997314, 'DBS-Q-2', 'q', 'a', 'x')");
+
+        var reply = await GetAsync(Teacher, "/classes/9971/mcq/standard");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var codes = reply.Json!["topics"]![0]!["subjects"]![0]!["quizzes"]!.AsArray().Select(q => (string?)q!["code"]).ToArray();
+        Assert.That(string.Join(",", codes), Is.EqualTo("DBS-1,DBS-Q-2,DBS-Q12"), "utf8mb4_unicode_520_ci puts a hyphen before a digit; the database's default order ignores it");
+    }
+
+    [Test]
     public async Task The_copy_picker_lists_the_classes_of_the_genders_the_caller_may_copy_for_and_refuses_everyone_else()
     {
         foreach (var (caller, why) in NotManagers.Append((Teacher, "the class teacher")))

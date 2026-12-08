@@ -7,6 +7,16 @@ class AppConstants {
 
   /// The donation page on the website, opened from Me and from search.
   static const String donateUrl = 'https://thestrongrope.com/donate';
+  /// The video on filling in the class forms, shown on Home to a conductor.
+  static const String classFormsVideoUrl =
+      'https://1drv.ms/v/c/23f54cba2c6f0ff2/EazbJD-YhxBAjUuo0OVm6FgBvKTzfMXCP1VcW-lKiQ6RpA?e=WfBcNk';
+
+  /// The video on conducting MCQs: the web app's own file, on the public site
+  /// host. Where the file lives after the cut-over is decided separately; this
+  /// is the one place to change.
+  static const String mcqVideoUrl =
+      'https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
+
   static const String appTagline = 'Connecting hearts to Islamic knowledge';
   static const String appDescription =
       'The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content.';
@@ -63,6 +73,9 @@ class AppConstants {
       '/admin/feedback/$id/handle';
   static String adminFeedbackUnhandleEndpoint(int id) =>
       '/admin/feedback/$id/unhandle';
+  // Staff parent links (GRD-R20, GRD-R21)
+  static const String adminParentLinksEndpoint = '/admin/parent-links';
+  static String adminParentLinkEndpoint(int id) => '/admin/parent-links/$id';
   static const String standardMcqSourcesEndpoint = '/standard-mcqs/sources';
   static const String standardMcqUpdateEndpoint = '/standard-mcqs/update';
   // Quiz admin (#673): Grand and Mega.
@@ -75,6 +88,9 @@ class AppConstants {
       '/admin/quiz/winners/regenerate';
   static const String quizAdminPublishEndpoint = '/admin/quiz/publish';
   static const String quizAdminResetEndpoint = '/admin/quiz/reset';
+  static const String quizAdminStatsEndpoint = '/admin/quiz/stats';
+  static const String quizAdminStatsMembersEndpoint =
+      '/admin/quiz/stats/members';
   static const String adminDonorsDownloadEndpoint = '/admin/donors/download';
   static const String mcqEndpoint = '/mcq';
   static const String reportsConductionEndpoint = '/reports/conduction';
@@ -89,6 +105,9 @@ class AppConstants {
   static const String reportsStudentsEndpoint = '/reports/students';
   static const String reportsStudentsDownloadEndpoint =
       '/reports/students/download';
+  static const String reportsStudentMatrixEndpoint = '/reports/student-matrix';
+  static const String reportsStudentMatrixDownloadEndpoint =
+      '/reports/student-matrix/download';
   static const String reportsTsrEndpoint = '/reports/tsr';
   static const String reportsTsrDownloadEndpoint = '/reports/tsr/download';
   static const String reportsPendingEndpoint = '/reports/pending';
@@ -146,6 +165,8 @@ class AppConstants {
       '/classes/$classId/students';
   static String classStudentFiguresEndpoint(int classId) =>
       '/classes/$classId/students/performance';
+  static String classExtraStudentsMigrateEndpoint(int classId) =>
+      '/classes/$classId/extra-students/migrate';
   static String classStudentsBulkEndpoint(int classId) =>
       '/classes/$classId/students/bulk';
   static String classTeachersEndpoint(int classId) =>
@@ -266,6 +287,15 @@ class AppConstants {
   static const String adminExtraStudentsPrefix = '/admin/extra-students/';
   static String adminExtraStudentLinkEndpoint(int token, int memberToken) =>
       '/admin/extra-students/$token/link/$memberToken';
+
+  // A class admin shares a claim link for an extra student; the person it
+  // belongs to opens it (#1136). The first carries the link's code and a member
+  // token, the second the extra student's name: neither is written to the log.
+  static String adminExtraStudentClaimLinkEndpoint(int token) =>
+      '/admin/extra-students/$token/claim-link';
+  static const String claimsPrefix = '/claims/';
+  static String claimEndpoint(String code) => '/claims/$code';
+  static String claimAcceptEndpoint(String code) => '/claims/$code/accept';
 
   // Bulk student transfers (#420)
   static const String adminTransfersEndpoint = '/admin/transfers';

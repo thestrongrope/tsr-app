@@ -195,6 +195,37 @@ paths:
                     $ref: "#/components/schemas/V1Meta"
         "304":
           description: Not changed (If-None-Match equals the ETag). No body.
+  /api/v1/taxonomies/categories/{slug}/articles:
+    get:
+      operationId: v1ListCategoryArticles
+      summary: One category and a page of its published articles
+      description: |
+        Public: no sign-in. The category is matched whole and exactly (case too). The query and the items are those of GET /api/v1/articles
+        (limit, offset, q, tag, locale; a category option is ignored), with two differences: sort is never refused (the text before the first ":"
+        is the field, "publishedDate" or "title", any other leaves the newest-first order; the text after it is the direction, "desc" reverses,
+        anything else is ascending), and Last-Modified is the newest change among the category's articles (now when it has none).
+        Sends Cache-Control (public, max-age=300, stale-while-revalidate=600), ETag (a hash of data and pagination), Last-Modified, Vary: Accept-Encoding and
+        Access-Control-Allow-Origin: *. Slice: features/v1-category-articles/V1CategoryArticles.cs. Behaviour: tests/v1-category-articles.hurl.
+      security: []
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, description: "1 to 100, clamped; 20 when absent or not a number", schema: {type: string}}
+        - {name: offset, in: query, description: "0 or more, clamped; 0 when absent or not a number", schema: {type: string}}
+        - {name: sort, in: query, description: "field:direction, never refused", schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: tag, in: query, schema: {type: string}}
+        - {name: locale, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: "data is {category: {slug, title, description?}, articles: [list items]}, with pagination"
+        "304":
+          description: Not changed (If-None-Match equals the ETag; or, only when no If-None-Match is sent, If-Modified-Since is not older than Last-Modified). No body.
+        "404":
+          description: 'No category has this slug (error.code NOT_FOUND, error.message "Category not found: " and the slug asked)'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/V1Error"
   /api/v1/taxonomies/tags:
     get:
       operationId: v1ListTags

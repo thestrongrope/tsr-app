@@ -11,6 +11,7 @@ namespace Tsr.Classes.Api.Features.ClassManage;
 
 // Slice: GET /classes/{class_id}/manage -> everything the manage screen needs (domain/ManagePayload.cs). Contract: spec/api.yaml.
 // PHP: api/mobile/routes/class_manage.php route_class_manage_get (:335). Guards: active complete class (404), classes:update on the class (403, "manage this class").
+// class.extraStudents (not in PHP's answer, added last) is the stored legacy text, null when null or only white space; the same permission check covers it.
 // Audit: a privileged caller gets an admin_access_log row through platform's published command (PHP: api_log_admin_action).
 
 internal static class ClassManageSlice

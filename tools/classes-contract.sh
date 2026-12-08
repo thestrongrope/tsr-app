@@ -14,6 +14,12 @@
 # The B4a fixtures (classes-b4a-fixtures.sql, tokens 9009xx and 9010xx, classes 9511 to 9559, syllabus 9501 to 9599) are loaded and reset the same way, for the 15 /admin files.
 # The B5a REPORT fixtures (classes-b5a-fixtures.sql, tokens 9014xx, classes 9581 to 9589, sessions 958101 and up, fixed dates in November 2025) are loaded last and reset the same way, for the report files.
 # The B5c REPORT fixtures (classes-b5c-fixtures.sql, tokens 9019xx, classes 9564 to 9568, language 9, fixed dates in October and November 2025, the coordinator rc_coord) are loaded last and reset the same way, for pending, TSR and students.
+# The LINK fixtures (classes-link-fixtures.sql, tokens 902601 to 902699, classes 9811 to 9829, rows 98xxxx) are loaded last and reset the same way: every link removes an extra student, so each run starts from a full reset (its alias, audit,
+# outbox and admin-log rows included). One operator may preview and link 30 times an hour, so the link files spread their calls over ten super admins (lk_op1 to lk_op10, about ten each): restart the API between two runs in an hour.
+# The CLAIM fixtures (issue 177) are in the same file, tokens 902670 to 902698: seven more members sign in (cl_m1 to cl_m6, cl_nog, cl_lady, cl_coord0; 902670, 902677 and 902679 do not), and the claim files make few calls
+# per member (the accept allows 20 an hour, the open 60, the share 30 per user: lk_op1 shares 4 times and reads the state 12 times): restart the API between two runs in an hour.
+# The EXTRA-MIGRATE fixtures (classes-extra-migrate-fixtures.sql, tokens 902701 to 902703, classes 9831 to 9833, sessions 983101 and 983102; the new API only, PHP has no route) are loaded last and reset the same way; classes-extra-migrate-cleanup.sql first deletes the members a migration created.
+# After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
 
@@ -25,6 +31,8 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 PREPARE_ONLY=0
 if [ "${1:-}" = "--prepare" ]; then
@@ -35,7 +43,7 @@ fi
 FILES=()
 for f in domains/classes/spec/tests/*.hurl; do
   # The MCQ report, leaderboard and nudge files belong to tools/contract-reports2.sh (their own fixtures and variables).
-  case "$f" in */report-mcq-*|*/report-quran-leaderboard*|*/report-pending-nudge*) ;; *) FILES+=("$f") ;; esac
+  case "$f" in */report-mcq-*|*/report-quran-leaderboard*|*/report-pending-nudge*|*/report-student-matrix*|*/report-missing-conduction*) ;; *) FILES+=("$f") ;; esac
 done
 
 # alias=email: the fixture members the files sign in as (Hurl variable auth_<alias>); tokens are in db/synthetic/classes-fixtures.sql.
@@ -73,6 +81,9 @@ MEMBERS=(
   "bk_adm_f=bk.900706@example.invalid"
   "bk_teacher=bk.900711@example.invalid"
   "bk_student=bk.900721@example.invalid"
+  "em_admin=em.902701@example.invalid"
+  "em_plain=em.902702@example.invalid"
+  "em_teacher=em.902703@example.invalid"
   "cd_teacher=cd.900801@example.invalid"
   "cd_teacher2=cd.900802@example.invalid"
   "cd_lteacher=cd.900803@example.invalid"
@@ -92,10 +103,32 @@ MEMBERS=(
   "rp_coord=rp.901401@example.invalid"
   "rb_coord=rb.901501@example.invalid"
   "rc_coord=rc.901901@example.invalid"
+  "lk_op1=lk.902601@example.invalid"
+  "lk_op2=lk.902602@example.invalid"
+  "lk_op3=lk.902603@example.invalid"
+  "lk_op4=lk.902604@example.invalid"
+  "lk_op5=lk.902605@example.invalid"
+  "lk_op6=lk.902606@example.invalid"
+  "lk_op7=lk.902607@example.invalid"
+  "lk_op8=lk.902608@example.invalid"
+  "lk_op9=lk.902609@example.invalid"
+  "lk_op10=lk.902610@example.invalid"
+  "lk_gadmin=lk.902611@example.invalid"
+  "lk_ladmin=lk.902612@example.invalid"
+  "lk_coord=lk.902613@example.invalid"
+  "lk_coord2=lk.902617@example.invalid"
+  "lk_plain=lk.902614@example.invalid"
+  "cl_m1=lk.902671@example.invalid"
+  "cl_m2=lk.902672@example.invalid"
+  "cl_m3=lk.902673@example.invalid"
+  "cl_nog=lk.902674@example.invalid"
+  "cl_lady=lk.902675@example.invalid"
+  "cl_m6=lk.902676@example.invalid"
+  "cl_coord0=lk.902678@example.invalid"
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth'; }
+php_sql() { parity_db; }
 test_sql() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr > /dev/null; }
 
 case "$SIDE" in
@@ -103,6 +136,7 @@ case "$SIDE" in
     export TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT"
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/classes-bulk-cleanup.sql
+    test_sql < db/synthetic/classes-extra-migrate-cleanup.sql
     test_sql < db/synthetic/classes-fixtures.sql
     test_sql < db/synthetic/classes-write-fixtures.sql
     test_sql < db/synthetic/classes-enrol-fixtures.sql
@@ -113,6 +147,10 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-b5a-fixtures.sql
     test_sql < db/synthetic/classes-b5b-fixtures.sql
     test_sql < db/synthetic/classes-b5c-fixtures.sql
+    test_sql < db/synthetic/classes-link-fixtures.sql
+    test_sql < db/synthetic/classes-extra-migrate-fixtures.sql
+    HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
+    holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/classes.vars" ;;
@@ -129,10 +167,13 @@ case "$SIDE" in
     php_sql < tools/parity-php/classes-b5a-fixtures.sql
     php_sql < tools/parity-php/classes-b5b-fixtures.sql
     php_sql < tools/parity-php/classes-b5c-fixtures.sql
+    php_sql < tools/parity-php/classes-link-fixtures.sql
     # Files named *-new-api.hurl hold cases PHP gets wrong (a PHP bug is not copied); they run on the new API only.
     KEPT=()
     for f in "${FILES[@]}"; do case "$f" in *-new-api.hurl) ;; *) KEPT+=("$f") ;; esac; done
     FILES=("${KEPT[@]}")
+    HOLDINGS_SQL="tools/parity-php/classes-link-holdings.sql"
+    holdings() { parity_db -N -B; }
     MINT="tools/parity-php/mint-token.sh"
     BASE="http://127.0.0.1:18091"
     VARS="build/parity-php/classes.vars" ;;
@@ -156,4 +197,10 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+# What each linked member holds afterwards, in one text format on both sides, so the two files can be diffed (LINK-Q1: the same records on both). Printed even when a file failed.
+HOLDINGS_OUT="$(dirname "$VARS")/link-holdings.txt"
+STATUS=0
+hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}" || STATUS=$?
+holdings < "$HOLDINGS_SQL" > "$HOLDINGS_OUT"
+echo "link holdings: $(wc -l < "$HOLDINGS_OUT" | tr -d ' ') lines in $HOLDINGS_OUT"
+exit "$STATUS"

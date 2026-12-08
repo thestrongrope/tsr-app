@@ -43,6 +43,7 @@ import '../../features/admin/screens/quiz_admin_screen.dart';
 import '../../features/admin/screens/standard_mcqs_screen.dart';
 import '../../features/admin/screens/donors_screen.dart';
 import '../../features/admin/screens/feedback_review_screen.dart';
+import '../../features/admin/screens/admin_parent_links_screen.dart';
 import '../../features/admin/screens/guide_editor_screen.dart';
 import '../../features/admin/screens/guides_admin_screen.dart';
 import '../../features/admin/screens/whatsapp_reminders_screen.dart';
@@ -59,6 +60,8 @@ import '../../features/reports/screens/mcq_adherence_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
 import '../../features/reports/screens/pending_report_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
+import '../../features/reports/screens/search_report_screen.dart';
+import '../../features/reports/screens/student_matrix_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
 import '../../features/reports/screens/subject_conduction_screen.dart';
 import '../../features/reports/screens/summary_report_screen.dart';
@@ -89,6 +92,7 @@ import '../../features/profile/presentation/me_screen.dart';
 import '../../features/account_deletion/screens/delete_account_screen.dart';
 import '../../features/account_deletion/screens/deletion_pending_screen.dart';
 import '../../features/account_deletion/screens/account_deleted_screen.dart';
+import '../../features/claim/screens/claim_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
 
@@ -289,6 +293,19 @@ String? _handleRedirect(
         return AppRoutes.home;
       }
 
+      // A claim link opened with the app already running by a member who has
+      // not finished registering: the server turns such a member away, so
+      // finish registering first and return to the link after (#1136).
+      if (AppRoutes.isClaimLink(currentLocation) &&
+          currentUser != null &&
+          !currentUser.isProfileComplete) {
+        debugPrint('⚠️ Profile incomplete, finishing it before the claim link');
+        ref
+            .read(pendingDeepLinkProvider.notifier)
+            .setPendingLink(currentLocation);
+        return AppRoutes.profileCompletion;
+      }
+
       // === PERMISSION GUARDS ===
 
       final capabilities = Capabilities.of(
@@ -385,6 +402,8 @@ String? _handleRedirect(
         final hasAccessLog = capabilities.canReadAuditLog;
         final hasDeletionRequests = capabilities.canManageDeletionRequests;
         final hasFeedbackReview = capabilities.canReviewFeedback;
+        final hasParentLinks = capabilities.canManageParentLinks;
+        final hasSearchReport = capabilities.canReadSearchReport;
         final hasStandardMcqs = capabilities.canUpdateStandardMcqs;
         final hasQuizAdmin = capabilities.canAdminQuiz;
         final hasMcqCopy = capabilities.canCopyMcqs;
@@ -417,6 +436,7 @@ String? _handleRedirect(
             currentLocation == AppRoutes.adminWeeklyReport ||
             currentLocation == AppRoutes.adminSummaryReport ||
             currentLocation == AppRoutes.adminStudentPerformance ||
+            currentLocation == AppRoutes.adminStudentMatrix ||
             currentLocation == AppRoutes.adminTsrReport ||
             currentLocation == AppRoutes.adminPendingReport ||
             currentLocation == AppRoutes.adminSubjectConduction ||
@@ -495,6 +515,16 @@ String? _handleRedirect(
             debugPrint('🚫 No feedback:review permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
+        } else if (currentLocation == AppRoutes.adminParentLinks) {
+          if (!hasParentLinks) {
+            debugPrint('🚫 No parents:manage permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminSearchReport) {
+          if (!hasSearchReport) {
+            debugPrint('🚫 No search-report:read permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
         } else if (currentLocation == AppRoutes.adminStandardMcqs) {
           if (!hasStandardMcqs) {
             debugPrint('🚫 No standard-mcqs:update permission');
@@ -547,11 +577,13 @@ String? _handleRedirect(
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
-      // The app was opened by an MCQ, parent-invite or guide link: ask for
-      // sign-in, which restores it.
+      // The app was opened by a Classes, MCQ, parent-invite, claim or guide
+      // link: ask for sign-in, which restores it.
       if (pending != null &&
-          (AppRoutes.isMcqLink(pending) ||
+          (AppRoutes.isClassesLink(pending) ||
+              AppRoutes.isMcqLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
+              AppRoutes.isClaimLink(pending) ||
               AppRoutes.isGuideLink(pending))) {
         debugPrint('🔗 Guest opened a link that needs sign-in, to login');
         return AppRoutes.login;
@@ -740,6 +772,14 @@ List<RouteBase> _buildRoutes(
       name: RouteNames.parentInviteLink,
       builder: (context, state) =>
           ParentInviteScreen(code: state.pathParameters['code']!),
+    ),
+
+    // A claim link (#1136): shows whose records it moves to you.
+    GoRoute(
+      path: AppRoutes.claimLink,
+      name: RouteNames.claimLink,
+      builder: (context, state) =>
+          ClaimScreen(code: state.pathParameters['code']!),
     ),
 
     // A guide link (#1138): the level's guide, named by `?guide=<slug>`.
@@ -1207,6 +1247,16 @@ List<RouteBase> _buildRoutes(
                   builder: (context, state) => const FeedbackReviewScreen(),
                 ),
                 GoRoute(
+                  path: 'parent-links',
+                  name: RouteNames.adminParentLinks,
+                  builder: (context, state) => const AdminParentLinksScreen(),
+                ),
+                GoRoute(
+                  path: 'search-report',
+                  name: RouteNames.adminSearchReport,
+                  builder: (context, state) => const SearchReportScreen(),
+                ),
+                GoRoute(
                   path: 'standard-mcqs',
                   name: RouteNames.adminStandardMcqs,
                   builder: (context, state) => const StandardMcqsScreen(),
@@ -1265,6 +1315,11 @@ List<RouteBase> _buildRoutes(
                   path: 'reports/students',
                   name: RouteNames.adminStudentPerformance,
                   builder: (context, state) => const StudentPerformanceScreen(),
+                ),
+                GoRoute(
+                  path: 'reports/student-matrix',
+                  name: RouteNames.adminStudentMatrix,
+                  builder: (context, state) => const StudentMatrixScreen(),
                 ),
                 GoRoute(
                   path: 'reports/tsr',

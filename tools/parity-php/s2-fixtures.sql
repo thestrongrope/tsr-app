@@ -56,3 +56,20 @@ VALUES
 -- an attendance row of a session that does not exist. The load reports them; it never fails on them.
 INSERT INTO class_students (id, class_id, token_no, joined_on, created_at, status) VALUES (960001, 987654, 960001, '2026-02-01', '2026-02-01 08:00:00', 'A');
 INSERT INTO user_devices (id, token, device_id) VALUES (960002, 960098, 's2-device-orphan');
+
+-- student_claims: one row per status (valid, used, cancelled, waiting), a 32 character code each, and a NULL claimed_by_token
+-- (valid and cancelled: nobody accepted). expires_at is PHP's own clock (UTC), created_at and updated_at the database's.
+INSERT INTO student_claims (id, code, extra_token, created_by, status, expires_at, claimed_by_token, created_at, updated_at)
+VALUES
+ (960001, '00000000000000000000000000960001', 960001, 960001, 'valid', '2026-12-20 10:00:00', NULL, '2026-12-13 10:00:00', '2026-12-13 10:00:00'),
+ (960002, '00000000000000000000000000960002', 960001, 960001, 'used', '2026-12-21 11:30:15', 960002, '2026-12-14 11:30:15', '2026-12-15 08:00:00'),
+ (960003, '00000000000000000000000000960003', 960002, 960001, 'cancelled', '2026-12-22 12:00:00', NULL, '2026-12-15 12:00:00', '2026-12-16 09:00:00'),
+ (960004, '00000000000000000000000000960004', 960002, 960001, 'waiting', '2026-12-23 13:00:00', 960001, '2026-12-16 13:00:00', '2026-12-17 14:00:00');
+
+-- MCQ codes with a trailing space: MariaDB compares text ignoring trailing spaces, so PHP joins a copy to its standard MCQ either
+-- way. The load removes the trailing spaces of the three code columns, so the join also holds in PostgreSQL.
+INSERT INTO standard_mcqs (id, code, language_id, level_id, topic, subject, lesson, name) VALUES (960001, 'S2-TRAIL-1 ', 1, 1, 'S2 topic', 'S2 subject', 'S2 lesson', 'S2 trailing');
+-- (an UPDATE of an existing copy: this user may not fire the table's insert trigger)
+UPDATE spot_quizzes SET mcq_code = 'S2-TRAIL-1  ' ORDER BY id LIMIT 1;
+-- A question whose code ends with spaces: PHP still counts it under its standard MCQ.
+INSERT INTO standard_mcq_questions (id, mcq_code, question, answer, option1) VALUES (960001, 'S2-TRAIL-1   ', 'S2 question', '1', 'S2 option');

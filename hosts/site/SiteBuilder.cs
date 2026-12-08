@@ -2,13 +2,14 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Text.RegularExpressions;
 using Tsr.Content.Site;
 using Tsr.Shared.Site;
 
 namespace Tsr.Host.Site;
 
 /// <summary>Collects every module's pages, renders each inside the layout and writes plain HTML files.</summary>
-public static class SiteBuilder
+public static partial class SiteBuilder
 {
     /// <summary>hosts/site/wwwroot as the build copies it beside the program.</summary>
     public static string StaticFilesFolder => Path.Combine(AppContext.BaseDirectory, "wwwroot");
@@ -38,7 +39,7 @@ public static class SiteBuilder
     /// time limit leaves the pages built before in place. Returns the number of pages.
     /// </summary>
     public static async Task<int> BuildAsync(
-        IEnumerable<SiteModuleInfo> modules, SiteApi api, string outDir, string? noCrawl, CancellationToken ct)
+        IEnumerable<SiteModuleInfo> modules, SiteApi api, string outDir, string? noCrawl, string? analyticsSetting, CancellationToken ct)
     {
         var pages = await CollectAsync(modules, api, ct);
         RequireFiles(pages, StaticFilesFolder);
@@ -48,10 +49,10 @@ public static class SiteBuilder
         {
             foreach (var page in pages)
             {
-                await WriteAsync(finished, page, await RenderAsync(page, menu), ct);
+                await WriteAsync(finished, page, await RenderAsync(page, menu, analyticsSetting), ct);
             }
 
-            await WriteNotFoundAsync(finished, menu, ct);
+            await WriteNotFoundAsync(finished, menu, analyticsSetting, ct);
             CopyStaticFiles(StaticFilesFolder, finished);
             await WriteRobotsAsync(finished, noCrawl, ct);
             Replace(finished, outDir);
@@ -64,10 +65,36 @@ public static class SiteBuilder
         return pages.Count;
     }
 
-    /// <summary>The page inside the frame. <paramref name="menu"/> is the frame's list of categories (ContentSite.MenuAsync).</summary>
-    public static async Task<string> RenderAsync(SitePage page, IReadOnlyList<MenuCategory> menu)
+    /// <summary>
+    /// The Google Analytics measurement ID of the setting TSR_SITE_GA_ID, or null when it is empty (no tag is written: a test stack or a
+    /// local build reports no visit). The ID is written into a script, so anything but "G-" and capitals or digits stops the build.
+    /// </summary>
+    public static string? AnalyticsId(string? setting)
+    {
+        if (string.IsNullOrWhiteSpace(setting))
+        {
+            return null;
+        }
+
+        if (!MeasurementId().IsMatch(setting))
+        {
+            throw new SiteBuildException("TSR_SITE_GA_ID is not a Google Analytics measurement ID (G- and capitals or digits); the site is not built.");
+        }
+
+        return setting;
+    }
+
+    [GeneratedRegex("^G-[A-Z0-9]{4,20}$")]
+    private static partial Regex MeasurementId();
+
+    /// <summary>
+    /// The page inside the frame. <paramref name="menu"/> is the frame's list of categories (ContentSite.MenuAsync);
+    /// <paramref name="analyticsSetting"/> is the setting TSR_SITE_GA_ID (<see cref="AnalyticsId"/>).
+    /// </summary>
+    public static async Task<string> RenderAsync(SitePage page, IReadOnlyList<MenuCategory> menu, string? analyticsSetting = null)
     {
         ArgumentNullException.ThrowIfNull(page);
+        var analyticsId = AnalyticsId(analyticsSetting);
         await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         var html = await renderer.Dispatcher.InvokeAsync(async () =>
@@ -76,6 +103,7 @@ public static class SiteBuilder
             {
                 [nameof(Layout.Page)] = page,
                 [nameof(Layout.Menu)] = menu,
+                [nameof(Layout.AnalyticsId)] = analyticsId,
             });
             var output = await renderer.RenderComponentAsync<Layout>(parameters);
             return output.ToHtmlString();
@@ -207,10 +235,10 @@ public static class SiteBuilder
     /// Writes 404.html, the page the server answers for an address the site does not publish (hosts/site/Dockerfile.server),
     /// in the site's frame.
     /// </summary>
-    public static async Task WriteNotFoundAsync(string outDir, IReadOnlyList<MenuCategory> menu, CancellationToken ct)
+    public static async Task WriteNotFoundAsync(string outDir, IReadOnlyList<MenuCategory> menu, string? analyticsSetting, CancellationToken ct)
     {
         var page = new SitePage("/404/", "404: This page could not be found.", typeof(NotFoundPage), new Dictionary<string, object?>());
-        await File.WriteAllTextAsync(Path.Combine(outDir, "404.html"), await RenderAsync(page, menu), ct);
+        await File.WriteAllTextAsync(Path.Combine(outDir, "404.html"), await RenderAsync(page, menu, analyticsSetting), ct);
     }
 
     /// <summary>Writes page.Path/index.html under <paramref name="outDir"/>, refusing any path outside it.</summary>

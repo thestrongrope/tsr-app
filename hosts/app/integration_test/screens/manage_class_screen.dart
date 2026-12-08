@@ -35,6 +35,12 @@ class ManageClassScreenObject {
 
   // --- Details and Schedule (saved together) --------------------------------
 
+  /// The list of the tab on screen. `scrollTo` needs it named: the first
+  /// `Scrollable` of this screen is the tab view's sideways pager, which a
+  /// vertical drag does not move, so a field under the fold was never reached
+  /// (seen on an iPhone, where City starts outside the list's built range).
+  PatrolFinder get tabList => $(TabBarView).$(ListView).$(Scrollable);
+
   /// `labelText: 'City'` on the Details tab.
   PatrolFinder get cityField => $(TextFormField).containing('City');
 
@@ -64,6 +70,19 @@ class ManageClassScreenObject {
   PatrolFinder get bulkAddButton =>
       $(find.byKey(const Key('bulk-add-students')));
   PatrolFinder get bulkAddField => $(find.byKey(const Key('bulk-add-field')));
+
+  /// The panel for a class that still has the old free-text extra students: its
+  /// title, the button and the dialog's confirm button. Only on screen while
+  /// the class holds that text (the seed's class XST1).
+  PatrolFinder get legacyPanelTitle => $('Legacy Extra Students (Readonly)');
+  PatrolFinder get migrateButton =>
+      $(find.byKey(const Key('migrate-extra-students')));
+  PatrolFinder get confirmMigrateButton => $(AlertDialog).$('Migrate');
+
+  /// The server's message after a migration, such as `Successfully migrated 2
+  /// student(s) with 0 attendance records`.
+  PatrolFinder get migratedMessage =>
+      $(RegExp(r'^Successfully migrated \d+ student\(s\)'));
 
   /// One three-dot menu per active student, in name order.
   PatrolFinder get studentMenus => $(PopupMenuButton<String>);

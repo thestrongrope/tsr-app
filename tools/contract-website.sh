@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the Library read contract files (domains/content/spec/tests/v1-*.hurl: the public /api/v1/ routes the app reads from today's website) against the new API.
-# Files (every v1-*.hurl there is picked up by name): v1-articles (the list), v1-article (one article), v1-categories, v1-tags,
+# Files (every v1-*.hurl there is picked up by name): v1-articles (the list), v1-article (one article), v1-categories, v1-category-articles, v1-tags,
 # v1-publications, v1-videos (the latest videos: a test stack has no channel id, so it calls no feed and the list is empty).
 # Usage: tools/contract-website.sh test [--prepare] [extra hurl args]
 #   test       the new API on the synthetic TEST stack (TSR_STACK=n picks lane n: http://localhost:810n); never the dev stack

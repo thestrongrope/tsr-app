@@ -43,10 +43,15 @@ void showManageMessage(BuildContext context, String message) {
   );
 }
 
-void showManageError(BuildContext context, Object error) {
+void showManageError(BuildContext context, Object error) =>
+    showManageProblem(context, manageErrorText(error));
+
+/// A red message that is already words for the member, such as the server's
+/// own answer to a request it declined.
+void showManageProblem(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(manageErrorText(error)),
+      content: Text(message),
       backgroundColor: AppTheme.errorRed,
       behavior: SnackBarBehavior.floating,
     ),

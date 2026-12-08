@@ -37,6 +37,7 @@ Tables, keys and the **wall-clock columns** (`send_at`, `send_time`: read in the
 - `NotificationsCommands.AnnounceAsync(tx, Announcement, ct)`, on the caller's `DbTx`; nothing is sent here: the push drain worker below sends what is queued, in worker mode only, and neither it nor the class schedule worker has been verified against real FCM. It queues one push per device (deduped by the caller's key), then writes the inbox copy. The push is queued first because PHP sends (queues) before it records, and the counts kept on the notification need the queue's answer. The fields of `Announcement` (`Tokens` null is every registered member) are described on the record in `api/NotificationsCommands.cs`. `AnnounceCountedAsync` is the same and answers `AnnounceResult(Devices, Queued)`; `AnnounceAsync` returns `Queued`.
 - Callers: assessment's quiz settings refresh (defaults), assessment's quiz publish, classes' `POST /reports/pending/nudge`.
 - `NotificationsCommands.LastNudgeAsync(tx, teacher, hours, ct)`: the newest `CC_NUDGE` notification to a teacher.
+- `NotificationsCommands.DeleteInboxAsync(tx, token, ct)`: deletes one token's inbox and returns the count. Used by `classes` (the extra-student link); proved by `db/tests/LinkCommandsTests.cs`.
 - `NotificationsErasure.EraseDevicesAsync` and `EraseEventSettingsAsync(tx, token, ct)`: identity's deletion completion calls them, inside its transaction. The events a member created stay (PHP keeps them).
 
 ## Push and settings
@@ -132,3 +133,9 @@ tools/contract-calendar.sh test|parity        # spec/tests/calendar-*.hurl
 ```
 
 Other tests: `api/domain/FcmPushSender*.Tests.cs`, `ScheduleDue.Tests.cs` (DST, a zone that does not exist).
+
+## Published views (rule 2; migration `PublishLinkBlockers`, read-only to the API role)
+
+| View | Columns | Known readers |
+|---|---|---|
+| `v_link_blockers` | token, user_id, source: one row per `user_devices.token` (by token, user_id null) and per `member_event_settings.user_id` (by id, token null). Any row counts | classes (the extra-student link, issue 169) |

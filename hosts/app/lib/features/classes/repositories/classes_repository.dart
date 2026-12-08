@@ -6,6 +6,7 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/services/saved_copy.dart';
+import '../models/class_join.dart';
 import '../models/models.dart';
 import '../utils/topic_codec.dart';
 
@@ -35,6 +36,17 @@ class ClassesRepository {
   @visibleForTesting
   Future<List<Map<String, dynamic>>> fetchClassJson() =>
       _apiClient.getUserClasses();
+
+  /// The raw answer of `POST /classes/join`; a seam for tests, like
+  /// [fetchClassJson].
+  @visibleForTesting
+  Future<Map<String, dynamic>> postJoinJson(Map<String, dynamic> body) =>
+      _apiClient.post<Map<String, dynamic>>('/classes/join', data: body);
+
+  /// Joins the class a join link [code] names. An [ApiException] carries the
+  /// server's refusal (wrong gender, removed, invalid link).
+  Future<JoinResult> joinClass(String code) async =>
+      JoinResult.fromJson(await postJoinJson({'link': code}));
 
   /// The raw conduction form data from the server; a seam for tests, like
   /// [fetchClassJson].
@@ -484,6 +496,7 @@ class ClassesRepository {
               'format': c.format,
               'startedOn': c.startedOn?.toIso8601String(),
               'role': c.role,
+              'mcqAdmin': c.mcqAdmin,
               'joinUrl': c.joinUrl,
               'city': c.city,
               'country': c.country,

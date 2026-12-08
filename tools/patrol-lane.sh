@@ -42,6 +42,7 @@ COHORT="$ACCOUNT_DIR/migrations/2026_09_06_reviewer_demo_cohort.sql"
 CATALOG="$ACCOUNT_DIR/web/data/app_versions.json"
 PERSONA_TEARDOWN="$ACCOUNT_DIR/scripts/persona-cohort-teardown.sql"
 PERSONA_SEED="$ACCOUNT_DIR/scripts/persona-cohort.sql"
+PERSONA_SCHEMA_MIGRATIONS="2026_11_20_token_aliases.sql 2026_11_25_students_link_gender_permissions.sql 2026_11_29_student_claims.sql"
 REVIEWER=appreview@demo.invalid
 # The six personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
 PERSONAS="member coord gentsadmin ladiesadmin superadmin finance"
@@ -56,6 +57,10 @@ case "$COMMAND" in *-personas|enrol-token|link-token) PERSONA_MODE=1; SOURCE_DB=
 REFERENCE_TABLES="class_levels genders languages lookups permissions role_permissions interest_options syllabus topics subjects standard_mcqs standard_mcq_questions guides holy_quran tags age_ranges book_chapters"
 VARS="$TSR_TEST_VARS_DIR/patrol-reviewer.vars"
 PATROL_GEO="db/synthetic/patrol-geo.sql"
+PATROL_PARENT_LINKS="db/synthetic/patrol-parent-links.sql"
+PATROL_QUIZ_STATS="db/synthetic/patrol-quiz-stats.sql"
+PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
+PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 FEED_WAIT_SECONDS=90
 
 MYSQL_PWD="$(sed -n 's/^PARITY_DB_ROOT_PASSWORD=//p' tools/parity-php/parity.env)"; export MYSQL_PWD
@@ -75,8 +80,13 @@ build_source() {
   # The copied triggers run as the PHP user, which needs rights on the new database.
   echo "grant all privileges on \`$SOURCE_DB\`.* to 'tsr_user'@'%';" | maria
   maria_dump --no-data tsr_synth_s2 | maria "$SOURCE_DB"
+  # These migrations are newer than the synthetic copy. tools/data-load needs token_aliases in either mode; the persona
+  # fixture also needs the students:link permissions it grants and the claims table it fills.
+  local migration
+  for migration in $PERSONA_SCHEMA_MIGRATIONS; do maria "$SOURCE_DB" < "$ACCOUNT_DIR/migrations/$migration" > /dev/null; done
+  # --insert-ignore: a row a migration above already added (a permission the synthetic copy now has too) is not an error.
   # shellcheck disable=SC2086
-  maria_dump --no-create-info tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
+  maria_dump --no-create-info --insert-ignore tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
 }
 
 # The persona fixture, in the order tsr-account's scripts/patrol-personas.sh applies it on PHP: its teardown first (the cohort reset
@@ -87,8 +97,39 @@ seed_personas() {
   maria "$SOURCE_DB" < "$COHORT" > /dev/null
   {
     for name in $PERSONAS; do printf "SET @uid_%s := 'patrol-persona-%s';\n" "$name" "$name"; done
-    cat "$PERSONA_SEED"
+    # The fixture numbers its invented members from MAX(token) of the copy (about 1000). The load guard accepts a
+    # <token>@thestrongrope.com placeholder only from token 900000 up, so start the numbering there.
+    sed 's/^SET @base := (SELECT MAX(token) FROM users);$/SET @base := (SELECT GREATEST(MAX(token), 899990) FROM users);/' "$PERSONA_SEED"
   } | maria "$SOURCE_DB" > /dev/null
+}
+
+# tools/data-load does not move student_claims yet (classes/capabilities/claim-link.md), so the fixture's claim rows are
+# copied from the scratch source into the lane's table. Codes are 32 hex and ids are numbers: nothing else reaches the SQL.
+load_claims() {
+  local code extra by status expires created
+  echo "delete from classes.student_claims" | $TSR_DST_CLIENT -X -q -v ON_ERROR_STOP=1 > /dev/null
+  echo "select code, extra_token, created_by, status, unix_timestamp(expires_at), unix_timestamp(created_at) from student_claims" \
+    | maria -N -B "$SOURCE_DB" | while IFS=$'\t' read -r code extra by status expires created; do
+      echo "insert into classes.student_claims (code, extra_token, created_by, status, expires_at, created_at, updated_at)
+            values ('$code', $extra, $by, '$status', to_timestamp($expires), to_timestamp($created), to_timestamp($created))" \
+        | $TSR_DST_CLIENT -X -q -v ON_ERROR_STOP=1 > /dev/null
+    done
+}
+
+# The demo class AYD1 is an Ammar class (level 4) and the synthetic copy has no English guide for that level, so the guide
+# journey would find no guide and no Translate button. A fixed placeholder, added only when the level has none.
+load_patrol_guide() {
+  echo "insert into classes.guides (level_id, language_id, guide) values (4, 1, '<p>Patrol placeholder guide for Ammar.</p>') on conflict (level_id, language_id) do nothing" \
+    | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
+}
+
+# The fixture has one ladies class (AYP1). With one class the app opens its dashboard directly, and the ladies-admin journey
+# waits for the grouped list ("Managing"), which needs two. A copy of AYP1 as AYX3 (the runner's probe pins the AYD and AYP codes each persona sees), with no join link and no students.
+load_patrol_ladies_class() {
+  echo "insert into classes.classes (code, name, language_id, class_level_id, started_on, teacher, gender, format, city, country, status, created_by)
+        select 'AYX3', 'AMMAR LADIES DISPOSABLE', language_id, class_level_id, started_on, teacher, gender, format, city, country, status, created_by
+        from classes.classes where code = 'AYP1' and not exists (select 1 from classes.classes where code = 'AYX3')" \
+    | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
 }
 
 # Emulator accounts live in memory: this creates each persona's when it is missing, with the id its row carries, and
@@ -112,6 +153,26 @@ ensure_persona_accounts() {
 load_patrol_geo() {
   { echo "set search_path = platform, public;"; cat "$PATROL_GEO"; } \
     | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
+}
+
+# Two parent links of one invented child (an active one to revoke, a revoked one) for the staff parent links journey.
+load_patrol_parent_links() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_PARENT_LINKS" > /dev/null
+}
+
+# A scoreboard of three invented members of one city (and no winners), for the quiz statistics journey.
+load_patrol_quiz_stats() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_QUIZ_STATS" > /dev/null
+}
+
+# One dedicated class holding legacy extra-student text (code XST1), for the extra-students migration journey.
+load_patrol_extra_students() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EXTRA_STUDENTS" > /dev/null
+}
+
+# One dedicated open gents class with a join link (code JIN1), for the join-in-the-app journey.
+load_patrol_join_class() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_JOIN_CLASS" > /dev/null
 }
 
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
@@ -167,7 +228,14 @@ YML
     # Emulator accounts live in memory: this creates the reviewer's when it is missing, and proves the sign-in works.
     TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT" tools/dev-auth/mint-token.sh "$REVIEWER" "$VARS" > /dev/null
     if [ "$PERSONA_MODE" = 0 ]; then echo "patrol lane $TSR_STACK reset to the demo cohort"; exit 0; fi
+    load_claims
+    load_patrol_guide
+    load_patrol_ladies_class
     load_patrol_geo
+    load_patrol_parent_links
+    load_patrol_quiz_stats
+    load_patrol_extra_students
+    load_patrol_join_class
     refresh_search_index
     ensure_persona_accounts
     echo "patrol lane $TSR_STACK reset to the demo cohort and the personas"

@@ -21,6 +21,8 @@ DELETE,/me/parents/{parent_token},membership,child-parent-revoke,?,?,S
 POST,/members/{child_token}/parent-links,membership,member-parent-links-create,?,?,M
 GET,/members/{child_token}/parent-links,membership,member-parent-links-list,?,?,M
 DELETE,/members/{child_token}/parent-links/{id},membership,member-parent-link-cancel,?,?,S
+GET,/admin/parent-links,membership,admin-parent-links,?,?,S
+DELETE,/admin/parent-links/{id},membership,admin-parent-link-revoke,?,?,S
 GET,/members/{child_token}/parents/candidate/{parent_token},membership,member-parent-candidate,?,?,S
 POST,/members/{child_token}/parents,membership,member-parents-add-direct,?,?,M
 GET,/me/children/{child_token}/classes,classes,child-classes,?,?,M
@@ -91,6 +93,7 @@ GET,/classes/{class_id}/schedule,classes,class-schedule-get,?,?,S
 PUT,/classes/{class_id}/schedule,classes,class-schedule-put,?,?,M
 POST,/classes/{class_id}/students,classes,class-student-add,?,?,M
 POST,/classes/{class_id}/students/bulk,classes,class-students-bulk-add,?,?,L
+POST,/classes/{class_id}/extra-students/migrate,classes,class-extra-students-migrate,?,?,L
 PUT,/classes/{class_id}/students/{token},classes,class-student-update,?,?,M
 POST,/classes/{class_id}/students/{token}/remove,classes,class-student-remove,?,?,M
 POST,/classes/{class_id}/students/{token}/restore,classes,class-student-restore,?,?,L
@@ -131,6 +134,8 @@ GET,/reports/mcq-adherence/{class_id},assessment,reports-mcq-adherence-class,?,?
 GET,/reports/mcq-adherence/{class_id}/download,assessment,reports-mcq-adherence-class-download,?,?,L
 GET,/reports/active-teachers,classes,reports-active-teachers,?,?,L
 GET,/reports/active-teachers/download,classes,reports-active-teachers-download,?,?,L
+GET,/reports/student-matrix,classes,reports-student-matrix,?,?,L
+GET,/reports/student-matrix/download,classes,reports-student-matrix-download,?,?,L
 GET,/reports/quran-leaderboard,content,reports-quran-leaderboard,?,?,L
 GET,/reports/this-week,classes,reports-this-week,?,?,M
 GET,/reports/this-week/class/{class_id},classes,reports-this-week-class,?,?,M
@@ -176,6 +181,8 @@ GET,/admin/whatsapp/link/qr,notifications,admin-whatsapp-link-qr,?,?,S
 POST,/admin/whatsapp/link/relink,notifications,admin-whatsapp-link-relink,?,?,M
 POST,/admin/whatsapp/link/logout,notifications,admin-whatsapp-link-logout,?,?,M
 GET,/admin/quiz,assessment,admin-quiz,?,?,S
+GET,/admin/quiz/stats,assessment,admin-quiz-stats,?,?,S
+GET,/admin/quiz/stats/members,assessment,admin-quiz-stats-members,?,?,S
 POST,/admin/quiz/settings/refresh,assessment,admin-quiz-settings-refresh,?,?,M
 POST,/admin/quiz/download,assessment,admin-quiz-download,?,?,L
 POST,/admin/quiz/winners/generate,assessment,admin-quiz-winners-generate,?,?,L

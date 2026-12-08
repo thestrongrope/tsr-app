@@ -90,11 +90,11 @@ public static partial class Lectures
         return [.. lectures.OrderByDescending(lecture => lecture.PublishedDate).ThenBy(lecture => lecture.Slug, StringComparer.Ordinal)];
     }
 
-    /// <summary>The Lectures page, with the title and description of the present website's app/lectures/page.tsx (its search words left out).</summary>
+    /// <summary>The Lectures page, with the title and description of the present website's app/lectures/page.tsx.</summary>
     public static SitePage Page(string file) =>
         new("/lectures/", "Lectures — The Strong Rope", typeof(LecturesPage),
             new Dictionary<string, object?> { ["Lectures"] = Read(file) },
-            Description: "Browse the TSR lecture library. Jump straight to the relevant chapter on YouTube.");
+            Description: "Search the TSR lecture library by topic, name, or question. Jump straight to the relevant chapter on YouTube.");
 
     /// <summary>"1:18" for 78 seconds, "1:08:01" for 4081: the present website's formatTimestamp.</summary>
     public static string Timestamp(int seconds)
