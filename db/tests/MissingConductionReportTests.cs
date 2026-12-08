@@ -177,7 +177,7 @@ public sealed class MissingConductionReportTests
             "Salaamun Alaikum\n\nPending C Form Reminder\n\n"
             + "Class Number: MC-1\nPending C Form(s): 2\nDate(s):\n1. 01-Dec-2025\n2. 08-Dec-2025\n\n"
             + "Class Number: MC-2\nPending C Form(s): 1\nDate(s):\n1. 08-Dec-2025\n\n"
-            + "Link: https://account.thestrongrope.com\n\nTSR CC Team"));
+            + "Link: https://thestrongrope.com/classes\n\nTSR CC Team"));
     }
 
     [Test]
