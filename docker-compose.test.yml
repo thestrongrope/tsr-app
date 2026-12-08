@@ -32,6 +32,10 @@ services:
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_LECTURES_FILE: /var/tsr/lectures/lectures.ndjson
       TSR_YOUTUBE_CHANNEL_ID: ""
+  # The gateway never links a device on the test stack (the dev file already sets this; repeated so the test stack cannot lose it).
+  notifier:
+    environment:
+      NOTIFIER_DISABLE_WHATSAPP: "1"
   # The web app of the test stack (TSR_WITH_APP=1 tools/test-stack.sh up): built for this stack's gateway and Auth emulator.
   app:
     build:

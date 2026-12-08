@@ -27,3 +27,6 @@ pubspec_overrides.yaml
 
 # Python (tools/)
 __pycache__/
+
+# Node (hosts/notifier)
+node_modules/

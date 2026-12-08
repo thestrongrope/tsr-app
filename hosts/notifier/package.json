@@ -1,0 +1,16 @@
+{
+  "name": "tsr-notifier-gateway",
+  "version": "1.0.0",
+  "description": "WhatsApp gateway: the linked session and sending one message",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.22",
+    "express": "^5.2.1",
+    "pino": "^9.6.0"
+  }
+}
