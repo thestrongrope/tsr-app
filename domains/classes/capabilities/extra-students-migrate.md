@@ -1,6 +1,6 @@
 # Turn a class's legacy extra students into members
 
-Owner domain: `classes` · Status: live (API only; no app screen yet)
+Owner domain: `classes` · Status: live (API only; no app screen yet; the manage read carries the text)
 
 ## 1. Purpose
 Old classes hold their stand-in students as free text (`classes.extra_students`, one "name" or "name, mobile" per line), with attendance recorded under each name's position. A class manager turns the text into real members, enrolled in the class, with that attendance moved to them, so the class has no legacy text left. PHP offers this only as a button on the class editor page (`web/edit_class.php`).
@@ -19,6 +19,7 @@ Old classes hold their stand-in students as free text (`classes.extra_students`,
 | XMIG-R4 | IF any step fails THEN the system SHALL answer 500 "Nothing was migrated. Please try again." and leave members, enrolments, attendance and the text as they were | all or nothing | Must | Test: `ExtraStudentsMigrateTests` `A_failure_part_way_leaves_everything_as_it_was` |
 | XMIG-R5 | IF the text holds more than 200 lines THEN the system SHALL answer 422 and change nothing | bounded work; PHP has no cap | Must | Test: `ExtraStudentLines.Tests.cs` (parse); the 422 branch has no test yet (section 9) |
 | XMIG-R6 | The system SHALL read the text as PHP does: lines trimmed, a blank line or "0" dropped, a line is "name, mobile", and a line's position counts every kept line, including one skipped for an empty name ("Empty name skipped") | attendance is keyed by position | Must | Test: `ExtraStudentLines.Tests.cs` |
+| XMIG-R7 | WHEN a manager reads a class's manage payload THEN the system SHALL give the class's stored legacy text as `class.extraStudents`, and null when the text is null or only white space | the app can show a manager what a migration would turn into members | Should | Test: `db/tests/ClassReadFieldsTests.cs` `The_manage_read_carries_the_legacy_text_...`, `..._still_refuses_a_caller_without_permission_...`; `class-manage-new-api.hurl` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -30,7 +31,7 @@ Old classes hold their stand-in students as free text (`classes.extra_students`,
 
 ## 6. Interfaces
 - **Screens:** none yet.
-- **API:** `POST /classes/{class_id}/extra-students/migrate` (`spec/api.yaml`; slice `features/class-extra-students-migrate/`).
+- **API:** `POST /classes/{class_id}/extra-students/migrate` (`spec/api.yaml`; slice `features/class-extra-students-migrate/`). The text a manager would migrate is read from `GET /classes/{class_id}/manage` as `class.extraStudents` (the stored text, null when none or only white space; PHP's manage read sends no such key), under that route's own `classes:update` check (XMIG-R7).
 - **Events:** `classes.student_enrolled` (source `extra_students`) per member; `classes.extra_students_migrated` (classId, students, attendanceMoved, migratedBy); `identity.member_created` and `membership.member_created` per member.
 
 ## 7. Data

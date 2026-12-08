@@ -12,7 +12,7 @@ namespace Tsr.Classes.Api.Features.ClassesList;
 // Slice: GET /classes?include=managed&level&language&q -> the caller's active classes (taught, attended, and with include=managed the ones their classes:read reach covers). Contract: spec/api.yaml.
 // PHP: routes/classes.php route_classes_list (classes.php:178), ClassesModel::listForUser / listingDetails / getSchedulesForClasses. Guard: classes:read (403), no gender needed.
 // Copied quirks: q is a LIKE %q% on code or name with % and _ unescaped, and q "0" counts as empty (PHP empty()); level and language are (int) casts; studentCount counts every
-// enrolment row without a removed_at (any status) plus the lines of extra_students, and is given only to role "managing". joinUrl (domain/ClassCards.cs JoinUrl) goes to the teacher and to whoever reaches the class, never to a student.
+// enrolment row without a removed_at (any status) plus the lines of extra_students, and is given only to role "managing". mcqAdmin (not in PHP's answer, added last) is true on an attended class where the caller's own enrolment row has the MCQ-admin flag, false elsewhere. joinUrl (domain/ClassCards.cs JoinUrl) goes to the teacher and to whoever reaches the class, never to a student.
 
 internal static class ClassesListSlice
 {
@@ -49,6 +49,7 @@ internal static class ClassesListSlice
         var slots = await ClassCards.SlotsAsync(source, ids, ct);
         var details = await DetailsAsync(source, ids, ct);
         var tags = await TagsAsync(source, ids, ct);
+        var mcqAdminOf = await McqAdminClassesAsync(source, caller.Token, ids, ct);
 
         var body = rows.Select(r =>
         {
@@ -59,6 +60,7 @@ internal static class ClassesListSlice
             card["tags"] = tags[r.Id].ToList();
             card["studentCount"] = r.Role == "managing" && detail is not null ? StudentCount(detail) : null;
             card["schedules"] = slots[r.Id].Select(ClassCards.ToSchedule).ToList();
+            card["mcqAdmin"] = r.Role == "attending" && mcqAdminOf.Contains(r.Id);
             return card;
         }).ToList();
         return Results.Json(body, ClassesJson.Answers.AnswerList);
@@ -139,6 +141,19 @@ internal static class ClassesListSlice
             row => new Listing(row.Int("Id"), row.TextOrNull("City"), row.TextOrNull("Country"), row.Int("Students"), row.TextOrNull("ExtraStudents")),
             ct);
         return rows.ToDictionary(r => r.Id);
+    }
+
+    // The classes where the caller's own active enrolment row has the MCQ-admin flag (the column the roster's mcqAdmin reads); another student's row never counts.
+    private static async Task<HashSet<int>> McqAdminClassesAsync(NpgsqlDataSource source, int token, int[] ids, CancellationToken ct)
+    {
+        var rows = await source.ListAsync(
+            $"""
+                select distinct s.class_id as "ClassId" from classes.class_students s
+                where s.token_no = {token} and s.class_id = any({ids}) and s.status = 'A' and s.removed_at is null and coalesce(s.mcq_admin, 0) > 0
+                """,
+            row => row.Int("ClassId"),
+            ct);
+        return rows.ToHashSet();
     }
 
     private static async Task<ILookup<int, string>> TagsAsync(NpgsqlDataSource source, int[] ids, CancellationToken ct)

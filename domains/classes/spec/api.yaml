@@ -172,6 +172,7 @@ paths:
       description: |
         Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first, then newest id first.
         role is conducting, attending or managing; studentCount only for managing; joinUrl is the public join page (TSR_PUBLIC_WEB_BASE plus /join/<the class link>) for the teacher and whoever reaches the class, null for a student, without a link or when the setting is not set (also on GET /classes/{id} and in the manage payload).
+        Each item ends with mcqAdmin: true when the caller attends the class (role attending) and their own active enrolment row has the MCQ-admin flag, false otherwise (PHP's list has no such key).
         Slice: features/classes-list/ClassesList.cs.
       security:
         - memberToken: []
@@ -569,7 +570,7 @@ paths:
       operationId: getClassManage
       summary: Everything the manage screen needs
       description: |
-        Active complete class (404), classes:update on it (403). {class, tags, schedules (with topics), lookups, can (update, enrol, setClassAdmin, transfer, link: whether the extra-student link is offered), students (each with extraStudent), removedStudents, mcqStudents, transferHistory, destinations}.
+        Active complete class (404), classes:update on it (403). {class (the last key, extraStudents, is the class's stored legacy extra-student text, null when none or only white space; PHP sends no such key), tags, schedules (with topics), lookups, can (update, enrol, setClassAdmin, transfer, link: whether the extra-student link is offered), students (each with extraStudent), removedStudents, mcqStudents, transferHistory, destinations}.
         Slice: features/class-manage/ClassManage.cs; payload: domain/ManagePayload.cs, domain/ClassRoster.cs.
       security:
         - memberToken: []
@@ -2489,6 +2490,7 @@ components:
         startedOn: {type: [string, "null"], format: date}
         role: {type: [string, "null"], enum: [conducting, attending, managing, null]}
         joinUrl: {type: [string, "null"]}
+        mcqAdmin: {type: boolean, description: "GET /classes only, the last key: the caller attends the class and their own enrolment row has the MCQ-admin flag"}
         schedules:
           type: array
           items:
