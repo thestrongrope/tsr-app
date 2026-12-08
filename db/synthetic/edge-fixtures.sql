@@ -189,3 +189,18 @@ INSERT INTO platform.feedback (id, user_id, client_id, message, created_at, hand
   (927006, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-6', 'zorvath feedback 6', TIMESTAMPTZ '2026-01-02 10:00:00+00', TIMESTAMPTZ '2026-01-12 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013)),
   (927007, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-7', 'zorvath feedback 7', TIMESTAMPTZ '2026-01-08 10:00:00+00', TIMESTAMPTZ '2026-01-12 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013)),
   (927008, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-8', 'zorvath feedback 8', TIMESTAMPTZ '2026-01-09 10:00:00+00', TIMESTAMPTZ '2026-01-11 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013));
+
+-- The WhatsApp reminders the edge lane's whatsapp-routes-new-api.hurl reads and changes: two reminders (one switched off) and one finished run with a message.
+-- Every row it owns is reset here: the reminders named "Edge Fixture ...", and every run they have or an edge member asked for (a run the Hurl file queues has no worker to carry it out on a test stack).
+DELETE FROM notifications.notifier_runs
+WHERE triggered_by BETWEEN 927000 AND 927999 OR reminder_id IN (SELECT id FROM notifications.notifier_reminders WHERE name LIKE 'Edge Fixture %');
+DELETE FROM notifications.notifier_reminders WHERE name LIKE 'Edge Fixture %';
+INSERT INTO notifications.notifier_reminders (name, gender, city, levels, lang, leeway_days, timezone, weekday, send_time, schedule_on, enabled, updated_at) VALUES
+  ('Edge Fixture Gents', 'gents', 'Edgeville', 'BILAL', 'english', 3, 'UTC', 4, '18:00', 0, 1, TIMESTAMPTZ '2026-11-01 10:00:00+00'),
+  ('Edge Fixture Off', 'ladies', 'Edgeville', 'BILAL', 'english', 3, 'UTC', NULL, NULL, 0, 0, TIMESTAMPTZ '2026-11-01 10:00:00+00');
+INSERT INTO notifications.notifier_runs (reminder_id, started_at, finished_at, from_date, to_date, status, sent_count, skipped_count, failed_count, dry_run, triggered_by)
+SELECT r.id, TIMESTAMPTZ '2026-11-02 10:00:00+00', TIMESTAMPTZ '2026-11-02 10:01:00+00', DATE '2026-10-20', DATE '2026-10-29', 'completed', 1, 0, 0, 1, 927008
+FROM notifications.notifier_reminders r WHERE r.name = 'Edge Fixture Gents';
+INSERT INTO notifications.notifier_sent_messages (run_id, teacher_mobile, teacher_name, total_missing, message_excerpt, status, sent_at)
+SELECT n.id, '910000000001', 'Edge Teacher', 2, 'Edge fixture message', 'dry_run', TIMESTAMPTZ '2026-11-02 10:00:30+00'
+FROM notifications.notifier_runs n JOIN notifications.notifier_reminders r ON r.id = n.reminder_id WHERE r.name = 'Edge Fixture Gents';

@@ -4,8 +4,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Tsr.Notifications.Api.Features.WhatsappLinkQr;
-using Tsr.Notifications.Api.Features.WhatsappReminderRun;
-using Tsr.Notifications.Api.Features.WhatsappRuns;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api.Domain;
@@ -30,8 +28,6 @@ internal sealed class NotifierTests
     private static Notifier With(Handler handler, string? url = "http://notifier:3000") =>
         new(new HttpClient(handler), Options.Create(new NotifierSettings { Url = url }));
 
-    private static JsonElement Json(string text) => JsonElement.Parse(text);
-
     [TestCase("http://notifier:3000", true)]
     [TestCase(null, true)]
     [TestCase("", true)]
@@ -43,29 +39,6 @@ internal sealed class NotifierTests
         Assert.That(NotifierSettings.IsValid(url), Is.EqualTo(valid));
 
     [Test]
-    public async Task An_id_is_an_integer_in_the_path_so_it_cannot_steer_the_request()
-    {
-        var handler = new Handler(HttpStatusCode.OK, "{}");
-
-        await With(handler).RunAsync(NotifierAccess.IdOf("12/../../send"), CancellationToken.None);
-
-        Assert.That(handler.Url, Is.EqualTo("GET http://notifier:3000/runs/12"));
-        Assert.That(NotifierAccess.IdOf("../send"), Is.Zero);
-    }
-
-    [Test]
-    public async Task Only_digits_reach_the_query()
-    {
-        var handler = new Handler(HttpStatusCode.OK, "[]");
-
-        await With(handler).RecentRunsAsync("5", "7&x=1", CancellationToken.None);
-
-        Assert.That(handler.Url, Is.EqualTo("GET http://notifier:3000/recent-runs?limit=5"));
-        Assert.That(WhatsappRunsSlice.Digits("12a"), Is.Null);
-        Assert.That(WhatsappRunsSlice.Digits(new string('9', 19)), Is.Null);
-    }
-
-    [Test]
     public async Task Without_the_setting_every_call_is_unreachable_and_nothing_is_sent()
     {
         var handler = new Handler(HttpStatusCode.OK, "{}");
@@ -74,16 +47,6 @@ internal sealed class NotifierTests
 
         Assert.That(answer, Is.EqualTo(NotifierAnswer.Unreachable));
         Assert.That(handler.Url, Is.Null);
-    }
-
-    [Test]
-    public async Task A_run_is_sent_with_dry_run_and_the_token_of_the_caller()
-    {
-        var handler = new Handler(HttpStatusCode.Accepted, "{}");
-
-        await With(handler).RunWeeklyAsync(3, true, 900001, CancellationToken.None);
-
-        Assert.That(handler.Sent, Is.EqualTo("""{"reminder_id":3,"dry_run":true,"triggered_by":900001}"""));
     }
 
     [Test]
@@ -123,16 +86,6 @@ internal sealed class NotifierTests
         Assert.That(text, Has.Length.EqualTo(NotifierGateway.MaxErrorText));
     }
 
-    [TestCase("""{}""", true)]
-    [TestCase("""{"dryRun":false}""", false)]
-    [TestCase("""{"dryRun":true}""", true)]
-    [TestCase("""{"dryRun":null}""", true)]
-    [TestCase("""{"dryRun":"false"}""", true)]
-    [TestCase("""{"dryRun":0}""", true)]
-    [TestCase("""{"dryRun":[false]}""", true)]
-    public void A_run_is_a_dry_run_unless_dryRun_is_exactly_false(string body, bool dry) =>
-        Assert.That(WhatsappReminderRunSlice.IsDryRun(JsonBody.Parse(Encoding.UTF8.GetBytes(body)).Value!), Is.EqualTo(dry));
-
     [Test]
     public void A_notifier_refusal_keeps_its_status_and_error_text()
     {
@@ -154,16 +107,6 @@ internal sealed class NotifierTests
         Assert.That(WhatsappLinkQrSlice.Interpret(new NotifierAnswer(404, "{}"))!.Stale, Is.False);
         Assert.That(WhatsappLinkQrSlice.Interpret(new NotifierAnswer(502, "{}")), Is.Null);
         Assert.That(WhatsappLinkQrSlice.Interpret(new NotifierAnswer(200, """{"qr":""}""")), Is.Null);
-    }
-
-    [Test]
-    public void A_reminder_row_is_cast_as_PHP_does()
-    {
-        var reminder = NotifierRows.Reminder(Json("""{"id":"4","name":"Weekly","type":"weekly","gender":"gents","city":"","levels":"1,2","lang":"english","leeway_days":3,"timezone":"Asia/Kolkata","weekday":null,"send_time":"09:00:00","schedule_on":1,"enabled":"0","updated_at":"2026-11-12 10:00:00"}"""));
-
-        Assert.That((reminder.Id, reminder.City, reminder.Weekday, reminder.ScheduleOn, reminder.Enabled, reminder.UpdatedAt),
-            Is.EqualTo((4L, (string?)null, (long?)null, true, false, "2026-11-12T10:00:00Z")));
-        Assert.That(NotifierRows.Utc(Json("\"0000-00-00 00:00:00\"")), Is.Null);
     }
 
     [TestCase("\0", true)]

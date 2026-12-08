@@ -80,7 +80,8 @@ internal static class WhatsAppRunner
 
         var city = string.IsNullOrEmpty(reminder.City) ? null : reminder.City;
         var country = string.IsNullOrEmpty(reminder.Country) ? null : reminder.Country;
-        return await deps.Report.ReadAsync(new ConductionQuery(reminder.Gender, reminder.Lang, reminder.Levels, reminder.LeewayDays, city, country, window.From, window.To), ct);
+        var report = await deps.Report.ReadAsync(new ConductionQuery(reminder.Gender, reminder.Lang, reminder.Levels, reminder.LeewayDays, city, country, window.From, window.To), ct);
+        return report.IsSuccess ? report.Value! : throw new RunProblem(report.Error!);
     }
 
     private static async Task HandleAsync(ReminderDeps deps, long runId, ConductionMessage message, bool dryRun, RunCounts counts, CancellationToken ct)

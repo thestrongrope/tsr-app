@@ -188,7 +188,7 @@ services:
         condition: service_completed_successfully
 
   # The API image in its second run mode: it runs the workers named in TSR_WORKERS. Empty (the default) runs none, so a deploy alone
-  # sends nothing outward. Naming a sending worker (push-drain, class-schedules) is a decision made in the deployment tool's settings.
+  # sends nothing outward. Naming a sending worker (push-drain, class-schedules, whatsapp-reminders) is a decision made in the deployment tool's settings.
   workers:
     build:
       context: .

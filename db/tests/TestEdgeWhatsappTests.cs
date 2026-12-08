@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
@@ -9,8 +8,8 @@ using Tsr.Notifications.Api.Domain;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// The ten /admin/whatsapp/* proxy routes of the edge lane, against a FAKE notifier at the <see cref="INotifier"/> boundary (no notifier exists in any test stack).
-/// What the fake received is the proof: a refused call reaches it with nothing, an id is only an integer, dryRun is true unless the JSON literal false.
+/// The access rule of all ten /admin/whatsapp/* routes, and the four link routes (which still pass through to the gateway), against a FAKE gateway at the <see cref="INotifier"/> boundary (no gateway exists in any test stack).
+/// What the fake received is the proof: a refused call reaches it with nothing. The six routes on this side's tables (reminders, runs, the test message) are proved in <c>TestWhatsAppRoutesTests</c>.
 /// Members: 927001 super admin (whatsapp:manage), 927002 gents admin (role 3, no whatsapp:manage), 927003 plain member. Each rate-limit test uses its own token (the limit is in memory per host).
 /// </summary>
 public sealed class TestEdgeWhatsappTests
@@ -36,24 +35,9 @@ public sealed class TestEdgeWhatsappTests
 
         public Task<NotifierAnswer> QrAsync(CancellationToken ct) => Record("qr");
 
-        public Task<NotifierAnswer> RemindersAsync(CancellationToken ct) => Record("reminders");
-
-        public Task<NotifierAnswer> RecentRunsAsync(string? limit, string? reminderId, CancellationToken ct) => Record($"recent limit={limit ?? "-"} reminder={reminderId ?? "-"}");
-
-        public Task<NotifierAnswer> RunAsync(long id, CancellationToken ct) => Record($"run {id}");
-
-        public Task<NotifierAnswer> RunMessagesAsync(long id, CancellationToken ct) => Record($"messages {id}");
-
         public Task<NotifierAnswer> RelinkAsync(CancellationToken ct) => Record("relink");
 
         public Task<NotifierAnswer> LogoutAsync(CancellationToken ct) => Record("logout");
-
-        public Task<NotifierAnswer> UpdateReminderAsync(long id, IReadOnlyDictionary<string, JsonElement> fields, int token, CancellationToken ct) =>
-            Record($"update {id} {JsonSerializer.Serialize(fields)} by={token}");
-
-        public Task<NotifierAnswer> RunWeeklyAsync(long reminderId, bool dryRun, int token, CancellationToken ct) => Record($"runweekly {reminderId} dry={dryRun} by={token}");
-
-        public Task<NotifierAnswer> SendTestAsync(string mobile, string message, int token, CancellationToken ct) => Record($"sendtest by={token}");
 
         public Task<NotifierAnswer> SendAsync(string mobile, string text, CancellationToken ct) => Record("send");
     }
@@ -99,6 +83,7 @@ public sealed class TestEdgeWhatsappTests
     {
         await MembershipTestKit.ResetAsync();
         await TestDatabase.ExecuteAsync("truncate platform.admin_access_log restart identity");
+        await TestDatabase.ExecuteAsync("truncate notifications.notifier_runs, notifications.notifier_reminders restart identity cascade");
         foreach (var token in new[] { Super, GentsAdmin, Plain, 927010, 927011, 927012, 927013, 927014, 927015 })
         {
             var id = await MembershipTestKit.AddMemberAsync(token, "Edge Member " + token, "1");
@@ -159,203 +144,6 @@ public sealed class TestEdgeWhatsappTests
         Assert.That(fake.Calls, Is.Empty);
     }
 
-    [TestCase("""{}""", true)]
-    [TestCase("""{"dryRun":null}""", true)]
-    [TestCase("""{"dryRun":"false"}""", true)]
-    [TestCase("""{"dryRun":0}""", true)]
-    [TestCase("""{"dryRun":[false]}""", true)]
-    [TestCase("""{"dryRun":{"a":false}}""", true)]
-    [TestCase("""{"dryRun":"true"}""", true)]
-    [TestCase("""{"dryRun":true}""", true)]
-    [TestCase("""{"dryRun":false}""", false)]
-    public async Task A_run_is_a_dry_run_unless_dryRun_is_the_json_literal_false(string body, bool dry)
-    {
-        fake.Answer = new NotifierAnswer(200, """{"run_id": 77}""");
-
-        var reply = await As(Super, "POST", "/admin/whatsapp/reminders/5/run", body);
-
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Accepted), reply.Body);
-        Assert.That(reply.Json!["dryRun"]!.GetValue<bool>(), Is.EqualTo(dry));
-        Assert.That(reply.Json["runId"]!.GetValue<int>(), Is.EqualTo(77));
-        Assert.That(fake.Calls.Single(), Is.EqualTo($"runweekly 5 dry={dry} by={Super}"));
-    }
-
-    [TestCase("not json")]
-    [TestCase("""{"dryRun":false""")]
-    public async Task A_run_with_invalid_json_is_422_and_sends_nothing(string body)
-    {
-        var reply = await As(Super, "POST", "/admin/whatsapp/reminders/5/run", body);
-
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity), reply.Body);
-        Assert.That(fake.Calls, Is.Empty);
-    }
-
-    [Test]
-    public async Task A_missing_body_is_a_dry_run()
-    {
-        fake.Answer = new NotifierAnswer(200, """{"run_id": 1}""");
-
-        var reply = await As(Super, "POST", "/admin/whatsapp/reminders/5/run");
-
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Accepted), reply.Body);
-        Assert.That(fake.Calls.Single(), Does.Contain("dry=True"));
-    }
-
-    [TestCase("12", "run 12")]
-    [TestCase("12abc", "run 12")]
-    [TestCase("12%2F..%2F..%2Fsend", "run 12")]
-    [TestCase("1%3Fx%3Dy", "run 1")]
-    [TestCase("%2e%2e", "-")]
-    [TestCase("..", "-")]
-    [TestCase("abc", "-")]
-    [TestCase("0", "-")]
-    [TestCase("-5", "-")]
-    [TestCase("99999999999999999999999999999999999999999999999999999999999999999999999999999999", "run 9223372036854775807")]
-    public async Task A_run_id_is_only_ever_an_integer_in_the_notifier_path(string segment, string expectedCall)
-    {
-        var reply = await As(Super, "GET", "/admin/whatsapp/runs/" + segment);
-
-        Assert.That((int)reply.Status, Is.LessThan(500), segment + " " + reply.Body);
-        var first = fake.Calls.FirstOrDefault() ?? "-";
-        Assert.That(first, Is.EqualTo(expectedCall), segment);
-        Assert.That(fake.Calls.Where(c => !c.StartsWith("run ", StringComparison.Ordinal) && !c.StartsWith("messages ", StringComparison.Ordinal)), Is.Empty);
-    }
-
-    [TestCase("12", "runweekly 12 dry=True by=927001")]
-    [TestCase("1%3Fx%3Dy", "runweekly 1 dry=True by=927001")]
-    [TestCase("12%2F..%2Flink%2Flogout", "runweekly 12 dry=True by=927001")]
-    [TestCase("..", "runweekly 0 dry=True by=927001")]
-    [TestCase("99999999999999999999999999999999999999999999999999999999999999999999999999999999", "runweekly 9223372036854775807 dry=True by=927001")]
-    public async Task A_reminder_id_is_only_ever_an_integer_in_the_notifier_call(string segment, string expectedCall)
-    {
-        fake.Answer = new NotifierAnswer(200, """{"run_id": 1}""");
-
-        var reply = await As(Super, "POST", "/admin/whatsapp/reminders/" + segment + "/run", "{}");
-
-        Assert.That((int)reply.Status, Is.LessThan(500), segment + " " + reply.Body);
-        if (reply.Status == HttpStatusCode.Accepted)
-        {
-            Assert.That(fake.Calls.Single(), Is.EqualTo(expectedCall));
-        }
-        else
-        {
-            Assert.That(fake.Calls, Is.Empty);
-        }
-    }
-
-    [Test]
-    public async Task Updating_a_reminder_with_a_non_positive_id_is_400_and_sends_nothing()
-    {
-        foreach (var segment in new[] { "0", "abc", "-3" })
-        {
-            var reply = await As(Super, "PUT", "/admin/whatsapp/reminders/" + segment, """{"enabled":true}""");
-            Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.BadRequest), segment + " " + reply.Body);
-            Assert.That(reply.Detail, Is.EqualTo("missing or invalid id"));
-        }
-
-        Assert.That(fake.Calls, Is.Empty);
-    }
-
-    [Test]
-    public async Task Updating_a_reminder_forwards_only_the_present_keys_in_snake_case_and_the_actors_token()
-    {
-        fake.Answer = new NotifierAnswer(200, """{"id":5,"name":"R","enabled":1}""");
-
-        var reply = await As(Super, "PUT", "/admin/whatsapp/reminders/5", """{"leewayDays":3,"city":null,"unknown":1,"sendTime":"09:30"}""");
-
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
-        Assert.That(fake.Calls.Single(), Is.EqualTo($$"""update 5 {"city":null,"leeway_days":3,"send_time":"09:30"} by={{Super}}"""));
-    }
-
-    [Test]
-    public async Task Updating_with_a_nul_byte_or_over_long_text_is_422_never_500()
-    {
-        var nul = await As(Super, "PUT", "/admin/whatsapp/reminders/5", """{"city":"a\u0000b"}""");
-        var longText = await As(Super, "PUT", "/admin/whatsapp/reminders/5", "{\"city\":\"" + new string('x', 501) + "\"}");
-
-        Assert.That(nul.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity), nul.Body);
-        Assert.That(longText.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity), longText.Body);
-        Assert.That(fake.Calls, Is.Empty);
-    }
-
-    [Test]
-    public async Task The_runs_list_passes_only_digits_and_the_last_repeated_key()
-    {
-        await As(Super, "GET", "/admin/whatsapp/runs?limit=5%26x%3D1&reminderId=7%26y");
-        await As(Super, "GET", "/admin/whatsapp/runs?limit=5&limit=9&reminderId=7");
-        await As(Super, "GET", "/admin/whatsapp/runs?limit=-1&reminderId=1.5");
-        await As(Super, "GET", "/admin/whatsapp/runs?limit=" + new string('9', 19));
-        await As(Super, "GET", "/admin/whatsapp/runs");
-
-        Assert.That(
-            fake.Calls,
-            Is.EqualTo(new List<string> { "recent limit=- reminder=-", "recent limit=9 reminder=7", "recent limit=- reminder=-", "recent limit=- reminder=-", "recent limit=- reminder=-" }));
-    }
-
-    [Test]
-    public async Task A_test_message_sends_non_strings_as_empty_text_and_rejects_nul_and_overlong_text_with_422()
-    {
-        fake.Answer = new NotifierAnswer(200, """{"run_id": 4}""");
-
-        var ok = await As(Super, "POST", "/admin/whatsapp/test", """{"mobile":5,"message":["x"]}""");
-        var nul = await As(Super, "POST", "/admin/whatsapp/test", """{"mobile":"+9\u00001","message":"m"}""");
-        var longMessage = await As(Super, "POST", "/admin/whatsapp/test", "{\"mobile\":\"1\",\"message\":\"" + new string('x', 4097) + "\"}");
-
-        Assert.That(ok.Status, Is.EqualTo(HttpStatusCode.OK), ok.Body);
-        Assert.That(ok.Json!["status"]!.GetValue<string>(), Is.EqualTo("sent"));
-        Assert.That(nul.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity), nul.Body);
-        Assert.That(longMessage.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity), longMessage.Body);
-        Assert.That(fake.Calls, Has.Count.EqualTo(1));
-        fake.Answer = new NotifierAnswer(200, """{"run_id": 4, "status": "sent"}""");
-        var sent = await As(Super, "POST", "/admin/whatsapp/test", """{"mobile":"+9199887766","message":"DISTINCT-MESSAGE-TEXT"}""");
-        Assert.That(sent.Status, Is.EqualTo(HttpStatusCode.OK), sent.Body);
-        var captured = string.Join('\n', logs.Lines);
-        Assert.That(captured, Does.Contain("whatsapp.test_sent"), "positive control: this request's own log line is captured");
-        Assert.That(captured, Does.Not.Contain("99887766").And.Not.Contain("DISTINCT-MESSAGE-TEXT"));
-    }
-
-    [TestCase(400, """{"error":"mobile is required"}""", 400, "mobile is required")]
-    [TestCase(409, """{"error":"a run is already in progress"}""", 409, "a run is already in progress")]
-    [TestCase(404, """{"error":"run not found"}""", 404, "run not found")]
-    [TestCase(500, """{"error":"connect ECONNREFUSED 10.0.0.5:3306 (db host)"}""", 500, "connect ECONNREFUSED 10.0.0.5:3306 (db host)")]
-    [TestCase(500, """{}""", 500, "The reminder service could not do that. Please try again.")]
-    [TestCase(400, """{"error":""}""", 400, "The reminder service could not do that. Please try again.")]
-    [TestCase(502, "<html>bad gateway</html>", 502, "The reminder service could not do that. Please try again.")]
-    [TestCase(404, """{"error":5}""", 404, "The reminder service could not do that. Please try again.")]
-    public async Task A_notifier_answer_of_400_or_more_keeps_its_status_and_error_text_as_PHP_does(int status, string body, int expectedStatus, string expectedDetail)
-    {
-        fake.Answer = new NotifierAnswer(status, body);
-
-        var reply = await As(Super, "GET", "/admin/whatsapp/reminders");
-
-        Assert.That((int)reply.Status, Is.EqualTo(expectedStatus), reply.Body);
-        Assert.That(reply.Detail, Is.EqualTo(expectedDetail));
-    }
-
-    [Test]
-    public async Task An_unreachable_notifier_is_502_notifier_unreachable_with_no_host_or_port()
-    {
-        fake.Answer = NotifierAnswer.Unreachable;
-
-        var reply = await As(Super, "GET", "/admin/whatsapp/reminders");
-
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.BadGateway), reply.Body);
-        Assert.That(reply.Detail, Is.EqualTo("notifier unreachable"));
-    }
-
-    [Test]
-    public async Task A_reminders_answer_that_is_not_an_array_is_an_empty_list_and_a_non_object_row_is_skipped()
-    {
-        fake.Answer = new NotifierAnswer(200, """{"x":1}""");
-        var notList = await As(Super, "GET", "/admin/whatsapp/reminders");
-        fake.Answer = new NotifierAnswer(200, """[1,"a",{"id":3,"name":"N","enabled":1,"updated_at":"2026-11-01 10:00:00"}]""");
-        var mixed = await As(Super, "GET", "/admin/whatsapp/reminders");
-
-        Assert.That(notList.Json!["reminders"]!.AsArray(), Is.Empty);
-        Assert.That(mixed.Json!["reminders"]!.AsArray(), Has.Count.EqualTo(1));
-        Assert.That(mixed.Json["reminders"]![0]!["updatedAt"]!.GetValue<string>(), Is.EqualTo("2026-11-01T10:00:00Z"));
-    }
-
     [Test]
     public async Task The_link_and_qr_answers_carry_no_store_on_200_401_403_and_503()
     {
@@ -385,14 +173,14 @@ public sealed class TestEdgeWhatsappTests
         fake.Answer = new NotifierAnswer(200, $$"""{"qr":"SECRET-QR-VALUE","generated_seconds_ago":{{age}}}""");
 
         var reply = await As(Super, "GET", "/admin/whatsapp/link/qr");
-        fake.Answer = new NotifierAnswer(200, """{"run_id": 4}""");
-        await As(Super, "POST", "/admin/whatsapp/test", """{"mobile":"1","message":"m"}""");
+        fake.Answer = new NotifierAnswer(200, "{}");
+        await As(Super, "POST", "/admin/whatsapp/link/relink", "{}");
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(reply.Json!["stale"]!.GetValue<bool>(), Is.EqualTo(stale));
         Assert.That(reply.Json["qr"] is null, Is.EqualTo(stale));
         var captured = string.Join('\n', logs.Lines);
-        Assert.That(captured, Does.Contain("whatsapp.test_sent"), "positive control: the capture sees this host's log lines");
+        Assert.That(captured, Does.Contain("whatsapp.relinked"), "positive control: the capture sees this host's log lines");
         Assert.That(captured, Does.Not.Contain("SECRET-QR-VALUE"));
     }
 

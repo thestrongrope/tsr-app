@@ -1,14 +1,16 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Notifications.Api.Domain;
+using Tsr.Notifications.Api.Workers;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api.Features.WhatsappReminders;
 
-// Slice: GET /admin/whatsapp/reminders -> {reminders: [...]}: every reminder of the notifier with its audience, language and schedule. whatsapp:manage (403). A notifier error is its own status and text (NotifierAsk).
-// PHP: routes/whatsapp_reminders.php route_admin_whatsapp_reminders (:92). Notifier call: GET /reminders. Contract: spec/api.yaml.
+// Slice: GET /admin/whatsapp/reminders -> {reminders: [...]}: every reminder with its audience, language and schedule, by id (at most 200). whatsapp:manage (403). Read from notifications.notifier_reminders; the gateway is not asked.
+// PHP: routes/whatsapp_reminders.php route_admin_whatsapp_reminders (:92); the old notifier's GET /reminders (db.js getReminders). Contract: spec/api.yaml.
 internal static class WhatsappRemindersSlice
 {
     internal sealed record Listed(IEnumerable<WhatsAppReminder> Reminders);
@@ -19,7 +21,7 @@ internal static class WhatsappRemindersSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(HttpContext context, Permissions permissions, INotifier notifier, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(HttpContext context, Permissions permissions, NpgsqlDataSource db, CancellationToken ct)
     {
         var (_, refusal) = await NotifierAccess.RequireManagerAsync(context, permissions, ct);
         if (refusal is not null)
@@ -27,7 +29,7 @@ internal static class WhatsappRemindersSlice
             return refusal;
         }
 
-        var (data, failed) = NotifierAsk.Interpret(await notifier.RemindersAsync(ct));
-        return failed ?? Results.Json(new Listed(NotifierRows.Rows(data).Select(NotifierRows.Reminder).ToList()), NotificationsJson.Answers.RemindersListed);
+        var rows = await WhatsAppAdminLedger.AllRemindersAsync(db, ct);
+        return Results.Json(new Listed(rows.Select(NotifierRows.Wire).ToList()), NotificationsJson.Answers.RemindersListed);
     }
 }

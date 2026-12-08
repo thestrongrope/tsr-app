@@ -50,3 +50,17 @@ The "Run now" route must answer 202 `{runId, status}` from `RequestRunAsync` (st
 - The classes adapter above; `docs/testing.md` still says "Not built: the WhatsApp reminder runner"; `docs/deployment.md`, compose files and `hosts/notifier` untouched (other agent).
 - The `no_window` outcome is unit-tested only as `ReminderWindow.Between` (the formula cannot reach it), not through a run.
 - Not verified against a real gateway or a real WhatsApp session.
+
+## Routes task (9 Dec 2026): supersedes "Blocked" and "Not done" above
+
+Done: classes supplies the report (`ConductionReportSupply`, `AddClasses`); `IConductionReport`, `ConductionQuery`, `ConductionMessage` are public and now answer a `Result` (a refusal is a failed run with its text, never a throw); the six routes read and write this side's tables; `INotifier` keeps status, qr, relink, logout, send; the proxy code is gone.
+
+Deviations from the old behaviour:
+- "Run now" checks that the reminder exists, then that it is on, then that no run is in flight (Node: in flight first). An id above the int range is "no reminder" (400).
+- "Run now" answers `{runId, dryRun}` only (PHP's shape; no status field), so queued-as-`running` applies to the runs list and one run.
+- Update: id too big for the table is 404 "reminder not found"; timezone must be one `WallClock.Zone` reads (case sensitive, Node: Intl); city, country, levels over their columns are 400 with a text (Node: 500); JSON arrays/objects as numbers are refused (JavaScript reads `[5]` as 5); no known key sent: nothing written, `updated_at` stays.
+- Runs list: limit 0 is 10, the most 100 (Node's clamp), reminderId 0 is all; error text not in the list; HTML-entity decoding of error and excerpt (PHP) dropped.
+- Test message: recorded after the send as one finished `test` run (Node opened a `running` run first, which the worker's recovery would fail); a gateway that cannot be asked is 502 "notifier unreachable" (Node: 409); a send the gateway refuses is 500 with its error text; a non-string or empty mobile or message is 400 "mobile and message are required" (the route forwarded "" and the notifier said so, same result).
+- Test run in flight check uses the ledger (queued or running), as Run now.
+
+Not done / not verified: Hurl was not run (needs a synthetic stack): `whatsapp-routes-new-api.hurl` (new; run by `tools/contract-edge.sh test`, fixtures added to `db/synthetic/edge-fixtures.sql`) and the trimmed `whatsapp-notifier-down.hurl` (its two link-503 cases moved to the new `whatsapp-notifier-down-php-only.hurl`, skipped on the test side). `whatsapp-link-change-new-api.hurl` (expects 502 on relink/logout 'with no notifier') was not touched and may be stale on a stack that runs the gateway: not checked. The worker host registers `AddClasses` (`hosts/api/HostServices.cs` line 67 is shared by every non-migrate mode), so worker mode gets the supplier. No real gateway or real send. The `no_window` outcome is still unit-tested only. The 'must prove' items that no longer apply to routes 1 to 6 (they call no notifier: timeout, 1 MB, 3xx, non-JSON answers, a notifier's 400/404/409/500 passing through) are dropped; the link routes keep theirs. PHP parity of the six was not run (they deviate by design). `db/synthetic/edge-fixtures.sql` is applied by no db test, so the new fixture SQL is unexecuted. Red was watched for the report supply; the route and rules tests were written before the code but first compiled after it (fake-interface changes), so their red is not recorded.

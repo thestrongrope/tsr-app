@@ -21,7 +21,7 @@ internal static class WhatsAppLedger
                    updated_by as "UpdatedBy", updated_at as "UpdatedAt"
             from notifications.notifier_reminders where id = {id}
             """,
-            Read,
+            ReadReminder,
             ct);
         return rows.Count == 0 ? null : rows[0];
     }
@@ -35,10 +35,10 @@ internal static class WhatsAppLedger
                    updated_by as "UpdatedBy", updated_at as "UpdatedAt"
             from notifications.notifier_reminders where enabled = 1 and schedule_on = 1 order by id limit {MaxReminders}
             """,
-            Read,
+            ReadReminder,
             ct);
 
-    private static ReminderRow Read(DbRow r) => new(
+    internal static ReminderRow ReadReminder(DbRow r) => new(
         r.Int("Id"), r.Text("Name"), r.Text("Type"), r.Text("Gender"), r.TextOrNull("City"), r.TextOrNull("Country"), r.Text("Levels"), r.Text("Lang"),
         r.Short("Leeway"), r.Text("Timezone"), r.ShortOrNull("Weekday"), r.TimeOrNull("SendTime"), r.Bool("ScheduleOn"), r.Bool("Enabled"), r.IntOrNull("UpdatedBy"), r.Instant("UpdatedAt"));
 
@@ -175,7 +175,7 @@ internal static class WhatsAppLedger
             ct);
 
     // JavaScript's substring(0, n) counts UTF-16 units; cut so a surrogate pair is never split.
-    private static string? Cut(string? text, int max)
+    internal static string? Cut(string? text, int max)
     {
         if (text is null || text.Length <= max)
         {

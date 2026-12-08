@@ -1,6 +1,6 @@
 # Lane whatsapp: notes for the test phase
 
-Ten `/admin/whatsapp/*` routes of notifications, built 12 Nov 2026 as proxies to the notifier. PHP: `web/api/mobile/routes/whatsapp_reminders.php` (R), `web/models/whatsappreminders.php` (M). Notifier source WAS in the copy: `notifier/server.js`, `reminder-fields.js`, `mobile.js`, `db.js` (N); the contract below is read from it.
+Ten `/admin/whatsapp/*` routes of notifications, built 12 Nov 2026 as proxies to the notifier. **Since issue 248 (9 Dec 2026) only the four link routes (7 to 10) are proxies, to the send-only gateway; routes 1 to 6 read and write this domain's tables** (`capabilities/whatsapp-reminders.md`; their order of checks and texts are in each slice's header). Below, the "Notifier call" and "Mapping" of rows 1 to 6 and the notifier-error items of the test phase describe the OLD proxy, kept as the contract the new code must match; the six routes' deviations are in `whatsapp-rules-notes.md`, "Routes task". PHP: `web/api/mobile/routes/whatsapp_reminders.php` (R), `web/models/whatsappreminders.php` (M). Notifier source WAS in the copy: `notifier/server.js`, `reminder-fields.js`, `mobile.js`, `db.js` (N); the contract below is read from it.
 Code: `domains/notifications/api/features/whatsapp-*/`, `domain/Notifier*.cs`, `WhatsAppRoutes.cs` (`MapWhatsApp`, called from `NotificationsModule.MapNotifications`). Contract: `domains/notifications/spec/api.yaml` (the paths block is the whatsapp lane's).
 
 ## Settings

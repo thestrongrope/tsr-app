@@ -51,23 +51,9 @@ public sealed class TestWhatsAppRemindersTests
 
         public Task<NotifierAnswer> QrAsync(CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<NotifierAnswer> RemindersAsync(CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<NotifierAnswer> RecentRunsAsync(string? limit, string? reminderId, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<NotifierAnswer> RunAsync(long id, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<NotifierAnswer> RunMessagesAsync(long id, CancellationToken ct) => throw new NotSupportedException();
-
         public Task<NotifierAnswer> RelinkAsync(CancellationToken ct) => throw new NotSupportedException();
 
         public Task<NotifierAnswer> LogoutAsync(CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<NotifierAnswer> UpdateReminderAsync(long id, IReadOnlyDictionary<string, System.Text.Json.JsonElement> fields, int token, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<NotifierAnswer> RunWeeklyAsync(long reminderId, bool dryRun, int token, CancellationToken ct) => throw new NotSupportedException();
-
-        public Task<NotifierAnswer> SendTestAsync(string mobile, string message, int token, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeReport : IConductionReport
@@ -76,10 +62,11 @@ public sealed class TestWhatsAppRemindersTests
 
         public ConductionQuery? Asked { get; private set; }
 
-        public Task<IReadOnlyList<ConductionMessage>> ReadAsync(ConductionQuery query, CancellationToken ct)
+        public Task<Tsr.Shared.Api.Result<IReadOnlyList<ConductionMessage>>> ReadAsync(ConductionQuery query, CancellationToken ct)
         {
             Asked = query;
-            return Task.FromResult<IReadOnlyList<ConductionMessage>>([.. Messages]);
+            IReadOnlyList<ConductionMessage> messages = [.. Messages];
+            return Task.FromResult(Tsr.Shared.Api.Result.Ok(messages));
         }
     }
 
