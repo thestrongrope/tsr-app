@@ -55,9 +55,9 @@ old address, `/api/v1/articles` and both link files; tsr-web stays up, unattache
 
 The data has one home at a time. Once it moves, everything that still reads MariaDB is out of date:
 
-- **The PHP web app** (110 pages). Checked against tsr-account 1.8.0 on 4 Dec 2026, only five small things
-  are web only: the cross-member parent-links list (the app manages links per child); the `summary-report:read`
-  grant (the app's TSR report asks for `reports:read`); the quiz participation statistics by city; two how-to
+- **The PHP web app** (110 pages). Checked against tsr-account 1.8.0 on 4 Dec 2026, only four small things
+  are web only (a fifth, the `summary-report:read` grant, is no gap: read again on 8 Dec 2026, PHP's grant opens the page but
+  gives no data without `reports:read`): the cross-member parent-links list (the app manages links per child); the quiz participation statistics by city; two how-to
   video links; and the legacy "extra students" clean-up, which 2 of 386 classes on the dev copy still need and
   which can be run on the web before the cut-over. The subject summary is covered by the app's class summary
   (compared field by field). The dashboard is left out on purpose. Nothing past sign-in has been
@@ -69,7 +69,7 @@ The data has one home at a time. Once it moves, everything that still reads Mari
   files.
 
 **Decided (owner, 4 Dec 2026): both PHP front ends are frozen at the cut-over**, the mobile API and the web app,
-because the database itself changes. From that moment admins work in the app. The five differences above are
+because the database itself changes. From that moment admins work in the app. The four differences above are
 built here before the cut-over (decision 1 below).
 
 ## Checks before the cut-over, cheapest first
@@ -106,9 +106,10 @@ this repository, a log or a report: only counts and table names.
 
 ## Decisions (owner, 5 Dec 2026)
 
-1. **The five web-only differences are built here before the cut-over** (answer: "Yes"). Read as all five: the cross-member
+1. **The five web-only differences are built here before the cut-over** (answer: "Yes"). Read as all five, of which four need building: the cross-member
    parent-links list, the `summary-report:read` grant, the quiz participation statistics by city, the two how-to video links
-   and the legacy "extra students" clean-up. The PHP web app is frozen at the cut-over, with the PHP API. The frozen web app is
+   and the legacy "extra students" clean-up. The `summary-report:read` grant was closed on 8 Dec 2026 with nothing built: on PHP it
+   opens the page but every figure is limited by `reports:read`, which the app's route already asks for (`php-web.md`). The PHP web app is frozen at the cut-over, with the PHP API. The frozen web app is
    switched off (decision 6).
 2. **A forced upgrade at the move, and no adapter.** A new app build calls this API, and every older build is made to
    upgrade (the minimum build in the version catalog). So released builds do not need to reach this API. What it needs: the
