@@ -53,7 +53,7 @@ public sealed partial class ProductionStackTests
 
     /// <summary>
     /// The server's proxy reaches the API itself; the gateway of the dev and test stacks has no job in production. The site's server
-    /// serves files and forwards nothing: it mounts no configuration, so it cannot be turned into a proxy from this file.
+    /// serves files and forwards only the Library path (the test below): it mounts no configuration, so nothing more can be forwarded from this file.
     /// </summary>
     [Test]
     public void No_second_proxy() =>
@@ -83,11 +83,12 @@ public sealed partial class ProductionStackTests
     }
 
     /// <summary>
-    /// The site's server forwards nothing. Every redirect is relative but two: a shared join or quiz link goes to the account host,
-    /// as today's website sends it. No other line names a host.
+    /// The site's server forwards one path and nothing else: /api/v1/ goes to the API of the same stack, because released app builds
+    /// read the Library at the website's own host name. Every redirect is relative but two: a shared join or quiz link goes to the
+    /// account host, as today's website sends it. No other line names a host.
     /// </summary>
     [Test]
-    public void The_site_server_configuration_forwards_nothing_and_names_only_the_account_host()
+    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_account_host()
     {
         var config = SiteServerConfig();
         Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/join/$code$is_args$args;"));
@@ -96,7 +97,9 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(config, Does.Not.Contain("proxy_pass"));
+            Assert.That(config, Does.Contain("location ^~ /api/v1/ {").And.Contain("set $tsr_api http://api:8080;").And.Contain("proxy_pass $tsr_api;"));
+            Assert.That(Regex.Matches(config, "proxy_pass"), Has.Count.EqualTo(1));
+            Assert.That(config, Does.Contain("proxy_connect_timeout").And.Contain("proxy_read_timeout"));
             Assert.That(config, Does.Not.Contain("fastcgi_pass"));
             Assert.That(config, Does.Not.Contain("upstream"));
             Assert.That(config, Does.Not.Contain("thestrongrope"));

@@ -4,8 +4,12 @@
 # (a header such as "Location: /articles/" or a line of the body).
 set -eu
 
+# Seconds the request side stays open after sending. BusyBox nc leaves when its input ends, and the forward's 502 comes only after
+# the 1 s name lookup has failed, so those checks hold the line open.
+HOLD=0
+
 check() {
-    answer=$(printf 'GET %s HTTP/1.0\r\nHost: localhost\r\n\r\n' "$1" | nc -w 2 127.0.0.1 80 | tr -d '\r')
+    answer=$({ printf 'GET %s HTTP/1.0\r\nHost: localhost\r\n\r\n' "$1"; sleep "$HOLD"; } | nc -w 5 127.0.0.1 80 | tr -d '\r')
     if ! echo "$answer" | head -n 1 | grep -q "^HTTP/1.1 $2 "; then
         echo "SELFTEST FAILED: $1 did not answer $2"
         echo "$answer"
@@ -51,6 +55,13 @@ check '/a.b,/x' 404 'stand-in not-found page'
 check /join/ 404 'stand-in not-found page'
 check /join/a/b 404 'stand-in not-found page'
 check /.well-known/apple-app-site-association 200 'Content-Type: application/json'
+# The Library path is handed to the API. No API runs inside this build, so the proof here is the 502 of a forward that found no
+# backend (a served file would be 200, an unknown address 404), also for an address that the comma rule would otherwise redirect.
+HOLD=3
+check /api/v1/articles 502
+check '/api/v1/search?q=a,b' 502
+check /api/v1/x,/y 502
+HOLD=0
 
 # What exists keeps working; what does not exist is still the site's own 404 page.
 check /about/ 200 'stand-in about page'
