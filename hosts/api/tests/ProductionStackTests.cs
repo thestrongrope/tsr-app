@@ -333,6 +333,13 @@ public sealed partial class ProductionStackTests
             Assert.That(notifier, Does.Not.Contain("image:"));
             Assert.That(notifier, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|depends_on)\s*:"));
             Assert.That(notifier, Does.Contain("- notifier-auth:/app/whatsapp-auth"));
+            // The gateway has no authentication, so only the API and the workers share a network with it: no other service of the stack can ask it to send.
+            Assert.That(notifier, Does.Match(@"(?m)^    networks:\n      - notifier-net\n(?!      - )"));
+            Assert.That(Service("workers"), Does.Contain("      - notifier-net\n"));
+            Assert.That(Service("api"), Does.Contain("      - notifier-net\n"));
+            Assert.That(Regex.Matches(Stack, "- notifier-net"), Has.Count.EqualTo(3), "only the gateway, the API and the workers are on its network");
+            Assert.That(Regex.IsMatch(Stack, @"(?m)^networks:\n  notifier-net:\n"), Is.True, "the network is declared, and not as internal: the gateway must reach WhatsApp");
+            Assert.That(Stack, Does.Not.Contain("internal: true"));
             Assert.That(notifier, Does.Contain("healthcheck:").And.Contain("\"node\""));
             Assert.That(Regex.IsMatch(Stack, @"(?m)^volumes:\n(  \S+:\n)*  notifier-auth:\n"), Is.True, "the volume is declared");
             Assert.That(Stack, Does.Not.Contain("NOTIFIER_DISABLE_WHATSAPP"));

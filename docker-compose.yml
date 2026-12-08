@@ -118,6 +118,10 @@ services:
     build:
       context: hosts/notifier
     restart: unless-stopped
+    # Its own network, shared only with the api and the workers: the gateway has no authentication, so no other service of the stack
+    # (site, app, search, embeddings, the PDF service) can ask it to send. Not "internal": it must reach WhatsApp.
+    networks:
+      - notifier-net
     volumes:
       - notifier-auth:/app/whatsapp-auth
     healthcheck:
@@ -136,6 +140,9 @@ services:
       dockerfile: hosts/api/Dockerfile
       target: native
     restart: unless-stopped
+    networks:
+      - default
+      - notifier-net
     environment: &api-environment
       ASPNETCORE_ENVIRONMENT: Production
       TSR_DB: "Host=db;Port=5432;Database=tsr;Username=tsr_app;Password=${TSR_APP_DB_PASSWORD:?TSR_APP_DB_PASSWORD is not set}"
@@ -188,6 +195,9 @@ services:
       dockerfile: hosts/api/Dockerfile
       target: native
     restart: unless-stopped
+    networks:
+      - default
+      - notifier-net
     command: ["--workers"]
     environment:
       <<: *api-environment
@@ -277,6 +287,9 @@ services:
       # so a deploy that replaces this container left the site unanswered for those 10 s. Needs Docker Engine 25 or later.
       start_period: 10s
       start_interval: 1s
+
+networks:
+  notifier-net:
 
 volumes:
   db-data:
