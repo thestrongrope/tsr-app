@@ -107,8 +107,8 @@ public sealed partial class ProductionStackTests
         File.ReadAllText(Path.Combine(RouteCatalog.RepoRoot(), "hosts", "site", "nginx.conf"));
 
     [Test]
-    public void The_site_tells_search_engines_not_to_crawl_it() =>
-        Assert.That(Stack, Does.Contain("TSR_SITE_NO_CRAWL: \"true\""));
+    public void The_site_tells_search_engines_not_to_crawl_it_unless_the_deployment_says_otherwise() =>
+        Assert.That(Stack, Does.Contain("TSR_SITE_NO_CRAWL: ${TSR_SITE_NO_CRAWL:-true}"));
 
     /// <summary>TC-LIB-R32-02: the image holds the content, the API settings point at it, and a one-off job loads it after the migration.</summary>
     [Test]
