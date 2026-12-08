@@ -92,6 +92,18 @@
 				<string>com.googleusercontent.apps.1084079686627-vhhpud4sj989dgtov1jgon9ibtieggcv</string>
 			</array>
 		</dict>
+		<!-- The app's own link scheme, thestrongrope://app/<path>, as the Android manifest declares it.
+		     The router reads the path as it reads an https app link's; the Patrol journeys open links with it. -->
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>com.thestrongrope.app-link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>thestrongrope</string>
+			</array>
+		</dict>
 	</array>
 	<!-- Firebase Cloud Messaging Background Modes -->
 	<key>UIBackgroundModes</key>
