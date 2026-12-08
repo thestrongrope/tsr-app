@@ -1,7 +1,7 @@
 # The server of the generated pages (docker-compose.yml "site"): the stock nginx image with our own configuration file,
 # hosts/site/nginx.conf, baked in so the production stack mounts no configuration (hosts/api/tests/ProductionStackTests.cs,
 # No_second_proxy). The file answers an unknown address with the site's own page, /404.html (which the generator writes), and
-# redirects the addresses of the old website. It forwards nothing. Build context: hosts/site.
+# redirects the addresses of the old website. It forwards one path, /api/v1/, to the API of the same stack. Build context: hosts/site.
 #
 # Prove it without starting the stack (docs/testing.md):
 #   docker build -f hosts/site/Dockerfile.server --target selftest hosts/site
