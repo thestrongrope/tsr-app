@@ -18,6 +18,7 @@
 # outbox and admin-log rows included). One operator may preview and link 30 times an hour, so the link files spread their calls over ten super admins (lk_op1 to lk_op10, about ten each): restart the API between two runs in an hour.
 # The CLAIM fixtures (issue 177) are in the same file, tokens 902670 to 902698: seven more members sign in (cl_m1 to cl_m6, cl_nog, cl_lady, cl_coord0; 902670, 902677 and 902679 do not), and the claim files make few calls
 # per member (the accept allows 20 an hour, the open 60, the share 30 per user: lk_op1 shares 4 times and reads the state 12 times): restart the API between two runs in an hour.
+# The EXTRA-MIGRATE fixtures (classes-extra-migrate-fixtures.sql, tokens 902701 to 902703, classes 9831 to 9833, sessions 983101 and 983102; the new API only, PHP has no route) are loaded last and reset the same way; classes-extra-migrate-cleanup.sql first deletes the members a migration created.
 # After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
@@ -80,6 +81,9 @@ MEMBERS=(
   "bk_adm_f=bk.900706@example.invalid"
   "bk_teacher=bk.900711@example.invalid"
   "bk_student=bk.900721@example.invalid"
+  "em_admin=em.902701@example.invalid"
+  "em_plain=em.902702@example.invalid"
+  "em_teacher=em.902703@example.invalid"
   "cd_teacher=cd.900801@example.invalid"
   "cd_teacher2=cd.900802@example.invalid"
   "cd_lteacher=cd.900803@example.invalid"
@@ -132,6 +136,7 @@ case "$SIDE" in
     export TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT"
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/classes-bulk-cleanup.sql
+    test_sql < db/synthetic/classes-extra-migrate-cleanup.sql
     test_sql < db/synthetic/classes-fixtures.sql
     test_sql < db/synthetic/classes-write-fixtures.sql
     test_sql < db/synthetic/classes-enrol-fixtures.sql
@@ -143,6 +148,7 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-b5b-fixtures.sql
     test_sql < db/synthetic/classes-b5c-fixtures.sql
     test_sql < db/synthetic/classes-link-fixtures.sql
+    test_sql < db/synthetic/classes-extra-migrate-fixtures.sql
     HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
     holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"

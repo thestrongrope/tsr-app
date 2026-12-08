@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Tsr.Classes.Api.Features.ClassCreate;
 using Tsr.Classes.Api.Features.ClassDeactivate;
+using Tsr.Classes.Api.Features.ClassExtraStudentsMigrate;
 using Tsr.Classes.Api.Features.ClassGuide;
 using Tsr.Classes.Api.Features.ClassJoin;
 using Tsr.Classes.Api.Features.ClassLevels;
@@ -26,6 +27,7 @@ namespace Tsr.Classes.Api;
 [JsonSerializable(typeof(JsonElement), TypeInfoPropertyName = "JsonElement")]
 [JsonSerializable(typeof(ClassCreateSlice.ClassCreated), TypeInfoPropertyName = "ClassCreated")]
 [JsonSerializable(typeof(ClassDeactivateSlice.ClassDeactivated), TypeInfoPropertyName = "ClassDeactivated")]
+[JsonSerializable(typeof(ClassExtraStudentsMigrateSlice.ExtraStudentsMigrated), TypeInfoPropertyName = "ExtraStudentsMigrated")]
 [JsonSerializable(typeof(ClassJoinSlice.StudentRejoined), TypeInfoPropertyName = "StudentRejoined")]
 [JsonSerializable(typeof(ClassScheduleUpdateSlice.ScheduleReplaced), TypeInfoPropertyName = "ScheduleReplaced")]
 [JsonSerializable(typeof(ClassStudentAdminSlice.StudentClassAdminChanged), TypeInfoPropertyName = "StudentClassAdminChanged")]

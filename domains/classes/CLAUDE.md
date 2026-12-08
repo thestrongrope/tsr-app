@@ -4,13 +4,13 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 104 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 105 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
 | Slices | Count | What |
 |---|---|---|
-| `class-*`, `classes-list` | 25 | levels, list, detail, sessions, manage, create and its options, the two teacher searches, update, deactivate, schedule, roster, add, bulk add, edit, remove, restore, transfer, class admin, join by link |
+| `class-*`, `classes-list` | 26 | levels, list, detail, sessions, manage, create and its options, the two teacher searches, update, deactivate, schedule, roster, add, bulk add, the legacy extra students' migration (`capabilities/extra-students-migrate.md`), edit, remove, restore, transfer, class admin, join by link |
 | `conduction-*` | 6 | a teacher records a class session: list, `new` (the form's data), `check`, one record, `POST`, `PUT` |
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
@@ -46,8 +46,8 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | `ReportExport` | platform | the report downloads (xlsx or PDF) |
 | `MembershipCommands.RecordAcceptedRegistrationAsync` | membership | add, join, place, bulk add (through `Enrolment.AddAsync`) |
 | `MembershipCommands.ChangeContactAsync` | membership | edit a student |
-| `MembershipCommands.CreateProfileAsync` | membership | bulk add |
-| `IdentityCommands.CreateMemberAsync` | identity | bulk add |
+| `MembershipCommands.CreateProfileAsync` | membership | bulk add, the extra students' migration |
+| `IdentityCommands.CreateMemberAsync` | identity | bulk add, the extra students' migration |
 | `IdentityCommands.ChangeEmailAsync` | identity | edit a student |
 | `NotificationsCommands.LastNudgeAsync`, `AnnounceAsync` | notifications | the nudge |
 | `IdentityCommands.LockUsersAsync`, `RetireMemberAsync` | identity | the extra-student link |
@@ -104,6 +104,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | The claim link: the claim's rules and reads, the move the link and the accept share | `api/domain/StudentClaims.cs` (+ `.Tests.cs`), `LinkMove.cs`; slices `features/admin-extra-student-claim-share/`, `admin-extra-student-claim-state/`, `claim-inspect/`, `claim-accept/`; database tests `db/tests/ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs`, `ClaimFailureTests.cs`, `ClaimTableTests.cs`, `LinkClaimsTests.cs`; Hurl `spec/tests/admin-extra-student-claim-share.hurl`, `admin-extra-student-claim-state.hurl`, `claim-inspect.hurl`, `claim-accept.hurl` (fixtures: tokens 902670 to 902698 in the link fixtures, claims C11 to C33) |
 | The extra-student link's contract: Hurl `spec/tests/extra-student-link.hurl` (one file, both sides: a super admin, a gender admin and coordinators within their reach); fixtures `db/synthetic/classes-link-fixtures.sql` and `tools/parity-php/classes-link-fixtures.sql` (tokens 902601 to 902699, classes 9811 to 9829, reset every run); what each member holds afterwards: `classes-link-holdings.sql` on each side |
 | The Student Matrix: query and rules, slices, fixtures, database tests | `api/domain/StudentMatrix.cs`, `StudentMatrixRules.cs`; `features/report-student-matrix*/`; `db/synthetic/matrix-fixtures.sql`, `tools/parity-php/matrix-fixtures.sql`; `db/tests/StudentMatrixTests.cs` |
+| The extra students' migration: slice `features/class-extra-students-migrate/`, parser `api/domain/ExtraStudentLines.cs`; Hurl `spec/tests/class-extra-students-migrate-new-api.hurl` (new API only: PHP has the page action only); fixtures `db/synthetic/classes-extra-migrate-fixtures.sql` and `-cleanup.sql` (tokens 902701 to 902703, classes 9831 to 9833) |
 | Fixtures of the MCQ report, leaderboard and nudge files | `db/synthetic/reports2-fixtures.sql`, `tools/parity-php/reports2-fixtures.sql` |
 | Build notes, facts and decisions | `docs/specs/initial-build/`: `fill-b1-notes.md` to `fill-b5d-notes.md`, `lane-mcq-reports-notes.md`, `lane-small-notes.md`, `test-reports2-notes.md`, `schema-phase-design.md`, `schema-phase-tables.csv`, `schema-phase-notes.md` |
 
@@ -117,7 +118,7 @@ tools/contract-reports2.sh test|parity  # report-mcq-*, report-quran-leaderboard
 tools/contract-matrix.sh test|parity    # report-student-matrix*.hurl (dates relative to today in IST, fixtures db/synthetic/matrix-fixtures.sql and tools/parity-php/matrix-fixtures.sql, deleted again after a full run; classes-contract.sh skips them)
 ```
 
-Database tests of this domain's writes and reports: `db/tests/ConductionWritesTests.cs`, `EnrolmentWritesTests.cs`, `BulkAddTests.cs`, `AdminB4aWritesTests.cs`, `ReportsB5aTests.cs`, `ReportsB5bTests.cs` (the pending, TSR and students reports too), `ReportsB5dTests.cs`, `TestReports2Tests.cs`, `MeGuidesTests.cs`.
+Database tests of this domain's writes and reports: `db/tests/ConductionWritesTests.cs`, `EnrolmentWritesTests.cs`, `BulkAddTests.cs`, `ExtraStudentsMigrateTests.cs`, `AdminB4aWritesTests.cs`, `ReportsB5aTests.cs`, `ReportsB5bTests.cs` (the pending, TSR and students reports too), `ReportsB5dTests.cs`, `TestReports2Tests.cs`, `MeGuidesTests.cs`.
 
 ## Events (outbox, written in the transaction of the change; no consumer yet)
 
@@ -130,7 +131,8 @@ Database tests of this domain's writes and reports: `db/tests/ConductionWritesTe
 | `classes.guide_saved` | levelId, languageId, changedBy | PUT /guides/{level_id} |
 | `classes.student_removed` | classId, token, removedBy | POST .../students/{token}/remove |
 | `classes.student_restored` | classId, token, restoredBy | POST .../students/{token}/restore, POST /admin/members/{token}/enrolments (a removed row comes back) |
-| `classes.student_enrolled` | classId, token, addedBy (null for join and place), source (`added`, `joined`, `placed`, `bulk`, `by_token`) | POST .../students, POST .../students/bulk (one per enrolled or created member), POST /classes/join, POST /registrations/{id}/place, POST /admin/members/{token}/enrolments (a new row) |
+| `classes.student_enrolled` | classId, token, addedBy (null for join and place), source (`added`, `joined`, `placed`, `bulk`, `by_token`, `extra_students`) | POST .../students, POST .../students/bulk (one per enrolled or created member), POST /classes/{id}/extra-students/migrate (one per member), POST /classes/join, POST /registrations/{id}/place, POST /admin/members/{token}/enrolments (a new row) |
+| `classes.extra_students_migrated` | classId, students, attendanceMoved, migratedBy | POST /classes/{id}/extra-students/migrate |
 | `classes.student_rejoined` | classId, token | POST /classes/join (a member who left) |
 | `classes.student_transferred` | fromClassId, toClassId, token, type, transferredBy | POST .../students/{token}/transfer, POST /admin/transfers (one per student moved) |
 | `classes.class_deactivated` | classId, type, effectiveDate, auditId, removedTokens, deactivatedBy | POST /classes/{id}/deactivate |

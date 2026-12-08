@@ -93,6 +93,7 @@ GET,/classes/{class_id}/schedule,classes,class-schedule-get,?,?,S
 PUT,/classes/{class_id}/schedule,classes,class-schedule-put,?,?,M
 POST,/classes/{class_id}/students,classes,class-student-add,?,?,M
 POST,/classes/{class_id}/students/bulk,classes,class-students-bulk-add,?,?,L
+POST,/classes/{class_id}/extra-students/migrate,classes,class-extra-students-migrate,?,?,L
 PUT,/classes/{class_id}/students/{token},classes,class-student-update,?,?,M
 POST,/classes/{class_id}/students/{token}/remove,classes,class-student-remove,?,?,M
 POST,/classes/{class_id}/students/{token}/restore,classes,class-student-restore,?,?,L
