@@ -7,6 +7,8 @@ using Tsr.Membership.Api.Domain;
 using Tsr.Membership.Api.Features.LinkAccount;
 using Tsr.Membership.Api.Features.MeChildren;
 using Tsr.Membership.Api.Features.MemberParentLinkCreate;
+using Tsr.Membership.Api.Features.AdminParentLinkRevoke;
+using Tsr.Membership.Api.Features.AdminParentLinks;
 using Tsr.Membership.Api.Features.MemberParentLinks;
 using Tsr.Membership.Api.Features.MemberParentLinkCancel;
 using Tsr.Membership.Api.Features.MemberParentCandidate;
@@ -98,6 +100,8 @@ public static class MembershipModule
         routes.MapMeChildren();
         routes.MapMemberParentLinkCreate();
         routes.MapMemberParentLinks();
+        routes.MapAdminParentLinks();
+        routes.MapAdminParentLinkRevoke();
         routes.MapMemberParentLinkCancel();
         routes.MapMemberParentCandidate();
         routes.MapMemberParentsAdd();

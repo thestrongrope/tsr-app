@@ -11,7 +11,7 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
 |---|---|
 | First call after sign-in | `link-account` (`POST /auth/link`: `{"me": <the GET /me answer>}`, no permission checked, as PHP) |
 | Profile, class request form, guardian self-service | 10; what each does today: `capabilities/profile.md`, `class-request.md`, `guardian-links.md` |
-| A parent's children and the staff parent links | 6: `me-children`, `member-parent-*` |
+| A parent's children and the staff parent links | 8: `me-children`, `member-parent-*`, `admin-parent-links` and `admin-parent-link-revoke` (the list and the revoke across members) |
 | Staff reads and the reject | 5: `registration-reject`, `admin-donors`, `subscriber-card`, `student-card` (rules in `domain/CardRules.cs`; the level name comes from `classes.v_classes.level_name`), `report-registrations` (the waiting list) |
 | Downloads (xlsx or PDF through platform's `ReportExport`) | 3: `report-registrations-download`, `report-registrations-allocated-download`, `admin-donors-download` |
 

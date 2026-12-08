@@ -13,6 +13,7 @@
  *           parents 901151, 901152, 901153 (token held by two members), 901154, 901155
  *   REJECT  901161 waiting (two rows)  901162 waiting (validation only)  901163 already rejected  901164 in class 9561  901165 ladies waiting  901166 email is the bulk-add placeholder form <token>@thestrongrope.com, the one non-.invalid address the synthetic guard accepts
  *   CARDS   901171 ladies, registered for 9561 (latest of two)  901172 in 9561  901173 gender Male, no registration  901174 no gender, registration for a class that is gone  901175 only a closed class  901176 enrolment removed
+ *   ADMIN REVOKE (admin-parent-link-revoke-new-api.hurl)  parent 901191 with 901192 (951251, super admin revokes), 901193 (ladies, 951252, refused to the gents admin), 901194 (951253, the gents admin revokes), 901195 (951254 already revoked)
  *   DONORS  901181 in 9561 and 9562  901182 only closed 9563  901183 removed  901184 entity name, no city
  */
 INSERT INTO identity.users (token, email)
@@ -20,7 +21,7 @@ SELECT v.token, 'b4b.' || v.token || '@example.invalid' FROM generate_series(901
 WHERE v.token IN (
   901101, 901102, 901103, 901104, 901105, 901106, 901107, 901108, 901109, 901110, 901111, 901112, 901113, 901114, 901115,
   901121, 901122, 901131, 901132, 901133, 901134, 901141, 901142, 901143, 901144, 901145, 901146, 901151, 901152, 901153, 901154, 901155,
-  901161, 901162, 901163, 901164, 901165, 901166, 901171, 901172, 901173, 901174, 901175, 901176, 901181, 901182, 901183, 901184)
+  901161, 901162, 901163, 901164, 901165, 901166, 901171, 901172, 901173, 901174, 901175, 901176, 901181, 901182, 901183, 901184, 901191, 901192, 901193, 901194, 901195)
   AND NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.token = v.token);
 UPDATE identity.users SET email = 'b4b.' || token || '@example.invalid' WHERE token BETWEEN 901101 AND 901199 AND email NOT LIKE 'b4b.%.dup@example.invalid' AND email <> 'b4b.' || token || '@example.invalid';
 UPDATE identity.users SET email = '901166@thestrongrope.com' WHERE token = 901166;
@@ -30,7 +31,7 @@ SELECT 901153, 'b4b.901153.dup@example.invalid' WHERE NOT EXISTS (SELECT 1 FROM 
 
 INSERT INTO membership.member_profiles (user_id, name, gender, mobile, city, state, country, zip, first_name)
 SELECT u.id, 'B4B Member ' || u.token,
-       CASE WHEN u.token IN (901145, 901165, 901171) THEN '2' WHEN u.token IN (901133, 901173) THEN 'Male' WHEN u.token = 901174 THEN '' ELSE '1' END,
+       CASE WHEN u.token IN (901145, 901165, 901171, 901193) THEN '2' WHEN u.token IN (901133, 901173) THEN 'Male' WHEN u.token = 901174 THEN '' ELSE '1' END,
        '+91000011' || right(u.token::text, 4),
        CASE WHEN u.token = 901184 THEN NULL ELSE 'Pune' END, 'MH', 'India', '411001',
        CASE WHEN u.token = 901131 THEN 'Kid' END
@@ -93,7 +94,11 @@ FROM (VALUES
   (951234, NULL, 901115, NULL, 'revoked', 'link', 'b4bcanc00000000000000000000034', 'live', 901104, 901104),
   (951235, NULL, 901115, NULL, 'invited', 'link', 'b4bcanc00000000000000000000035', 'live', 901104, NULL),
   (951241, 901151, 901142, 'father', 'active', 'token_entry', NULL, NULL, 901103, NULL),
-  (951242, 901152, 901143, 'mother', 'revoked', 'token_entry', NULL, NULL, 901103, 901143)
+  (951242, 901152, 901143, 'mother', 'revoked', 'token_entry', NULL, NULL, 901103, 901143),
+  (951251, 901191, 901192, 'father', 'active', 'token_entry', NULL, NULL, 901101, NULL),
+  (951252, 901191, 901193, 'mother', 'active', 'token_entry', NULL, NULL, 901101, NULL),
+  (951253, 901191, 901194, 'guardian', 'active', 'token_entry', NULL, NULL, 901101, NULL),
+  (951254, 901191, 901195, 'father', 'revoked', 'token_entry', NULL, NULL, 901101, 901101)
 ) AS v (id, parent_token, child_token, relationship, status, source, code, expiry, created_by, revoked_by);
 
 INSERT INTO membership.class_registrations (id, token, for_classid, preferred_location, status, status_reason, created_at) VALUES

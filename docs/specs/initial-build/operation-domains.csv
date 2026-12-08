@@ -21,6 +21,8 @@ DELETE,/me/parents/{parent_token},membership,child-parent-revoke,?,?,S
 POST,/members/{child_token}/parent-links,membership,member-parent-links-create,?,?,M
 GET,/members/{child_token}/parent-links,membership,member-parent-links-list,?,?,M
 DELETE,/members/{child_token}/parent-links/{id},membership,member-parent-link-cancel,?,?,S
+GET,/admin/parent-links,membership,admin-parent-links,?,?,S
+DELETE,/admin/parent-links/{id},membership,admin-parent-link-revoke,?,?,S
 GET,/members/{child_token}/parents/candidate/{parent_token},membership,member-parent-candidate,?,?,S
 POST,/members/{child_token}/parents,membership,member-parents-add-direct,?,?,M
 GET,/me/children/{child_token}/classes,classes,child-classes,?,?,M
