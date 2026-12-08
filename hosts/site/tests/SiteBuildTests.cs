@@ -377,7 +377,7 @@ public sealed partial class SiteBuildTests
         var outDir = Path.Combine(Path.GetTempPath(), "tsr-site-test-" + Guid.NewGuid().ToString("N"));
 
         var failure = await Assert.ThrowsAsync<SiteBuildException>(() =>
-            SiteBuilder.BuildAsync([module], FakeApi.Healthy(), outDir, null, null, CancellationToken.None));
+            SiteBuilder.BuildAsync([module], FakeApi.Healthy(), outDir, null, null, null, CancellationToken.None));
 
         Assert.That(failure!.Message, Does.Contain("no-such-file-for-test.jpeg"));
         Assert.That(Directory.Exists(outDir), Is.False);
@@ -388,7 +388,7 @@ public sealed partial class SiteBuildTests
     {
         var outDir = Directory.CreateTempSubdirectory("tsr-site-test-").FullName;
 
-        var count = await SiteBuilder.BuildAsync(SiteModules.All, FakeApi.Healthy(), outDir, null, null, CancellationToken.None);
+        var count = await SiteBuilder.BuildAsync(SiteModules.All, FakeApi.Healthy(), outDir, null, null, null, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
