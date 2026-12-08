@@ -158,7 +158,7 @@ internal static class QuizAdmin
     }
 
     /// <summary>PHP enrolledStudents: members enrolled in an active class and not removed.</summary>
-    private static async Task<IReadOnlySet<int>> StudentsAsync(DbTx tx, CancellationToken ct) =>
+    internal static async Task<IReadOnlySet<int>> StudentsAsync(DbTx tx, CancellationToken ct) =>
         (await tx.ListAsync(
             $"""
             select distinct e.token_no as "Value" from classes.v_enrolments e

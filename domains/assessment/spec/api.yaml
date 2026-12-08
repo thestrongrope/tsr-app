@@ -265,6 +265,48 @@ paths:
           description: See the description
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+  /admin/quiz/stats:
+    get:
+      operationId: adminQuizStats
+      summary: Participation in the quiz competition by city
+      description: |
+        Permission quiz:admin (401, 403). PHP shows this as a page (score/stats.php, ?action=stats); the new API answers JSON.
+        Answers {quiz_day, stats_as_of (the download time, or null), totals{participants, valid, winners: {total, by_episode}}, city_count, cities[{rank, city, total, by_episode}]}. by_episode is an object keyed by episode number, ascending, up to quiz_day.
+        participants: submissions per episode, distinct members in the total; valid: members counted in the cities; winners: the Mega winners count in the total only. cities: distinct members who took part, most first; the first `max` only, the totals count every city.
+        A city is the scoreboard's stored "City, Country" normalised again (an unnormalisable one is ""). only_winners (a full score in some episode) and only_students (enrolled in an active class) are PHP truthy flags; max defaults to 30 (below 1 gives 30, at most 1000). No gender scope. Slice: features/admin-quiz-stats/AdminQuizStats.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: only_winners, in: query, schema: {type: string}}
+        - {name: only_students, in: query, schema: {type: string}}
+        - {name: max, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+  /admin/quiz/stats/members:
+    get:
+      operationId: adminQuizStatsMembers
+      summary: The members behind one city of the statistics, or the winners
+      description: |
+        Permission quiz:admin (401, 403), then city (422 when missing). city is a city of /admin/quiz/stats exactly as it answers it, or `winners` for the winners (whatever only_winners says); an unknown city answers 200 with no items.
+        Answers {total, page, pageSize, hasNext, items[{token, name, email, mobile, language, gender, age_range, zip, city, country, class}]}; the winners list has episode and prize (text) first. language, gender and age_range are labels ("Not specified" when the value is not known).
+        Sorted by name (the winners by episode, then prize, as text); only_students keeps members with an active class; a member in two classes shows once per class. Contact data: for quiz admins only. Slice: features/admin-quiz-stats-members/AdminQuizStatsMembers.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: city, in: query, required: true, schema: {type: string}}
+        - {name: only_winners, in: query, schema: {type: string}}
+        - {name: only_students, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: string}}
+        - {name: pageSize, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /admin/quiz/settings/refresh:
     post:
       operationId: adminQuizSettingsRefresh

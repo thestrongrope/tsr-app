@@ -12,7 +12,7 @@ One folder per route under `api/features/`; each slice's header comment names it
 | A teacher or class admin manages a class's quizzes | 14: `manage-*` (the sheet is a PDF through platform's `ReportExport.DownloadPageAsync`; publish calls notifications' `AnnounceCountedAsync`) |
 | Copy picker | 3: `copy-classes`, `copy-topics`, `copy-quizzes` |
 | Standard MCQs from Google Sheets | 2: `standard-mcq-sources`, `standard-mcq-update` |
-| Quiz competition admin | 7: `admin-quiz*` |
+| Quiz competition admin | 9: `admin-quiz*` (the last two, `admin-quiz-stats` and `admin-quiz-stats-members`, are the participation statistics by city; `capabilities/quiz-city-stats.md`) |
 | Quiz competition status for the app's home banner | 1: `quiz-info` (public, optional bearer) |
 
 Not verified against a real service: the Google client. The sheet routes are proven up to the Google boundary (Hurl on PHP and the new API, database tests with a fake Sheets client; `docs/specs/initial-build/test-sheets-notes.md`).
@@ -25,7 +25,7 @@ Tables (10): `spot_quizzes`, `spot_quiz_questions`, `spot_quiz_submissions`, `sp
 
 Published command: `AssessmentCommands.MoveQuizRecordsAsync(tx, fromToken, toToken, dropFromQuizIds, dropToQuizIds, ct)` (`api/AssessmentCommands.cs`): the losing side's submissions and responses are deleted, the rest move to the other token, no quiz lock (as PHP). Its only caller is `classes` (the extra-student link); proved by `db/tests/LinkCommandsTests.cs`. The quiz sheet import reads an old number as the member's (`domain/LinkedTokens.cs`; the downloaded participants and `excluded_tokens` through `identity.v_token_aliases`; the quiz-info check stays unmapped, as PHP); proved by `db/tests/LinkImportTests.cs`.
 
-Read in SQL through published views: `identity.v_token_aliases`, `classes.v_enrolments` (enrolment, enrolled students), `classes.v_classes` (class code, status, level name and order, city, gender, language), `identity.v_users` (a student's email), `membership.v_members` (the member's gender, name, city, country), `membership.v_guardian_links` (a parent's link).
+Read in SQL through published views: `identity.v_token_aliases`, `classes.v_enrolments` (enrolment, enrolled students), `classes.v_classes` (class code, status, level name and order, city, gender, language), `identity.v_users` (a student's email), `platform.v_genders` and `platform.v_languages` (the statistics' labels), `membership.v_members` (the member's gender, name, city, country, and age range and language for the statistics), `membership.v_guardian_links` (a parent's link).
 
 ## Rules for this domain
 
@@ -57,7 +57,7 @@ Both optional: the API starts without them, and a sheet route then answers 502 o
 | Need | File |
 |---|---|
 | The HTTP contract | `spec/api.yaml`; behaviour in `spec/tests/<slice>.hurl` (`*-new-api.hurl` run on the new API only, `*-php-only.hurl` on PHP only) |
-| Rules shared by slices (each file's header says what it holds and its PHP source) | `api/domain/`: taking a quiz `QuizRules`, `QuizAccess`, `AnswerBody`, `QuizResult`, `ScoreRows`, `Paging`, `Refusals`; managing `ManageAccess`, `QuizEdit`, `QuizLock`, `QuizCode`, `NewQuiz`, `OptionOrder`, `ClassStudents`, `OfflineBatch`, `QuizSheet`, `DuplicateAnswer`; the competition `QuizSettings`, `QuizEligibility`, `QuizDraw` (the `IQuizRandom` seam), `QuizDrawFlow`, `QuizOverview`, `QuizAdmin`, `QuizStateStore`, `QuizSettingsRefresh`, `QuizInfoBody` |
+| Rules shared by slices (each file's header says what it holds and its PHP source) | `api/domain/`: taking a quiz `QuizRules`, `QuizAccess`, `AnswerBody`, `QuizResult`, `ScoreRows`, `Paging`, `Refusals`; managing `ManageAccess`, `QuizEdit`, `QuizLock`, `QuizCode`, `NewQuiz`, `OptionOrder`, `ClassStudents`, `OfflineBatch`, `QuizSheet`, `DuplicateAnswer`; the competition `QuizSettings`, `QuizEligibility`, `QuizDraw` (the `IQuizRandom` seam), `QuizDrawFlow`, `QuizOverview`, `QuizAdmin`, `QuizStateStore`, `QuizSettingsRefresh`, `QuizInfoBody`, `QuizStats` (the city statistics, pure), `QuizStatsQuery` |
 | Fixtures (the same rows for PHP under the same name in `tools/parity-php/`) | `db/synthetic/assessment-a1-fixtures.sql` (member routes), `assessment-a2-fixtures.sql` (manage and copy) |
 | Database tests | `db/tests/AssessmentA1Tests.cs`, `AssessmentA2Tests.cs`, `TestQuizwritesTests.cs`, `TestSheets*Tests.cs` |
 | PHP facts, quirks, what each route exposes | `docs/specs/initial-build/assessment-a1-notes.md`, `assessment-a2-notes.md`, `lane-quiz-writes-notes.md`, `test-quizwrites-notes.md`, `lane-sheets-notes.md`, `test-sheets-notes.md` |

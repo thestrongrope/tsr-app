@@ -139,4 +139,5 @@ flutter analyze domains/platform/app && (cd domains/platform/app && flutter test
 | View | Columns | Known readers |
 |---|---|---|
 | `v_genders` | id, name | classes (class header, join preview) |
+| `v_languages` | id, name (languages not soft deleted, as PHP's reference_list; migration `PublishLanguages`) | assessment (the quiz city statistics) |
 | `v_link_blockers` | token (null), user_id, source: one row per non-null `feedback.user_id` (any state; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169) |
