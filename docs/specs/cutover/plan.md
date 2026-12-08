@@ -19,6 +19,8 @@ The wide-screen web app is part of the second switch (decisions 6 and 7).
 
 ## The first switch: the public website
 
+**Done on 8 Dec 2026** (release 0.13.1; `docs/status.md`, "The website switch"): both host names are served by this repository's site, and the smoke test passed. What follows is the record of how it was prepared.
+
 Checked on 6 Dec 2026 by reading tsr-web (`feat/app-links-well-known`, `109927c`; its `origin/main` is 7 commits ahead and
 was not read) against `hosts/site`, `content/` and `docker-compose.yml`. Nothing was run and production was not looked at.
 
