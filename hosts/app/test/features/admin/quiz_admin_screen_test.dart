@@ -7,8 +7,11 @@ import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/admin/models/quiz_admin.dart';
+import 'package:the_strong_rope/features/admin/models/quiz_stats.dart';
 import 'package:the_strong_rope/features/admin/providers/quiz_admin_provider.dart';
+import 'package:the_strong_rope/features/admin/providers/quiz_stats_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/quiz_admin_repository.dart';
+import 'package:the_strong_rope/features/admin/repositories/quiz_stats_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/quiz_admin_screen.dart';
 
 import 'quiz_admin_test.dart' show megaBody;
@@ -75,6 +78,32 @@ class _FakeRepository implements QuizAdminRepository {
   Future<QuizActionResult> deleteAll() => _act('delete-all');
 }
 
+/// Answers the stats screen the entry opens with an empty competition.
+class _FakeStatsRepository implements QuizStatsRepository {
+  @override
+  Future<QuizStats> stats({
+    bool onlyWinners = false,
+    bool onlyStudents = false,
+  }) async => QuizStats.fromJson({
+    'quiz_day': 1,
+    'stats_as_of': null,
+    'totals': {
+      'participants': {'total': 0, 'by_episode': {}},
+      'valid': {'total': 0, 'by_episode': {}},
+      'winners': {'total': 0, 'by_episode': {}},
+    },
+    'cities': [],
+  });
+
+  @override
+  Future<QuizStatsMembersPage> members({
+    required String city,
+    bool onlyWinners = false,
+    bool onlyStudents = false,
+    int page = 1,
+  }) => throw UnimplementedError();
+}
+
 Map<String, dynamic> _grandBody() {
   final body = megaBody();
   (body['settings'] as Map<String, dynamic>)['kind'] = 'grand';
@@ -103,6 +132,7 @@ Future<_FakeRepository> _open(
     ProviderScope(
       overrides: [
         quizAdminRepositoryProvider.overrideWithValue(repo),
+        quizStatsRepositoryProvider.overrideWithValue(_FakeStatsRepository()),
         permissionsProvider.overrideWith((ref) => _Permissions(permissions)),
       ],
       child: const MaterialApp(home: QuizAdminScreen()),
@@ -157,6 +187,14 @@ void main() {
     ]) {
       expect(_key(name), findsOneWidget, reason: name);
     }
+  });
+
+  testWidgets('View stats opens the statistics screen', (tester) async {
+    await _open(tester, megaBody());
+
+    await _tap(tester, 'quiz-view-stats');
+
+    expect(find.text('Quiz stats'), findsOneWidget);
   });
 
   testWidgets('a blocked episode disables generating and shows the reason', (

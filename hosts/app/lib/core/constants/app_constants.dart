@@ -78,6 +78,9 @@ class AppConstants {
       '/admin/quiz/winners/regenerate';
   static const String quizAdminPublishEndpoint = '/admin/quiz/publish';
   static const String quizAdminResetEndpoint = '/admin/quiz/reset';
+  static const String quizAdminStatsEndpoint = '/admin/quiz/stats';
+  static const String quizAdminStatsMembersEndpoint =
+      '/admin/quiz/stats/members';
   static const String adminDonorsDownloadEndpoint = '/admin/donors/download';
   static const String mcqEndpoint = '/mcq';
   static const String reportsConductionEndpoint = '/reports/conduction';
