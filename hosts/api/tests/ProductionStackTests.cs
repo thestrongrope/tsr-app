@@ -12,7 +12,7 @@ public sealed partial class ProductionStackTests
     private static readonly string[] RequiredSettings =
         ["TSR_DB_OWNER_PASSWORD", "TSR_APP_DB_PASSWORD", "TSR_ELASTICSEARCH_PASSWORD", "TSR_FIREBASE_PROJECT_ID"];
 
-    private static readonly string[] LongRunningServices = ["db", "gotenberg", "elasticsearch", "embeddings", "api", "workers", "site", "app"];
+    private static readonly string[] LongRunningServices = ["db", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
 
     /// <summary>The file without its comments: a comment may name what the stack must not contain.</summary>
     private static readonly string Stack = string.Join(
@@ -314,6 +314,29 @@ public sealed partial class ProductionStackTests
             Assert.That(dockerfile, Does.Contain("EMBEDDING_MODEL=BAAI/bge-small-en-v1.5"));
             Assert.That(dockerfile, Does.Not.Contain("pip install"));
             Assert.That(dockerfile, Does.Contain("HEALTHCHECK").And.Contain("python -c"));
+        });
+    }
+
+    /// <summary>
+    /// WA-R3: the WhatsApp gateway has no authentication of its own, so it has no port; its session files are on a named volume; it is built from
+    /// hosts/notifier, holds no setting at all (no secret, and not the switch that turns WhatsApp off), and the API and workers are told where it is.
+    /// </summary>
+    [Test]
+    public void The_whatsapp_gateway_has_no_port_keeps_its_session_on_a_volume_and_is_known_to_the_api()
+    {
+        var notifier = Service("notifier");
+        var api = Regex.Match(Stack, @"(?ms)environment: &api-environment\n(?<body>.*?)(?=^    \S)").Groups["body"].Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifier, Does.Contain("context: hosts/notifier"));
+            Assert.That(notifier, Does.Not.Contain("image:"));
+            Assert.That(notifier, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|depends_on)\s*:"));
+            Assert.That(notifier, Does.Contain("- notifier-auth:/app/whatsapp-auth"));
+            Assert.That(notifier, Does.Contain("healthcheck:").And.Contain("\"node\""));
+            Assert.That(Regex.IsMatch(Stack, @"(?m)^volumes:\n(  \S+:\n)*  notifier-auth:\n"), Is.True, "the volume is declared");
+            Assert.That(Stack, Does.Not.Contain("NOTIFIER_DISABLE_WHATSAPP"));
+            Assert.That(api, Does.Contain("TSR_NOTIFIER_URL: http://notifier:3000"));
         });
     }
 
