@@ -100,6 +100,9 @@ services:
     restart: "no"
 
   api:
+    networks:
+      - default
+      - notifier-net
     build:
       context: .
       dockerfile: hosts/api/Dockerfile
@@ -168,6 +171,9 @@ services:
 
   # The API image in its second run mode: it serves only /health and runs the workers named in TSR_WORKERS (none by default).
   workers:
+    networks:
+      - default
+      - notifier-net
     build:
       context: .
       dockerfile: hosts/api/Dockerfile
@@ -202,6 +208,8 @@ services:
   notifier:
     build:
       context: hosts/notifier
+    networks:
+      - notifier-net
     environment:
       NOTIFIER_DISABLE_WHATSAPP: "1"
     healthcheck:
@@ -242,6 +250,10 @@ services:
       - "127.0.0.1:8078:80"
     depends_on:
       - gateway
+
+# The gateway's own network, as in docker-compose.yml: only the api and the workers reach it.
+networks:
+  notifier-net:
 
 volumes:
   db-data:

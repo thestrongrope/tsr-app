@@ -52,7 +52,7 @@ Not wired yet: the app-version catalog file (`TSR_APP_VERSIONS_FILE`; without it
 
 ## The WhatsApp device
 
-The gateway starts without a linked device. Link it by scanning the QR from the app's WhatsApp link screen (the admin link routes read it from the gateway), or by copying the session files of an existing link into the volume `notifier-auth` (mounted at `/app/whatsapp-auth`) while the gateway is stopped. Removing that volume unlinks the device. Never publish the gateway's port: anyone who can reach it can send as the linked number. `NOTIFIER_DISABLE_WHATSAPP=1` starts it with no session (the dev and test stacks set it; production must not).
+The gateway has no authentication of its own. It is on its own network (`notifier-net`), which only `api` and `workers` share, and it has no published port: no other service of the stack and nothing outside can ask it to send. Never attach a host name to it. The gateway starts without a linked device. Link it by scanning the QR from the app's WhatsApp link screen (the admin link routes read it from the gateway), or by copying the session files of an existing link into the volume `notifier-auth` (mounted at `/app/whatsapp-auth`) while the gateway is stopped. Removing that volume unlinks the device. Never publish the gateway's port: anyone who can reach it can send as the linked number. `NOTIFIER_DISABLE_WHATSAPP=1` starts it with no session (the dev and test stacks set it; production must not).
 
 ## First start and later starts
 
