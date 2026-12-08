@@ -25,6 +25,9 @@ sealed class ClassModel with _$ClassModel {
     // 'conducting' when the user is the class teacher, 'managing' when they
     // manage the class without attending or teaching it, else 'attending'.
     String? role,
+    // True when the user attends this class and is its MCQ admin. Older
+    // servers do not send it, which reads as false.
+    @Default(false) bool mcqAdmin,
     // The class join link to share; the server sends it to the class
     // teacher only, null for everyone else.
     String? joinUrl,
@@ -63,6 +66,7 @@ sealed class ClassModel with _$ClassModel {
           ? DateTime.tryParse(json['startedOn'].toString())
           : null,
       role: json['role'] as String?,
+      mcqAdmin: json['mcqAdmin'] == true,
       joinUrl: json['joinUrl'] as String?,
       city: json['city'] as String?,
       country: json['country'] as String?,

@@ -484,6 +484,7 @@ class ClassesRepository {
               'format': c.format,
               'startedOn': c.startedOn?.toIso8601String(),
               'role': c.role,
+              'mcqAdmin': c.mcqAdmin,
               'joinUrl': c.joinUrl,
               'city': c.city,
               'country': c.country,

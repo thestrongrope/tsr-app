@@ -8,6 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../classes/models/class_model.dart';
 import '../../../classes/providers/classes_provider.dart';
+import 'class_video_guides.dart';
 
 /// How many classes Home shows; the Classes tab holds the rest.
 const _homeClassLimit = 2;
@@ -27,7 +28,13 @@ String _kindLabel(ClassModel c) {
 }
 
 class MyClassesWidget extends ConsumerWidget {
-  const MyClassesWidget({super.key});
+  const MyClassesWidget({
+    super.key,
+    this.launch = ClassVideoGuides.openInBrowser,
+  });
+
+  /// Opens a how-to video outside the app; false when it could not be opened.
+  final Future<bool> Function(Uri) launch;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,6 +59,20 @@ class MyClassesWidget extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
+        // As the web's index: the videos go to whoever conducts a class, and to
+        // an attendee who is MCQ admin of one.
+        if (ordered.any((c) => c.isConducting || c.mcqAdmin)) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.screenPadding,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ClassVideoGuides(launch: launch),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (classesState.isLoading)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: AppTheme.screenPadding),

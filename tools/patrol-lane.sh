@@ -59,6 +59,7 @@ VARS="$TSR_TEST_VARS_DIR/patrol-reviewer.vars"
 PATROL_GEO="db/synthetic/patrol-geo.sql"
 PATROL_PARENT_LINKS="db/synthetic/patrol-parent-links.sql"
 PATROL_QUIZ_STATS="db/synthetic/patrol-quiz-stats.sql"
+PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 FEED_WAIT_SECONDS=90
 
 MYSQL_PWD="$(sed -n 's/^PARITY_DB_ROOT_PASSWORD=//p' tools/parity-php/parity.env)"; export MYSQL_PWD
@@ -163,6 +164,11 @@ load_patrol_quiz_stats() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_QUIZ_STATS" > /dev/null
 }
 
+# One dedicated class holding legacy extra-student text (code XST1), for the extra-students migration journey.
+load_patrol_extra_students() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EXTRA_STUDENTS" > /dev/null
+}
+
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
 # so the index holds exactly the rows just seeded (as tools/contract-edge.sh does on the default test stack).
 refresh_search_index() {
@@ -222,6 +228,7 @@ YML
     load_patrol_geo
     load_patrol_parent_links
     load_patrol_quiz_stats
+    load_patrol_extra_students
     refresh_search_index
     ensure_persona_accounts
     echo "patrol lane $TSR_STACK reset to the demo cohort and the personas"

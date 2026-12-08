@@ -31,6 +31,14 @@ void main() {
 
     await classes.demoClassCard.scrollTo();
 
+    // The conducting teacher is offered the two how-to videos on Home. Only
+    // looked at: a tap leaves the app.
+    await classes.classFormsVideoButton.scrollTo(
+      scrollDirection: AxisDirection.up,
+    );
+    await classes.mcqVideoButton.waitUntilExists();
+    await classes.demoClassCard.scrollTo();
+
     // Pull to refresh before opening the class. The list is fetched from the
     // server on every launch now (the saved copy is only an offline fallback),
     // so this is no longer needed to get a fresh list; it is left in place as
