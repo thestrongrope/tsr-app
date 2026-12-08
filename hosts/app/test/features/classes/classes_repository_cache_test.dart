@@ -99,6 +99,16 @@ void main() {
     });
   }
 
+  test('the saved list keeps whether the member is MCQ admin', () async {
+    repository.next = [
+      {..._classes('Abbas').single, 'mcqAdmin': true},
+    ];
+    await repository.getEnrolledClasses();
+
+    repository.next = const ApiException('offline', 0);
+    expect((await repository.getEnrolledClasses()).single.mcqAdmin, isTrue);
+  });
+
   for (final refusal in {
     'unauthorised': const ApiException('no', 401),
     'forbidden': const ApiException('no', 403),

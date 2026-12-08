@@ -10,6 +10,7 @@ import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
 import 'bulk_add_students_dialog.dart';
 import 'claim_link_section.dart';
+import 'legacy_extra_students_panel.dart';
 import 'link_student_dialog.dart';
 import 'manage_common.dart';
 
@@ -29,6 +30,7 @@ class ManageStudentsTab extends ConsumerStatefulWidget {
 
 class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
   _StudentView _view = _StudentView.active;
+  bool _migrating = false;
 
   Future<void> _run(Future<void> Function() action, String done) async {
     try {
@@ -55,6 +57,12 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
 
     return Column(
       children: [
+        if (can.update && payload.classInfo.extraStudents != null)
+          LegacyExtraStudentsPanel(
+            info: payload.classInfo,
+            busy: _migrating,
+            onMigrate: () => _migrateExtraStudents(payload.classInfo, notifier),
+          ),
         Padding(
           padding: const EdgeInsets.all(AppTheme.spacingMD),
           // Chips wrap onto a second line, so every label stays whole.
@@ -129,6 +137,55 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
         ),
       ],
     );
+  }
+
+  /// Ask first (the migration cannot be undone), then migrate. The server's
+  /// message is shown whether it migrated anyone or declined.
+  Future<void> _migrateExtraStudents(
+    ManagedClass info,
+    ClassManageNotifier notifier,
+  ) async {
+    final count = info.legacyExtraStudentCount;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Migrate legacy students'),
+        content: Text(
+          'Are you sure you want to migrate $count legacy student(s)?\n\n'
+          'This will:\n'
+          '- Create proper user records with tokens\n'
+          '- Enroll them in the class\n'
+          '- Migrate their attendance history\n'
+          '- Clear the legacy extra students text\n\n'
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Migrate'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _migrating = true);
+    try {
+      final result = await notifier.migrateExtraStudents();
+      if (!mounted) return;
+      if (result.success) {
+        showManageMessage(context, result.message);
+      } else {
+        showManageProblem(context, result.message);
+      }
+    } catch (e) {
+      if (mounted) showManageError(context, e);
+    } finally {
+      if (mounted) setState(() => _migrating = false);
+    }
   }
 
   Future<void> _bulkAdd(ClassManageNotifier notifier) async {

@@ -146,6 +146,16 @@ class ClassManageRepository {
     return BulkAddResult.fromJson(json);
   }
 
+  /// Turn the class's legacy free text into members (classes:update). The host
+  /// refuses a POST with no body, so an empty JSON object is sent.
+  Future<ExtraStudentsMigration> migrateExtraStudents(int classId) async {
+    final json = await _apiClient.post<Map<String, dynamic>>(
+      AppConstants.classExtraStudentsMigrateEndpoint(classId),
+      data: <String, dynamic>{},
+    );
+    return ExtraStudentsMigration.fromJson(json);
+  }
+
   Future<ManageRoster> updateStudent(
     int classId,
     int token, {

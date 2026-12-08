@@ -7,6 +7,16 @@ class AppConstants {
 
   /// The donation page on the website, opened from Me and from search.
   static const String donateUrl = 'https://thestrongrope.com/donate';
+  /// The video on filling in the class forms, shown on Home to a conductor.
+  static const String classFormsVideoUrl =
+      'https://1drv.ms/v/c/23f54cba2c6f0ff2/EazbJD-YhxBAjUuo0OVm6FgBvKTzfMXCP1VcW-lKiQ6RpA?e=WfBcNk';
+
+  /// The video on conducting MCQs: the web app's own file, on the public site
+  /// host. Where the file lives after the cut-over is decided separately; this
+  /// is the one place to change.
+  static const String mcqVideoUrl =
+      'https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
+
   static const String appTagline = 'Connecting hearts to Islamic knowledge';
   static const String appDescription =
       'The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content.';
@@ -155,6 +165,8 @@ class AppConstants {
       '/classes/$classId/students';
   static String classStudentFiguresEndpoint(int classId) =>
       '/classes/$classId/students/performance';
+  static String classExtraStudentsMigrateEndpoint(int classId) =>
+      '/classes/$classId/extra-students/migrate';
   static String classStudentsBulkEndpoint(int classId) =>
       '/classes/$classId/students/bulk';
   static String classTeachersEndpoint(int classId) =>
