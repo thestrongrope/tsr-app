@@ -177,6 +177,23 @@ public sealed class ParentLinksAdminTests
     }
 
     [Test]
+    public async Task A_gents_admin_cannot_revoke_a_link_whose_child_token_a_ladies_member_also_holds()
+    {
+        var twin = await TestDatabase.ScalarAsync<int>(
+            $"insert into identity.users (token, email) values ({GentsChild}, 'twin@example.invalid') returning id", TestDatabase.OwnerConnection);
+        await TestDatabase.ExecuteAsync($"insert into membership.member_profiles (user_id, name, gender) values ({twin}, 'Ladies Holder Of The Same Token', '2')");
+        var shared = await AddLinkReturningIdAsync(ParentOne, GentsChild, "active");
+
+        var refused = await _kit.SendAsync(GentsAdmin, HttpMethod.Delete, "/admin/parent-links/" + shared);
+        var stillActive = await MembershipTestKit.CountAsync("membership.user_guardians", $"id = {shared} and status = 'active'");
+        var allowed = await _kit.SendAsync(Super, HttpMethod.Delete, "/admin/parent-links/" + shared);
+
+        Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(stillActive, Is.EqualTo(1));
+        Assert.That(allowed.Status, Is.EqualTo(HttpStatusCode.NoContent));
+    }
+
+    [Test]
     public async Task An_invited_or_already_revoked_link_and_an_unknown_id_are_a_404_and_stay_unchanged()
     {
         var revoked = await AddLinkReturningIdAsync(ParentOne, GentsChild, "revoked");
