@@ -46,12 +46,11 @@ internal static class AdminParentLinkRevokeSlice
 
         var rows = await source.ListAsync(
             $"""
-            select ug.status::text as "Status", p.gender::text as "ChildGender"
+            select distinct ug.status::text as "Status", p.gender::text as "ChildGender"
             from membership.user_guardians ug
             join identity.v_users cu on cu.token = ug.child_token
             left join membership.member_profiles p on p.user_id = cu.id
             where ug.id = {(int)linkId}
-            order by cu.id limit {MaxHolders}
             """,
             row => new LinkRow(row.Text("Status"), row.TextOrNull("ChildGender")),
             ct);
@@ -65,7 +64,7 @@ internal static class AdminParentLinkRevokeSlice
             return Problem.Detail(StatusCodes.Status404NotFound, GuardianRules.ActiveLinkNotFound);
         }
 
-        // A token may be held by several members: the caller must manage the gender of every one of them (PHP checks whichever row comes first).
+        // A token may be held by several members: the caller must manage the gender of every one of them (PHP checks whichever row comes first). One row per distinct stored gender, so no holder is left unread.
         foreach (var gender in rows.Select(row => (int)PhpValue.IntOfText(row.ChildGender ?? string.Empty)).Distinct())
         {
             if (!await permissions.CanAsync(caller, ParentLinkAdmin.ManageParents, AccessTarget.ForGender(gender), ct))
@@ -81,5 +80,4 @@ internal static class AdminParentLinkRevokeSlice
     }
 
     private const string LinkNotFound = "Link not found";
-    private const int MaxHolders = 20;
 }

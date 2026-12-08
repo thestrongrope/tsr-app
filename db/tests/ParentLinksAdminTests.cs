@@ -194,6 +194,25 @@ public sealed class ParentLinksAdminTests
     }
 
     [Test]
+    public async Task Every_holder_of_the_child_token_is_read_however_many_there_are()
+    {
+        await TestDatabase.ScalarAsync<int>(
+            $"with added as (insert into identity.users (token, email) select {GentsChild}, 'gents.twin' || n || '@example.invalid' from generate_series(1, 25) n returning 1) select count(*)::int from added",
+            TestDatabase.OwnerConnection);
+        await TestDatabase.ExecuteAsync(
+            $"insert into membership.member_profiles (user_id, name, gender) select id, 'Gents Twin', '1' from identity.users where email like 'gents.twin%'");
+        var last = await TestDatabase.ScalarAsync<int>(
+            $"insert into identity.users (token, email) values ({GentsChild}, 'last.twin@example.invalid') returning id", TestDatabase.OwnerConnection);
+        await TestDatabase.ExecuteAsync($"insert into membership.member_profiles (user_id, name, gender) values ({last}, 'Ladies Holder Added Last', '2')");
+        var shared = await AddLinkReturningIdAsync(ParentOne, GentsChild, "active");
+
+        var refused = await _kit.SendAsync(GentsAdmin, HttpMethod.Delete, "/admin/parent-links/" + shared);
+
+        Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await MembershipTestKit.CountAsync("membership.user_guardians", $"id = {shared} and status = 'active'"), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task An_invited_or_already_revoked_link_and_an_unknown_id_are_a_404_and_stay_unchanged()
     {
         var revoked = await AddLinkReturningIdAsync(ParentOne, GentsChild, "revoked");
