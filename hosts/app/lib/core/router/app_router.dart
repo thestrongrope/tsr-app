@@ -43,6 +43,7 @@ import '../../features/admin/screens/quiz_admin_screen.dart';
 import '../../features/admin/screens/standard_mcqs_screen.dart';
 import '../../features/admin/screens/donors_screen.dart';
 import '../../features/admin/screens/feedback_review_screen.dart';
+import '../../features/admin/screens/admin_parent_links_screen.dart';
 import '../../features/admin/screens/guide_editor_screen.dart';
 import '../../features/admin/screens/guides_admin_screen.dart';
 import '../../features/admin/screens/whatsapp_reminders_screen.dart';
@@ -401,6 +402,7 @@ String? _handleRedirect(
         final hasAccessLog = capabilities.canReadAuditLog;
         final hasDeletionRequests = capabilities.canManageDeletionRequests;
         final hasFeedbackReview = capabilities.canReviewFeedback;
+        final hasParentLinks = capabilities.canManageParentLinks;
         final hasSearchReport = capabilities.canReadSearchReport;
         final hasStandardMcqs = capabilities.canUpdateStandardMcqs;
         final hasQuizAdmin = capabilities.canAdminQuiz;
@@ -511,6 +513,11 @@ String? _handleRedirect(
         } else if (currentLocation == AppRoutes.adminFeedback) {
           if (!hasFeedbackReview) {
             debugPrint('🚫 No feedback:review permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminParentLinks) {
+          if (!hasParentLinks) {
+            debugPrint('🚫 No parents:manage permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
         } else if (currentLocation == AppRoutes.adminSearchReport) {
@@ -1237,6 +1244,11 @@ List<RouteBase> _buildRoutes(
                   path: 'feedback',
                   name: RouteNames.adminFeedback,
                   builder: (context, state) => const FeedbackReviewScreen(),
+                ),
+                GoRoute(
+                  path: 'parent-links',
+                  name: RouteNames.adminParentLinks,
+                  builder: (context, state) => const AdminParentLinksScreen(),
                 ),
                 GoRoute(
                   path: 'search-report',

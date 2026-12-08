@@ -188,6 +188,7 @@ class PermissionsPayload {
       canCopyMcqs ||
       canReadAuditLog ||
       canReviewFeedback ||
+      canManageParentLinks ||
       canReadSearchReport;
 
   bool get canBroadcast => can('notifications:broadcast');
@@ -306,6 +307,14 @@ class PermissionsPayload {
 
   /// Holds `search-report:read` in any scope: may read the search report.
   bool get canReadSearchReport => _heldScopes('search-report:read').isNotEmpty;
+
+  /// Holds `parents:manage` for a gender or for all (staff who may list and
+  /// revoke members' parent links, GRD-R20). `self` alone is a member managing
+  /// their own parents and does not count. The server decides what is listed.
+  bool get canManageParentLinks {
+    final scopes = _heldScopes('parents:manage');
+    return scopes.contains('all') || scopes.contains('gender');
+  }
 
   /// Holds `parents:manage:self` (a member or student who may manage their own parents) (#633).
   bool get canManageOwnParents =>

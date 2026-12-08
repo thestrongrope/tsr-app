@@ -63,6 +63,9 @@ class AppConstants {
       '/admin/feedback/$id/handle';
   static String adminFeedbackUnhandleEndpoint(int id) =>
       '/admin/feedback/$id/unhandle';
+  // Staff parent links (GRD-R20, GRD-R21)
+  static const String adminParentLinksEndpoint = '/admin/parent-links';
+  static String adminParentLinkEndpoint(int id) => '/admin/parent-links/$id';
   static const String standardMcqSourcesEndpoint = '/standard-mcqs/sources';
   static const String standardMcqUpdateEndpoint = '/standard-mcqs/update';
   // Quiz admin (#673): Grand and Mega.

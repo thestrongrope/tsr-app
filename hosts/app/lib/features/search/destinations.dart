@@ -91,6 +91,13 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['remind', 'message'],
   ),
   SearchDestination(
+    title: 'Parent links',
+    subtitle: 'Manage',
+    route: AppRoutes.adminParentLinks,
+    allowed: (c) => c.canManageParentLinks,
+    keywords: const ['parent', 'child', 'guardian', 'revoke'],
+  ),
+  SearchDestination(
     title: 'Donors',
     subtitle: 'Manage',
     route: AppRoutes.adminDonors,

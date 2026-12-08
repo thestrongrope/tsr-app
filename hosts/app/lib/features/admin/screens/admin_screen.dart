@@ -198,6 +198,14 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminTransfers,
           ),
+        if (capabilities.canManageParentLinks)
+          const _AdminTool(
+            title: 'Parent links',
+            description: 'See who is linked to whom, and end a link',
+            icon: Icons.family_restroom_outlined,
+            color: AppTheme.secondaryGreen,
+            route: AppRoutes.adminParentLinks,
+          ),
         if (capabilities.canReadDonors)
           const _AdminTool(
             title: 'Donors',
