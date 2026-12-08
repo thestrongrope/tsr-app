@@ -202,6 +202,9 @@ services:
       # Google Analytics on every page: the web stream of the present website (tsr-web, app/layout.tsx). Not a secret: it is in
       # every page's source. Only this stack names it, so a test stack or a local build reports no visit.
       TSR_SITE_GA_ID: "G-7Z8GKNR2MB"
+      # The one address of each page for search engines: the site answers with and without www (and on any trial host name).
+      # Not a secret. Only this stack names it, so a test stack or a local build writes no canonical link.
+      TSR_SITE_CANONICAL_BASE: "https://thestrongrope.com"
     volumes:
       - site-data:/site
     depends_on:
