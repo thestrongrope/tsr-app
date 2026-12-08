@@ -115,10 +115,10 @@ public sealed class TestWhatsAppRemindersTests
     [TearDown]
     public void Stop() => factory.Dispose();
 
-    private ReminderDeps Deps(IConductionReport? useReport = null, string zone = "Asia/Kolkata")
+    private ReminderDeps Deps(IConductionReport? useReport = null, string zone = "Asia/Kolkata", TimeSpan? pause = null)
     {
         using var scope = factory.Services.CreateScope();
-        return new ReminderDeps(scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>(), gateway, useReport ?? report, clock, zone, TimeSpan.Zero, log);
+        return new ReminderDeps(scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>(), gateway, useReport ?? report, clock, zone, pause ?? TimeSpan.Zero, log);
     }
 
     private static async Task<int> AddReminderAsync(string name, int? weekday, string? time, string zone, int schedule = 1, int enabled = 1, int leeway = 3) =>
@@ -362,5 +362,58 @@ public sealed class TestWhatsAppRemindersTests
         Assert.That(run.RunId, Is.EqualTo(request.Value));
         Assert.That(run.Status, Is.EqualTo("failed"));
         Assert.That((await RunRowAsync(run.RunId))["error"], Does.Contain("time zone"));
+    }
+
+    [Test]
+    public async Task The_database_holds_at_most_one_queued_run_and_a_second_request_is_refused_not_thrown()
+    {
+        var first = await ReminderRuns.RequestRunAsync(Deps().Db, clock, reminder, dryRun: false, Admin, CancellationToken.None);
+
+        var direct = await Assert.ThrowsAsync<PostgresException>(() => AddRunAsync(reminder, "queued", T0));
+        var again = await ReminderRuns.RequestRunAsync(Deps().Db, clock, reminder, dryRun: false, Admin, CancellationToken.None);
+
+        Assert.That(first.IsSuccess, Is.True);
+        Assert.That(direct!.SqlState, Is.EqualTo(PostgresErrorCodes.UniqueViolation));
+        Assert.That(again.IsSuccess, Is.False);
+    }
+
+    [Test]
+    public async Task Queueing_at_the_ledger_level_answers_null_when_the_unique_index_refuses_the_insert()
+    {
+        var row = (await WhatsAppLedger.ReminderAsync(Deps().Db, reminder, CancellationToken.None))!;
+        await TestDatabase.ExecuteAsync($"insert into notifications.notifier_runs (reminder_id, started_at, status) values ({reminder}, now(), 'queued')");
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => WhatsAppLedger.QueueRunAsync(Deps().Db, row, false, Admin, T0, CancellationToken.None)));
+
+        Assert.That(answers, Is.All.Null);
+        Assert.That(await TestDatabase.ScalarAsync<long>("select count(*) from notifications.notifier_runs where status = 'queued'", TestDatabase.OwnerConnection), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task The_pause_is_awaited_after_a_message_that_went_out_and_not_after_a_failed_or_skipped_one()
+    {
+        var pause = TimeSpan.FromMilliseconds(800);
+        var sent = await TickTimedAsync(pause);
+        Assert.That(sent.Status, Is.EqualTo("completed"));
+        Assert.That(sent.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(700)), "a sent message is followed by the pause");
+
+        await TestDatabase.ExecuteAsync("truncate notifications.notifier_runs restart identity cascade");
+        gateway.Decide = _ => new NotifierAnswer(500, """{"error":"down"}""");
+        var failed = await TickTimedAsync(pause);
+        Assert.That(failed.Elapsed, Is.LessThan(pause), "a failed message is not followed by the pause");
+
+        await TestDatabase.ExecuteAsync("truncate notifications.notifier_runs restart identity cascade");
+        var earlier = await AddRunAsync(reminder, "completed", T0.AddDays(-1), triggeredBy: Admin);
+        await AddMessageAsync(earlier, "910000000001", "sent", DateTimeOffset.Parse("2026-12-10T02:00:00Z", CultureInfo.InvariantCulture));
+        var skipped = await TickTimedAsync(pause);
+        Assert.That(skipped.Elapsed, Is.LessThan(pause), "a skipped message is not followed by the pause");
+    }
+
+    private async Task<(string Status, TimeSpan Elapsed)> TickTimedAsync(TimeSpan pause)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var tick = await WhatsAppReminders.TickAsync(Deps(pause: pause), CancellationToken.None);
+        watch.Stop();
+        return (tick.Runs.Single().Status, watch.Elapsed);
     }
 }

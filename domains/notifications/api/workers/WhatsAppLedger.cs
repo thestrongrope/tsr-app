@@ -78,13 +78,27 @@ internal static class WhatsAppLedger
     }
 
     /// <summary>
-    /// A run an admin asked for: status <c>queued</c>, nothing sent. Inserted only when no run is queued or running (Node's "a run is already in progress" 409), in the one statement, so two requests cannot both pass.
+    /// A run an admin asked for: status <c>queued</c>, nothing sent. Inserted only when no run is queued or running (Node's "a run is already in progress" 409).
+    /// The check and the insert are one statement, but under READ COMMITTED two requests can both pass it; the partial unique index <c>uq_notifier_runs_one_queued</c> then lets only one row be queued, and the loser's unique violation (23505) is answered as a refusal.
+    /// A scheduled run starting at the same instant as a "Run now" is still possible and harmless: runs execute one after another under the run lock.
     /// Null when the insert was refused.
     /// </summary>
     public static async Task<long?> QueueRunAsync(NpgsqlDataSource db, ReminderRow reminder, bool dryRun, int triggeredBy, DateTimeOffset now, CancellationToken ct)
     {
         var snapshot = reminder.Snapshot();
         var dry = (short)(dryRun ? 1 : 0);
+        try
+        {
+            return await InsertQueuedAsync(db, reminder, dry, triggeredBy, now, snapshot, ct);
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<long?> InsertQueuedAsync(NpgsqlDataSource db, ReminderRow reminder, short dry, int triggeredBy, DateTimeOffset now, string snapshot, CancellationToken ct)
+    {
         var rows = await db.ListAsync(
             $"""
             insert into notifications.notifier_runs (reminder_id, started_at, dry_run, triggered_by, settings_snapshot, status)

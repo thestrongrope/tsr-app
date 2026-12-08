@@ -64,3 +64,19 @@ Deviations from the old behaviour:
 - Test run in flight check uses the ledger (queued or running), as Run now.
 
 Not done / not verified: Hurl was not run (needs a synthetic stack): `whatsapp-routes-new-api.hurl` (new; run by `tools/contract-edge.sh test`, fixtures added to `db/synthetic/edge-fixtures.sql`) and the trimmed `whatsapp-notifier-down.hurl` (its two link-503 cases moved to the new `whatsapp-notifier-down-php-only.hurl`, skipped on the test side). `whatsapp-link-change-new-api.hurl` (expects 502 on relink/logout 'with no notifier') was not touched and may be stale on a stack that runs the gateway: not checked. The worker host registers `AddClasses` (`hosts/api/HostServices.cs` line 67 is shared by every non-migrate mode), so worker mode gets the supplier. No real gateway or real send. The `no_window` outcome is still unit-tested only. The 'must prove' items that no longer apply to routes 1 to 6 (they call no notifier: timeout, 1 MB, 3xx, non-JSON answers, a notifier's 400/404/409/500 passing through) are dropped; the link routes keep theirs. PHP parity of the six was not run (they deviate by design). `db/synthetic/edge-fixtures.sql` is applied by no db test, so the new fixture SQL is unexecuted. Red was watched for the report supply; the route and rules tests were written before the code but first compiled after it (fake-interface changes), so their red is not recorded.
+
+## Review fixes (9 Dec 2026): supersedes the "Hurl was not run" paragraph above
+
+An unanchored QA and security review of the branch (no high or medium security finding) led to these changes:
+
+- **"Run now" race.** `insert ... where not exists` alone let two requests at the same instant both queue a run. Migration `OneQueuedRun` adds the partial unique index `uq_notifier_runs_one_queued` (at most one `queued` row); `WhatsAppLedger.QueueRunAsync` answers a unique violation as a refusal. A scheduled run starting at the instant of a "Run now" is still possible and harmless (runs execute one after another under the run lock).
+- **The pause** after a sent message now has a test (`TestWhatsAppRemindersTests`: awaited after a send, not after a failed or skipped message).
+- **Hurl was run** on a synthetic lane. `whatsapp-routes-new-api.hurl` had never run: it assumed its two fixtures were the only reminders, but the synthetic seed has its own; it now picks its fixtures by name and asks the run list for its own reminder. `whatsapp-link-change-new-api.hurl` expected 502 "with no notifier"; every synthetic stack runs the gateway with WhatsApp off, so relink and logout answer 200 `{"ok":true}`; the file now expects that, then 429 on the 7th call. The 502 path stays proved in `db/tests/TestEdgeWhatsappTests.cs`.
+
+Left open, by decision or for one:
+
+- A reminder whose last completed run is more than 366 days old fails every run (classes refuses a window over 366 days; Node and PHP had no bound). Needs a rule: clamp the window, or a rewind marker made by an admin.
+- The run lock lives on one connection; if the database cuts it (an idle-in-transaction timeout), a second worker process could send in parallel. One worker instance is the supported setup.
+- A send whose answer misses the gateway's 30 s timeout is recorded `failed` though it may have gone out; a later run that day would message that number again.
+- The test-message route has no rate limit (anyone with `whatsapp:manage` can send any text to any number; each send is recorded with `triggered_by`).
+- A queued run stays queued when no worker is named, and blocks "Run now" and the test message until a worker runs.

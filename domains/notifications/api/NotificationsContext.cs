@@ -114,6 +114,7 @@ internal sealed class NotificationsContext(DbContextOptions<NotificationsContext
             run.Property(r => r.ErrorMessage).HasMaxLength(65535);
             run.HasIndex(r => r.StartedAt).HasDatabaseName("idx_started_at");
             run.HasIndex(r => r.Status).HasDatabaseName("idx_status");
+            run.HasIndex(r => r.Status, "uq_notifier_runs_one_queued").IsUnique().HasFilter("status = 'queued'");
             run.HasIndex(r => new { r.ReminderId, r.StartedAt }).HasDatabaseName("idx_reminder_started");
             run.ToTable(t => t.HasCheckConstraint("ck_notifier_runs_settings_snapshot_json", CheckSql.IsJson("settings_snapshot")));
         });

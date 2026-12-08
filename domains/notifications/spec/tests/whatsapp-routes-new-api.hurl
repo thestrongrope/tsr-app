@@ -5,22 +5,20 @@
 # The test message comes before "Run now": a queued run blocks the test message (409 "a run is already in progress"). The behaviour behind each answer is proved in db/tests/TestWhatsAppRoutesTests.cs.
 # Variables: base_url, auth_edge_wa_new (super admin, used by this file only).
 
-# The reminders: both fixtures, by id; the first is the one this file changes
+# The reminders: the two fixtures, picked by name (the synthetic seed has reminders of its own); the first is the one this file changes
 GET {{base_url}}/admin/whatsapp/reminders
 Authorization: {{auth_edge_wa_new}}
 HTTP 200
 [Captures]
-reminder_id: jsonpath "$.reminders[0].id"
-off_id: jsonpath "$.reminders[1].id"
+reminder_id: jsonpath "$.reminders[?(@.name=='Edge Fixture Gents')].id"
+off_id: jsonpath "$.reminders[?(@.name=='Edge Fixture Off')].id"
 [Asserts]
-jsonpath "$.reminders" count == 2
-jsonpath "$.reminders[0].name" == "Edge Fixture Gents"
-jsonpath "$.reminders[0].city" == "Edgeville"
-jsonpath "$.reminders[0].country" == null
-jsonpath "$.reminders[0].sendTime" == "18:00:00"
-jsonpath "$.reminders[0].enabled" == true
-jsonpath "$.reminders[0].updatedAt" == "2026-11-01T10:00:00Z"
-jsonpath "$.reminders[1].enabled" == false
+jsonpath "$.reminders[?(@.name=='Edge Fixture Gents')].city" == "Edgeville"
+jsonpath "$.reminders[?(@.name=='Edge Fixture Gents')].country" == null
+jsonpath "$.reminders[?(@.name=='Edge Fixture Gents')].sendTime" == "18:00:00"
+jsonpath "$.reminders[?(@.name=='Edge Fixture Gents')].enabled" == true
+jsonpath "$.reminders[?(@.name=='Edge Fixture Gents')].updatedAt" == "2026-11-01T10:00:00Z"
+jsonpath "$.reminders[?(@.name=='Edge Fixture Off')].enabled" == false
 
 # An edit: only what is sent changes; the answer is the reminder as it now is
 PUT {{base_url}}/admin/whatsapp/reminders/{{reminder_id}}
@@ -145,22 +143,20 @@ HTTP 409
 [Asserts]
 jsonpath "$.detail" == "a run is already in progress"
 
-# The runs: newest first; the queued run is shown as running; the fixture's finished run follows
-GET {{base_url}}/admin/whatsapp/runs
+# The fixture reminder's runs (the synthetic seed has runs of its own, so the list is asked for this reminder): newest first; the queued run is shown as running
+GET {{base_url}}/admin/whatsapp/runs?reminderId={{reminder_id}}
 Authorization: {{auth_edge_wa_new}}
 HTTP 200
 [Asserts]
-jsonpath "$.runs" count == 2
 jsonpath "$.runs[0].id" == {{run_id}}
 jsonpath "$.runs[0].status" == "running"
 jsonpath "$.runs[0].dryRun" == true
 jsonpath "$.runs[0].finishedAt" == null
 jsonpath "$.runs[0].startedAt" matches /Z$/
-jsonpath "$.runs[1].status" == "completed"
-jsonpath "$.runs[1].fromDate" == "2026-10-20"
-jsonpath "$.runs[1].toDate" == "2026-10-29"
-jsonpath "$.runs[1].startedAt" == "2026-11-02T10:00:00Z"
-jsonpath "$.runs[1].finishedAt" == "2026-11-02T10:01:00Z"
+jsonpath "$.runs[?(@.startedAt=='2026-11-02T10:00:00Z')].status" == "completed"
+jsonpath "$.runs[?(@.startedAt=='2026-11-02T10:00:00Z')].fromDate" == "2026-10-20"
+jsonpath "$.runs[?(@.startedAt=='2026-11-02T10:00:00Z')].toDate" == "2026-10-29"
+jsonpath "$.runs[?(@.startedAt=='2026-11-02T10:00:00Z')].finishedAt" == "2026-11-02T10:01:00Z"
 
 GET {{base_url}}/admin/whatsapp/runs?limit=1&reminderId={{reminder_id}}
 Authorization: {{auth_edge_wa_new}}
@@ -174,7 +170,7 @@ GET {{base_url}}/admin/whatsapp/runs?limit=1%26x%3D1&reminderId=abc
 Authorization: {{auth_edge_wa_new}}
 HTTP 200
 [Asserts]
-jsonpath "$.runs" count == 2
+jsonpath "$.runs" count > 1
 
 GET {{base_url}}/admin/whatsapp/runs/{{run_id}}
 Authorization: {{auth_edge_wa_new}}
