@@ -18,7 +18,7 @@ Read from code, not run, on 15 Nov 2026. **Updated 26 Nov 2026** for what has be
 | PHP mobile API | 219 operations | the API in this repository | All 219 built; contract tests on both sides, database tests. Outside services faked. Deployed as 0.9.0 (26 Nov 2026) with no members' data; the store apps still call PHP |
 | PHP web app | 110 pages, 86 capabilities | Flutter Web (the same app) on this API | Started. The app builds for the web from `hosts/app` and runs in a browser against a synthetic lane: Home loads and a member signs in by email (26 Nov 2026). A web image exists for the local stacks. Not hosted: that waits for the members' data to move. Screens past profile completion not checked |
 | Flutter app | 104 capabilities, Android and iOS | the same app, pointed at this API | Patrol journeys pass against this API on Android (reviewer 20 of 20, personas 34 of 36; 26 Nov 2026). iOS not run |
-| Scheduler (cron, 6 jobs) and notifier (WhatsApp) | sends and index upkeep | this API's worker mode | 4 workers built; the WhatsApp runner is not |
+| Scheduler (cron, 6 jobs) and notifier (WhatsApp) | sends and index upkeep | this API's worker mode | 5 workers built (the WhatsApp one is proved with a stub gateway only) |
 | Public website (Next.js) | pages, search, lectures, CMS, JSON API | static site and API routes here | 6 Library routes ported and compared. Article search and lecture search built (28 Nov 2026, [`library-search.md`](../../../domains/search/capabilities/library-search.md); not compared with the live site). No page |
 
 ## The map
@@ -40,7 +40,7 @@ contract and database tests with fakes at outside services, never a real send.
 | Reports | weekly, monthly, conduction, sessions, subjects, students, MCQ, teachers, leaderboard, This week, pending, Student Matrix (new API: `domains/classes/capabilities/student-matrix.md`) | report readers | yes (16) | yes (14) | | built | **Dashboard** (17 data calls, "Person 360"): web only, left out on purpose (owner, 4 Dec 2026). **All-TSR summary**: covered by `GET /reports/tsr`, and the web page's own permission, `summary-report:read`, needs no route (on PHP it gives no data without `reports:read`; closed 8 Dec 2026). **Subject summary**: covered by `GET /reports/summary` (compared field by field, 4 Dec 2026; differences in `php-web.md`) |
 | Quiz competition (Grand, Mega) | status and schedule, admin, scores, winners, publish | members; quiz admins | yes | yes | | admin routes built | **`quiz_info`**: built as `GET /quiz/info` (27 Nov 2026); released builds still call the account site. Settings are edited in the sheet and refreshed, on the web and in the app; the app has its own winners reveal screen (checked 4 Dec 2026) |
 | Notifications | send a push, inbox, devices, scheduled class notifications, calendar | admins, teachers, members | part (send, browser push) | yes | | built | FCM never called for real. Web push in Flutter is not set up |
-| WhatsApp | link the account, reminders, run now, history | super admin | yes | yes | | admin routes built | **The runner that sends** is not built; the Node notifier uses the old database |
+| WhatsApp | link the account, reminders, run now, history | super admin | yes | yes | | admin routes built; the six non-link routes read and write this side's tables | The runner is built (`whatsapp-reminders`, [`whatsapp-reminders.md`](../../../domains/notifications/capabilities/whatsapp-reminders.md)); **not proved: a real send and the session move** |
 | Guides and syllabus | read and edit guides, syllabus topics and PDFs | teachers, admins | yes (guides) | yes | | built | Syllabus PDFs come from Google Drive: a browser may not fetch them |
 | Access administration | permission grants, class-access rules | super admin | **no** | yes | | built | Nothing: already app only |
 | Parent links | link a child, revoke; list across members | parents, admins | yes | yes (per child) | | per-child routes built | The cross-member admin list has no route |
@@ -60,7 +60,7 @@ contract and database tests with fakes at outside services, never a real send.
 | Queue due class notifications | cron, every minute | worker `class-schedules` | built |
 | Keep the search index current, rebuild nightly | cron, every minute and nightly | worker `search-feed` (rebuild every 10 minutes) | built; proven on a real index |
 | Refresh the Library copy | (the website reads files on request) | worker `content-refresh` | built |
-| Start due WhatsApp reminders; send them | cron, every minute; the notifier | none | **not built** |
+| Start due WhatsApp reminders; send them | cron, every minute; the notifier | worker `whatsapp-reminders` | built; stub gateway only, no real send yet |
 | Send queued WhatsApp messages | cron, every 2 minutes | none | not built; the inventory found nothing that queues them |
 | Apply migrations | container start | the stack's migrate step | built for the local stacks; production not written |
 | Purge expired deletion contact details | when an admin opens the page | unsure | check before cut-over |
@@ -71,7 +71,7 @@ contract and database tests with fakes at outside services, never a real send.
 - A production deployment, and members' data moved from MariaDB to PostgreSQL.
 - Real FCM, Firebase account deletion and Google Sheets proven once each.
 - `quiz_info`: ported as `GET /quiz/info` (27 Nov 2026). Store builds already released call the PHP address, so that file stays alive until they are no longer supported.
-- The WhatsApp runner, or the Node notifier pointed at the new database for a while.
+- A real WhatsApp send through the gateway, and the session move (the runner itself is built).
 
 **2. The PHP web app** (Flutter Web takes over)
 - The app starts in a browser (done, 26 Nov 2026). Still open: the files, push and link items of `flutter-app.md`, and members' data moved, because the hosted copy calls this API.

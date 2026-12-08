@@ -32,8 +32,8 @@ public sealed class PublicSurfaceTests
         ["classes"] = ["ClassesModule"],
         // assessment: the module; AssessmentCommands (published commands: moving a member's quiz records).
         ["assessment"] = ["AssessmentModule", "AssessmentCommands"],
-        // notifications: the module; NotificationsErasure (account deletion deletes a member's devices); NotificationsCommands (announce to members) with the record it takes (Announcement) and the one it answers (AnnounceResult).
-        ["notifications"] = ["NotificationsModule", "NotificationsErasure", "NotificationsCommands", "Announcement", "AnnounceResult"],
+        // notifications: the module; NotificationsErasure (account deletion deletes a member's devices); NotificationsCommands (announce to members) with the record it takes (Announcement) and the one it answers (AnnounceResult); IConductionReport with its two records is the port classes supplies for the WhatsApp reminder runs.
+        ["notifications"] = ["NotificationsModule", "NotificationsErasure", "NotificationsCommands", "Announcement", "AnnounceResult", "IConductionReport", "ConductionQuery", "ConductionMessage"],
         ["search"] = ["SearchModule"],
     };
 

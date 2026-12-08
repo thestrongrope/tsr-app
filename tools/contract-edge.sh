@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the edge lane's Hurl contract files (WhatsApp proxy, holy-quran, admin access log, search, feedback review) against one side.
+# Run the edge lane's Hurl contract files (WhatsApp admin routes, holy-quran, admin access log, search, feedback review) against one side.
 # Usage: [TSR_STACK=n] tools/contract-edge.sh test|parity [--prepare] [extra hurl args]
 #   test    the new API on the synthetic TEST stack (http://localhost:8089, or TSR_STACK=n for lane n; tools/test-stack.sh up); never the dev stack (real data)
 #   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; its network holds no notifier and no Elasticsearch, so both answer "unreachable" or "not configured")
@@ -30,8 +30,10 @@ fi
 FILES=(
   domains/notifications/spec/tests/whatsapp-guards.hurl
   domains/notifications/spec/tests/whatsapp-notifier-down.hurl
+  domains/notifications/spec/tests/whatsapp-notifier-down-php-only.hurl
   domains/notifications/spec/tests/whatsapp-link-change-new-api.hurl
   domains/notifications/spec/tests/whatsapp-new-api.hurl
+  domains/notifications/spec/tests/whatsapp-routes-new-api.hurl
   domains/content/spec/tests/holy-quran.hurl
   domains/platform/spec/tests/admin-access-log.hurl
   domains/platform/spec/tests/admin-access-log-download.hurl

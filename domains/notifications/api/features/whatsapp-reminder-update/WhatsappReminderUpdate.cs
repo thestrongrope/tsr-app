@@ -3,16 +3,19 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Notifications.Api.Domain;
+using Tsr.Notifications.Api.Workers;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api.Features.WhatsappReminderUpdate;
 
 // Slice: PUT /admin/whatsapp/reminders/{reminder_id} {gender, city, country, levels, lang, leewayDays, timezone, weekday, sendTime, scheduleOn, enabled} -> {reminder}: change the fields sent (a key that is present counts,
-// even null). whatsapp:manage (403), then the body (422 "Invalid JSON body"). The values are the notifier's to judge (its 400 text reaches the caller, nothing saved); here a string with a NUL byte or over 500 characters is a 422.
-// The id is PHP's (int) of the segment: "abc" is 0 and the notifier call is never made (400 "missing or invalid id"). Event: none (PHP logs whatsapp.reminder_updated, field names only).
-// PHP: routes/whatsapp_reminders.php route_admin_whatsapp_reminder_update (:106). Notifier call: PUT /reminders/{id} {fields (snake_case names), updated_by: token}. Contract: spec/api.yaml.
+// even null; any other key is ignored). Order: whatsapp:manage (403), the body (422 "Invalid JSON body"), a string with a NUL byte or over 500 characters (422), the id (PHP's (int) of the segment; 0 or less is 400 "missing or invalid id"),
+// the reminder (404 "reminder not found"; an id too big for the table is not found), then the rules of ReminderFields (400 with their text, nothing saved). When no known key was sent nothing is written (updated_by and updated_at stay).
+// The answer is the reminder as it now is. updated_by is the caller's token. Event: none (PHP logs whatsapp.reminder_updated, field names only).
+// PHP: routes/whatsapp_reminders.php route_admin_whatsapp_reminder_update (:106); the old notifier's PUT /reminders/{id} (server.js :39, reminder-fields.js). Contract: spec/api.yaml.
 internal static partial class WhatsappReminderUpdateSlice
 {
     private static readonly (string App, string Notifier)[] Names =
@@ -33,7 +36,7 @@ internal static partial class WhatsappReminderUpdateSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(string reminder_id, HttpContext context, Permissions permissions, INotifier notifier, ILogger<Notifier> log, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(string reminder_id, HttpContext context, Permissions permissions, NpgsqlDataSource db, TimeProvider clock, ILogger<Notifier> log, CancellationToken ct)
     {
         var (caller, refusal) = await NotifierAccess.RequireManagerAsync(context, permissions, ct);
         if (refusal is not null)
@@ -47,16 +50,10 @@ internal static partial class WhatsappReminderUpdateSlice
             return bodyRefusal;
         }
 
-        var fields = new Dictionary<string, JsonElement>();
-        foreach (var (app, notifierName) in Names.Where(name => body!.Has(name.App)))
+        var (fields, problem) = GivenFields(body!);
+        if (problem is not null)
         {
-            var problem = NotifierAccess.JsonTextProblem(app, body!.Get(app), NotifierAccess.MaxFieldText);
-            if (problem is not null)
-            {
-                return Problem.Detail(StatusCodes.Status422UnprocessableEntity, problem);
-            }
-
-            fields[notifierName] = body.Get(app);
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, problem);
         }
 
         var id = NotifierAccess.IdOf(reminder_id);
@@ -65,14 +62,46 @@ internal static partial class WhatsappReminderUpdateSlice
             return Problem.Detail(StatusCodes.Status400BadRequest, "missing or invalid id");
         }
 
-        var (data, failed) = NotifierAsk.Interpret(await notifier.UpdateReminderAsync(id, fields, caller!.Token, ct));
-        if (failed is not null)
+        var current = id <= int.MaxValue ? await WhatsAppLedger.ReminderAsync(db, (int)id, ct) : null;
+        if (current is null)
         {
-            return failed;
+            return Problem.Detail(StatusCodes.Status404NotFound, "reminder not found");
+        }
+
+        var checkedEdit = ReminderFields.Check(fields, current);
+        if (!checkedEdit.IsSuccess)
+        {
+            return Problem.Detail(StatusCodes.Status400BadRequest, checkedEdit.Error!);
+        }
+
+        if (checkedEdit.Value!.Any && !await WhatsAppAdminLedger.UpdateReminderAsync(db, current.Id, checkedEdit.Value, caller!.Token, clock.GetUtcNow(), ct))
+        {
+            return Problem.Detail(StatusCodes.Status404NotFound, "reminder not found");
         }
 
         var changed = string.Join(',', fields.Keys);
         LogUpdated(log, id, changed);
-        return Results.Json(new Updated(NotifierRows.Reminder(data)), NotificationsJson.Answers.Updated);
+        var now = await WhatsAppLedger.ReminderAsync(db, current.Id, ct);
+        return now is null
+            ? Problem.Detail(StatusCodes.Status404NotFound, "reminder not found")
+            : Results.Json(new Updated(NotifierRows.Wire(now)), NotificationsJson.Answers.Updated);
+    }
+
+    /// <summary>The known keys the body holds, by the rules' (snake_case) names; or the 422 text of the first string with a NUL byte or over 500 characters.</summary>
+    private static (Dictionary<string, JsonElement> Fields, string? Problem) GivenFields(JsonBody body)
+    {
+        var fields = new Dictionary<string, JsonElement>();
+        foreach (var (app, notifierName) in Names.Where(name => body.Has(name.App)))
+        {
+            var problem = NotifierAccess.JsonTextProblem(app, body.Get(app), NotifierAccess.MaxFieldText);
+            if (problem is not null)
+            {
+                return ([], problem);
+            }
+
+            fields[notifierName] = body.Get(app);
+        }
+
+        return (fields, null);
     }
 }

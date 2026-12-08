@@ -64,7 +64,7 @@ internal static class ReportMissingConductionSlice
 
     private sealed record SessionRow(int ClassId, DateOnly On, bool Conducted, string? Reason);
 
-    private sealed record Query(int Gender, string GenderText, string Lang, string? Levels, string? City, string? Country);
+    internal sealed record Query(int Gender, string GenderText, string Lang, string? Levels, string? City, string? Country);
 
     private sealed class Teacher(string name, string mobile)
     {
@@ -114,21 +114,23 @@ internal static class ReportMissingConductionSlice
 
     private static string? NonEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
-    private static Query ReadQuery(HttpContext context)
+    private static Query ReadQuery(HttpContext context) =>
+        QueryOf(Param(context, "gender"), Param(context, "lang"), Param(context, "levels"), Param(context, "city"), Param(context, "country"));
+
+    /// <summary>The filters as PHP reads them from text: shared by the route and by the reminder runs (<see cref="ConductionReportSupply"/>), so the two cannot disagree.</summary>
+    internal static Query QueryOf(string? gender, string? lang, string? levels, string? city, string? country)
     {
-        var genderText = Param(context, "gender");
-        var lang = Param(context, "lang");
         string[] languages = ["english", "hinglish", "gujarati", "swahili"];
         return new Query(
-            MissingConductionRules.GenderOf(genderText),
-            genderText ?? "gents",
+            MissingConductionRules.GenderOf(gender),
+            gender ?? "gents",
             lang is not null && languages.Contains(lang) ? lang : "hinglish",
-            Param(context, "levels"),
-            NonEmpty(Param(context, "city")),
-            NonEmpty(Param(context, "country")));
+            levels,
+            NonEmpty(city),
+            NonEmpty(country));
     }
 
-    private static async Task<Answer> BuildAsync(NpgsqlDataSource db, Query query, MissingConductionRules.DateWindow window, CancellationToken ct)
+    internal static async Task<Answer> BuildAsync(NpgsqlDataSource db, Query query, MissingConductionRules.DateWindow window, CancellationToken ct)
     {
         var span = new Span(Day(window.Start), Day(window.End));
         var filters = new Filters(query.GenderText, query.Lang, query.City, query.Country, query.Levels);

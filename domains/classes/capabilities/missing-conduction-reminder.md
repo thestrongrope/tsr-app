@@ -1,9 +1,9 @@
 # Missing-conduction reminder: the notifier's source
 
-Owner domain: `classes` · Status: live (API only; the reader is the Node WhatsApp notifier, not yet hosted)
+Owner domain: `classes` · Status: live (read by the `whatsapp-reminders` worker through `ConductionReportSupply`; see `domains/notifications/capabilities/whatsapp-reminders.md`)
 
 ## 1. Purpose
-Each week the notifier sends every teacher a WhatsApp message listing the class dates with no conduction record (reminder type `cform_missing`). PHP built the messages in a page, `web/api_conduction_report.php`. PHP is switched off at the cut-over, so this route is the same source. The notifier reads only `messages[]`.
+Each week the WhatsApp reminder worker sends every teacher a WhatsApp message listing the class dates with no conduction record (reminder type `cform_missing`). PHP built the messages in a page, `web/api_conduction_report.php`. PHP is switched off at the cut-over, so this route is the same source. The notifier reads only `messages[]`.
 
 ## 2. Actors and scope
 - **Actor:** the notifier, with a shared key. No member signs in (PHP's session path served a web page that no longer exists).
@@ -36,6 +36,7 @@ Key only; no `access` check, no gender lock, no reach (PHP's key path is a syste
 ## 6. Interfaces
 - **API:** `GET /reports/missing-conduction?gender&lang&levels&from_date&to_date&leeway&city&country`, header `X-API-Key`. `lang` is accepted and echoed (`english`, `hinglish`, `gujarati`, `swahili`; else `hinglish`) and changes nothing. Catalog kind `public` (no member token). Gateway block in `hosts/gateway/default.conf`.
 - **Setting:** `TSR_REPORT_API_KEY` (`docs/deployment.md`). The notifier's `REPORT_API_KEY` must hold the same value, and its path setting must point at this route.
+- **In process:** `ConductionReportSupply` (`features/report-missing-conduction`) answers notifications' port `IConductionReport` with the same window rule and the same build as the route; a window the rule refuses is a failed reminder run with the rule's text (`db/tests/TestWhatsAppReportSupplyTests.cs`).
 - **Events:** none.
 
 ## 7. Data

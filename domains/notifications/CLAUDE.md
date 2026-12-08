@@ -1,7 +1,7 @@
 # domains/notifications/
 
 Push, WhatsApp reminders, devices, the member inbox, scheduled class notifications, the class calendar and the notifier.
-Owns schema `notifications` and two workers. The public interfaces are `NotificationsCommands` (announce to members) and
+Owns schema `notifications` and three workers. The public interfaces are `NotificationsCommands` (announce to members) and
 `NotificationsErasure` (account deletion).
 
 ## Status
@@ -12,12 +12,12 @@ Every operation is built. Routes and field shapes: `spec/api.yaml`. Each slice's
 |---|---|---|
 | Devices, the member inbox, announcements, class notifications (send, scheduled create, list, delete) | 14 | `api/NotifyCoreRoutes.cs` |
 | The calendar: `GET /me/calendar`, `PUT /me/calendar/settings`, `GET` and `POST /classes/{id}/scheduled-events`, `PATCH` and `DELETE .../{event_id}` | 6 | `api/NotifyCoreRoutes.cs` |
-| `/admin/whatsapp/*`: proxies to the notifier, no table of this domain | 10 | `api/WhatsAppRoutes.cs` |
+| `/admin/whatsapp/*`: six routes on this domain's tables (reminders, update, run now, runs, run, test message), four link routes that pass through to the gateway | 10 | `api/WhatsAppRoutes.cs` |
 
 | Part | State |
 |---|---|
 | 10 tables in schema `notifications` | built; migrations `Initial` (8) and `CalendarEvents` (`class_scheduled_events`, `member_event_settings`) |
-| The Node notifier | keeps its own MariaDB connection until this domain is filled (design decision 6) |
+| The WhatsApp gateway (`hosts/notifier`) | session and one message at a time; no database. The reminder rules, runs, due check and the admin routes are built here (issue 248); what is not proved: a real send and the session move. Capability: `capabilities/whatsapp-reminders.md` |
 | `ON UPDATE CURRENT_TIMESTAMP` of `user_devices.last_accessed_at`, `notifier_reminders.updated_at`, `class_scheduled_notifications.updated_at` | not ported: the handler that updates the row sets it |
 
 Tables, keys and the **wall-clock columns** (`send_at`, `send_time`: read in the row's own zone, not UTC): the summary of
@@ -47,8 +47,9 @@ Tables, keys and the **wall-clock columns** (`send_at`, `send_time`: read in the
 | Setting | Meaning |
 |---|---|
 | `TSR_GOOGLE_SERVICE_ACCOUNT_B64` | Optional. Without it the push routes answer 500 "Push notifications are not configured" and the push drain claims nothing |
-| `TSR_NOTIFIER_URL` | Optional. The notifier's address (`api/domain/NotifierSettings.cs`) |
-| `TSR_WORKERS` | The workers to run in the mode `--workers`: `push-drain`, `class-schedules` |
+| `TSR_NOTIFIER_URL` | Optional. The WhatsApp gateway's address (`api/domain/NotifierSettings.cs`) |
+| `TSR_NOTIFIER_TZ` | Optional, default `Asia/Kolkata` (Node `NOTIFIER_TZ`). The zone whose calendar day is "today" for the once-a-day rule of the WhatsApp reminder runs; refused at start if unknown |
+| `TSR_WORKERS` | The workers to run in the mode `--workers`: `push-drain`, `class-schedules`, `whatsapp-reminders` |
 
 The gateway gives the three synchronous push routes (`/notifications/send`, `/classes/{id}/notifications`,
 `/notifications/cleanup-invalid-tokens`) `proxy_read_timeout 130s`. `PushResult` has `Unavailable` and `SenderMismatch`;
@@ -56,7 +57,7 @@ the three synchronous routes treat both as a failure.
 
 ## Workers
 
-Both run ONLY in the host's run mode `--workers` with their name in `TSR_WORKERS` (`hosts/api/WorkerMode.cs`, loop base
+The workers run ONLY in the host's run mode `--workers` with their name in `TSR_WORKERS` (`hosts/api/WorkerMode.cs`, loop base
 `shared/api/PeriodicWorker.cs`); `NotificationsModule.WorkerNames` and `AddNotificationsWorkers(services, enabled)` are the
 registration hook. The API containers never drain. **No stack runs a sending worker**: the compose files have a `workers` service behind the profile `workers`, the test stack names only `search-feed` and `content-refresh` in it, and the dev database holds real device tokens, so a sending worker there would push to real phones (`docs/testing.md`). Production is not wired.
 In worker mode the process needs `TSR_DB`, `TSR_GOTENBERG_URL` (platform validates it at start) and, to send,
@@ -79,6 +80,14 @@ class summary of `ClassScheduleSend.cs`. Unverified against real FCM. Rules to k
 - **Known limits:** if the worker is down past the 2 hour grace after a slot's pushes were queued but before its claim transaction, the slot is recorded as `missed_window` although the push went out; the per-class limits are counted without a lock, so two worker instances could exceed a limit by one.
 - **Differences from PHP:** an occurrence already claimed is skipped (PHP re-delivers it every minute of its grace window, writing nothing new); the inbox write and the claim are one transaction (PHP: inbox first, then claim); `queue_failed` is the queue command throwing (PHP reads the queue table to tell a duplicate from a failure; this domain may not).
 - The citext guard `hosts/api/tests/SqlCitextCastTests` does not list `target_audience_criteria` yet.
+
+**WhatsApp reminder worker** (`whatsapp-reminders`; WA-R4 to R10, R12 of issue 248; the admin routes, WA-R11 and R13, below). A SENDING worker: it sends through the gateway (`INotifier.SendAsync`, `POST /send`), so never name it on the dev stack. Once a minute, `workers/WhatsAppReminders.cs` is one tick; `WhatsAppRunner.cs` is one run (the order of steps and the deviations from Node are its class summary); `WhatsAppLedger.cs` is the SQL; the pure rules are `domain/ReminderDue.cs` (PHP `reminderschedule.php` dueSlot, two-hour grace), `ReminderWindow.cs` (Node `window.js`, the rewind marker anchors the window), `ReminderMobile.cs` (`mobile.js`), `NotifierGateway.cs` (what a `/status` and a `/send` answer mean). A tick: take the run lock (a transaction-level advisory lock `(7300001, 1)` held by one idle transaction for the whole tick; another holder ends the tick at once), fail every run still `running` (nobody holds it), carry out the runs an admin requested (status `queued`, `ReminderRuns.RequestRunAsync`, oldest first, at most 20), then start each due scheduled reminder. Rules to keep:
+
+- The report is read through `IConductionReport` (`domain/IConductionReport.cs`, public, with `ConductionQuery` and `ConductionMessage`), which classes supplies (`ConductionReportSupply`, registered by `AddClasses`; it shares the HTTP route's window rule and build): notifications cannot reference classes (a project cycle). It answers a `Result`; a failure (also a window classes refuses, over 366 days) ends the run `failed` with its text. Without a supplier `NoConductionReport` fails every run, so nothing sends.
+- A run that was `queued` or `running` is the "run in flight": `RequestRunAsync` refuses a second one (`ReminderRuns.Busy`). Status `queued` is new; the routes show it as `running` (the Flutter history polls only while a run is `running`; `NotifierRows.ShownStatus`).
+- Logs hold the run id, status and counts, never a number, name or message text. Known limit: the lock is held by one idle connection; if that connection is cut while a run goes on, a second process could start. ONE worker instance remains the supported setup.
+
+**The six admin routes on this domain's tables** (`api/features/whatsapp-{reminders,reminder-update,reminder-run,runs,run,test}/`; each header states its order of checks): the SQL is `workers/WhatsAppAdminLedger.cs` (and `WhatsAppLedger.cs`), the edit rules are `domain/ReminderFields.cs` (Node `reminder-fields.js`, same texts), the wire shapes `domain/NotifierRows.cs`. "Run now" only records a `queued` run (`ReminderRuns.RequestRunAsync`): with no worker it waits. The test message is sent from the route through `INotifier.SendAsync` and recorded as a finished run of status `test` (never `running`, or the worker's recovery would fail it). Rules to keep: a malformed or missing `dryRun` is a dry run; the number and the text are never logged; the answer shapes and texts are those of `docs/specs/initial-build/lane-whatsapp-notes.md`. The four link routes still pass through to the gateway (`NotifierLinkChange.cs`, `features/whatsapp-link*/`).
 
 ## Rules specific to this domain
 
@@ -112,7 +121,8 @@ Outbox, in the transaction of the change; no consumer yet; never a device token,
 
 | Need | File |
 |---|---|
-| The HTTP contract | `spec/api.yaml`; Hurl in `spec/tests/` (`notify-*.hurl`, `calendar-*.hurl`) |
+| The HTTP contract | `spec/api.yaml`; Hurl in `spec/tests/` (`notify-*.hurl`, `calendar-*.hurl`, `whatsapp-*.hurl`) |
+| What the WhatsApp reminders do today (requirements WA-R1 to R16) | `capabilities/whatsapp-reminders.md` |
 | Module, dependencies, worker registration | `api/NotificationsModule.cs` |
 | A slice (its header states order, limits, deviations) | `api/features/<slice>/` |
 | A notification and its inbox fan-out (one transaction, the `notifications.sent` event) | `api/domain/NotificationWriter.cs` |
@@ -120,16 +130,19 @@ Outbox, in the transaction of the change; no consumer yet; never a device token,
 | A scheduled notification's input, next run, due decision | `api/domain/ScheduleInput.cs`, `ScheduleNextRun.cs`, `ScheduleDue.cs` |
 | Calendar: guard, who may edit, wire forms; an event's fields; the sync rules | `api/domain/ClassEvents.cs`, `CalendarEventInput.cs`, `CalendarSettings.cs` |
 | The link rule, the zone check | `ClassMessage.Link`, `WallClock.Zone` (`api/domain/`) |
-| The notifier boundary (WhatsApp) | `api/domain/INotifier.cs`, `Notifier.cs` |
+| The gateway boundary (WhatsApp) | `api/domain/INotifier.cs`, `Notifier.cs` |
+| The admin routes' SQL, edit rules and wire shapes | `api/workers/WhatsAppAdminLedger.cs`, `api/domain/ReminderFields.cs`, `NotifierRows.cs` |
+| The reminder worker, runs and ledger | `api/workers/WhatsApp*.cs`, `api/domain/Reminder*.cs`, `IConductionReport.cs` |
 | Background notes | `docs/specs/initial-build/lane-notify-core-notes.md`, `lane-whatsapp-notes.md`, `lane-sheets-notes.md`, `test-notify-notes.md`, `schema-phase-design.md`, `schema-phase-tables.csv`, `schema-phase-notes.md`; catalog `operations.csv` |
 
 ## Checks
 
 ```
 dotnet test domains/notifications/api/tests   # the model: the 10 tables in schema "notifications", and the pure rules
-dotnet test db/tests                          # the migrated database: TestNotifyTests, TestPushDrainTests, TestClassScheduleWorkerTests, TestCalendarTests
+dotnet test db/tests                          # the migrated database: TestNotifyTests, TestPushDrainTests, TestClassScheduleWorkerTests, TestCalendarTests, TestWhatsAppRemindersTests, TestWhatsAppReportSupplyTests, TestWhatsAppRoutesTests, TestEdgeWhatsappTests
 tools/contract-notify.sh test|parity          # spec/tests/notify-*.hurl
 tools/contract-calendar.sh test|parity        # spec/tests/calendar-*.hurl
+tools/contract-edge.sh test                   # spec/tests/whatsapp-*.hurl (the six routes: whatsapp-routes-new-api.hurl, new API only)
 ```
 
 Other tests: `api/domain/FcmPushSender*.Tests.cs`, `ScheduleDue.Tests.cs` (DST, a zone that does not exist).

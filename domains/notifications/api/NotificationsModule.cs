@@ -44,11 +44,13 @@ public static class NotificationsModule
         // One request to FCM or Google's token endpoint may take 10 seconds at most.
         services.AddHttpClient(FcmPushSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.TryAddSingleton<IPushSender, FcmPushSender>();
+        // The missing-conduction report is classes' to supply (a project cycle forbids referencing it); until it does, a reminder run fails with a clear text.
+        services.TryAddScoped<IConductionReport, NoConductionReport>();
         return services;
     }
 
     /// <summary>The background workers this domain owns, by the name written in <c>TSR_WORKERS</c>. Adding a worker: add its name here and one line in <see cref="AddNotificationsWorkers"/>.</summary>
-    public static readonly IReadOnlyList<string> WorkerNames = [PushDrainWorker.WorkerName, ClassScheduleWorker.WorkerName];
+    public static readonly IReadOnlyList<string> WorkerNames = [PushDrainWorker.WorkerName, ClassScheduleWorker.WorkerName, WhatsAppReminderWorker.WorkerName];
 
     /// <summary>Registers the workers named in <paramref name="enabled"/> (the host has already refused unknown names). Called only in the run mode <c>--workers</c>.</summary>
     public static IServiceCollection AddNotificationsWorkers(this IServiceCollection services, IReadOnlySet<string> enabled)
@@ -62,6 +64,11 @@ public static class NotificationsModule
         if (enabled.Contains(ClassScheduleWorker.WorkerName))
         {
             services.AddHostedService<ClassScheduleWorker>();
+        }
+
+        if (enabled.Contains(WhatsAppReminderWorker.WorkerName))
+        {
+            services.AddHostedService<WhatsAppReminderWorker>();
         }
 
         return services;

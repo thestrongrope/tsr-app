@@ -6,7 +6,7 @@
 # Usage: tools/dev-stack.sh up | status
 #   up      starts db, the auth emulator, gotenberg and elasticsearch; runs the migrate job (migrations only add); rebuilds the API and
 #           the workers container; restarts the gateway. The only worker switched on is search-feed, which sends nothing outward:
-#           it copies names from the database into the stack's own Elasticsearch. push-drain and class-schedules stay off: the
+#           it copies names from the database into the stack's own Elasticsearch. push-drain, class-schedules and whatsapp-reminders stay off: the
 #           database holds real device tokens.
 #   status  lists the stack's containers.
 set -euo pipefail
