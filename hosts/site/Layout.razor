@@ -2,7 +2,8 @@
 @* The one page frame, as tsr-web's app/layout.tsx: head, header, the page (which writes its own <main>), footer.
    Two scripts only: the before-paint theme snippet, word for word from layout.tsx, and /site.js; a page that names one more
    (SitePage.Script) gets it after site.js. Google Analytics is loaded last, as layout.tsx loads it, and only when the build
-   was given a measurement ID (TSR_SITE_GA_ID). *@
+   was given a measurement ID (TSR_SITE_GA_ID). A page names its canonical address only when the build was given the base
+   (TSR_SITE_CANONICAL_BASE): the site answers under more than one host name. *@
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -13,6 +14,10 @@
     <link rel="shortcut icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/icon.png">
     <link rel="stylesheet" href="/site.css">
+    @if (CanonicalBase is not null && Page.RefreshTo is null && Page.Path != NotFoundPath)
+    {
+        <link rel="canonical" href="@(CanonicalBase + Page.Path)">
+    }
     @if (Page.RefreshTo is not null)
     {
         <meta http-equiv="refresh" content="0; url=@Page.RefreshTo">
@@ -31,6 +36,9 @@
 
 @code {
     private const string DefaultDescription = "The Path of the Ahle Bait (a.s.)";
+
+    // The path SiteBuilder.WriteNotFoundAsync gives the page of an unknown address, which is no address to keep.
+    private const string NotFoundPath = "/404/";
 
     // Razor refuses a script element written in a component, so the two are fixed texts of this file, never data.
     // The first applies a saved dark preference before paint, so a visitor who chose dark never sees a light flash.
@@ -61,6 +69,10 @@
     /// <summary>The checked Google Analytics measurement ID, or null for a build that reports no visit.</summary>
     [Parameter]
     public string? AnalyticsId { get; set; }
+
+    /// <summary>The checked base of the canonical address (an https origin), or null for a build whose pages name none.</summary>
+    [Parameter]
+    public string? CanonicalBase { get; set; }
 
     private static Dictionary<string, object> ToMutable(IReadOnlyDictionary<string, object?> parameters) =>
         parameters.ToDictionary(p => p.Key, p => p.Value!);

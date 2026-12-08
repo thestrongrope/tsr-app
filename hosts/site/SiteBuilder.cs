@@ -39,7 +39,7 @@ public static partial class SiteBuilder
     /// time limit leaves the pages built before in place. Returns the number of pages.
     /// </summary>
     public static async Task<int> BuildAsync(
-        IEnumerable<SiteModuleInfo> modules, SiteApi api, string outDir, string? noCrawl, string? analyticsSetting, CancellationToken ct)
+        IEnumerable<SiteModuleInfo> modules, SiteApi api, string outDir, string? noCrawl, string? analyticsSetting, string? canonicalSetting, CancellationToken ct)
     {
         var pages = await CollectAsync(modules, api, ct);
         RequireFiles(pages, StaticFilesFolder);
@@ -49,7 +49,7 @@ public static partial class SiteBuilder
         {
             foreach (var page in pages)
             {
-                await WriteAsync(finished, page, await RenderAsync(page, menu, analyticsSetting), ct);
+                await WriteAsync(finished, page, await RenderAsync(page, menu, analyticsSetting, canonicalSetting), ct);
             }
 
             await WriteNotFoundAsync(finished, menu, analyticsSetting, ct);
@@ -88,13 +88,39 @@ public static partial class SiteBuilder
     private static partial Regex MeasurementId();
 
     /// <summary>
-    /// The page inside the frame. <paramref name="menu"/> is the frame's list of categories (ContentSite.MenuAsync);
-    /// <paramref name="analyticsSetting"/> is the setting TSR_SITE_GA_ID (<see cref="AnalyticsId"/>).
+    /// The base of every page's canonical address, from the setting TSR_SITE_CANONICAL_BASE, or null when it is empty (no page names
+    /// one: a test stack or a local build). It is written into every page, so anything but a plain https origin in small letters,
+    /// with no path and no closing slash, stops the build.
     /// </summary>
-    public static async Task<string> RenderAsync(SitePage page, IReadOnlyList<MenuCategory> menu, string? analyticsSetting = null)
+    public static string? CanonicalBase(string? setting)
+    {
+        if (string.IsNullOrWhiteSpace(setting))
+        {
+            return null;
+        }
+
+        if (!HttpsOrigin().IsMatch(setting))
+        {
+            throw new SiteBuildException("TSR_SITE_CANONICAL_BASE is not an https origin (https://, then small letters, digits, dots or hyphens, no path); the site is not built.");
+        }
+
+        return setting;
+    }
+
+    [GeneratedRegex("^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")]
+    private static partial Regex HttpsOrigin();
+
+    /// <summary>
+    /// The page inside the frame. <paramref name="menu"/> is the frame's list of categories (ContentSite.MenuAsync);
+    /// <paramref name="analyticsSetting"/> is the setting TSR_SITE_GA_ID (<see cref="AnalyticsId"/>);
+    /// <paramref name="canonicalSetting"/> is the setting TSR_SITE_CANONICAL_BASE (<see cref="CanonicalBase"/>).
+    /// </summary>
+    public static async Task<string> RenderAsync(
+        SitePage page, IReadOnlyList<MenuCategory> menu, string? analyticsSetting = null, string? canonicalSetting = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         var analyticsId = AnalyticsId(analyticsSetting);
+        var canonicalBase = CanonicalBase(canonicalSetting);
         await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         var html = await renderer.Dispatcher.InvokeAsync(async () =>
@@ -104,6 +130,7 @@ public static partial class SiteBuilder
                 [nameof(Layout.Page)] = page,
                 [nameof(Layout.Menu)] = menu,
                 [nameof(Layout.AnalyticsId)] = analyticsId,
+                [nameof(Layout.CanonicalBase)] = canonicalBase,
             });
             var output = await renderer.RenderComponentAsync<Layout>(parameters);
             return output.ToHtmlString();
