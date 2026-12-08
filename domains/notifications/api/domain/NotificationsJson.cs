@@ -46,6 +46,7 @@ internal sealed record QueuedPush(string Title, string Body, IReadOnlyDictionary
 [JsonSerializable(typeof(NotifierReminderUpdate))]
 [JsonSerializable(typeof(NotifierRunWeekly))]
 [JsonSerializable(typeof(NotifierSendTest))]
+[JsonSerializable(typeof(NotifierSend))]
 [JsonSerializable(typeof(ScheduledPush))]
 [JsonSerializable(typeof(ScheduledCriteria))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement?>), TypeInfoPropertyName = "AudienceCriteria")]

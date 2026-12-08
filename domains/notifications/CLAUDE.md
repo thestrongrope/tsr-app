@@ -1,7 +1,7 @@
 # domains/notifications/
 
 Push, WhatsApp reminders, devices, the member inbox, scheduled class notifications, the class calendar and the notifier.
-Owns schema `notifications` and two workers. The public interfaces are `NotificationsCommands` (announce to members) and
+Owns schema `notifications` and three workers. The public interfaces are `NotificationsCommands` (announce to members) and
 `NotificationsErasure` (account deletion).
 
 ## Status
@@ -17,7 +17,7 @@ Every operation is built. Routes and field shapes: `spec/api.yaml`. Each slice's
 | Part | State |
 |---|---|
 | 10 tables in schema `notifications` | built; migrations `Initial` (8) and `CalendarEvents` (`class_scheduled_events`, `member_event_settings`) |
-| The Node notifier | keeps its own MariaDB connection until this domain is filled (design decision 6) |
+| The Node notifier | keeps its own MariaDB connection until the cut-over; the reminder rules, runs and due check are built here (`whatsapp-reminders` worker) and the notifier becomes a send-only gateway (issue 248) |
 | `ON UPDATE CURRENT_TIMESTAMP` of `user_devices.last_accessed_at`, `notifier_reminders.updated_at`, `class_scheduled_notifications.updated_at` | not ported: the handler that updates the row sets it |
 
 Tables, keys and the **wall-clock columns** (`send_at`, `send_time`: read in the row's own zone, not UTC): the summary of
@@ -48,7 +48,8 @@ Tables, keys and the **wall-clock columns** (`send_at`, `send_time`: read in the
 |---|---|
 | `TSR_GOOGLE_SERVICE_ACCOUNT_B64` | Optional. Without it the push routes answer 500 "Push notifications are not configured" and the push drain claims nothing |
 | `TSR_NOTIFIER_URL` | Optional. The notifier's address (`api/domain/NotifierSettings.cs`) |
-| `TSR_WORKERS` | The workers to run in the mode `--workers`: `push-drain`, `class-schedules` |
+| `TSR_NOTIFIER_TZ` | Optional, default `Asia/Kolkata` (Node `NOTIFIER_TZ`). The zone whose calendar day is "today" for the once-a-day rule of the WhatsApp reminder runs; refused at start if unknown |
+| `TSR_WORKERS` | The workers to run in the mode `--workers`: `push-drain`, `class-schedules`, `whatsapp-reminders` |
 
 The gateway gives the three synchronous push routes (`/notifications/send`, `/classes/{id}/notifications`,
 `/notifications/cleanup-invalid-tokens`) `proxy_read_timeout 130s`. `PushResult` has `Unavailable` and `SenderMismatch`;
@@ -56,7 +57,7 @@ the three synchronous routes treat both as a failure.
 
 ## Workers
 
-Both run ONLY in the host's run mode `--workers` with their name in `TSR_WORKERS` (`hosts/api/WorkerMode.cs`, loop base
+The workers run ONLY in the host's run mode `--workers` with their name in `TSR_WORKERS` (`hosts/api/WorkerMode.cs`, loop base
 `shared/api/PeriodicWorker.cs`); `NotificationsModule.WorkerNames` and `AddNotificationsWorkers(services, enabled)` are the
 registration hook. The API containers never drain. **No stack runs a sending worker**: the compose files have a `workers` service behind the profile `workers`, the test stack names only `search-feed` and `content-refresh` in it, and the dev database holds real device tokens, so a sending worker there would push to real phones (`docs/testing.md`). Production is not wired.
 In worker mode the process needs `TSR_DB`, `TSR_GOTENBERG_URL` (platform validates it at start) and, to send,
@@ -79,6 +80,12 @@ class summary of `ClassScheduleSend.cs`. Unverified against real FCM. Rules to k
 - **Known limits:** if the worker is down past the 2 hour grace after a slot's pushes were queued but before its claim transaction, the slot is recorded as `missed_window` although the push went out; the per-class limits are counted without a lock, so two worker instances could exceed a limit by one.
 - **Differences from PHP:** an occurrence already claimed is skipped (PHP re-delivers it every minute of its grace window, writing nothing new); the inbox write and the claim are one transaction (PHP: inbox first, then claim); `queue_failed` is the queue command throwing (PHP reads the queue table to tell a duplicate from a failure; this domain may not).
 - The citext guard `hosts/api/tests/SqlCitextCastTests` does not list `target_audience_criteria` yet.
+
+**WhatsApp reminder worker** (`whatsapp-reminders`; WA-R4 to R10, R12 of issue 248). A SENDING worker: it sends through the gateway (`INotifier.SendAsync`, `POST /send`), so never name it on the dev stack. Once a minute, `workers/WhatsAppReminders.cs` is one tick; `WhatsAppRunner.cs` is one run (the order of steps and the deviations from Node are its class summary); `WhatsAppLedger.cs` is the SQL; the pure rules are `domain/ReminderDue.cs` (PHP `reminderschedule.php` dueSlot, two-hour grace), `ReminderWindow.cs` (Node `window.js`, the rewind marker anchors the window), `ReminderMobile.cs` (`mobile.js`), `NotifierGateway.cs` (what a `/status` and a `/send` answer mean). A tick: take the run lock (a transaction-level advisory lock `(7300001, 1)` held by one idle transaction for the whole tick; another holder ends the tick at once), fail every run still `running` (nobody holds it), carry out the runs an admin requested (status `queued`, `ReminderRuns.RequestRunAsync`, oldest first, at most 20), then start each due scheduled reminder. Rules to keep:
+
+- The report is read through `IConductionReport` (`domain/IConductionReport.cs`), which classes is to supply: notifications cannot reference classes (classes lists notifications; a project cycle). The default `NoConductionReport` fails a run with a clear text, so **no run sends until classes supplies the port** (see `docs/specs/cutover/whatsapp-rules-notes.md`).
+- A run that was `queued` or `running` is the "run in flight": `RequestRunAsync` refuses a second one (`ReminderRuns.Busy`). Status `queued` is new; the Flutter history shows a status as plain text and polls only while it is `running`.
+- Logs hold the run id, status and counts, never a number, name or message text. Known limit: the lock is held by one idle connection; if that connection is cut while a run goes on, a second process could start. ONE worker instance remains the supported setup.
 
 ## Rules specific to this domain
 
@@ -121,6 +128,7 @@ Outbox, in the transaction of the change; no consumer yet; never a device token,
 | Calendar: guard, who may edit, wire forms; an event's fields; the sync rules | `api/domain/ClassEvents.cs`, `CalendarEventInput.cs`, `CalendarSettings.cs` |
 | The link rule, the zone check | `ClassMessage.Link`, `WallClock.Zone` (`api/domain/`) |
 | The notifier boundary (WhatsApp) | `api/domain/INotifier.cs`, `Notifier.cs` |
+| The reminder worker, runs and ledger | `api/workers/WhatsApp*.cs`, `api/domain/Reminder*.cs`, `IConductionReport.cs` |
 | Background notes | `docs/specs/initial-build/lane-notify-core-notes.md`, `lane-whatsapp-notes.md`, `lane-sheets-notes.md`, `test-notify-notes.md`, `schema-phase-design.md`, `schema-phase-tables.csv`, `schema-phase-notes.md`; catalog `operations.csv` |
 
 ## Checks

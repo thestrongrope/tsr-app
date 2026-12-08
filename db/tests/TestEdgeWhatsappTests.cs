@@ -54,6 +54,8 @@ public sealed class TestEdgeWhatsappTests
         public Task<NotifierAnswer> RunWeeklyAsync(long reminderId, bool dryRun, int token, CancellationToken ct) => Record($"runweekly {reminderId} dry={dryRun} by={token}");
 
         public Task<NotifierAnswer> SendTestAsync(string mobile, string message, int token, CancellationToken ct) => Record($"sendtest by={token}");
+
+        public Task<NotifierAnswer> SendAsync(string mobile, string text, CancellationToken ct) => Record("send");
     }
 
     private sealed class CaptureLogs : ILoggerProvider

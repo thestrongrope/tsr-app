@@ -15,4 +15,13 @@ internal static partial class NotifyLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The invalid device tokens could not be removed: {Kind}")]
     public static partial void CleanupFailed(ILogger logger, string kind);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp reminders: another process holds the run lock, nothing done this tick")]
+    public static partial void ReminderTickBusy(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp reminders: {Count} run(s) left running by a stopped process were marked failed")]
+    public static partial void RemindersRecovered(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp reminder run {RunId} ended {Status}: {Sent} sent, {Skipped} skipped, {Failed} failed")]
+    public static partial void ReminderRunEnded(ILogger logger, long runId, string status, int sent, int skipped, int failed);
 }

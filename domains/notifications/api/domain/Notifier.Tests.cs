@@ -86,6 +86,43 @@ internal sealed class NotifierTests
         Assert.That(handler.Sent, Is.EqualTo("""{"reminder_id":3,"dry_run":true,"triggered_by":900001}"""));
     }
 
+    [Test]
+    public async Task A_message_is_posted_to_send_with_the_number_and_the_text()
+    {
+        var handler = new Handler(HttpStatusCode.OK, "{}");
+
+        var answer = await With(handler).SendAsync("910000000001", "Salaam: 3 classes", CancellationToken.None);
+
+        Assert.That(handler.Url, Is.EqualTo("POST http://notifier:3000/send"));
+        Assert.That(handler.Sent, Is.EqualTo("""{"mobile":"910000000001","text":"Salaam: 3 classes"}"""));
+        Assert.That(answer.Status, Is.EqualTo(200));
+    }
+
+    [TestCase("""{"connected":true,"awaiting_qr":false,"last_seen":"2026-12-08T10:00:00Z"}""", 200, true)]
+    [TestCase("""{"connected":false,"awaiting_qr":true}""", 200, false)]
+    [TestCase("""{"connected":"true"}""", 200, false)]
+    [TestCase("""{}""", 200, false)]
+    [TestCase("not json", 200, false)]
+    [TestCase("""{"connected":true}""", 500, false)]
+    public void The_gateway_is_connected_only_when_a_good_answer_says_connected_is_true(string body, int status, bool connected) =>
+        Assert.That(NotifierGateway.IsConnected(new NotifierAnswer(status, body)), Is.EqualTo(connected));
+
+    [TestCase(409, """{"error":"WhatsApp not connected"}""", "WhatsApp not connected")]
+    [TestCase(500, """{"error":"send failed"}""", "send failed")]
+    [TestCase(500, "{}", "The gateway answered 500.")]
+    [TestCase(502, """{"error":"notifier unreachable"}""", "notifier unreachable")]
+    [TestCase(400, "not json", "The gateway answered 400.")]
+    public void A_failed_send_is_recorded_with_the_gateways_own_error_text(int status, string body, string expected) =>
+        Assert.That(NotifierGateway.FailureText(new NotifierAnswer(status, body)), Is.EqualTo(expected));
+
+    [Test]
+    public void A_very_long_gateway_error_is_cut()
+    {
+        var text = NotifierGateway.FailureText(new NotifierAnswer(500, """{"error":"%s"}""".Replace("%s", new string('x', 1000), StringComparison.Ordinal)));
+
+        Assert.That(text, Has.Length.EqualTo(NotifierGateway.MaxErrorText));
+    }
+
     [TestCase("""{}""", true)]
     [TestCase("""{"dryRun":false}""", false)]
     [TestCase("""{"dryRun":true}""", true)]

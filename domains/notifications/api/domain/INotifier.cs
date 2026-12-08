@@ -36,4 +36,7 @@ internal interface INotifier
     Task<NotifierAnswer> RunWeeklyAsync(long reminderId, bool dryRun, int token, CancellationToken ct);
 
     Task<NotifierAnswer> SendTestAsync(string mobile, string message, int token, CancellationToken ct);
+
+    /// <summary>The send-only gateway's <c>POST /send {mobile, text}</c>: 200 sent, 400 bad input, 409 not connected, 500 failure. <paramref name="mobile"/> is digits only. Never logged.</summary>
+    Task<NotifierAnswer> SendAsync(string mobile, string text, CancellationToken ct);
 }

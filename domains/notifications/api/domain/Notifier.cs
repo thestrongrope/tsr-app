@@ -23,6 +23,11 @@ internal sealed record NotifierSendTest(
     [property: JsonPropertyName("message")] string Message,
     [property: JsonPropertyName("triggered_by")] int TriggeredBy);
 
+/// <summary>The body of <c>POST send</c> on the send-only gateway.</summary>
+internal sealed record NotifierSend(
+    [property: JsonPropertyName("mobile")] string Mobile,
+    [property: JsonPropertyName("text")] string Text);
+
 /// <summary>
 /// The notifier over HTTP, 30 seconds a call as PHP's curl and 1 MB of answer at most (the client's settings). Every path is a literal or built from an integer, so a caller cannot steer a request
 /// to another path; redirects are not followed (PHP's curl did not). Nothing sent or received is logged: bodies carry phone numbers, messages and the QR credential. A refusal to connect, a timeout
@@ -60,6 +65,9 @@ internal sealed class Notifier(HttpClient http, IOptions<NotifierSettings> setti
 
     public Task<NotifierAnswer> SendTestAsync(string mobile, string message, int token, CancellationToken ct) =>
         SendAsync(HttpMethod.Post, "send-test", JsonSerializer.Serialize(new NotifierSendTest(mobile, message, token), NotificationsJson.Default.NotifierSendTest), ct);
+
+    public Task<NotifierAnswer> SendAsync(string mobile, string text, CancellationToken ct) =>
+        SendAsync(HttpMethod.Post, "send", JsonSerializer.Serialize(new NotifierSend(mobile, text), NotificationsJson.Default.NotifierSend), ct);
 
     private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);
 
