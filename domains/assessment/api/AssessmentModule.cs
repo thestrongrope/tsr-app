@@ -8,6 +8,8 @@ using Tsr.Assessment.Api.Features.AdminQuizDownload;
 using Tsr.Assessment.Api.Features.AdminQuizPublish;
 using Tsr.Assessment.Api.Features.AdminQuizReset;
 using Tsr.Assessment.Api.Features.AdminQuizSettingsRefresh;
+using Tsr.Assessment.Api.Features.AdminQuizStats;
+using Tsr.Assessment.Api.Features.AdminQuizStatsMembers;
 using Tsr.Assessment.Api.Features.AdminQuizWinnersGenerate;
 using Tsr.Assessment.Api.Features.AdminQuizWinnersRegenerate;
 using Tsr.Assessment.Api.Features.ChildScores;
@@ -105,6 +107,8 @@ public static class AssessmentModule
         routes.MapAdminQuizPublish();
         routes.MapAdminQuizReset();
         routes.MapAdminQuizSettingsRefresh();
+        routes.MapAdminQuizStats();
+        routes.MapAdminQuizStatsMembers();
         routes.MapAdminQuizWinnersGenerate();
         routes.MapAdminQuizWinnersRegenerate();
         routes.MapCopyClasses();

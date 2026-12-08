@@ -180,6 +180,8 @@ GET,/admin/whatsapp/link/qr,notifications,admin-whatsapp-link-qr,?,?,S
 POST,/admin/whatsapp/link/relink,notifications,admin-whatsapp-link-relink,?,?,M
 POST,/admin/whatsapp/link/logout,notifications,admin-whatsapp-link-logout,?,?,M
 GET,/admin/quiz,assessment,admin-quiz,?,?,S
+GET,/admin/quiz/stats,assessment,admin-quiz-stats,?,?,S
+GET,/admin/quiz/stats/members,assessment,admin-quiz-stats-members,?,?,S
 POST,/admin/quiz/settings/refresh,assessment,admin-quiz-settings-refresh,?,?,M
 POST,/admin/quiz/download,assessment,admin-quiz-download,?,?,L
 POST,/admin/quiz/winners/generate,assessment,admin-quiz-winners-generate,?,?,L

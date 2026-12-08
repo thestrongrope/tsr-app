@@ -178,6 +178,8 @@ GET,/admin/whatsapp/link/qr,routes/whatsapp_reminders.php:225,member,whatsapp:ma
 POST,/admin/whatsapp/link/relink,routes/whatsapp_reminders.php:255,member,whatsapp:manage,none,no,rate-limited per user on some (whatsapp_reminders.php:196)
 POST,/admin/whatsapp/link/logout,routes/whatsapp_reminders.php:265,member,whatsapp:manage,none,no,rate-limited per user on some (whatsapp_reminders.php:196)
 GET,/admin/quiz,routes/quiz_admin.php:233,member,quiz:admin,none,no,quiz:admin:all is a user_permissions grant only (no role holds it)
+GET,/admin/quiz/stats,web/score/stats.php (via quiz_admin.php:89),member,quiz:admin,none,no,a page in PHP (?action=stats); quiz:admin:all is a user_permissions grant only
+GET,/admin/quiz/stats/members,web/score/stats.php (via quiz_admin.php:89),member,quiz:admin,none,no,the member table of the page (?filter=); no gender scope in PHP
 POST,/admin/quiz/settings/refresh,routes/quiz_admin.php:241,member,quiz:admin,none,no,quiz:admin:all is a user_permissions grant only (no role holds it)
 POST,/admin/quiz/download,routes/quiz_admin.php:264,member,quiz:admin,none,no,quiz:admin:all is a user_permissions grant only (no role holds it)
 POST,/admin/quiz/winners/generate,routes/quiz_admin.php:286,member,quiz:admin,none,no,quiz:admin:all is a user_permissions grant only (no role holds it)
