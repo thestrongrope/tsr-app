@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Membership.Api.Features.AdminParentLinkRevoke;
 
 // Slice: DELETE /admin/parent-links/{id} -> 204. Staff end one ACTIVE link of any member: status revoked, revoked_at now, revoked_by the caller. Needs parents:manage for gents or ladies children (else 403, before the id
-// is looked at), then for THIS child's gender (an (int) cast of the stored text, so Male is 0; else 403). No link, or none whose child any member holds: 404 "Link not found"; a link that is not active: 404
+// is looked at), then for THIS child's gender (an (int) cast of the stored text, so Male is 0; else 403); when several members hold the child's token, for the gender of each. No link, or none whose child any member holds: 404 "Link not found"; a link that is not active: 404
 // "Active link not found" (the text of children-link-revoke). No event and no audit row, as PHP. Contract: spec/api.yaml.
 // PHP: web/parent_links.php (revoke_id), GuardiansModel::adminRevoke. PHP answers every refusal with one message; the statuses are this API's. Order differs only in that the first gate is asked before the lookup,
 // so a caller who manages no gender learns nothing about ids.
@@ -51,7 +51,7 @@ internal static class AdminParentLinkRevokeSlice
             join identity.v_users cu on cu.token = ug.child_token
             left join membership.member_profiles p on p.user_id = cu.id
             where ug.id = {(int)linkId}
-            order by cu.id limit 1
+            order by cu.id limit {MaxHolders}
             """,
             row => new LinkRow(row.Text("Status"), row.TextOrNull("ChildGender")),
             ct);
@@ -65,10 +65,13 @@ internal static class AdminParentLinkRevokeSlice
             return Problem.Detail(StatusCodes.Status404NotFound, GuardianRules.ActiveLinkNotFound);
         }
 
-        var gender = (int)PhpValue.IntOfText(rows[0].ChildGender ?? string.Empty);
-        if (!await permissions.CanAsync(caller, ParentLinkAdmin.ManageParents, AccessTarget.ForGender(gender), ct))
+        // A token may be held by several members: the caller must manage the gender of every one of them (PHP checks whichever row comes first).
+        foreach (var gender in rows.Select(row => (int)PhpValue.IntOfText(row.ChildGender ?? string.Empty)).Distinct())
         {
-            return Refusals.NotPermitted();
+            if (!await permissions.CanAsync(caller, ParentLinkAdmin.ManageParents, AccessTarget.ForGender(gender), ct))
+            {
+                return Refusals.NotPermitted();
+            }
         }
 
         var changed = await source.ExecuteAsync(
@@ -78,4 +81,5 @@ internal static class AdminParentLinkRevokeSlice
     }
 
     private const string LinkNotFound = "Link not found";
+    private const int MaxHolders = 20;
 }
