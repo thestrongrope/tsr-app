@@ -413,6 +413,39 @@ paths:
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
+  /admin/parent-links:
+    get:
+      operationId: listAdminParentLinks
+      summary: The parent-child links of every member, newest first (PHP's parent links page)
+      description: |
+        Needs parents:manage for gents or ladies children (403). A caller who manages one gender sees only that gender's children; both (the super admin) see all. token keeps the links whose parent or child token it is (a number above 0; anything else filters nothing). page (at least 1) and pageSize (1 to 100, default 50) are never a 4xx; PHP has no paging.
+        {total, page, pageSize, items[{id, parent_token, parent_name, child_token, child_name, child_gender (1 gents, 2 ladies, else 0), relationship, status, source, created_at, created_by_name, activated_at, revoked_at, revoked_by_name}]}, newest id first, dates Y-m-d H:i:s UTC; a name is null when unknown. Ending one: DELETE /admin/parent-links/{id}.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: The page}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+  /admin/parent-links/{id}:
+    delete:
+      operationId: revokeAdminParentLink
+      summary: End one active parent-child link (PHP's parent links page, Revoke)
+      description: |
+        Needs parents:manage for gents or ladies children (403, before the id is looked at), then for this child's gender (the stored text cast with (int), so Male is 0; 403). 204 sets status revoked, revoked_at now and revoked_by the caller; it writes nothing else, as PHP.
+        404 "Link not found" when no link has the id or no member holds its child token; 404 "Active link not found" when the link is not active.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: Revoked}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
   /admin/donors:
     get:
       operationId: listDonors
