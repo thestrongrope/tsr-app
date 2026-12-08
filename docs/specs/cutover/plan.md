@@ -139,6 +139,7 @@ this repository, a log or a report: only counts and table names.
      is raised in this API's version catalog at the move.
    - Links already shared on the account host must open in the web app: `/join/<code>`, the parent invite link, the claim
      link `/claim/<code>` and the guide link `/guide.php?guide=<slug>` (`TSR_PUBLIC_WEB_BASE`).
+   - **Joining is finished in the app (8 Dec 2026):** the join screen calls `POST /classes/join` itself instead of handing over to the account host's page, so a join link no longer depends on the PHP page (`domains/classes/capabilities/class-join.md`).
    - The desktop app page `/desktop_app.php` (tsr-account 1199; public, linked only from the admin menu) has no page here.
 
 ## Not checked

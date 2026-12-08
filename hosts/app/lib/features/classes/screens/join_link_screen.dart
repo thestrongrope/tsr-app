@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/router/deep_link_provider.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../providers/classes_provider.dart';
 
 /// The class a join link names: `GET /join/{code}`, public. [open] is false
 /// for a class that is no longer taking members.
@@ -52,28 +53,29 @@ final joinPreviewProvider = FutureProvider.autoDispose
       }
     });
 
-/// The web page where joining is finished. The app has no join action of its
-/// own yet, so it hands over to the same page and the same rules the browser
-/// uses (gender, class and profile checks all run there).
-Uri joinWebUri(String code) =>
-    Uri.https('account.thestrongrope.com', '/join/$code');
-
 /// A join link (#815, #816, #817): shows the class the link names. A signed-out
-/// member signs in and returns here; joining continues in the browser.
-class JoinLinkScreen extends ConsumerWidget {
-  const JoinLinkScreen({
-    super.key,
-    required this.code,
-    this.openInBrowser = _openInBrowser,
-  });
+/// member signs in and returns here; a signed-in member joins here, in the app.
+class JoinLinkScreen extends ConsumerStatefulWidget {
+  const JoinLinkScreen({super.key, required this.code});
 
   final String code;
 
-  /// A seam for tests.
-  final Future<bool> Function(Uri uri) openInBrowser;
+  @override
+  ConsumerState<JoinLinkScreen> createState() => _JoinLinkScreenState();
+}
+
+class _JoinLinkScreenState extends ConsumerState<JoinLinkScreen> {
+  bool _joining = false;
+
+  /// The server's message once the call answered 200.
+  String? _joinedMessage;
+
+  /// The server's refusal, until the next try.
+  String? _error;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final code = widget.code;
     final preview = ref.watch(joinPreviewProvider(code));
     final signedIn =
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
@@ -94,34 +96,41 @@ class JoinLinkScreen extends ConsumerWidget {
             : _ClassPreview(
                 preview: p,
                 signedIn: signedIn,
+                joining: _joining,
+                joinedMessage: _joinedMessage,
+                error: _error,
                 onSignIn: () {
                   ref
                       .read(pendingDeepLinkProvider.notifier)
                       .setPendingLink('/join/$code');
                   context.push(AppRoutes.login);
                 },
-                onContinue: () => _continue(context),
+                onJoin: _join,
+                onGoToClasses: () => context.go(AppRoutes.classes),
               ),
       ),
     );
   }
 
-  Future<void> _continue(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final opened = await openInBrowser(joinWebUri(code));
-    if (!opened) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not open the browser.')),
-      );
+  Future<void> _join() async {
+    if (_joining) return;
+    setState(() {
+      _joining = true;
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(classesRepositoryProvider)
+          .joinClass(widget.code);
+      await ref.read(classesProvider.notifier).loadClasses(allowSaved: false);
+      if (!mounted) return;
+      setState(() => _joinedMessage = result.message);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = userMessage(e));
+    } finally {
+      if (mounted) setState(() => _joining = false);
     }
-  }
-}
-
-Future<bool> _openInBrowser(Uri uri) async {
-  try {
-    return await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-  } catch (_) {
-    return false;
   }
 }
 
@@ -147,14 +156,22 @@ class _ClassPreview extends StatelessWidget {
   const _ClassPreview({
     required this.preview,
     required this.signedIn,
+    required this.joining,
+    required this.joinedMessage,
+    required this.error,
     required this.onSignIn,
-    required this.onContinue,
+    required this.onJoin,
+    required this.onGoToClasses,
   });
 
   final JoinPreview preview;
   final bool signedIn;
+  final bool joining;
+  final String? joinedMessage;
+  final String? error;
   final VoidCallback onSignIn;
-  final VoidCallback onContinue;
+  final VoidCallback onJoin;
+  final VoidCallback onGoToClasses;
 
   @override
   Widget build(BuildContext context) {
@@ -191,11 +208,29 @@ class _ClassPreview extends StatelessWidget {
             onPressed: onSignIn,
             child: const Text('Sign in to join'),
           )
-        else
+        else if (joinedMessage != null) ...[
+          Text(joinedMessage!, style: textTheme.titleMedium),
+          const SizedBox(height: AppTheme.spacingLG),
           ElevatedButton(
-            onPressed: onContinue,
-            child: const Text('Continue in the browser'),
+            onPressed: onGoToClasses,
+            child: const Text('Go to Classes'),
           ),
+        ] else ...[
+          if (error != null) ...[
+            Text(error!, style: textTheme.titleMedium),
+            const SizedBox(height: AppTheme.spacingLG),
+          ],
+          ElevatedButton(
+            onPressed: joining ? null : onJoin,
+            child: joining
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Join this class'),
+          ),
+        ],
       ],
     );
   }
