@@ -34,6 +34,8 @@ check /real-slug 301 'Location: /articles/real-slug/'
 check /real-slug/ 301 'Location: /articles/real-slug/'
 check /join/ABC123 307 'Location: https://account.thestrongrope.com/join/ABC123'
 check '/mcq/q-1_x?a=1' 307 'Location: https://account.thestrongrope.com/mcq/q-1_x?a=1'
+check /classes 302 'Location: /'
+check /classes/ 302 'Location: /'
 # The retired addresses of the old website go to the home page, and an address with a comma (a bad index entry of the old
 # website: "/articles/slug, /articles/slug") goes to the part before the comma.
 check /account 301 'Location: /'

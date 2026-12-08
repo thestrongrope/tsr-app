@@ -577,10 +577,11 @@ String? _handleRedirect(
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
-      // The app was opened by an MCQ, parent-invite, claim or guide link: ask for
-      // sign-in, which restores it.
+      // The app was opened by a Classes, MCQ, parent-invite, claim or guide
+      // link: ask for sign-in, which restores it.
       if (pending != null &&
-          (AppRoutes.isMcqLink(pending) ||
+          (AppRoutes.isClassesLink(pending) ||
+              AppRoutes.isMcqLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
               AppRoutes.isGuideLink(pending))) {

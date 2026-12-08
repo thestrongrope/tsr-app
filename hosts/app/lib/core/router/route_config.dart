@@ -310,8 +310,13 @@ abstract class AppRoutes {
   static bool isGuideLink(String path) =>
       path == guideLink || path.startsWith('$guideLink?');
 
+  /// Whether a path is the Classes link, exactly `/classes`: the weekly
+  /// teacher reminder opens it. A path beneath it is a screen, not a link.
+  static bool isClassesLink(String path) => path == classes;
+
   /// Whether a path is one of the links the app claims on the TSR hosts.
   static bool isAppLink(String path) =>
+      isClassesLink(path) ||
       isMcqLink(path) ||
       isJoinLink(path) ||
       isArticleLink(path) ||

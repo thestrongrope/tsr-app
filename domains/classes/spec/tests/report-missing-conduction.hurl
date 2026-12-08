@@ -37,7 +37,7 @@ jsonpath "$.messages[0].teacher_name" == "Mc Hurl Teacher 935011"
 jsonpath "$.messages[0].teacher_mobile" == "+919000093501"
 jsonpath "$.messages[0].total_classes" == 1
 jsonpath "$.messages[0].total_missing" == 2
-jsonpath "$.messages[0].message" == "Salaamun Alaikum\n\nPending C Form Reminder\n\nClass Number: MC-H-201\nPending C Form(s): 2\nDate(s):\n1. 04-Mar-2019\n2. 11-Mar-2019\n\nLink: https://account.thestrongrope.com\n\nTSR CC Team"
+jsonpath "$.messages[0].message" == "Salaamun Alaikum\n\nPending C Form Reminder\n\nClass Number: MC-H-201\nPending C Form(s): 2\nDate(s):\n1. 04-Mar-2019\n2. 11-Mar-2019\n\nLink: https://thestrongrope.com/classes\n\nTSR CC Team"
 jsonpath "$.summary.total_classes" == 2
 jsonpath "$.summary.classes_with_missing_data" == 1
 jsonpath "$.summary.classes_up_to_date" == 1

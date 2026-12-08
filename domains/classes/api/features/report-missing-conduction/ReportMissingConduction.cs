@@ -21,8 +21,8 @@ namespace Tsr.Classes.Api.Features.ReportMissingConduction;
 
 internal static class ReportMissingConductionSlice
 {
-    /// <summary>The member-facing page the reminder links to (PHP's <c>$portalLink</c>). Not a setting: PHP has it as a literal too.</summary>
-    internal const string PortalLink = "https://account.thestrongrope.com";
+    /// <summary>The member-facing page the reminder links to (PHP's <c>$portalLink</c> was the account host, which goes off at the cut-over). This address opens the app at its Classes tab, or the home page without the app. Not a setting.</summary>
+    internal const string PortalLink = "https://thestrongrope.com/classes";
 
     private const int MaxClasses = 20000;
     private const int MaxSchedules = MaxClasses * 21;

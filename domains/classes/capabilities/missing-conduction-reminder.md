@@ -48,8 +48,7 @@ Reads `classes.classes`, `class_levels`, `class_schedules`, `class_sessions` and
 | MCR-D2 | `classes[]`, `levels`, `format=md`, `since_inception` left out | the notifier reads none; `classes[]` carries emails and records |
 | MCR-D3 | A class's start is a date (`started_on`, else the UTC creation day). PHP keeps the creation time, so a class created during the end day does not expect that day there; here it does | simpler; depends on a timezone PHP did not fix either |
 | MCR-D4 | "Today" is the UTC day, as the other reports | the repo's convention |
-| MCR-D5 | The link in the message is the constant `ReportMissingConductionSlice.PortalLink`, PHP's value | no setting for it exists here |
+| MCR-D5 | The link in the message is the constant `ReportMissingConductionSlice.PortalLink`, `https://thestrongrope.com/classes` (PHP's was the account host, switched off at the cut-over): the app opens it at its Classes tab, a browser without the app lands on the home page | no setting for it exists here |
 
 ## 9. Known limitations, gaps and open questions
-- **Open question:** is `https://account.thestrongrope.com` still the right link once PHP is off? It is PHP's literal.
 - **Not run:** no PHP parity (the synthetic PHP copy has no key). The Hurl file runs on the new API only (`tools/contract-missing-conduction.sh test`).
