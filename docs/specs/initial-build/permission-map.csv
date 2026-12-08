@@ -91,6 +91,7 @@ GET,/classes/{class_id}/schedule,routes/class_manage.php:519,member,classes:upda
 PUT,/classes/{class_id}/schedule,routes/class_manage.php:532,member,classes:update OR classes:schedule,class={class_id} (path),no,same
 POST,/classes/{class_id}/students,routes/class_manage.php:709,member,students:enrol,class={class_id} (path),no,addStudent refuses when member gender known and != class gender (classstudents.php:152-171); unrecorded gender allowed
 POST,/classes/{class_id}/students/bulk,routes/class_manage.php:740,member,students:enrol,class={class_id} (path),no,rate limit 10/60s; bulk rules in ClassStudentsModel::bulkEnrol; audit-logged
+POST,/classes/{class_id}/extra-students/migrate,web/edit_class.php:22 (models/classes.php:1492),member,classes:update,class={class_id} (path),no,one transaction; a second call finds no text; the web page only
 PUT,/classes/{class_id}/students/{token},routes/class_manage.php:798,member,classes:update,class={class_id} (path),no,"NOTE permission is classes:update, not students:enrol"
 POST,/classes/{class_id}/students/{token}/remove,routes/class_manage.php:831,member,students:enrol,class={class_id} (path),no,
 POST,/classes/{class_id}/students/{token}/restore,routes/class_manage.php:848,member,students:enrol,class={class_id} (path),no,

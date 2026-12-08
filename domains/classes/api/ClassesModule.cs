@@ -46,6 +46,7 @@ using Tsr.Classes.Api.Features.ClassStudentRemove;
 using Tsr.Classes.Api.Features.ClassStudentRestore;
 using Tsr.Classes.Api.Features.ClassStudentTransfer;
 using Tsr.Classes.Api.Features.ClassStudents;
+using Tsr.Classes.Api.Features.ClassExtraStudentsMigrate;
 using Tsr.Classes.Api.Features.ClassStudentsBulk;
 using Tsr.Classes.Api.Features.ClassStudentsPerformance;
 using Tsr.Classes.Api.Features.ClassSyllabusTopics;
@@ -174,6 +175,7 @@ public static class ClassesModule
         routes.MapClassStudentTransfer();
         routes.MapClassStudentEdit();
         routes.MapClassStudentsBulk();
+        routes.MapClassExtraStudentsMigrate();
         routes.MapClassDeactivate();
         routes.MapClassStudentRemove();
         routes.MapClassStudentRestore();

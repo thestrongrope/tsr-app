@@ -708,6 +708,30 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+  /classes/{class_id}/extra-students/migrate:
+    post:
+      operationId: migrateClassExtraStudents
+      summary: Turn the class's legacy free-text extra students into members, with their attendance
+      description: |
+        No body. The class exists, whatever its status (404), classes:update on the class (403 "You do not have permission to manage this class"). PHP serves this only as a page action (web/edit_class.php, ClassesModel::migrateExtraStudents); the answer is PHP's JSON.
+        classes.extra_students is split on newlines; each line is trimmed and a blank line or the text "0" is dropped; a line is "name" or "name, mobile"; its position counts every kept line. For each name: a member as bulk add makes one (the placeholder address, the class's gender, no role), enrolled in the class (no added_by), and the attendance recorded for that position (extra_student = 1, this class's sessions) now belongs to the member (extra_student = 0). A line with an empty name is skipped ("Empty name skipped") but its position is used. Then extra_students is cleared (only when a member was made). All in one transaction under a lock on the class row: any failure is 500 "Nothing was migrated. Please try again." and nothing changes; a second call, even a simultaneous one, finds no text. More than 200 kept lines is 422 (PHP has no cap).
+        200 {success: true, message, data: {success, errors, students: [{token, email, name, mobile, attendance_records}], attendance_migrated}}; or 200 {success: false, message: "No students migrated: No extra students to migrate"} (no text) or "...: Empty name skipped, ..." (only empty names); nothing changes.
+        Slice: features/class-extra-students-migrate/ClassExtraStudentsMigrate.cs. Events: classes.student_enrolled (source extra_students) per member and classes.extra_students_migrated, plus identity.member_created and membership.member_created per member.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: class_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: PHP's answer, described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "500": {$ref: "#/components/responses/Problem"}
   /classes/{class_id}/students/bulk:
     post:
       operationId: bulkAddClassStudents
