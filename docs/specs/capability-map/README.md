@@ -76,7 +76,7 @@ contract and database tests with fakes at outside services, never a real send.
 **2. The PHP web app** (Flutter Web takes over)
 - The app starts in a browser (done, 26 Nov 2026). Still open: the files, push and link items of `flutter-app.md`, and members' data moved, because the hosted copy calls this API.
 - Four small web-only differences are left (every "unsure" row checked against tsr-account 1.8.0 on 4 Dec 2026; the fifth, the `summary-report:read` grant, was read again on 8 Dec 2026 and is no gap: the grant opens PHP's page but gives no data without `reports:read`, see `php-web.md`): the cross-member parent-links list; the quiz participation statistics by city (API built 8 Dec 2026, the app has no screen); the two how-to video links; and the legacy "extra students" clean-up (2 of 386 classes on the dev copy still hold the old text). The subject summary is covered by the class summary.
-- The notifier's missing-conduction reminder fetches a PHP page (`api_conduction_report.php`) over HTTP, so it stops with PHP whichever database the notifier reads. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
+- The notifier's missing-conduction reminder fetched a PHP page (`api_conduction_report.php`). Its source now exists here as `GET /reports/missing-conduction` (key only, `domains/classes/capabilities/missing-conduction-reminder.md`); the notifier's path setting must point at it when the notifier is hosted. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
 - A wide-screen layout: the app is built for a phone in portrait.
 
 **3. The public website**

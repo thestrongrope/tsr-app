@@ -63,8 +63,9 @@ The data has one home at a time. Once it moves, everything that still reads Mari
   (compared field by field). The dashboard is left out on purpose. Nothing past sign-in has been
   checked in a browser.
 - **The WhatsApp notifier** (Node) and the cron jobs. The runner that sends WhatsApp messages is not built here.
-  The notifier's missing-conduction reminder fetches a PHP page (`api_conduction_report.php`) over HTTP, so
-  pointing the notifier at PostgreSQL alone does not keep that reminder working.
+  The notifier's missing-conduction reminder fetched a PHP page (`api_conduction_report.php`) over HTTP. Its source now
+  exists here: `GET /reports/missing-conduction` (`domains/classes/capabilities/missing-conduction-reminder.md`). When the
+  notifier is hosted, its report path setting must point at that route, and its `REPORT_API_KEY` must equal `TSR_REPORT_API_KEY`.
 - **Files on the account host that released app builds call**: `quiz_info`, the claim link's page and the app-link
   files.
 
@@ -118,7 +119,8 @@ this repository, a log or a report: only counts and table names.
    **The new build calls `api.thestrongrope.com`** (owner, 5 Dec 2026), a host of its own for this API, so the hosts old
    builds know are not reused for it.
 3. **WhatsApp keeps Baileys**: the Node notifier stays and is not rebuilt here. It must then read this side's data, and its
-   missing-conduction reminder, which fetches a PHP page today, needs a source here.
+   missing-conduction reminder, which fetched a PHP page, now has its source here: `GET /reports/missing-conduction`. Point the
+   notifier's path setting at it and give it the key (`TSR_REPORT_API_KEY`).
 4. **PHP is under a code freeze from the week of 7 Dec 2026**: only critical fixes. So tsr-account stops moving and parity is
    measured against a fixed target (1.8.0 plus the two class-code fixes merged on 5 Dec).
 5. **The window on the day is about one hour** (owner, 5 Dec 2026: "a small downtime about 1hr while we switch databases").

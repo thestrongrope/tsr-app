@@ -138,6 +138,8 @@ services:
       # The published content baked into the image (hosts/api/Dockerfile); content-load copies it into the database at each deploy.
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_NOTIFIER_URL: ${TSR_NOTIFIER_URL:-}
+      # Optional, at least 32 characters. The key the WhatsApp notifier sends as X-API-Key to read GET /reports/missing-conduction. Empty: that route answers 500.
+      TSR_REPORT_API_KEY: ${TSR_REPORT_API_KEY:-}
       # The browser origins that may call the API (a web build of the app), comma-separated. Empty allows none.
       TSR_CORS_ORIGINS: ${TSR_CORS_ORIGINS:-}
     depends_on:

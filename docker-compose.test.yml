@@ -24,6 +24,8 @@ services:
       # Lecture search: the embedding service of this stack and the evaluated weight (the meaning layer is on).
       TSR_EMBEDDINGS_URL: http://embeddings:8000
       TSR_LECTURES_SEMANTIC_WEIGHT: "0.25"
+      # A synthetic value (the key GET /reports/missing-conduction checks); tools/contract-missing-conduction.sh sends the same one. Not a secret.
+      TSR_REPORT_API_KEY: synthetic-test-report-key-not-a-secret-0001
   workers:
     environment:
       TSR_WORKERS: search-feed,content-refresh,library-search-feed
