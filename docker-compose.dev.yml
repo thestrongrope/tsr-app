@@ -100,6 +100,9 @@ services:
     restart: "no"
 
   api:
+    networks:
+      - default
+      - notifier-net
     build:
       context: .
       dockerfile: hosts/api/Dockerfile
@@ -113,6 +116,7 @@ services:
       TSR_APP_VERSIONS_FILE: /etc/tsr/app_versions.json
       # Where PDF downloads are rendered (the gotenberg service). Required: the API does not start without it. A renderer that is down answers 503 for a PDF; xlsx still works.
       TSR_GOTENBERG_URL: http://gotenberg:3000
+      TSR_NOTIFIER_URL: http://notifier:3000
       # Where GET /search asks. Empty (the default) means no index: every search answers "unavailable". tools/dev-stack.sh sets it together with the
       # compose profile "workers", which starts the elasticsearch service below.
       TSR_ELASTICSEARCH_URL: ${TSR_ELASTICSEARCH_URL:-}
@@ -167,6 +171,9 @@ services:
 
   # The API image in its second run mode: it serves only /health and runs the workers named in TSR_WORKERS (none by default).
   workers:
+    networks:
+      - default
+      - notifier-net
     build:
       context: .
       dockerfile: hosts/api/Dockerfile
@@ -180,6 +187,7 @@ services:
       TSR_FIREBASE_PROJECT_ID: demo-tsr-app
       TSR_AUTH_EMULATOR_HOST: firebase-emulator:9099
       TSR_GOTENBERG_URL: http://gotenberg:3000
+      TSR_NOTIFIER_URL: http://notifier:3000
       TSR_ELASTICSEARCH_URL: http://elasticsearch:9200
       TSR_ELASTICSEARCH_PASSWORD: local-only-es
       TSR_WORKERS: ${TSR_WORKERS:-}
@@ -194,6 +202,22 @@ services:
         condition: service_completed_successfully
       elasticsearch:
         condition: service_healthy
+
+  # The WhatsApp gateway (hosts/notifier), with WhatsApp OFF: this stack may hold real member data, so it must never send a message and never link a
+  # device (a QR scanned here would evict the real session). Every call that sends answers 409. No port, no volume: only the api and workers reach it.
+  notifier:
+    build:
+      context: hosts/notifier
+    networks:
+      - notifier-net
+    environment:
+      NOTIFIER_DISABLE_WHATSAPP: "1"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
 
   gateway:
     image: nginx:1.27-alpine
@@ -226,6 +250,10 @@ services:
       - "127.0.0.1:8078:80"
     depends_on:
       - gateway
+
+# The gateway's own network, as in docker-compose.yml: only the api and the workers reach it.
+networks:
+  notifier-net:
 
 volumes:
   db-data:

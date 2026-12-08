@@ -34,6 +34,7 @@ read it before editing.
 | What a domain is called, its actions and events | `domains/<context>/spec/` | `glossary.md`, `api.yaml`; events in the domain's `CLAUDE.md` |
 | A new feature or change: spec, plan, verification | GitHub issue (spec), draft PR description (plan) | `spec-driven-development` skill; templates in `.github/` and `docs/templates/` |
 | API startup, module list, middleware | `hosts/api/` | `Program.cs`, `Modules.cs` |
+| The WhatsApp gateway (the linked session and sending one message; no rules, no database) | `hosts/notifier/` | `README.md`, `server.js` |
 | The gateway of the dev and test stacks (per path: PHP or the new API; production has none) | `hosts/gateway/` | `default.conf` |
 | The Flutter app (the whole member app, moved from tsr-account; screens move into `domains/<context>/app/` as they are touched) and its web image | `hosts/app/` | `lib/main.dart`, `Dockerfile` |
 | The static site generator | `hosts/site/` | `SiteModules.cs`, `Program.cs`; a domain's pages are in `domains/<context>/site/` |
