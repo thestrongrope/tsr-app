@@ -1,6 +1,6 @@
 # Quiz participation statistics by city
 
-Owner domain: `assessment` · Status: partial (API built; the app has no screen)
+Owner domain: `assessment` · Status: built (API and app screens)
 
 ## 1. Purpose
 A quiz administrator sees how many members took part in the quiz competition, in which city and in which episode, who won, and the contact table behind any city or the winners. PHP shows this as a page (`score/stats.php`, "View Stats" of the quiz admin); the API answers the same figures as JSON.
@@ -8,7 +8,7 @@ A quiz administrator sees how many members took part in the quiz competition, in
 ## 2. Actors and scope
 - **Actors:** a member granted `quiz:admin`.
 - **In scope:** the figures (totals and cities), the members of a city, the winners list.
-- **Out of scope:** a Flutter screen; changing any quiz data (reads only); a gender scope (PHP has none).
+- **Out of scope:** changing any quiz data (reads only); a gender scope (PHP has none).
 
 ## 3. Requirements (current behaviour)
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
@@ -32,7 +32,7 @@ A quiz administrator sees how many members took part in the quiz competition, in
 
 ## 6. Interfaces
 - **API:** `GET /admin/quiz/stats`, `GET /admin/quiz/stats/members` (`spec/api.yaml`; contract `spec/tests/admin-quiz-stats-new-api.hurl`).
-- **Screens:** none yet. **Events:** none.
+- **Screens:** the app's Quiz admin screen has "View stats" (`hosts/app/lib/features/admin/screens/quiz_stats_screen.dart`: stats as of, totals, city table, the two filters) and a paged member list per city or Winners (`quiz_stats_members_screen.dart`); tests `hosts/app/test/features/admin/quiz_stats_screen_test.dart`, Patrol `persona_super_admin_quiz_stats_test.dart`. **Events:** none.
 
 ## 7. Data
 Reads the quiz state documents (`scoreboard`, `quiz_day`, `winners`, `participants`, `timestamps`) and, through views, `membership.v_members` (with `age_range` and `language`, added for this), `identity.v_users`, `classes.v_enrolments`, `classes.v_classes`, `platform.v_genders`, `platform.v_languages` (added for this). Writes nothing. Member data is never logged.
@@ -44,5 +44,5 @@ Reads the quiz state documents (`scoreboard`, `quiz_day`, `winners`, `participan
 | QSTATS-D2 | Per-episode figures are keyed by episode number, ascending | PHP's columns can drift from its headers |
 
 ## 9. Known limitations, gaps and open questions
-- No app screen. The members of a city are those in the stored scoreboard, as PHP; the figures are as old as the last download (`stats_as_of`).
+- The app has no Max cities field (the API default of 30 applies). The members of a city are those in the stored scoreboard, as PHP; the figures are as old as the last download (`stats_as_of`).
 - A gender stored as text ("Male") reads "Not specified"; PHP's typed call would fail on it.

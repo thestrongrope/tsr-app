@@ -8,6 +8,7 @@ import '../../../core/utils/api_datetime.dart';
 import '../models/quiz_admin.dart';
 import '../providers/quiz_admin_provider.dart';
 import '../repositories/quiz_admin_repository.dart';
+import 'quiz_stats_screen.dart';
 import 'quiz_winners_reveal_screen.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -317,6 +318,13 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
     ]);
   }
 
+  void _openStats() {
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => const QuizStatsScreen()));
+  }
+
   Widget _scoreboard(QuizAdminState state) {
     final download = state.download;
     return _section('Scoreboard', [
@@ -340,6 +348,11 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
         label: 'Download submissions',
         filled: true,
         onPressed: () => _run(_repo.download),
+      ),
+      _action(
+        key: const Key('quiz-view-stats'),
+        label: 'View stats',
+        onPressed: _openStats,
       ),
       if (state.eligibility.isNotEmpty) _eligibility(state.eligibility),
     ]);
