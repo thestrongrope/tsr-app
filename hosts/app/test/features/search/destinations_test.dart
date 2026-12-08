@@ -84,6 +84,7 @@ void main() {
       AppRoutes.adminTeachers,
       AppRoutes.adminWhatsappReminders,
       AppRoutes.adminDonors,
+      AppRoutes.adminParentLinks,
       AppRoutes.adminDeletionRequests,
       AppRoutes.adminGuides,
       AppRoutes.adminAccessLog,

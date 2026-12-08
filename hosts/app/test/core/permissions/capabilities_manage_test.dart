@@ -45,6 +45,12 @@ void main() {
     expect(const Capabilities.none().canReadSearchReport, isFalse);
   });
 
+  test('parent links are for staff, not a member managing their own', () {
+    expect(_holding(['parents:manage:gender']).canManageParentLinks, isTrue);
+    expect(_holding(['parents:manage:self']).canManageParentLinks, isFalse);
+    expect(const Capabilities.none().canManageParentLinks, isFalse);
+  });
+
   test('a member who reads every gender may choose', () {
     final capabilities = _holding(['reports:read:all', 'teachers:read:all']);
 

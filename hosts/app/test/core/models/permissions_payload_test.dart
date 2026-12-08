@@ -412,6 +412,17 @@ void main() {
       expect(_parse(_body(['parents:add:own'])).canManageOwnParents, isFalse);
     });
 
+    test('parents:manage at all or gender grants canManageParentLinks', () {
+      for (final scope in ['all', 'gender']) {
+        final p = _parse(_body(['parents:manage:$scope']));
+        expect(p.canManageParentLinks, isTrue, reason: scope);
+        expect(p.hasAdminModule, isTrue, reason: scope);
+      }
+      final own = _parse(_body(['parents:manage:self']));
+      expect(own.canManageParentLinks, isFalse);
+      expect(own.hasAdminModule, isFalse);
+    });
+
     test('unknown fields are ignored', () {
       final body = _body([])
         ..['role_name'] = 'SUPER_ADMIN'

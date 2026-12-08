@@ -131,6 +131,32 @@ void main() {
     expect(find.text('Donors'), findsNothing);
   });
 
+  testWidgets('the Parent links tile shows to staff who manage them', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions(const ['parents:manage:gender']),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Parent links'), findsOneWidget);
+  });
+
+  testWidgets('a member managing their own parents gets no Parent links tile', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions(const ['syllabus:update:all', 'parents:manage:self']),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Parent links'), findsNothing);
+  });
+
   const superAdmin = [
     'notifications:broadcast:all',
     'syllabus:update:all',
