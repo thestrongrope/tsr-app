@@ -66,6 +66,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 - A report's read slice is thin: its query and rules are in `domain/`, so the screen and the download share them.
 - The recitation leaderboard is built here, not in content, because it reads class attendance. The eight MCQ report routes are here, not in assessment.
 - `domain/GuideSlugs.cs` is PHP `GuidesModel::SLUGS`; `domains/search/api/domain/SearchFacts.cs` holds a copy.
+- Two read fields PHP does not send, added last for the app: `class.extraStudents` on `GET /classes/{id}/manage` and `mcqAdmin` on each `GET /classes` item (true only on an attended class whose own enrolment row has the flag). Their Hurl asserts are in `class-manage-new-api.hurl` and `classes-list-new-api.hurl`, db tests in `db/tests/ClassReadFieldsTests.cs`.
 - The `/me/guides` guard is `domain/GuideReaders.cs`: `syllabus:read`, then an active enrolment or an active class taught, read from access's resolved scopes.
 
 ## Settings
