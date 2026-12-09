@@ -53,7 +53,10 @@ and carriage return escaped; NULL is `\N`; an empty string stays empty; `SET tim
 transaction, converting by the TARGET column's type: `datetime` (source zone) and `timestamp` (UTC) to `timestamptz`, wall-clock columns
 (`timestamp`, `time`, `date`) unchanged, `tinyint` to `smallint` or `boolean` as the target is, enum and SET as their text, `bit(1)` to boolean,
 JSON as the target keeps it (`jsonb`, or text with `IS JSON`). `users` is split into `identity.users`, `access.user_roles` (only
-`roleid <> 0`) and `membership.member_profiles` (name cut to 200, picture to 2000, counted). Identities continue at max(id)+1. Then
+`roleid <> 0`) and `membership.member_profiles` (name cut to 200, picture to 2000, counted). Identities continue at max(id)+1. The target is then
+analysed (`ANALYZE`): a freshly loaded database has no planner statistics, and without them a list route ran into its read timeout
+(dress rehearsal, 9 Dec 2026). A load with a failed domain is not analysed until its `--retry` completes; a failed analyse is named in `RESULT`.
+The same holds after a `pg_restore`: analyse a restored database before the API serves. Then
 the logical references are counted (`sql/90-orphans.sql`) and the report is printed and written to `build/data-load/report-<UTC time>.txt`
 (git-ignored).
 
@@ -100,7 +103,7 @@ only), JSON validity decided by two engines, merge tables, rows rejected for a r
 without the same map in `92-values.sql` (that column then reads as skipped or differs).
 
 ## Timing
-The report has an elapsed-seconds section: the export, each domain, the value check and the total (`--retry` and `--check-values` say `not run` for the export).
+The report has an elapsed-seconds section: the export, each domain, the analyse step, the value check and the total (`--retry` and `--check-values` say `not run` for the export).
 
 ## The quiz competition's state (`quiz-state.sh`)
 PHP keeps it in JSON files in its `state` volume, so it is imported apart from the tables, after `load.sh`:
