@@ -503,11 +503,19 @@ class _PrizeSectionState extends State<_PrizeSection>
     final band = i.isEven ? style.even : style.odd;
     Widget cell(String text, {bool italic = false}) =>
         _cell(text, style, band: band, color: style.text, italic: italic);
-    return [
+    final cells = [
       cell('${widget.winners[i].rank}'),
       cell(shown?[i * 3] ?? ''),
       cell(shown?[i * 3 + 1] ?? '', italic: !widget.winners[i].known),
       cell(shown?[i * 3 + 2] ?? ''),
+    ];
+    // A TableRow's key is not a widget's, so each cell carries one a test can find.
+    return [
+      for (var column = 0; column < cells.length; column++)
+        KeyedSubtree(
+          key: ValueKey('reveal-cell-${widget.prize}-$i-$column'),
+          child: cells[column],
+        ),
     ];
   }
 }

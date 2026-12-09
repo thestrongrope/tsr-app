@@ -15,7 +15,8 @@
 #   reset each other; they also have a scratch database each, so both can run at once.
 #   The persona lane also runs its own Elasticsearch with the search-feed worker (TSR_LANE_WORKERS=search-feed: the search
 #   journeys need an index; no sending worker), and its reset loads the place rows the location journey reads
-#   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded.
+#   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
+#   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn).
 #
 # The cohort is defined ONCE, in tsr-account (migrations/2026_09_06_reviewer_demo_cohort.sql, MariaDB). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -59,6 +60,7 @@ VARS="$TSR_TEST_VARS_DIR/patrol-reviewer.vars"
 PATROL_GEO="db/synthetic/patrol-geo.sql"
 PATROL_PARENT_LINKS="db/synthetic/patrol-parent-links.sql"
 PATROL_QUIZ_STATS="db/synthetic/patrol-quiz-stats.sql"
+PATROL_QUIZ_WINNERS="db/synthetic/patrol-quiz-winners.sql"
 PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 FEED_WAIT_SECONDS=90
@@ -165,6 +167,11 @@ load_patrol_quiz_stats() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_QUIZ_STATS" > /dev/null
 }
 
+# A drawable quiz with nothing drawn (after the stats load: it sets quiz_day).
+load_patrol_quiz_winners() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_QUIZ_WINNERS" > /dev/null
+}
+
 # One dedicated class holding legacy extra-student text (code XST1), for the extra-students migration journey.
 load_patrol_extra_students() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EXTRA_STUDENTS" > /dev/null
@@ -234,6 +241,7 @@ YML
     load_patrol_geo
     load_patrol_parent_links
     load_patrol_quiz_stats
+    load_patrol_quiz_winners
     load_patrol_extra_students
     load_patrol_join_class
     refresh_search_index
