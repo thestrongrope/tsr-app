@@ -516,6 +516,7 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
           heading: heading,
           winners: winners,
           colors: state.settings.colors,
+          frameUrl: state.settings.winnersFrameUrl,
         ),
       ),
     );
