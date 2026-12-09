@@ -57,6 +57,7 @@ class QuizSettings {
     this.winnerCounts = const [],
     this.winnerLabels = const [],
     this.colors = const {},
+    this.winnersFrameUrl,
   });
 
   /// False until a Refresh has filled the server's cache.
@@ -75,6 +76,10 @@ class QuizSettings {
   /// The sheet's colours by name (`heading`, `sub_heading`, `odd`, `even`,
   /// `background`, `text`, `heading_text`), as the sheet wrote them.
   final Map<String, String> colors;
+
+  /// An https address of this quiz's picture for the winners reveal, or null
+  /// (the bundled frame is used).
+  final String? winnersFrameUrl;
 
   static QuizSettings fromJson(Object? json) {
     final map = _map(json);
@@ -95,6 +100,7 @@ class QuizSettings {
           if (_textOrNull(entry.value) != null)
             entry.key: entry.value as String,
       },
+      winnersFrameUrl: _textOrNull(map['winners_frame_url']),
     );
   }
 }

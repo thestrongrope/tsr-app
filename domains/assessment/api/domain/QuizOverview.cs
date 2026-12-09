@@ -73,7 +73,19 @@ internal static class QuizOverview
                 ["text"] = NullIfEmpty(settings.Str("color_text")),
                 ["heading_text"] = NullIfEmpty(settings.Str("color_heading_text")),
             },
+            ["winners_frame_url"] = HttpsAddress(settings.Str("winners_frame_url")),
         };
+    }
+
+    /// <summary>The winners reveal's frame picture: only an absolute https address with no spaces reaches the app, anything else is null.</summary>
+    private static string? HttpsAddress(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Any(char.IsWhiteSpace))
+        {
+            return null;
+        }
+
+        return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? text : null;
     }
 
     public static IReadOnlyList<string> Labels(QuizSettings settings) =>

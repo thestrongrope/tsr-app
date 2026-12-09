@@ -187,6 +187,24 @@ void main() {
       expect(state.settings.colors, {'heading': '#000000'});
     });
 
+    test('the winners frame address is read; absent or empty is null', () {
+      expect(
+        QuizSettings.fromJson({
+          'winners_frame_url': 'https://images.invalid/frame.png',
+        }).winnersFrameUrl,
+        'https://images.invalid/frame.png',
+      );
+      expect(QuizSettings.fromJson({}).winnersFrameUrl, isNull);
+      expect(
+        QuizSettings.fromJson({'winners_frame_url': ''}).winnersFrameUrl,
+        isNull,
+      );
+      expect(
+        QuizSettings.fromJson({'winners_frame_url': null}).winnersFrameUrl,
+        isNull,
+      );
+    });
+
     test('a drawn Mega entry counts as drawn', () {
       final state = QuizAdminState.fromJson(
         megaBody(
