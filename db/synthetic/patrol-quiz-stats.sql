@@ -3,7 +3,7 @@
  * what a download of the episodes would have left in assessment.quiz_state, so the quiz admin's statistics show a city with members.
  * Two episodes; three invented members (Persona Member, Persona Coordinator, Persona Gents Admin) all of "Mumbai, India",
  * so the stats show one city row "01. Mumbai, India" with 3 members, and opening it lists those three.
- * No winners are seeded: the quiz admin journey and the winners reveal keep seeing a quiz with nothing drawn.
+ * No winners are seeded. patrol-quiz-winners.sql, loaded after this file, adds the settings, sets quiz day 1 and removes drawn winners.
  * Loaded by tools/patrol-lane.sh reset-personas into a Patrol lane's PostgreSQL, after the persona load. Invented members only,
  * found by their @demo.invalid email; re-runnable: it replaces only the four documents it names.
  */
