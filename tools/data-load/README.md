@@ -136,3 +136,12 @@ Proof on invented files: `test/prove-quiz-state.sh` (it empties `assessment.quiz
 (migrated, synthetic only) and runs the checks: counts, `test/assert.sql` (values per type class), `test/reject.sql` (the reject path, rolled back), orphan counts against
 the source, the refusal, `--truncate`, `--source-tz` (`test/assert-tz.sql`).
 `test/prove-values.sh` (same target rule) loads clean, shows the value check finds nothing, then changes one integer, one date and one NULL in the target and expects exactly that table and column named each time.
+
+## The store reviewer's data set (`tools/reviewer-load.sh`)
+Cut-over check 10: puts tsr-account's reviewer cohort (one teacher `appreview@demo.invalid`, ten students, classes AYD1 and AYD2, all `@demo.invalid`) into a migrated PostgreSQL that holds no members, so a store reviewer can sign in and walk the app. It builds the cohort in a scratch MariaDB of the parity stack (`tools/cohort-source.sh`, shared with `tools/patrol-lane.sh`), runs `load.sh --truncate` on it, then writes the real Firebase uid on the reviewer's row.
+```
+TSR_DST_CLIENT="ssh <server> docker exec -i <postgres container> psql -U <user> -d <database>" \
+TSR_REVIEWER_LOAD_CONFIRM=<database name> TSR_REVIEWER_FIREBASE_UID=<uid of the reviewer's Firebase account> \
+PGPASSWORD=... tools/reviewer-load.sh
+```
+The target is a psql client COMMAND, as for `load.sh` (a `docker exec`, with or without `ssh`, or `psql -h ...`). It refuses, before anything is written, when a setting is missing, the confirmation is not the target's database name, the target is not migrated, or any `identity.users` row has an email not ending `@demo.invalid` (a count, never a value). The load also replaces the reference tables of `tables.txt` (levels, syllabus, standard MCQs, Holy Quran, place names) with the synthetic copy's, or empties them: run it on a database that does not yet hold the day's data. It is re-runnable. The uid is read from the environment only, never printed or written. Proof: `test/prove-reviewer-load.sh` (own throwaway container).

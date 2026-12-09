@@ -43,7 +43,6 @@ COHORT="$ACCOUNT_DIR/migrations/2026_09_06_reviewer_demo_cohort.sql"
 CATALOG="$ACCOUNT_DIR/web/data/app_versions.json"
 PERSONA_TEARDOWN="$ACCOUNT_DIR/scripts/persona-cohort-teardown.sql"
 PERSONA_SEED="$ACCOUNT_DIR/scripts/persona-cohort.sql"
-PERSONA_SCHEMA_MIGRATIONS="2026_11_20_token_aliases.sql 2026_11_25_students_link_gender_permissions.sql 2026_11_29_student_claims.sql"
 REVIEWER=appreview@demo.invalid
 # The six personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
 PERSONAS="member coord gentsadmin ladiesadmin superadmin finance"
@@ -54,8 +53,6 @@ EMULATOR="http://127.0.0.1:$TSR_TEST_EMULATOR_PORT/identitytoolkit.googleapis.co
 PERSONA_MODE=0
 SOURCE_DB=tsr_patrol
 case "$COMMAND" in *-personas|enrol-token|link-token) PERSONA_MODE=1; SOURCE_DB=tsr_patrol_personas ;; esac
-# Tables with no member data that the cohort and the app's screens read (levels, syllabus, standard MCQs, lookups).
-REFERENCE_TABLES="class_levels genders languages lookups permissions role_permissions interest_options syllabus topics subjects standard_mcqs standard_mcq_questions guides holy_quran tags age_ranges book_chapters"
 VARS="$TSR_TEST_VARS_DIR/patrol-reviewer.vars"
 PATROL_GEO="db/synthetic/patrol-geo.sql"
 PATROL_PARENT_LINKS="db/synthetic/patrol-parent-links.sql"
@@ -65,9 +62,8 @@ PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 FEED_WAIT_SECONDS=90
 
-MYSQL_PWD="$(sed -n 's/^PARITY_DB_ROOT_PASSWORD=//p' tools/parity-php/parity.env)"; export MYSQL_PWD
-maria() { docker exec -i -e MYSQL_PWD tsr-parity-db-1 mariadb -uroot --init-command="SET max_statement_time=600" "$@"; }
-maria_dump() { docker exec -i -e MYSQL_PWD tsr-parity-db-1 mariadb-dump -uroot --single-transaction --skip-comments "$@"; }
+# shellcheck disable=SC1091
+. tools/cohort-source.sh   # MYSQL_PWD, maria, maria_dump, build_source (shared with tools/reviewer-load.sh)
 
 require_files() {
   [ -f "$COHORT" ] || { echo "patrol-lane: cohort file not found: $COHORT (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
@@ -75,20 +71,6 @@ require_files() {
   [ "$PERSONA_MODE" = 0 ] && return
   [ -f "$PERSONA_TEARDOWN" ] || { echo "patrol-lane: persona teardown not found: $PERSONA_TEARDOWN (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
   [ -f "$PERSONA_SEED" ] || { echo "patrol-lane: persona fixture not found: $PERSONA_SEED (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
-}
-
-build_source() {
-  echo "drop database if exists $SOURCE_DB; create database $SOURCE_DB character set utf8mb4 collate utf8mb4_unicode_520_ci;" | maria
-  # The copied triggers run as the PHP user, which needs rights on the new database.
-  echo "grant all privileges on \`$SOURCE_DB\`.* to 'tsr_user'@'%';" | maria
-  maria_dump --no-data tsr_synth_s2 | maria "$SOURCE_DB"
-  # These migrations are newer than the synthetic copy. tools/data-load needs token_aliases in either mode; the persona
-  # fixture also needs the students:link permissions it grants and the claims table it fills.
-  local migration
-  for migration in $PERSONA_SCHEMA_MIGRATIONS; do maria "$SOURCE_DB" < "$ACCOUNT_DIR/migrations/$migration" > /dev/null; done
-  # --insert-ignore: a row a migration above already added (a permission the synthetic copy now has too) is not an error.
-  # shellcheck disable=SC2086
-  maria_dump --no-create-info --insert-ignore tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
 }
 
 # The persona fixture, in the order tsr-account's scripts/patrol-personas.sh applies it on PHP: its teardown first (the cohort reset
