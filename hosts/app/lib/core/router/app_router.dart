@@ -76,6 +76,7 @@ import '../../features/classes/providers/providers.dart';
 import '../../features/classes/screens/screens.dart';
 import '../../features/mcq_manage/screens/screens.dart';
 import '../permissions/capabilities.dart';
+import '../version/store_links.dart';
 import '../permissions/capabilities_manage.dart';
 import '../permissions/capabilities_router.dart';
 import '../providers/permissions_provider.dart';
@@ -199,7 +200,9 @@ String? _handleRedirect(
     if (currentLocation != AppRoutes.splash) {
       // A link that launches the app arrives while auth is still loading.
       // Keep an app link so it can be restored once we know who is here (#861).
-      if (AppRoutes.isAppLink(currentLocation)) {
+      // On the web every address is kept, so a reload returns to the screen in
+      // the address bar.
+      if (_keepsStartAddress(ref, currentLocation)) {
         ref.read(pendingDeepLinkProvider.notifier).setPendingLink(fullUri);
       }
       debugPrint('🔄 Redirecting to splash - auth loading');
@@ -588,17 +591,19 @@ String? _handleRedirect(
         debugPrint('🔗 Guest opened a link that needs sign-in, to login');
         return AppRoutes.login;
       }
+      // A reload on the web: back to the screen if a guest may see it, or
+      // to sign-in, which restores it.
+      if (pending != null && ref.read(isWebBuildProvider)) {
+        if (_guestMaySee(Uri.parse(pending).path)) {
+          return _takePendingLink(ref, permsState);
+        }
+        return AppRoutes.login;
+      }
       debugPrint('🟢 Guest mode, redirecting to home');
       return AppRoutes.home;
     }
 
-    // Allow public routes and home page for guests
-    if (AppRoutes.isPublicRoute(currentLocation) ||
-        currentLocation == AppRoutes.home ||
-        currentLocation.startsWith('/home/articles') ||
-        currentLocation == AppRoutes.videos ||
-        currentLocation == AppRoutes.classes ||
-        currentLocation == AppRoutes.me) {
+    if (_guestMaySee(currentLocation)) {
       return null;
     }
 
@@ -610,6 +615,23 @@ String? _handleRedirect(
 
   return null;
 }
+
+/// Whether the address the app started at is kept while it finds out who is
+/// here: an app link anywhere, and on the web any screen (a reload). The
+/// sign-in screen is not a place to return to.
+bool _keepsStartAddress(Ref ref, String location) {
+  if (AppRoutes.isAppLink(location)) return true;
+  return ref.read(isWebBuildProvider) && location != AppRoutes.login;
+}
+
+/// The public routes and the tabs a guest may open.
+bool _guestMaySee(String location) =>
+    AppRoutes.isPublicRoute(location) ||
+    location == AppRoutes.home ||
+    location.startsWith('/home/articles') ||
+    location == AppRoutes.videos ||
+    location == AppRoutes.classes ||
+    location == AppRoutes.me;
 
 /// The saved link to restore, or null. Clears it once it is used. With
 /// [onlyAppLink] any link but an MCQ or join link is left alone.

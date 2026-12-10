@@ -28,6 +28,8 @@ import 'core/config/auth_emulator.dart';
 import 'core/config/firebase_override.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
+import 'core/router/deep_link_provider.dart';
+import 'core/router/web_urls.dart';
 import 'core/network/api_client.dart';
 import 'core/constants/app_constants.dart';
 import 'core/models/user.dart';
@@ -156,9 +158,26 @@ void main() {
 
   // 2. Minimal blocking setup for instant launch
   WidgetsFlutterBinding.ensureInitialized();
+  applyRouterOptions(isWeb: kIsWeb);
+  // Read before anything is drawn (see startAddress); the router returns to
+  // it through the pending link once it knows who is here.
+  final start = startAddress(
+    isWeb: kIsWeb,
+    defaultRouteName: PlatformDispatcher.instance.defaultRouteName,
+  );
 
   // Run App IMMEDIATELY. Do not await heavy services here.
-  runApp(const ProviderScope(child: TSRApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        if (start != null)
+          pendingDeepLinkProvider.overrideWith(
+            (ref) => PendingDeepLinkNotifier()..setPendingLink(start),
+          ),
+      ],
+      child: const TSRApp(),
+    ),
+  );
 }
 
 /// The app's root widget once it is ready: theme, localization and the
