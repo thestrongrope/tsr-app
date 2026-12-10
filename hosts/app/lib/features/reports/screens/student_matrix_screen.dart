@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/table_scroll.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -124,8 +125,7 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
       if (data.rows.isEmpty)
         const Text('There are no classes to show.')
       else
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        TableScroll(
           child: DataTable(
             columns: const [
               DataColumn(label: Text('Token')),

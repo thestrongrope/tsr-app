@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/reports/models/student_matrix.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/student_matrix_screen.dart';
@@ -40,7 +41,39 @@ Widget _wrap(
   child: const MaterialApp(home: StudentMatrixScreen()),
 );
 
+/// The same screen on the web or a desktop app, in a 1920 by 1080 window.
+Future<void> _pumpWide(WidgetTester tester, Widget screen) async {
+  tester.view.physicalSize = const Size(1920, 1080);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [wideLayoutPlatformProvider.overrideWithValue(true)],
+      child: screen,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  // LAYOUT-R6
+  testWidgets('a wide window stretches the table across the page', (
+    tester,
+  ) async {
+    await _pumpWide(tester, _wrap((m) async => _report()));
+
+    expect(tester.getSize(find.byType(DataTable)).width, greaterThan(1800));
+  });
+
+  testWidgets('a phone-width window leaves the table at its own width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap((m) async => _report()));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.byType(DataTable)).width, lessThan(1800));
+  });
+
   // TC-MATRIX-R1-01 and R3-01 (screen parts)
   testWidgets('opens on 12 months and states the period', (tester) async {
     final asked = <int>[];
