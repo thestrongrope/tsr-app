@@ -38,9 +38,80 @@ bool _reports(Capabilities c) => c.canReadReports;
 /// A Me screen with no permission of its own.
 bool _everyone(Capabilities c) => true;
 
-/// Screens governed by token lists rather than permissions (the quiz admins,
-/// the MCQ team) are left out: they cannot be filtered this way.
 final List<SearchDestination> searchDestinations = [
+  // Screens that were on the Manage tab and the reports list but not here
+  // until 10 Dec 2026. Quiz admin and the MCQ tools are permissions now
+  // (`quiz:admin`, `standard-mcqs:update`), so they filter as the rest do.
+  SearchDestination(
+    title: 'This week',
+    subtitle: 'Manage',
+    route: AppRoutes.adminThisWeek,
+    allowed: _reports,
+    keywords: const ['monitoring', 'weekly'],
+  ),
+  SearchDestination(
+    title: 'Class events',
+    subtitle: 'Manage',
+    route: AppRoutes.adminClassEvents,
+    allowed: (c) => c.canManageClassEvents,
+    keywords: const ['event', 'registration'],
+  ),
+  SearchDestination(
+    title: 'Feedback',
+    subtitle: 'Manage',
+    route: AppRoutes.adminFeedback,
+    allowed: (c) => c.canReviewFeedback,
+    keywords: const ['suggestions', 'comments'],
+  ),
+  SearchDestination(
+    title: 'Search report',
+    subtitle: 'Manage',
+    route: AppRoutes.adminSearchReport,
+    allowed: (c) => c.canReadSearchReport,
+    keywords: const ['library searches', 'found nothing'],
+  ),
+  SearchDestination(
+    title: 'Update MCQs',
+    subtitle: 'Manage',
+    route: AppRoutes.adminStandardMcqs,
+    allowed: (c) => c.canUpdateStandardMcqs,
+    keywords: const ['mcq updates', 'standard mcqs', 'questions'],
+  ),
+  SearchDestination(
+    title: 'Copy MCQ',
+    subtitle: 'Manage',
+    route: AppRoutes.adminMcqCopy,
+    allowed: (c) => ManageCapabilities(c).canCopyMcqs,
+    keywords: const ['mcq copy', 'questions'],
+  ),
+  SearchDestination(
+    title: 'Quiz admin',
+    subtitle: 'Manage',
+    route: AppRoutes.adminQuiz,
+    allowed: (c) => c.canAdminQuiz,
+    keywords: const ['grand quiz', 'mega quiz', 'winners', 'scoreboard'],
+  ),
+  SearchDestination(
+    title: 'Class admins',
+    subtitle: 'Manage',
+    route: AppRoutes.adminClassAccess,
+    allowed: (c) => c.canManageClassAccess,
+    keywords: const ['class access', 'data admin', 'mcq admin'],
+  ),
+  SearchDestination(
+    title: 'Enrol by token',
+    subtitle: 'Manage',
+    route: AppRoutes.adminEnrolByToken,
+    allowed: (c) => c.canEnrolByToken,
+    keywords: const ['enrol', 'add student'],
+  ),
+  SearchDestination(
+    title: 'Student Matrix',
+    subtitle: 'Report',
+    route: AppRoutes.adminStudentMatrix,
+    allowed: _reports,
+    keywords: const ['attendance', 'mcqs', 'teaching'],
+  ),
   SearchDestination(
     title: 'Notifications',
     subtitle: 'Manage',
