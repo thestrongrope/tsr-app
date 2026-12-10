@@ -54,7 +54,10 @@ void main() {
     await conduction.addRecordButton.waitUntilVisible();
 
     // 1. The list shows the parts, joined readably.
-    expect(conduction.syllabusTopicChip, findsOneWidget,
+    // Over a real network the records arrive after the button. At least one,
+    // not exactly one: production holds a second session with this topic.
+    await conduction.syllabusTopicChip.first.waitUntilVisible();
+    expect(conduction.syllabusTopicChip, findsWidgets,
         reason: 'a syllabus topic must read as its parts, not as the value '
             'stored in class_sessions.arabic_topic');
 
