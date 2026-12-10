@@ -35,7 +35,7 @@ use the width; on a phone or a tablet it must look as it always has.
 
 ## 4. Not built yet
 - The rest of LAYOUT-R5: the two lists that load page by page (all articles, and the articles hub), which stay one column.
-- Crossing 1200 or 1800 on Home or the Library rebuilds the sections that change column; what they show is reloaded from memory, but a half-scrolled row inside one returns to its start.
+- Crossing 1200 or 1800 on Home or the Library moves sections to another column, which rebuilds them; what that does to a half-scrolled row inside a section is not tested.
 - LAYOUT-R6 to R9 of epic 271: full-width tables, reading width for forms, keyboard and zoom checks.
 - Screens that are not adapted keep today's layout: five are held at 840 pixels, centred; the rest stretch.
 - Scroll position and typed text across a resize are not tested; only the open tab and screen are.
