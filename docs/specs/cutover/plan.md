@@ -99,7 +99,7 @@ this repository, a log or a report: only counts and table names.
 1. PHP is frozen: the API and the web app stop taking writes. A final MariaDB snapshot is kept.
 2. The final load into PostgreSQL. Counts and checksums must meet the rules the rehearsal set.
 3. A smoke test with the reviewer account, then the route is switched.
-   Then both held builds are released by hand and the minimum build is raised (owner, 9 Dec 2026). If either build is
+   Then both held builds are released by hand and the minimum build is raised (owner, 9 Dec 2026): `minimumBuild` and `recommendedBuild` to 27 and the 2.0.0 release entry in `domains/platform/app_versions.json`, then a deploy (the catalog is part of the API image since 10 Dec 2026). If either build is
    not approved, nothing is published and the day moves; PHP and the released builds carry on.
 4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not
    brought back (decision 6).

@@ -202,6 +202,21 @@ public sealed partial class ProductionStackTests
         });
     }
 
+    /// <summary>The version check and the release notes read the catalog copied into the image; without the setting every build is allowed and no upgrade can be forced.</summary>
+    [Test]
+    public void The_api_reads_the_app_version_catalog_copied_into_its_image()
+    {
+        var root = RouteCatalog.RepoRoot();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Stack, Does.Contain("TSR_APP_VERSIONS_FILE: /etc/tsr/app_versions.json"));
+            Assert.That(
+                File.ReadAllLines(Path.Combine(root, "hosts", "api", "Dockerfile")),
+                Has.Member("COPY domains/platform/app_versions.json /etc/tsr/app_versions.json"));
+            Assert.That(File.Exists(Path.Combine(root, "domains", "platform", "app_versions.json")), Is.True);
+        });
+    }
+
     /// <summary>TC-LIB-R36-01: the site image copies the publication files into the program's static files folder, which the build copies to /site/downloads/.</summary>
     [Test]
     public void The_site_image_carries_the_publication_files()
