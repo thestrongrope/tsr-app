@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -14,6 +15,8 @@ import 'package:the_strong_rope/features/admin/repositories/quiz_admin_repositor
 import 'package:the_strong_rope/features/admin/repositories/quiz_stats_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/quiz_admin_screen.dart';
 
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 import 'quiz_admin_test.dart' show megaBody;
 
 class _Permissions extends PermissionsNotifier {
@@ -123,10 +126,15 @@ Future<_FakeRepository> _open(
   Map<String, dynamic> body, {
   List<String> permissions = const ['quiz:admin:all'],
   Future<bool> Function(Uri)? launch,
+  bool? widePlatform,
 }) async {
-  tester.view.physicalSize = const Size(800, 6000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  if (widePlatform == null) {
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  } else {
+    useDesktopWindow(tester);
+  }
 
   final repo = _FakeRepository(body);
   await tester.pumpWidget(
@@ -135,6 +143,8 @@ Future<_FakeRepository> _open(
         quizAdminRepositoryProvider.overrideWithValue(repo),
         quizStatsRepositoryProvider.overrideWithValue(_FakeStatsRepository()),
         permissionsProvider.overrideWith((ref) => _Permissions(permissions)),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       ],
       child: MaterialApp(
         home: launch == null
@@ -168,6 +178,18 @@ Future<void> _reveal(WidgetTester tester, int prize) async {
 }
 
 void main() {
+  testWidgets('the page is a centred column on a wide window', (tester) async {
+    await _open(tester, megaBody(), widePlatform: true);
+
+    expectInCentredColumn(tester, find.byType(SingleChildScrollView));
+  });
+
+  testWidgets('the page is full width on a tablet', (tester) async {
+    await _open(tester, megaBody(), widePlatform: false);
+
+    expectWiderThanColumn(tester, find.byType(SingleChildScrollView));
+  });
+
   testWidgets('the three Google sheet links open their sheets', (tester) async {
     final opened = <Uri>[];
     final body = megaBody()

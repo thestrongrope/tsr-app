@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
@@ -751,31 +752,33 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Quiz admin')),
-      body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  e is ApiException
-                      ? quizAdminErrorMessage(e)
-                      : 'The quiz could not be loaded.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  key: const Key('quiz-retry'),
-                  onPressed: () => ref.invalidate(quizAdminStateProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
+      body: ReadingWidth(
+        child: state.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    e is ApiException
+                        ? quizAdminErrorMessage(e)
+                        : 'The quiz could not be loaded.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    key: const Key('quiz-retry'),
+                    onPressed: () => ref.invalidate(quizAdminStateProvider),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
             ),
           ),
+          data: (data) => _body(data, canReset),
         ),
-        data: (data) => _body(data, canReset),
       ),
     );
   }

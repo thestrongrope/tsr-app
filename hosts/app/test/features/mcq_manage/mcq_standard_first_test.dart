@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/mcq_manage/models/mcq_manage.dart';
 import 'package:the_strong_rope/features/mcq_manage/providers/mcq_manage_provider.dart';
 import 'package:the_strong_rope/features/mcq_manage/repositories/mcq_manage_repository.dart';
 import 'package:the_strong_rope/features/mcq_manage/screens/mcq_manage_list_screen.dart';
 import 'package:the_strong_rope/features/mcq_manage/screens/mcq_standard_screen.dart';
+
+import '../reports/card_columns_expect.dart';
 
 class _FakeRepository extends McqManageRepository {
   _FakeRepository({
@@ -64,7 +67,41 @@ const _oneTopic = [
   ),
 ];
 
-Future<void> _pump(WidgetTester tester, _FakeRepository repository) async {
+const _twoQuizzes = [
+  McqStandardTopic(
+    topic: 'Fiqh',
+    subjects: [
+      McqStandardSubject(
+        subject: 'Wudu',
+        quizzes: [
+          McqStandardQuiz(
+            id: 7,
+            code: 'S7',
+            topic: 'Fiqh',
+            subject: 'Wudu',
+            lesson: 'L1',
+            name: 'Basics',
+          ),
+          McqStandardQuiz(
+            id: 8,
+            code: 'S8',
+            topic: 'Fiqh',
+            subject: 'Wudu',
+            lesson: 'L2',
+            name: 'Details',
+          ),
+        ],
+      ),
+    ],
+  ),
+];
+
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeRepository repository, {
+  bool? widePlatform,
+}) async {
+  if (widePlatform != null) useDesktopWindow(tester);
   final router = GoRouter(
     initialLocation: '/manage',
     routes: [
@@ -84,7 +121,11 @@ Future<void> _pump(WidgetTester tester, _FakeRepository repository) async {
   );
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [mcqManageRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        mcqManageRepositoryProvider.overrideWithValue(repository),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: MaterialApp.router(routerConfig: router),
     ),
   );
@@ -100,6 +141,41 @@ Future<void> _openLibrary(WidgetTester tester) async {
 }
 
 void main() {
+  // LAYOUT-R10
+  testWidgets('a wide window shows the library quizzes side by side', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeRepository(standardTopics: _twoQuizzes),
+      widePlatform: true,
+    );
+    await _openLibrary(tester);
+
+    expectSideBySide(
+      tester,
+      _inLibrary(find.text('L1 - Basics')),
+      _inLibrary(find.text('L2 - Details')),
+    );
+  });
+
+  testWidgets('a tablet keeps the library quizzes in one column', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeRepository(standardTopics: _twoQuizzes),
+      widePlatform: false,
+    );
+    await _openLibrary(tester);
+
+    expectStacked(
+      tester,
+      _inLibrary(find.text('L1 - Basics')),
+      _inLibrary(find.text('L2 - Details')),
+    );
+  });
+
   testWidgets('a library that fails to load still lets a teacher create one', (
     tester,
   ) async {

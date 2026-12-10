@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../classes/models/models.dart';
@@ -34,15 +35,17 @@ class _McqCopyScreenState extends ConsumerState<McqCopyScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Copy Quiz')),
-      body: quizAsync.when(
-        data: (data) {
-          _quiz ??= data.items.where((q) => q.id == widget.quizId).isEmpty
-              ? null
-              : data.items.firstWhere((q) => q.id == widget.quizId);
-          return _buildBody(context, classesState);
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _buildError(context, userMessage(error)),
+      body: ReadingWidth(
+        child: quizAsync.when(
+          data: (data) {
+            _quiz ??= data.items.where((q) => q.id == widget.quizId).isEmpty
+                ? null
+                : data.items.firstWhere((q) => q.id == widget.quizId);
+            return _buildBody(context, classesState);
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => _buildError(context, userMessage(error)),
+        ),
       ),
     );
   }
