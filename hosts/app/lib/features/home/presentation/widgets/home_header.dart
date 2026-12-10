@@ -22,6 +22,7 @@ class HomeHeader extends ConsumerWidget {
       child: SafeArea(
         bottom: false,
         child: ContentWidthCap(
+          fillWideLayout: true,
           child: Row(
             children: [
               Expanded(

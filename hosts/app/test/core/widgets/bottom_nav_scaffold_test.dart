@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/core/widgets/bottom_nav_scaffold.dart';
@@ -101,6 +102,7 @@ Future<GoRouter> _pumpTabs(
   List<String> permissions = _everyone,
   PermissionScopes scopes = _studentScopes,
   List<ClassModel>? classes,
+  bool widePlatform = false,
 }) async {
   final router = _router();
   await tester.pumpWidget(
@@ -108,6 +110,7 @@ Future<GoRouter> _pumpTabs(
       key: UniqueKey(),
       overrides: [
         unreadNotificationCountProvider.overrideWithValue(0),
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
         permissionsProvider.overrideWith(
           (ref) => _FixedPermissions(permissions, scopes),
         ),
@@ -131,6 +134,8 @@ Future<void> _tapTab(WidgetTester tester, String label) async {
 }
 
 void main() {
+  wideWindowTests();
+
   Finder tab(String label) => find.descendant(
     of: find.byType(GlassBottomNavBar),
     matching: find.text(label),
@@ -480,5 +485,83 @@ void main() {
 
     expect(router.state.matchedLocation, '/home');
     expect(tab('Classes'), findsNothing);
+  });
+}
+
+// Epic 271: on a wide window of the web or a desktop app the tabs are a side
+// navigation; a phone, a tablet and a narrow window keep the bottom bar.
+void _useWindow(WidgetTester tester, double width) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, 900);
+  addTearDown(tester.view.reset);
+}
+
+Finder _railTab(String label) => find.descendant(
+  of: find.byType(NavigationRail),
+  matching: find.text(label),
+);
+
+void wideWindowTests() {
+  group('a wide window (epic 271)', () {
+    testWidgets('shows the tabs at the side, with their names', (tester) async {
+      _useWindow(tester, 1400);
+      await _pumpTabs(tester, widePlatform: true);
+
+      expect(find.byType(GlassBottomNavBar), findsNothing);
+      for (final label in ['Home', 'Library', 'Classes', 'Me']) {
+        expect(_railTab(label), findsOneWidget);
+      }
+      expect(_railTab('Manage'), findsNothing);
+    });
+
+    testWidgets('a side tab opens its tab, and the open one returns to its '
+        'start', (tester) async {
+      _useWindow(tester, 1400);
+      await _pumpTabs(tester, widePlatform: true);
+
+      await tester.tap(_railTab('Library'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('library start'));
+      await tester.pumpAndSettle();
+      expect(find.text('library inner'), findsOneWidget);
+
+      await tester.tap(_railTab('Library'));
+      await tester.pumpAndSettle();
+      expect(find.text('library start'), findsOneWidget);
+    });
+
+    testWidgets('a narrow window keeps the bottom bar', (tester) async {
+      _useWindow(tester, 900);
+      await _pumpTabs(tester, widePlatform: true);
+
+      expect(find.byType(GlassBottomNavBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+    });
+
+    testWidgets('a tablet keeps the bottom bar at any width', (tester) async {
+      _useWindow(tester, 1400);
+      await _pumpTabs(tester);
+
+      expect(find.byType(GlassBottomNavBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+    });
+
+    testWidgets('resizing keeps the open screen (LAYOUT-R3)', (tester) async {
+      _useWindow(tester, 900);
+      await _pumpTabs(tester, widePlatform: true);
+      await _tapTab(tester, 'Library');
+      await tester.tap(find.text('library start'));
+      await tester.pumpAndSettle();
+
+      tester.view.physicalSize = const Size(1400, 900);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.text('library inner'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(900, 900);
+      await tester.pumpAndSettle();
+      expect(find.byType(GlassBottomNavBar), findsOneWidget);
+      expect(find.text('library inner'), findsOneWidget);
+    });
   });
 }

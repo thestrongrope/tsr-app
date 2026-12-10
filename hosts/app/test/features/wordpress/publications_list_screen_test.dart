@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/wordpress/models/publication.dart';
 import 'package:the_strong_rope/features/wordpress/providers/tsr_providers.dart';
 import 'package:the_strong_rope/features/wordpress/screens/publications_list_screen.dart';
@@ -51,11 +52,15 @@ Future<_FakeService> _pump(
   WidgetTester tester,
   List<Future<List<Publication>> Function()> answers, {
   OpenUrl? openUrl,
+  bool widePlatform = false,
 }) async {
   final service = _FakeService(answers);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [tsrWebServiceProvider.overrideWithValue(service)],
+      overrides: [
+        tsrWebServiceProvider.overrideWithValue(service),
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: MaterialApp(
         home: openUrl == null
             ? const PublicationsListScreen()
@@ -67,6 +72,45 @@ Future<_FakeService> _pump(
 }
 
 void main() {
+  group('columns of publications (LAYOUT-R5)', () {
+    Future<void> pump(WidgetTester tester, {required bool wide}) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, [
+        () async => [_gift, _hindi],
+      ], widePlatform: wide);
+      await tester.pumpAndSettle();
+    }
+
+    Offset at(WidgetTester tester, String title) =>
+        tester.getTopLeft(find.text(title));
+
+    testWidgets('a wide window shows the publications side by side', (
+      tester,
+    ) async {
+      await pump(tester, wide: true);
+
+      expect(
+        at(tester, 'Quraane Karim').dx,
+        greaterThan(at(tester, 'A Gift for the Youth').dx),
+      );
+    });
+
+    testWidgets('a tablet keeps one column at any width', (tester) async {
+      await pump(tester, wide: false);
+
+      expect(
+        at(tester, 'Quraane Karim').dx,
+        at(tester, 'A Gift for the Youth').dx,
+      );
+      expect(
+        at(tester, 'Quraane Karim').dy,
+        greaterThan(at(tester, 'A Gift for the Youth').dy),
+      );
+    });
+  });
+
   testWidgets('shows that it is loading while the list loads', (tester) async {
     final never = Completer<List<Publication>>();
     await _pump(tester, [() => never.future]);
