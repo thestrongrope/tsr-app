@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:open_filex/open_filex.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/syllabus_model.dart';
 import '../widgets/class_loading_skeleton.dart';
@@ -52,7 +53,7 @@ class _SyllabusScreenState extends ConsumerState<SyllabusScreen> {
               : 'Syllabus',
         ),
       ),
-      body: _buildBody(context, state, theme),
+      body: ReadingWidth(child: _buildBody(context, state, theme)),
     );
   }
 

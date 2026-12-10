@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../reports/widgets/report_search.dart';
@@ -226,60 +227,62 @@ class _DeactivateClassScreenState extends ConsumerState<DeactivateClassScreen> {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('Deactivate a class')),
-      body: ListView(
-        padding: withTabBarInset(context, const EdgeInsets.all(16)),
-        children: [
-          Text(
-            'Deactivating a class makes it inactive, removes its active '
-            'students and its schedules. This cannot be undone from the app.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
-          ),
-          const SizedBox(height: 16),
-          Text('Class', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          ..._picker(),
-          const SizedBox(height: 16),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'completed', label: Text('Completed')),
-              ButtonSegment(value: 'shutdown', label: Text('Shutdown')),
-            ],
-            selected: {_type},
-            onSelectionChanged: _submitting
-                ? null
-                : (choice) => setState(() => _type = choice.first),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _submitting ? null : _pickDate,
-            icon: const Icon(Icons.calendar_today_outlined),
-            label: Text('Effective ${_day.format(_date)}'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reason,
-            enabled: !_submitting,
-            maxLength: _maxReason,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Reason',
-              hintText: 'Why is this class being deactivated?',
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(context, const EdgeInsets.all(16)),
+          children: [
+            Text(
+              'Deactivating a class makes it inactive, removes its active '
+              'students and its schedules. This cannot be undone from the app.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
-          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Text('Class', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
-            Text(_error!, style: const TextStyle(color: AppTheme.errorRed)),
+            ..._picker(),
+            const SizedBox(height: 16),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'completed', label: Text('Completed')),
+                ButtonSegment(value: 'shutdown', label: Text('Shutdown')),
+              ],
+              selected: {_type},
+              onSelectionChanged: _submitting
+                  ? null
+                  : (choice) => setState(() => _type = choice.first),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _submitting ? null : _pickDate,
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text('Effective ${_day.format(_date)}'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _reason,
+              enabled: !_submitting,
+              maxLength: _maxReason,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Reason',
+                hintText: 'Why is this class being deactivated?',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: const TextStyle(color: AppTheme.errorRed)),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.errorRed),
+              onPressed: _ready ? _confirm : null,
+              child: Text(_submitting ? 'Deactivating…' : 'Deactivate class'),
+            ),
           ],
-          const SizedBox(height: 16),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.errorRed),
-            onPressed: _ready ? _confirm : null,
-            child: Text(_submitting ? 'Deactivating…' : 'Deactivate class'),
-          ),
-        ],
+        ),
       ),
     );
   }

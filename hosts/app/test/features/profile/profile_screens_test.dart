@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/theme/app_theme.dart';
@@ -13,6 +14,8 @@ import 'package:the_strong_rope/features/notifications/providers/user_notificati
 import 'package:the_strong_rope/features/profile/presentation/edit_profile_screen.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
 import 'package:the_strong_rope/features/profile/presentation/profile_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
 
 const _member = User(
   id: 1,
@@ -64,8 +67,10 @@ Future<void> _pump(
   AuthState auth = _signedIn,
   ApiClient? api,
   bool settle = true,
+  Size window = const Size(360, 800),
+  bool widePlatform = false,
 }) async {
-  tester.view.physicalSize = const Size(360, 800);
+  tester.view.physicalSize = window;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
@@ -90,6 +95,7 @@ Future<void> _pump(
       overrides: [
         authStateProvider.overrideWith((ref) => _FixedAuth(auth)),
         unreadNotificationCountProvider.overrideWithValue(0),
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
         if (api != null) apiClientProvider.overrideWithValue(api),
       ],
       child: MaterialApp.router(
@@ -159,6 +165,29 @@ void main() {
         settle: false,
       );
       expect(find.byType(SkeletonBox), findsWidgets);
+    });
+
+    testWidgets('the form is a centred column on a wide window', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const EditProfileScreen(),
+        window: const Size(1920, 1080),
+        widePlatform: true,
+      );
+
+      expectInCentredColumn(tester, find.byType(TextFormField));
+    });
+
+    testWidgets('the form is full width on a tablet', (tester) async {
+      await _pump(
+        tester,
+        const EditProfileScreen(),
+        window: const Size(1920, 1080),
+      );
+
+      expectWiderThanColumn(tester, find.byType(TextFormField));
     });
 
     testWidgets('says it failed to load and offers Retry', (tester) async {

@@ -5,6 +5,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -121,7 +122,7 @@ class _GuideTranslateScreenState extends State<GuideTranslateScreen> {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('Translate guide')),
-      body: _failed ? _english() : _translated(),
+      body: ReadingWidth(child: _failed ? _english() : _translated()),
     );
   }
 

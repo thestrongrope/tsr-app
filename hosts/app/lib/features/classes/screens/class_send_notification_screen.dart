@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/scheduled_notification.dart';
@@ -27,7 +28,11 @@ class ClassSendNotificationScreen extends ConsumerStatefulWidget {
   final int classId;
   final DateTime Function()? clock;
 
-  const ClassSendNotificationScreen({super.key, required this.classId, this.clock});
+  const ClassSendNotificationScreen({
+    super.key,
+    required this.classId,
+    this.clock,
+  });
 
   @override
   ConsumerState<ClassSendNotificationScreen> createState() =>
@@ -396,91 +401,94 @@ class _ClassSendNotificationScreenState
           ),
         ],
       ),
-      body: classDetailAsync.when(
-        data: (classModel) {
-          final classLevel =
-              classModel.levelName ?? 'Level ${classModel.level}';
-          final classDisplayName = classModel.code.isNotEmpty
-              ? '$classLevel - ${classModel.code}'
-              : classLevel;
+      body: ReadingWidth(
+        child: classDetailAsync.when(
+          data: (classModel) {
+            final classLevel =
+                classModel.levelName ?? 'Level ${classModel.level}';
+            final classDisplayName = classModel.code.isNotEmpty
+                ? '$classLevel - ${classModel.code}'
+                : classLevel;
 
-          return GestureDetector(
-            onTap: () => FocusScope.of(context).unfocus(),
-            behavior: HitTestBehavior.opaque,
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: withTabBarInset(
-                context,
-                const EdgeInsets.all(AppTheme.spacingLG),
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildClassInfoCard(theme, classDisplayName),
-                    const SizedBox(height: AppTheme.spacingLG),
-
-                    _buildModeSelector(theme),
-                    const SizedBox(height: AppTheme.spacingLG),
-
-                    _buildMessageFieldsCard(theme),
-                    const SizedBox(height: AppTheme.spacingLG),
-
-                    if (_mode == _NotifyMode.schedule) ...[
-                      _buildScheduleCard(theme, slots),
-                      const SizedBox(height: AppTheme.spacingLG),
-                    ],
-                    if (_mode == _NotifyMode.reminder) ...[
-                      _buildReminderCard(theme, slots),
-                      const SizedBox(height: AppTheme.spacingLG),
-                    ],
-
-                    _buildActionLinkCard(theme),
-                    const SizedBox(height: AppTheme.spacingXL),
-
-                    _buildSendButton(classDisplayName, slots),
-                  ],
+            return GestureDetector(
+              onTap: () => FocusScope.of(context).unfocus(),
+              behavior: HitTestBehavior.opaque,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: withTabBarInset(
+                  context,
+                  const EdgeInsets.all(AppTheme.spacingLG),
                 ),
-              ),
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.error_outline_rounded,
-                  size: 48,
-                  color: AppTheme.errorRed,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Failed to load class info',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildClassInfoCard(theme, classDisplayName),
+                      const SizedBox(height: AppTheme.spacingLG),
+
+                      _buildModeSelector(theme),
+                      const SizedBox(height: AppTheme.spacingLG),
+
+                      _buildMessageFieldsCard(theme),
+                      const SizedBox(height: AppTheme.spacingLG),
+
+                      if (_mode == _NotifyMode.schedule) ...[
+                        _buildScheduleCard(theme, slots),
+                        const SizedBox(height: AppTheme.spacingLG),
+                      ],
+                      if (_mode == _NotifyMode.reminder) ...[
+                        _buildReminderCard(theme, slots),
+                        const SizedBox(height: AppTheme.spacingLG),
+                      ],
+
+                      _buildActionLinkCard(theme),
+                      const SizedBox(height: AppTheme.spacingXL),
+
+                      _buildSendButton(classDisplayName, slots),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  userMessage(error),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppTheme.mediumText,
+              ),
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: AppTheme.errorRed,
                   ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.tonal(
-                  onPressed: () =>
-                      ref.invalidate(classDetailProvider(widget.classId)),
-                  child: const Text('Retry'),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Failed to load class info',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    userMessage(error),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTheme.mediumText,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.tonal(
+                    onPressed: () =>
+                        ref.invalidate(classDetailProvider(widget.classId)),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

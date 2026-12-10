@@ -4,6 +4,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
@@ -52,25 +53,27 @@ class TsrArticleDetailScreen extends ConsumerWidget {
           const SizedBox(width: 8),
         ],
       ),
-      body: asyncArticle.when(
-        data: (article) => _TsrArticleView(
-          title: article.title,
-          categories: article.categories,
-          author: article.author,
-          publishedDate: article.publishedDate,
-          tags: article.tags,
-          content: article.content,
-          readingTime: article.readingTime,
-          slug: article.slug,
+      body: ReadingWidth(
+        child: asyncArticle.when(
+          data: (article) => _TsrArticleView(
+            title: article.title,
+            categories: article.categories,
+            author: article.author,
+            publishedDate: article.publishedDate,
+            tags: article.tags,
+            content: article.content,
+            readingTime: article.readingTime,
+            slug: article.slug,
+          ),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, st) => _isGone(e)
+              ? const _ArticleGone()
+              : AppErrorView(
+                  error: e,
+                  onRetry: () =>
+                      ref.invalidate(tsrArticleDetailProvider(articleSlug)),
+                ),
         ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, st) => _isGone(e)
-            ? const _ArticleGone()
-            : AppErrorView(
-                error: e,
-                onRetry: () =>
-                    ref.invalidate(tsrArticleDetailProvider(articleSlug)),
-              ),
       ),
     );
   }
