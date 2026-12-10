@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/section_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_home.dart';
 import '../../../core/theme/app_theme.dart';
@@ -138,52 +139,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
+                    // Columns on a wide window (LAYOUT-R5); the phone-width
+                    // column anywhere else.
                     child: ContentWidthCap(
-                      child: Column(
-                        children: [
-                          if (!isSignedIn) ...[
-                            const SizedBox(height: 12),
-                            const SignInInvite(
-                              message:
-                                  'Sign in to see your classes and notifications.',
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          const HomeBanner(),
-                          const StoreLinksCard(),
-                          if (shouldShowQuizBanner) ...[
-                            const SizedBox(height: 12),
-                            const GrandQuizBanner(),
-                          ],
-                          const ThisWeekCard(),
-                          if (showMyClasses)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: AppTheme.screenPadding,
-                                right: AppTheme.screenPadding,
-                                top: AppTheme.spacingMD,
+                      fillWideLayout: true,
+                      child: SectionColumns(
+                        groups: [
+                          [
+                            if (!isSignedIn) ...[
+                              const SizedBox(height: 12),
+                              const SignInInvite(
+                                message:
+                                    'Sign in to see your classes and notifications.',
                               ),
-                              // The card is the Material the ListTile paints on.
-                              child: AppSurfaceCard(
-                                padding: EdgeInsets.zero,
-                                child: ListTile(
-                                  leading: const Icon(Icons.event_note),
-                                  title: const Text('My class alerts'),
-                                  onTap: () => context.push('/my-class-alerts'),
+                            ],
+                            const SizedBox(height: 12),
+                            const HomeBanner(),
+                            const StoreLinksCard(),
+                            if (shouldShowQuizBanner) ...[
+                              const SizedBox(height: 12),
+                              const GrandQuizBanner(),
+                            ],
+                            const ThisWeekCard(),
+                            if (showMyClasses)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: AppTheme.screenPadding,
+                                  right: AppTheme.screenPadding,
+                                  top: AppTheme.spacingMD,
+                                ),
+                                // The card is the Material the ListTile paints on.
+                                child: AppSurfaceCard(
+                                  padding: EdgeInsets.zero,
+                                  child: ListTile(
+                                    leading: const Icon(Icons.event_note),
+                                    title: const Text('My class alerts'),
+                                    onTap: () =>
+                                        context.push('/my-class-alerts'),
+                                  ),
                                 ),
                               ),
-                            ),
-                          const JumpBackInCard(),
-                          const TeachingShortcuts(),
-                          const SizedBox(height: 24),
-                          if (showMyClasses) ...[
-                            const MyClassesWidget(),
+                            const JumpBackInCard(),
+                            const TeachingShortcuts(),
                             const SizedBox(height: 24),
+                            if (showMyClasses) ...[
+                              const MyClassesWidget(),
+                              const SizedBox(height: 24),
+                            ],
                           ],
-                          const LatestArticles(),
-                          const SizedBox(height: 24),
-                          const LatestVideos(),
-                          SizedBox(height: withTabBarInset(context).bottom),
+                          const [LatestArticles(), SizedBox(height: 24)],
+                          [
+                            const LatestVideos(),
+                            SizedBox(height: withTabBarInset(context).bottom),
+                          ],
                         ],
                       ),
                     ),
