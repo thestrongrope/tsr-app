@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -10,6 +11,8 @@ import 'package:the_strong_rope/core/utils/api_datetime.dart';
 import 'package:the_strong_rope/features/reports/models/pending_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/pending_report_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -64,10 +67,12 @@ Widget _wrap(
   List<String> permissions = const ['reports:read:gender'],
   SharePending? share,
   NudgeTeacher? nudge,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       pendingReportProvider.overrideWith((ref, query) => load(query)),
       if (share != null) sharePendingProvider.overrideWithValue(share),
@@ -441,6 +446,29 @@ void main() {
         find.text('The reminder could not be sent. Please try again.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('on a wide window', () {
+    final first = find.text('Teacher A');
+    final second = find.text('Teacher B');
+
+    testWidgets('the teachers sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _report(), widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, first, second);
+    });
+
+    testWidgets('a tablet keeps the teachers in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _report()));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, first, second);
     });
   });
 }

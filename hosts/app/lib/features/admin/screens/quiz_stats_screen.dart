@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/table_scroll.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/api_datetime.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -135,10 +136,7 @@ class _QuizStatsScreenState extends ConsumerState<QuizStatsScreen> {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: AppTheme.spacingSM),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: _table(stats),
-          ),
+          TableScroll(child: _table(stats)),
         ],
       ),
     );

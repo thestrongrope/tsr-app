@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/class_sessions_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/class_sessions_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -62,10 +65,12 @@ Widget _wrap(
   Future<ClassSessionsReport> Function(int?) load, {
   List<String> permissions = const ['reports:read:gender'],
   ShareClassSessionsAll? shareAll,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       classSessionsReportProvider.overrideWith((ref, gender) => load(gender)),
       if (shareAll != null)
@@ -90,10 +95,12 @@ Widget _wrap(
 Widget _wrapHistory(
   Future<List<ClassSession>> Function(int) load, {
   ShareClassSessions? share,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       classSessionHistoryProvider.overrideWith((ref, id) => load(id)),
       if (share != null) shareClassSessionsProvider.overrideWithValue(share),
     ],
@@ -364,5 +371,47 @@ void main() {
     await tester.pump();
 
     expect(find.byTooltip('Share'), findsNothing);
+  });
+  group('on a wide window', () {
+    final a1 = find.text('A1 · AMMAR');
+    final b1 = find.text('B1 · BILAL');
+    final held = find.text('9 Sep 2026');
+    final notHeld = find.text('2 Sep 2026');
+
+    testWidgets('the classes sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _report(), widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, a1, b1);
+    });
+
+    testWidgets('a tablet keeps the classes in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _report()));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, a1, b1);
+    });
+
+    testWidgets('the sessions sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrapHistory((_) async => [_held, _notHeld], widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, held, notHeld);
+    });
+
+    testWidgets('a tablet keeps the sessions in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrapHistory((_) async => [_held, _notHeld]));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, held, notHeld);
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/table_scroll.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 
@@ -178,9 +179,8 @@ class _FiguresTable extends StatelessWidget {
             ],
           ),
           Expanded(
-            child: SingleChildScrollView(
-              key: const Key('figuresScrollingColumns'),
-              scrollDirection: Axis.horizontal,
+            child: TableScroll(
+              scrollKey: const Key('figuresScrollingColumns'),
               child: DataTable(
                 columnSpacing: 20,
                 columns: [

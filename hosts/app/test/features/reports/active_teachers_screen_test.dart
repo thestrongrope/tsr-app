@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/active_teachers_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/active_teachers_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -48,10 +51,12 @@ Widget _wrap(
   Future<ActiveTeachersReport> Function(int?) load, {
   ShareActiveTeachers? share,
   List<String> permissions = const ['reports:read:gender'],
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       activeTeachersReportProvider.overrideWith((ref, gender) => load(gender)),
       if (share != null) shareActiveTeachersProvider.overrideWithValue(share),
@@ -187,5 +192,21 @@ void main() {
     await tester.pump();
 
     expect(find.byTooltip('Share'), findsNothing);
+  });
+
+  testWidgets('a wide window puts the teachers side by side', (tester) async {
+    useDesktopWindow(tester);
+    await tester.pumpWidget(_wrap((_) async => _report(), widePlatform: true));
+    await tester.pumpAndSettle();
+
+    expectSideBySide(tester, find.text('Ali'), find.text('Zayd'));
+  });
+
+  testWidgets('a tablet keeps the teachers in one column', (tester) async {
+    useDesktopWindow(tester);
+    await tester.pumpWidget(_wrap((_) async => _report()));
+    await tester.pumpAndSettle();
+
+    expectStacked(tester, find.text('Ali'), find.text('Zayd'));
   });
 }

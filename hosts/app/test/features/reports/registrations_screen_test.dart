@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/unplaced_registrations.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/registrations_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -70,10 +73,12 @@ Widget _wrap(
   RejectRegistrant? reject,
   ShareRegistrations? share,
   ShareRegistrations? shareAllocated,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       registrationsProvider.overrideWith((ref, gender) => load(gender)),
       if (classes != null)
@@ -583,5 +588,42 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ali Raza'), findsOneWidget);
+  });
+
+  group('on a wide window', () {
+    final first = find.text('Ali Raza');
+    final second = find.text('Zayd Khan');
+
+    testWidgets('the registrants sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _data(), widePlatform: true));
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, first, second);
+    });
+
+    testWidgets('a tablet keeps the registrants in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _data()));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, first, second);
+    });
+
+    testWidgets('opening details stretches the whole row', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _data(), widePlatform: true));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Details').first);
+      await tester.pumpAndSettle();
+
+      final cards = find.byType(Card);
+      expect(
+        tester.getSize(cards.at(1)).height,
+        tester.getSize(cards.at(0)).height,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 }

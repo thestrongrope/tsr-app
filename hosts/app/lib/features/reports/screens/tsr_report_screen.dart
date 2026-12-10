@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
@@ -190,34 +191,38 @@ class _TsrReportScreenState extends ConsumerState<TsrReportScreen> {
       return [const Text('No classes were found in this period.')];
     }
     return [
-      for (final section in data.sections)
-        Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Text(
-                    section.title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+      CardColumns(
+        children: [
+          for (final section in data.sections)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Text(
+                        section.title,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
-                  ),
+                    for (final level in section.levels)
+                      ListTile(
+                        dense: true,
+                        title: Text(level.level),
+                        trailing: Text(level.summary),
+                        onTap: () => _showClasses(section, level),
+                      ),
+                  ],
                 ),
-                for (final level in section.levels)
-                  ListTile(
-                    dense: true,
-                    title: Text(level.level),
-                    trailing: Text(level.summary),
-                    onTap: () => _showClasses(section, level),
-                  ),
-              ],
+              ),
             ),
-          ),
-        ),
+        ],
+      ),
     ];
   }
 }
