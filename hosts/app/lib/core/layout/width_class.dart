@@ -48,3 +48,9 @@ final wideLayoutPlatformProvider = Provider<bool>((ref) {
     _ => false,
   };
 });
+
+/// Whether the wide layout is on here: a wide window, on the web or a desktop
+/// app. The one test the frame and every adapted screen share.
+bool isWideLayout(BuildContext context, WidgetRef ref) =>
+    ref.watch(wideLayoutPlatformProvider) &&
+    WidthClass.ofContext(context).isWide;
