@@ -100,3 +100,20 @@ test('a wrong password does not sign the member in', async ({ page }) => {
   await page.waitForTimeout(2_000);
   expect(authenticatedCalls, 'no authenticated API call was made').toEqual([]);
 });
+
+// Needs no sign-in: Search opens over Home with a push, which the address bar did not follow until 10 Dec 2026, so a
+// reload fell back to Home.
+test('a screen opened over another is in the address and survives a reload', async ({ page }) => {
+  await openSignedOutHome(page);
+
+  await page.getByRole('button', { name: 'Search' }).click({ timeout: 10_000 });
+  await expect(page.getByRole('textbox', { name: 'Search TSR' })).toBeVisible({ timeout: 15_000 });
+  // Polled: the address follows the screen a moment after it is drawn.
+  await expect.poll(() => new URL(page.url()).hash, { message: 'the address names the search screen' }).toBe('#/search');
+
+  await page.reload();
+  await page.locator('flt-semantics-placeholder').waitFor({ state: 'attached', timeout: 20_000 });
+  await page.locator('flt-semantics-placeholder').evaluate((el: HTMLElement) => el.click());
+  await expect(page.getByRole('textbox', { name: 'Search TSR' })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/search');
+});

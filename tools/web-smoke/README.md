@@ -19,6 +19,7 @@ On a lane (synthetic member and emulator account): `docs/testing.md`, "Web sign-
 
 1. Test "signing in": the app opens, shows the signed-out Home (the "Sign in or register" button); sign-in by email and password; the sign-in service answers 200; the browser then calls `/me` or `/me/permissions` on another origin than the app's, with a `Bearer` Authorization header, and gets 2xx; the guest invitation and the Sign In button are gone and the app shows content. Which signed-in screen appears is not asserted (a member with no profile sees profile completion).
 2. Test "wrong password": the sign-in service answers 400, the member is not on profile completion, and no authenticated API call is made.
+3. Test "survives a reload" (needs no sign-in): Search opened from Home puts `#/search` in the address, and after a reload the search screen is shown again at the same address.
 
 ## What the member sees after a wrong password
 
