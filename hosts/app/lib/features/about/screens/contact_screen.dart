@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../widgets/about_icon_tile.dart';
@@ -35,59 +36,61 @@ class ContactScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('Contact & Socials')),
-      body: ListView(
-        padding: withTabBarInset(
-          context,
-          EdgeInsets.fromLTRB(
-            AppTheme.screenPadding,
-            AppTheme.spacingSM,
-            AppTheme.screenPadding,
-            AppTheme.spacing2XL,
-          ),
-        ),
-        children: [
-          AppSurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AppIconTile(
-                  icon: Icons.forum_outlined,
-                  size: AppIconTile.largeSize,
-                ),
-                const SizedBox(height: AppTheme.spacingMD),
-                Text(
-                  'Connect with us',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: AppTheme.darkText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppTheme.spacingXS),
-                Text(
-                  'Message, follow, or watch The Strong Rope wherever you are.',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(
+            context,
+            EdgeInsets.fromLTRB(
+              AppTheme.screenPadding,
+              AppTheme.spacingSM,
+              AppTheme.screenPadding,
+              AppTheme.spacing2XL,
             ),
           ),
-          const SizedBox(height: AppTheme.sectionSpacing),
-          const AppSectionHeader(title: 'Channels'),
-          const SizedBox(height: AppTheme.spacingMD),
-          AppSurfaceCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < contactLinks.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _ContactRow(
-                    link: contactLinks[i],
-                    onTap: () => _open(context, contactLinks[i]),
+          children: [
+            AppSurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppIconTile(
+                    icon: Icons.forum_outlined,
+                    size: AppIconTile.largeSize,
+                  ),
+                  const SizedBox(height: AppTheme.spacingMD),
+                  Text(
+                    'Connect with us',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: AppTheme.darkText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingXS),
+                  Text(
+                    'Message, follow, or watch The Strong Rope wherever you are.',
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: AppTheme.sectionSpacing),
+            const AppSectionHeader(title: 'Channels'),
+            const SizedBox(height: AppTheme.spacingMD),
+            AppSurfaceCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < contactLinks.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _ContactRow(
+                      link: contactLinks[i],
+                      onTap: () => _open(context, contactLinks[i]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

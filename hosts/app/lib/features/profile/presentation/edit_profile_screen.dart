@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../widgets/location_fields.dart';
 import '../widgets/profile_widgets.dart';
@@ -151,7 +152,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       appBar: AppBar(title: const Text('Edit profile')),
       body: Container(
         decoration: const BoxDecoration(gradient: AppTheme.subtleGreenGradient),
-        child: _body(authState),
+        child: ReadingWidth(child: _body(authState)),
       ),
     );
   }

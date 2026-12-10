@@ -1,6 +1,6 @@
 # Layout by window width (the app's frame)
 
-Owner domain: `platform` · Status: partly built (epic 271: the frame, and the card lists, the sections of Home and the Library, and the three tables; other screens follow)
+Owner domain: `platform` · Status: partly built (epic 271: the frame, the card lists, the sections of Home and the Library, the three tables, and the reading width of twelve forms and nine reading pages; other screens follow)
 
 <!-- Living document: describes TODAY. Rewrite in every PR that changes behaviour. Template: docs/templates/capability.md -->
 
@@ -10,8 +10,8 @@ use the width; on a phone or a tablet it must look as it always has.
 
 ## 2. Actors and scope
 - **Actors:** anyone using the app.
-- **In scope:** the width classes, where the tabs are shown, the columns of the card lists, and the columns of sections on Home and the Library.
-- **Out of scope (not built yet):** how the other kinds of screen use the width (epic 271, two paged lists of feature 2 and features 3 to 5). Presentation
+- **In scope:** the width classes, where the tabs are shown, the columns of the card lists, the columns of sections on Home and the Library, and the centred column of forms and reading pages.
+- **Out of scope (not built yet):** how the other kinds of screen use the width (epic 271: two paged lists of feature 2, the screens not yet adapted, and the quiz pages of feature 5). Presentation
   only: no rule and no data depends on the width.
 
 ## 3. Requirements (current behaviour)
@@ -19,7 +19,7 @@ use the width; on a phone or a tablet it must look as it always has.
 `C` = `hosts/app/test/core/layout/card_columns_test.dart`; `L` = `hosts/app/test/core/layout/card_list_screens_test.dart`;
 `N` = `hosts/app/test/core/layout/section_columns_test.dart`; `H` = `hosts/app/test/features/home/home_screen_test.dart`;
 `B` = `hosts/app/test/features/wordpress/library_screen_test.dart`; `P` = `hosts/app/test/features/wordpress/publications_list_screen_test.dart`;
-`T` = `hosts/app/test/core/layout/table_scroll_test.dart`.
+`T` = `hosts/app/test/core/layout/table_scroll_test.dart`; `R` = `hosts/app/test/core/layout/reading_width_test.dart`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -36,12 +36,14 @@ use the width; on a phone or a tablet it must look as it always has.
 | LAYOUT-R6a | WHILE the wide layout is off, those tables SHALL keep their own width | phones and tablets must not change | Must | Test: T `a narrow window leaves the table at its own width`, `a phone or a tablet leaves the table at its own width` |
 | LAYOUT-R6b | WHILE the wide layout is on, fourteen report screens SHALL lay the cards of each group in columns as LAYOUT-R5 does, and WHILE it is off SHALL keep one column: Active teachers, Class sessions (the classes and a class's sessions), Conduction (this week and overall), MCQ adherence (the classes and a class's MCQs), MCQ summary (the classes and a class's students), Pending, Quran leaderboard, Registrations (a card that opens its details stretches its row), Student performance, Subject conduction, Summary, This week (each stage), TSR report (its four sections) and Weekly | a report's cards should not each stretch across a wide window | Must | Test: `a wide window ...` and `a tablet keeps ...` in the `*_screen_test.dart` file of each screen in `hosts/app/test/features/reports/` (helpers in `card_columns_expect.dart`) |
 | LAYOUT-R6c | The name column of a class's student figures SHALL stay in view at every width | a wide table must not lose who a row is about | Must | Test: `class_student_figures_test.dart` `a table wider than the screen scrolls with the name kept`, `a wide window stretches the figures to its right edge` |
+| LAYOUT-R7 | WHILE the wide layout is on, twelve forms and nine reading pages SHALL show their whole body (loading, error and empty states too) in a centred column of at most 840 pixels, the app bar and any bottom bar staying full width. Forms: Edit profile, Complete your profile, Send feedback, Send notification (admin), Send class notification, New class, Class registration, Class schedule, Enrol by token, Deactivate a class, a WhatsApp reminder's settings, the guide editor. Reading pages: About, Accreditation, Contact, Release notes, the class guide, the translated guide, the syllabus and the two article pages (the app bar of the WordPress article sits inside the column) | a field or a line of text should not run the width of a wide window | Must | Test: R; `... centred column on a wide window` in `profile_screens_test.dart`, `profile_completion_screen_test.dart`, `send_feedback_screen_test.dart`, `send_notification_screen_test.dart`, `class_send_notification_screen_test.dart`, `create_class_screen_test.dart`, `class_registration_screen_test.dart`, `class_schedule_screen_test.dart`, `enrol_by_token_test.dart`, `deactivate_class_screen_test.dart`, `whatsapp_reminders_screen_test.dart`, `guides_admin_test.dart`, `about_screens_test.dart`, `release_notes_screen_test.dart`, `class_guide_test.dart`, `guide_translate_test.dart`, `syllabus_screen_test.dart`, `article_detail_screen_test.dart`, `article_link_screen_test.dart` |
+| LAYOUT-R7a | WHILE the wide layout is off, those screens SHALL keep their own width | phones and tablets must not change | Must | Test: R `a phone or a tablet leaves the content full width`; `... full width on a tablet` in the same files |
 | LAYOUT-R5c | The app SHALL take the number of columns from one definition (`cardColumnsFor`) | one place to change | Must | Test: C `columns are at least 400 wide, from one to four` |
 
 ## 4. Not built yet
 - The rest of LAYOUT-R5: the two lists that load page by page (all articles, and the articles hub), which stay one column.
 - Crossing 1200 or 1800 on Home or the Library moves sections to another column, which rebuilds them; what that does to a half-scrolled row inside a section is not tested.
 - The Search report keeps its two lists (most searched, found nothing) stacked in a wide window: they are different lists and a short one would change width on a phone.
-- LAYOUT-R7 to R9 of epic 271: reading width for forms, keyboard and zoom checks.
+- LAYOUT-R8 and R9 of epic 271: reading width for the remaining list, other and sign-in screens (R8); keyboard and zoom checks (R9).
 - Screens that are not adapted keep today's layout: five are held at 840 pixels, centred; the rest stretch.
 - Scroll position and typed text across a resize are not tested; only the open tab and screen are.

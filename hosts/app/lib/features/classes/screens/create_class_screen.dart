@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/class_create.dart';
@@ -245,26 +246,28 @@ class _CreateClassScreenState extends ConsumerState<CreateClassScreen> {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('New class')),
-      body: switch ((options, levels)) {
-        (AsyncData(value: final o), AsyncData(value: final l)) => _form(o, l),
-        (AsyncError(), _) || (_, AsyncError()) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('The form could not be loaded.'),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () {
-                  ref.invalidate(createClassOptionsProvider);
-                  ref.invalidate(classLevelsProvider);
-                },
-                child: const Text('Try again'),
-              ),
-            ],
+      body: ReadingWidth(
+        child: switch ((options, levels)) {
+          (AsyncData(value: final o), AsyncData(value: final l)) => _form(o, l),
+          (AsyncError(), _) || (_, AsyncError()) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('The form could not be loaded.'),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  onPressed: () {
+                    ref.invalidate(createClassOptionsProvider);
+                    ref.invalidate(classLevelsProvider);
+                  },
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
           ),
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
     );
   }
 }

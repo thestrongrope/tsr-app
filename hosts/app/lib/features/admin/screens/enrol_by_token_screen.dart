@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/user_message.dart';
@@ -111,23 +112,25 @@ class _EnrolByTokenScreenState extends ConsumerState<EnrolByTokenScreen> {
     final lookup = ref.watch(memberLookupProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Enrol by token')),
-      body: ListView(
-        padding: withTabBarInset(
-          context,
-          const EdgeInsets.all(AppTheme.spacingLG),
-        ),
-        children: [
-          _tokenForm(lookup.isLoading),
-          const SizedBox(height: AppTheme.spacingMD),
-          if (lookup.isLoading)
-            const Center(child: CircularProgressIndicator()),
-          if (lookup.hasError && !lookup.isLoading) _failure(lookup.error!),
-          if (lookup.value case final member? when !lookup.isLoading) ...[
-            MemberDetailsCard(member: member),
-            const SizedBox(height: AppTheme.spacingLG),
-            _chooser(member),
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(
+            context,
+            const EdgeInsets.all(AppTheme.spacingLG),
+          ),
+          children: [
+            _tokenForm(lookup.isLoading),
+            const SizedBox(height: AppTheme.spacingMD),
+            if (lookup.isLoading)
+              const Center(child: CircularProgressIndicator()),
+            if (lookup.hasError && !lookup.isLoading) _failure(lookup.error!),
+            if (lookup.value case final member? when !lookup.isLoading) ...[
+              MemberDetailsCard(member: member),
+              const SizedBox(height: AppTheme.spacingLG),
+              _chooser(member),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

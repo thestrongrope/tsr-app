@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../providers/providers.dart';
 import '../widgets/content_renderer.dart';
@@ -18,17 +19,19 @@ class ArticleDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
-      body: asyncArticle.when(
-        data: (a) => _ArticleView(
-          articleId: articleId,
-          title: a.title,
-          date: a.date,
-          content: a.content,
-          link: a.link,
-        ),
-        loading: () => const _ArticleLoadingView(),
-        error: (e, st) => _ArticleErrorView(
-          onRetry: () => ref.invalidate(articleDetailProvider(articleId)),
+      body: ReadingWidth(
+        child: asyncArticle.when(
+          data: (a) => _ArticleView(
+            articleId: articleId,
+            title: a.title,
+            date: a.date,
+            content: a.content,
+            link: a.link,
+          ),
+          loading: () => const _ArticleLoadingView(),
+          error: (e, st) => _ArticleErrorView(
+            onRetry: () => ref.invalidate(articleDetailProvider(articleId)),
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/user_message.dart';
@@ -123,40 +124,46 @@ class _SendNotificationScreenState
           elevation: 0,
           backgroundColor: Colors.transparent,
         ),
-        body: Form(
-          key: _formKey,
-          child: ListView(
-            padding: withTabBarInset(
-              context,
-              const EdgeInsets.all(AppTheme.screenPadding),
+        body: ReadingWidth(
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: withTabBarInset(
+                context,
+                const EdgeInsets.all(AppTheme.screenPadding),
+              ),
+              children: [
+                // Header Card
+                _buildHeaderCard(theme),
+                const SizedBox(height: AppTheme.sectionSpacing),
+
+                // Message Section
+                _buildSectionHeader(theme, 'MESSAGE', Icons.edit_note),
+                const SizedBox(height: AppTheme.spacingMD),
+                _buildMessageSection(theme),
+                const SizedBox(height: AppTheme.sectionSpacing),
+
+                // Target Audience Section
+                _buildSectionHeader(theme, 'TARGET AUDIENCE', Icons.group),
+                const SizedBox(height: AppTheme.spacingMD),
+                _buildTargetSection(theme),
+                const SizedBox(height: AppTheme.sectionSpacing),
+
+                // Action Link Section (Optional)
+                _buildSectionHeader(
+                  theme,
+                  'ACTION LINK (OPTIONAL)',
+                  Icons.link,
+                ),
+                const SizedBox(height: AppTheme.spacingMD),
+                _buildActionLinkSection(theme),
+                const SizedBox(height: AppTheme.spacing3XL),
+
+                // Send Button
+                _buildSendButton(theme),
+                const SizedBox(height: AppTheme.sectionSpacing),
+              ],
             ),
-            children: [
-              // Header Card
-              _buildHeaderCard(theme),
-              const SizedBox(height: AppTheme.sectionSpacing),
-
-              // Message Section
-              _buildSectionHeader(theme, 'MESSAGE', Icons.edit_note),
-              const SizedBox(height: AppTheme.spacingMD),
-              _buildMessageSection(theme),
-              const SizedBox(height: AppTheme.sectionSpacing),
-
-              // Target Audience Section
-              _buildSectionHeader(theme, 'TARGET AUDIENCE', Icons.group),
-              const SizedBox(height: AppTheme.spacingMD),
-              _buildTargetSection(theme),
-              const SizedBox(height: AppTheme.sectionSpacing),
-
-              // Action Link Section (Optional)
-              _buildSectionHeader(theme, 'ACTION LINK (OPTIONAL)', Icons.link),
-              const SizedBox(height: AppTheme.spacingMD),
-              _buildActionLinkSection(theme),
-              const SizedBox(height: AppTheme.spacing3XL),
-
-              // Send Button
-              _buildSendButton(theme),
-              const SizedBox(height: AppTheme.sectionSpacing),
-            ],
           ),
         ),
       ),

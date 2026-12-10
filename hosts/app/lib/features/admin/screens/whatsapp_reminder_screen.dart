@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/whatsapp_reminders.dart';
 import '../providers/whatsapp_reminders_provider.dart';
@@ -175,133 +176,138 @@ class _WhatsappReminderScreenState
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: Text(widget.reminder.name)),
-      body: ListView(
-        padding: withTabBarInset(context, const EdgeInsets.all(16)),
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Reminder on'),
-            subtitle: const Text('A reminder that is off cannot be run.'),
-            value: _enabled,
-            onChanged: _busy ? null : (v) => setState(() => _enabled = v),
-          ),
-          DropdownButtonFormField<String>(
-            initialValue: _gender,
-            decoration: const InputDecoration(labelText: 'Gender'),
-            items: [
-              for (final g in whatsappGenders)
-                DropdownMenuItem(value: g, child: Text(g)),
-            ],
-            onChanged: _busy ? null : (v) => setState(() => _gender = v!),
-          ),
-          gap,
-          TextField(
-            controller: _city,
-            decoration: const InputDecoration(labelText: 'City'),
-          ),
-          gap,
-          TextField(
-            controller: _country,
-            decoration: const InputDecoration(labelText: 'Country'),
-          ),
-          gap,
-          TextField(
-            controller: _levels,
-            decoration: const InputDecoration(
-              labelText: 'Levels',
-              helperText: 'Comma-separated, such as BILAL,AMMAR',
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(context, const EdgeInsets.all(16)),
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Reminder on'),
+              subtitle: const Text('A reminder that is off cannot be run.'),
+              value: _enabled,
+              onChanged: _busy ? null : (v) => setState(() => _enabled = v),
             ),
-          ),
-          gap,
-          DropdownButtonFormField<String>(
-            initialValue: _lang,
-            decoration: const InputDecoration(labelText: 'Language'),
-            items: [
-              for (final l in whatsappLanguages)
-                DropdownMenuItem(value: l, child: Text(l)),
-            ],
-            onChanged: _busy ? null : (v) => setState(() => _lang = v!),
-          ),
-          gap,
-          TextField(
-            controller: _leeway,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Leeway in days',
-              helperText: 'Grace period before a teacher is reminded',
+            DropdownButtonFormField<String>(
+              initialValue: _gender,
+              decoration: const InputDecoration(labelText: 'Gender'),
+              items: [
+                for (final g in whatsappGenders)
+                  DropdownMenuItem(value: g, child: Text(g)),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _gender = v!),
             ),
-          ),
-          gap,
-          TextField(
-            controller: _timezone,
-            decoration: const InputDecoration(
-              labelText: 'Timezone',
-              helperText: 'Such as Asia/Kolkata or America/Chicago',
-            ),
-          ),
-          gap,
-          DropdownButtonFormField<int?>(
-            initialValue: _weekday,
-            decoration: const InputDecoration(labelText: 'Day'),
-            items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('No day')),
-              for (var d = 1; d <= 7; d++)
-                DropdownMenuItem<int?>(value: d, child: Text(weekdayName(d))),
-            ],
-            onChanged: _busy ? null : (v) => setState(() => _weekday = v),
-          ),
-          gap,
-          TextField(
-            controller: _sendTime,
-            keyboardType: TextInputType.datetime,
-            decoration: const InputDecoration(
-              labelText: 'Time',
-              helperText: 'In the timezone above, such as 13:00',
-            ),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Schedule on'),
-            subtitle: const Text(
-              'Sends real messages by itself at the day and time above.',
-            ),
-            value: _scheduleOn,
-            onChanged: _busy ? null : (v) => setState(() => _scheduleOn = v),
-          ),
-          if (_error != null) ...[
             gap,
-            Text(_error!, style: const TextStyle(color: AppTheme.errorRed)),
+            TextField(
+              controller: _city,
+              decoration: const InputDecoration(labelText: 'City'),
+            ),
+            gap,
+            TextField(
+              controller: _country,
+              decoration: const InputDecoration(labelText: 'Country'),
+            ),
+            gap,
+            TextField(
+              controller: _levels,
+              decoration: const InputDecoration(
+                labelText: 'Levels',
+                helperText: 'Comma-separated, such as BILAL,AMMAR',
+              ),
+            ),
+            gap,
+            DropdownButtonFormField<String>(
+              initialValue: _lang,
+              decoration: const InputDecoration(labelText: 'Language'),
+              items: [
+                for (final l in whatsappLanguages)
+                  DropdownMenuItem(value: l, child: Text(l)),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _lang = v!),
+            ),
+            gap,
+            TextField(
+              controller: _leeway,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Leeway in days',
+                helperText: 'Grace period before a teacher is reminded',
+              ),
+            ),
+            gap,
+            TextField(
+              controller: _timezone,
+              decoration: const InputDecoration(
+                labelText: 'Timezone',
+                helperText: 'Such as Asia/Kolkata or America/Chicago',
+              ),
+            ),
+            gap,
+            DropdownButtonFormField<int?>(
+              initialValue: _weekday,
+              decoration: const InputDecoration(labelText: 'Day'),
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('No day'),
+                ),
+                for (var d = 1; d <= 7; d++)
+                  DropdownMenuItem<int?>(value: d, child: Text(weekdayName(d))),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _weekday = v),
+            ),
+            gap,
+            TextField(
+              controller: _sendTime,
+              keyboardType: TextInputType.datetime,
+              decoration: const InputDecoration(
+                labelText: 'Time',
+                helperText: 'In the timezone above, such as 13:00',
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Schedule on'),
+              subtitle: const Text(
+                'Sends real messages by itself at the day and time above.',
+              ),
+              value: _scheduleOn,
+              onChanged: _busy ? null : (v) => setState(() => _scheduleOn = v),
+            ),
+            if (_error != null) ...[
+              gap,
+              Text(_error!, style: const TextStyle(color: AppTheme.errorRed)),
+            ],
+            gap,
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              child: _busy
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save'),
+            ),
+            const SizedBox(height: 24),
+            const Divider(),
+            const SizedBox(height: 8),
+            Text('Run now', style: Theme.of(context).textTheme.titleMedium),
+            Text('Uses the saved settings.', style: muted),
+            gap,
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _run(dryRun: true),
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Dry run (sends nothing)'),
+            ),
+            gap,
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.errorRed),
+              onPressed: _busy ? null : () => _run(dryRun: false),
+              icon: const Icon(Icons.send_outlined),
+              label: const Text('Send for real'),
+            ),
           ],
-          gap,
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: _busy
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save'),
-          ),
-          const SizedBox(height: 24),
-          const Divider(),
-          const SizedBox(height: 8),
-          Text('Run now', style: Theme.of(context).textTheme.titleMedium),
-          Text('Uses the saved settings.', style: muted),
-          gap,
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _run(dryRun: true),
-            icon: const Icon(Icons.visibility_outlined),
-            label: const Text('Dry run (sends nothing)'),
-          ),
-          gap,
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.errorRed),
-            onPressed: _busy ? null : () => _run(dryRun: false),
-            icon: const Icon(Icons.send_outlined),
-            label: const Text('Send for real'),
-          ),
-        ],
+        ),
       ),
     );
   }
