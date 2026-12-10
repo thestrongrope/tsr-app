@@ -16,6 +16,7 @@ import '../../notifications/providers/user_notifications_provider.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_banner.dart';
 import 'widgets/jump_back_in_card.dart';
+import 'widgets/store_links_card.dart';
 import 'widgets/latest_videos.dart';
 import 'widgets/latest_articles.dart';
 import 'widgets/my_classes_widget.dart';
@@ -149,6 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                           ],
                           const SizedBox(height: 12),
                           const HomeBanner(),
+                          const StoreLinksCard(),
                           if (shouldShowQuizBanner) ...[
                             const SizedBox(height: 12),
                             const GrandQuizBanner(),
