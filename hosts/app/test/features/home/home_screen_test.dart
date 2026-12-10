@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
@@ -9,6 +10,7 @@ import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/core/theme/app_theme.dart';
+import 'package:the_strong_rope/core/version/store_links.dart';
 import 'package:the_strong_rope/features/auth/models/auth_state.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/classes/models/class_model.dart';
@@ -167,10 +169,12 @@ Widget _home({
   Future<TsrYouTubeResponse> Function()? videos,
   _FixedClasses? classesNotifier,
   bool permissionsRefreshFails = false,
+  List<Override> extraOverrides = const [],
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      ...extraOverrides,
       authStateProvider.overrideWith((ref) => _FixedAuth()),
       grandQuizProvider.overrideWith((ref) => _FixedQuiz()),
       userNotificationsProvider.overrideWith(_FixedNotifications.new),
@@ -247,6 +251,36 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
 void main() {
   const teacher = ['sessions:create:taught', 'notifications:send:taught'];
   const reports = 'reports:read:gender';
+
+  testWidgets('on the web the app download card sits below the banner', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _home(
+        extraOverrides: [
+          isWebBuildProvider.overrideWithValue(true),
+          appVersionBodyProvider.overrideWithValue(
+            () async => {
+              'android': {'storeUrl': 'https://play.example.invalid/x'},
+            },
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      _top(tester, find.text('Get the mobile app')),
+      greaterThan(_top(tester, find.text('The Strong Rope'))),
+    );
+    expect(find.text('Google Play'), findsOneWidget);
+  });
+
+  testWidgets('off the web Home has no app download card', (tester) async {
+    await _pump(tester, _home());
+
+    expect(find.text('Get the mobile app'), findsNothing);
+  });
 
   testWidgets('pull to refresh says so when the permissions check works', (
     tester,
