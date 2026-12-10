@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/providers/permissions_provider.dart';
@@ -328,11 +329,15 @@ class _AdminHubBody extends StatelessWidget {
         for (final group in groups) ...[
           AppSectionHeader(title: group.title),
           const SizedBox(height: AppTheme.spacingMD),
-          for (final tool in group.tools)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppTheme.spacingMD),
-              child: _AdminToolRow(tool: tool),
-            ),
+          CardColumns(
+            children: [
+              for (final tool in group.tools)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppTheme.spacingMD),
+                  child: _AdminToolRow(tool: tool),
+                ),
+            ],
+          ),
           const SizedBox(height: AppTheme.spacingLG),
         ],
       ],

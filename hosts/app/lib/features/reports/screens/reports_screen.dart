@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/router/route_config.dart';
@@ -178,22 +179,26 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           if (shown.isEmpty)
             const Text('No reports match your search.')
           else
-            for (final r in shown)
-              Card(
-                elevation: 0,
-                color: AppTheme.lightGreen,
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: r.color.withValues(alpha: 0.15),
-                    child: Icon(r.icon, color: r.color),
+            CardColumns(
+              children: [
+                for (final r in shown)
+                  Card(
+                    elevation: 0,
+                    color: AppTheme.lightGreen,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: r.color.withValues(alpha: 0.15),
+                        child: Icon(r.icon, color: r.color),
+                      ),
+                      title: Text(r.title),
+                      subtitle: Text(r.description),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(r.route),
+                    ),
                   ),
-                  title: Text(r.title),
-                  subtitle: Text(r.description),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push(r.route),
-                ),
-              ),
+              ],
+            ),
         ],
       ),
     );

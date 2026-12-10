@@ -53,9 +53,7 @@ class BottomNavScaffold extends ConsumerWidget {
       );
     }
     final capabilities = ref.watch(capabilitiesProvider);
-    final wide =
-        ref.watch(wideLayoutPlatformProvider) &&
-        WidthClass.ofContext(context).isWide;
+    final wide = isWideLayout(context, ref);
     final isManager = capabilities.showManageTab;
     final hasClasses = capabilities.showClassesTab;
 
