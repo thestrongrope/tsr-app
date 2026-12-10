@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/layout/reading_width.dart';
 import '../router/route_config.dart';
 import '../theme/app_theme.dart';
 import 'release_notes.dart';
@@ -47,49 +48,51 @@ class ReleaseNotesScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('Release notes')),
-      body: ListView(
-        padding: withTabBarInset(context, const EdgeInsets.all(16)),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              _versionLabel(installed),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(context, const EdgeInsets.all(16)),
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                _versionLabel(installed),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
             ),
-          ),
-          ...releases.when(
-            loading: () => [
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-            error: (_, _) => [
-              const Text('The release notes could not be loaded.'),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ElevatedButton(
-                  onPressed: () => ref.invalidate(releaseNotesProvider),
-                  child: const Text('Try again'),
+            ...releases.when(
+              loading: () => [
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
-              ),
-            ],
-            data: (list) => list.isEmpty
-                ? [const Text('No release notes yet.')]
-                : [
-                    for (final release in list)
-                      _ReleaseCard(
-                        release: release,
-                        isInstalled:
-                            installed != null &&
-                            release.isInstalled(installed.version),
-                      ),
-                  ],
-          ),
-        ],
+              ],
+              error: (_, _) => [
+                const Text('The release notes could not be loaded.'),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ElevatedButton(
+                    onPressed: () => ref.invalidate(releaseNotesProvider),
+                    child: const Text('Try again'),
+                  ),
+                ),
+              ],
+              data: (list) => list.isEmpty
+                  ? [const Text('No release notes yet.')]
+                  : [
+                      for (final release in list)
+                        _ReleaseCard(
+                          release: release,
+                          isInstalled:
+                              installed != null &&
+                              release.isInstalled(installed.version),
+                        ),
+                    ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,11 +3,15 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/admin/models/guide_authoring.dart';
 import 'package:the_strong_rope/features/admin/providers/guides_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/guides_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/guide_editor_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/guides_admin_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 class _FakeRepository extends GuidesRepository {
   /// Each call returns the next entry (the last one repeats): a value or an Exception.
@@ -56,11 +60,15 @@ class _FakeRepository extends GuidesRepository {
 Future<void> _pump(
   WidgetTester tester,
   _FakeRepository repo,
-  Widget home,
-) async {
+  Widget home, {
+  bool widePlatform = false,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [guidesRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        guidesRepositoryProvider.overrideWithValue(repo),
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: MaterialApp.router(
         localizationsDelegates:
             FlutterQuillLocalizations.localizationsDelegates,
@@ -118,6 +126,31 @@ void main() {
   });
 
   group('GuideEditorScreen', () {
+    testWidgets('the editor is a centred column on a wide window', (
+      tester,
+    ) async {
+      useDesktopWindow(tester);
+      await _pump(
+        tester,
+        _FakeRepository(),
+        const GuideEditorScreen(levelId: 3),
+        widePlatform: true,
+      );
+
+      expectInCentredColumn(tester, find.byType(QuillEditor));
+    });
+
+    testWidgets('the editor is full width on a tablet', (tester) async {
+      useDesktopWindow(tester);
+      await _pump(
+        tester,
+        _FakeRepository(),
+        const GuideEditorScreen(levelId: 3),
+      );
+
+      expectWiderThanColumn(tester, find.byType(QuillEditor));
+    });
+
     testWidgets('opens the level\'s guide in the editor', (tester) async {
       await _pump(
         tester,

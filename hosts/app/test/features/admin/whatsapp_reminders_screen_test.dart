@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/whatsapp_reminders.dart';
 import 'package:the_strong_rope/features/admin/providers/whatsapp_reminders_provider.dart';
 import 'package:the_strong_rope/features/admin/screens/whatsapp_reminders_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/whatsapp_run_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
 
 const _mumbai = WhatsappReminder(
   id: 1,
@@ -78,10 +81,12 @@ Widget _wrap(
   StartWhatsappRun? start,
   SendWhatsappTest? test,
   WhatsappRunDetail? detail,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       whatsappRemindersProvider.overrideWith((ref) async => reminders),
       whatsappRunsProvider.overrideWith((ref) async => runs),
       if (update != null)
@@ -98,8 +103,11 @@ Widget _wrap(
   );
 }
 
-Future<void> _tall(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(800, 3200);
+Future<void> _tall(
+  WidgetTester tester, {
+  Size window = const Size(800, 3200),
+}) async {
+  tester.view.physicalSize = window;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
@@ -111,6 +119,28 @@ Future<void> _open(WidgetTester tester, String name) async {
 }
 
 void main() {
+  testWidgets('the editor is a centred column on a wide window', (
+    tester,
+  ) async {
+    await _tall(tester, window: const Size(1920, 3200));
+    await tester.pumpWidget(
+      _wrap(const WhatsappRemindersScreen(), widePlatform: true),
+    );
+    await tester.pumpAndSettle();
+    await _open(tester, 'Mumbai gents');
+
+    expectInCentredColumn(tester, find.byType(DropdownButtonFormField<String>));
+  });
+
+  testWidgets('the editor is full width on a tablet', (tester) async {
+    await _tall(tester, window: const Size(1920, 3200));
+    await tester.pumpWidget(_wrap(const WhatsappRemindersScreen()));
+    await tester.pumpAndSettle();
+    await _open(tester, 'Mumbai gents');
+
+    expectWiderThanColumn(tester, find.byType(DropdownButtonFormField<String>));
+  });
+
   testWidgets('lists each reminder with its audience and schedule', (
     tester,
   ) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_section.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -54,19 +55,21 @@ class GuideScreen extends ConsumerWidget {
           webViewBuilder: webViewBuilder,
         ),
       ),
-      body: guide.when(
-        loading: () => const ClassLoadingSkeleton(),
-        error: (error, _) => AppErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(classGuideProvider(classId)),
+      body: ReadingWidth(
+        child: guide.when(
+          loading: () => const ClassLoadingSkeleton(),
+          error: (error, _) => AppErrorView(
+            error: error,
+            onRetry: () => ref.invalidate(classGuideProvider(classId)),
+          ),
+          data: (data) {
+            final html = data.guide;
+            if (html == null) {
+              return _NoGuide(className: className, levelName: data.levelName);
+            }
+            return GuideBody(html: html, launch: launch);
+          },
         ),
-        data: (data) {
-          final html = data.guide;
-          if (html == null) {
-            return _NoGuide(className: className, levelName: data.levelName);
-          }
-          return GuideBody(html: html, launch: launch);
-        },
       ),
     );
   }

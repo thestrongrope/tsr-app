@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/classes/models/class_guide.dart';
 import 'package:the_strong_rope/features/classes/providers/class_guide_provider.dart';
 import 'package:the_strong_rope/features/classes/repositories/class_guide_repository.dart';
 import 'package:the_strong_rope/features/classes/screens/guide_screen.dart';
 import 'package:the_strong_rope/features/classes/screens/guide_translate_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 final _guideUrl = Uri.parse('https://account.example/guide.php?guide=miqdad');
 
@@ -37,17 +41,21 @@ Future<void> _pumpTranslate(
   WidgetTester tester,
   _FakeWeb web, {
   List<Uri>? opened,
+  bool widePlatform = false,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: GuideTranslateScreen(
-        guideUrl: _guideUrl,
-        englishHtml: _html,
-        launch: (uri) async {
-          opened?.add(uri);
-          return true;
-        },
-        webViewBuilder: web.build,
+    ProviderScope(
+      overrides: [wideLayoutPlatformProvider.overrideWithValue(widePlatform)],
+      child: MaterialApp(
+        home: GuideTranslateScreen(
+          guideUrl: _guideUrl,
+          englishHtml: _html,
+          launch: (uri) async {
+            opened?.add(uri);
+            return true;
+          },
+          webViewBuilder: web.build,
+        ),
       ),
     ),
   );
@@ -144,6 +152,22 @@ void main() {
   });
 
   group('GuideTranslateScreen', () {
+    testWidgets('the page is a centred column on a wide window', (
+      tester,
+    ) async {
+      useDesktopWindow(tester);
+      await _pumpTranslate(tester, _FakeWeb(), widePlatform: true);
+
+      expectInCentredColumn(tester, find.byType(LinearProgressIndicator));
+    });
+
+    testWidgets('the page is full width on a tablet', (tester) async {
+      useDesktopWindow(tester);
+      await _pumpTranslate(tester, _FakeWeb());
+
+      expectWiderThanColumn(tester, find.byType(LinearProgressIndicator));
+    });
+
     testWidgets('loads the guide page and says it is machine-translated', (
       tester,
     ) async {

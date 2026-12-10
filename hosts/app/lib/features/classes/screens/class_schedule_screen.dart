@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -64,59 +65,61 @@ class ClassScheduleScreen extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Class Schedule')),
-        body: state.isLoading
-            ? const ClassLoadingSkeleton()
-            : state.error != null
-            // The provider keeps the sentence it already worded; wrapping it
-            // lets the shared error view show it unchanged.
-            ? AppErrorView(
-                error: ApiException(state.error!, 400),
-                onRetry: notifier.load,
-              )
-            : ListView(
-                // While dirty, the save bar below already clears the tab bar.
-                padding: state.isDirty
-                    ? const EdgeInsets.all(AppTheme.spacingLG)
-                    : withTabBarInset(
-                        context,
-                        const EdgeInsets.all(AppTheme.spacingLG),
+        body: ReadingWidth(
+          child: state.isLoading
+              ? const ClassLoadingSkeleton()
+              : state.error != null
+              // The provider keeps the sentence it already worded; wrapping it
+              // lets the shared error view show it unchanged.
+              ? AppErrorView(
+                  error: ApiException(state.error!, 400),
+                  onRetry: notifier.load,
+                )
+              : ListView(
+                  // While dirty, the save bar below already clears the tab bar.
+                  padding: state.isDirty
+                      ? const EdgeInsets.all(AppTheme.spacingLG)
+                      : withTabBarInset(
+                          context,
+                          const EdgeInsets.all(AppTheme.spacingLG),
+                        ),
+                  children: [
+                    if (state.draft.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: AppTheme.spacingLG,
+                        ),
+                        child: Text('This class has no weekly slots yet.'),
                       ),
-                children: [
-                  if (state.draft.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        vertical: AppTheme.spacingLG,
+                    for (var i = 0; i < state.draft.length; i++)
+                      ManageSlotCard(
+                        key: ValueKey('slot-$i-${state.draft[i].hashCode}'),
+                        slot: state.draft[i],
+                        lookups: lookups,
+                        showTopics: false,
+                        onChanged: (slot) => change(i, slot),
+                        onRemove: () =>
+                            notifier.edit([...state.draft]..removeAt(i)),
                       ),
-                      child: Text('This class has no weekly slots yet.'),
+                    const SizedBox(height: AppTheme.spacingMD),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add a day'),
+                      onPressed: () => notifier.edit([
+                        ...state.draft,
+                        ManageSchedule(
+                          day: 1,
+                          hour: 19,
+                          minute: 0,
+                          timezone: state.draft.isNotEmpty
+                              ? state.draft.first.timezone
+                              : 'Asia/Kolkata',
+                        ),
+                      ]),
                     ),
-                  for (var i = 0; i < state.draft.length; i++)
-                    ManageSlotCard(
-                      key: ValueKey('slot-$i-${state.draft[i].hashCode}'),
-                      slot: state.draft[i],
-                      lookups: lookups,
-                      showTopics: false,
-                      onChanged: (slot) => change(i, slot),
-                      onRemove: () =>
-                          notifier.edit([...state.draft]..removeAt(i)),
-                    ),
-                  const SizedBox(height: AppTheme.spacingMD),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add a day'),
-                    onPressed: () => notifier.edit([
-                      ...state.draft,
-                      ManageSchedule(
-                        day: 1,
-                        hour: 19,
-                        minute: 0,
-                        timezone: state.draft.isNotEmpty
-                            ? state.draft.first.timezone
-                            : 'Asia/Kolkata',
-                      ),
-                    ]),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+        ),
         bottomNavigationBar: state.isDirty
             ? SafeArea(
                 child: Padding(

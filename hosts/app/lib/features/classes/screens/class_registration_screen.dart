@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -380,21 +381,23 @@ class _ClassRegistrationScreenState
           child: CustomBackButton(onPressed: () => Navigator.of(context).pop()),
         ),
       ),
-      body: formData.when(
-        loading: () => const ClassLoadingSkeleton(),
-        error: (error, _) => AppErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(classRegistrationFormProvider),
+      body: ReadingWidth(
+        child: formData.when(
+          loading: () => const ClassLoadingSkeleton(),
+          error: (error, _) => AppErrorView(
+            error: error,
+            onRetry: () => ref.invalidate(classRegistrationFormProvider),
+          ),
+          data: (data) {
+            if (!_prefilled) {
+              _prefilled = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() => _prefill(data));
+              });
+            }
+            return _buildForm(data);
+          },
         ),
-        data: (data) {
-          if (!_prefilled) {
-            _prefilled = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _prefill(data));
-            });
-          }
-          return _buildForm(data);
-        },
       ),
     );
   }

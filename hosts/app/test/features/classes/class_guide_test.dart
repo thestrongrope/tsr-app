@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:riverpod/legacy.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/classes/models/class_guide.dart';
 import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
 import 'package:the_strong_rope/features/classes/providers/class_guide_provider.dart';
 import 'package:the_strong_rope/features/classes/repositories/class_guide_repository.dart';
 import 'package:the_strong_rope/features/classes/screens/guide_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 const _html =
     '<h1>Miqdad</h1><p>Read the '
@@ -49,10 +54,12 @@ Future<void> _pump(
   Future<bool> Function(Uri)? launch,
   Future<void> Function(String)? share,
   List<ClassModel> classes = const [],
+  bool widePlatform = false,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
         classGuideRepositoryProvider.overrideWithValue(repo),
         classesProvider.overrideWith(
           (ref) => _FakeClassesNotifier(ClassesState(classes: classes)),
@@ -97,6 +104,22 @@ void main() {
   });
 
   group('GuideScreen', () {
+    testWidgets('the guide is a centred column on a wide window', (
+      tester,
+    ) async {
+      useDesktopWindow(tester);
+      await _pump(tester, _FakeRepository([_guide]), widePlatform: true);
+
+      expectInCentredColumn(tester, find.byType(Html));
+    });
+
+    testWidgets('the guide is full width on a tablet', (tester) async {
+      useDesktopWindow(tester);
+      await _pump(tester, _FakeRepository([_guide]));
+
+      expectWiderThanColumn(tester, find.byType(Html));
+    });
+
     testWidgets('shows the guide for the class', (tester) async {
       await _pump(tester, _FakeRepository([_guide]));
 

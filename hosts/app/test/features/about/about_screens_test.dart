@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
+import 'package:the_strong_rope/core/widgets/app_surface_card.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
 import 'package:the_strong_rope/features/about/models/contact_links.dart';
 import 'package:the_strong_rope/features/about/screens/about_screen.dart';
@@ -10,6 +12,9 @@ import 'package:the_strong_rope/features/about/screens/contact_screen.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 void main() {
   group('About routes', () {
@@ -74,7 +79,9 @@ void main() {
 
   group('AboutScreen', () {
     testWidgets('renders Who we are and What we do', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: AboutScreen()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: AboutScreen())),
+      );
 
       expect(find.text('The Strong Rope'), findsOneWidget);
       expect(find.text('Who we are'), findsOneWidget);
@@ -90,7 +97,9 @@ void main() {
 
   group('AccreditationScreen', () {
     testWidgets('renders endorsements and letter cards', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: AccreditationScreen()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: AccreditationScreen())),
+      );
 
       expect(find.text('Our Accreditation'), findsOneWidget);
       expect(find.text('Endorsements'), findsOneWidget);
@@ -112,7 +121,9 @@ void main() {
 
   group('ContactScreen', () {
     testWidgets('lists all seven channels', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: ContactScreen()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: ContactScreen())),
+      );
 
       for (final link in contactLinks) {
         expect(find.text(link.label), findsOneWidget);
@@ -123,12 +134,14 @@ void main() {
     testWidgets('tapping WhatsApp opens the wa.me link', (tester) async {
       final opened = <Uri>[];
       await tester.pumpWidget(
-        MaterialApp(
-          home: ContactScreen(
-            launch: (uri) async {
-              opened.add(uri);
-              return true;
-            },
+        ProviderScope(
+          child: MaterialApp(
+            home: ContactScreen(
+              launch: (uri) async {
+                opened.add(uri);
+                return true;
+              },
+            ),
           ),
         ),
       );
@@ -141,7 +154,9 @@ void main() {
 
     testWidgets('failed open shows an error', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(home: ContactScreen(launch: (_) async => false)),
+        ProviderScope(
+          child: MaterialApp(home: ContactScreen(launch: (_) async => false)),
+        ),
       );
 
       await tester.tap(find.text('Telegram'));
@@ -149,5 +164,43 @@ void main() {
 
       expect(find.text("Couldn't open Telegram."), findsOneWidget);
     });
+  });
+
+  group('wide layout', () {
+    final screens = <String, Widget>{
+      'About': const AboutScreen(),
+      'Accreditation': const AccreditationScreen(),
+      'Contact': const ContactScreen(),
+    };
+
+    Future<void> pump(
+      WidgetTester tester,
+      Widget screen, {
+      required bool widePlatform,
+    }) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+          ],
+          child: MaterialApp(home: screen),
+        ),
+      );
+    }
+
+    for (final entry in screens.entries) {
+      testWidgets('${entry.key} sits in a centred column', (tester) async {
+        await pump(tester, entry.value, widePlatform: true);
+
+        expectInCentredColumn(tester, find.byType(AppSurfaceCard));
+      });
+
+      testWidgets('${entry.key} fills a tablet window', (tester) async {
+        await pump(tester, entry.value, widePlatform: false);
+
+        expectWiderThanColumn(tester, find.byType(AppSurfaceCard));
+      });
+    }
   });
 }
