@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/section_columns.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
@@ -60,13 +61,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       children: [
                         const _LibraryShortcuts(),
                         const SizedBox(height: AppTheme.sectionSpacing),
-                        const LibraryLatestArticles(),
-                        const SizedBox(height: AppTheme.sectionSpacing),
-                        const LibraryVideoHero(),
-                        const SizedBox(height: AppTheme.sectionSpacing),
-                        const LibraryPublications(),
-                        // Clear the floating tab bar.
-                        SizedBox(height: withTabBarInset(context).bottom),
+                        SectionColumns(
+                          groups: [
+                            const [
+                              LibraryLatestArticles(),
+                              SizedBox(height: AppTheme.sectionSpacing),
+                            ],
+                            const [
+                              LibraryVideoHero(),
+                              SizedBox(height: AppTheme.sectionSpacing),
+                            ],
+                            [
+                              const LibraryPublications(),
+                              // Clear the floating tab bar.
+                              SizedBox(height: withTabBarInset(context).bottom),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),

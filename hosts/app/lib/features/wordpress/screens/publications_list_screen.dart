@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/layout/card_columns.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../models/publication.dart';
@@ -133,8 +134,12 @@ class _PublicationsListScreenState
                 ),
               ),
             ),
-          for (final p in shown)
-            _PublicationCard(publication: p, onOpen: _open),
+          CardColumns(
+            children: [
+              for (final p in shown)
+                _PublicationCard(publication: p, onOpen: _open),
+            ],
+          ),
         ],
       ),
     );

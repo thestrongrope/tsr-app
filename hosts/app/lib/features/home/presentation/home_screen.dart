@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/section_columns.dart';
+import '../../../core/layout/width_class.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_home.dart';
 import '../../../core/theme/app_theme.dart';
@@ -101,6 +103,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
     }
   }
 
+  /// A wide window gives the sections its whole width, for columns
+  /// (LAYOUT-R5); anywhere else they keep the phone-width column.
+  Widget _capped(Widget sections) {
+    return isWideLayout(context, ref)
+        ? sections
+        : ContentWidthCap(child: sections);
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUser = ref.watch(currentUserProvider);
@@ -138,52 +148,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: ContentWidthCap(
-                      child: Column(
-                        children: [
-                          if (!isSignedIn) ...[
-                            const SizedBox(height: 12),
-                            const SignInInvite(
-                              message:
-                                  'Sign in to see your classes and notifications.',
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          const HomeBanner(),
-                          const StoreLinksCard(),
-                          if (shouldShowQuizBanner) ...[
-                            const SizedBox(height: 12),
-                            const GrandQuizBanner(),
-                          ],
-                          const ThisWeekCard(),
-                          if (showMyClasses)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: AppTheme.screenPadding,
-                                right: AppTheme.screenPadding,
-                                top: AppTheme.spacingMD,
+                    child: _capped(
+                      SectionColumns(
+                        groups: [
+                          [
+                            if (!isSignedIn) ...[
+                              const SizedBox(height: 12),
+                              const SignInInvite(
+                                message:
+                                    'Sign in to see your classes and notifications.',
                               ),
-                              // The card is the Material the ListTile paints on.
-                              child: AppSurfaceCard(
-                                padding: EdgeInsets.zero,
-                                child: ListTile(
-                                  leading: const Icon(Icons.event_note),
-                                  title: const Text('My class alerts'),
-                                  onTap: () => context.push('/my-class-alerts'),
+                            ],
+                            const SizedBox(height: 12),
+                            const HomeBanner(),
+                            const StoreLinksCard(),
+                            if (shouldShowQuizBanner) ...[
+                              const SizedBox(height: 12),
+                              const GrandQuizBanner(),
+                            ],
+                            const ThisWeekCard(),
+                            if (showMyClasses)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: AppTheme.screenPadding,
+                                  right: AppTheme.screenPadding,
+                                  top: AppTheme.spacingMD,
+                                ),
+                                // The card is the Material the ListTile paints on.
+                                child: AppSurfaceCard(
+                                  padding: EdgeInsets.zero,
+                                  child: ListTile(
+                                    leading: const Icon(Icons.event_note),
+                                    title: const Text('My class alerts'),
+                                    onTap: () =>
+                                        context.push('/my-class-alerts'),
+                                  ),
                                 ),
                               ),
-                            ),
-                          const JumpBackInCard(),
-                          const TeachingShortcuts(),
-                          const SizedBox(height: 24),
-                          if (showMyClasses) ...[
-                            const MyClassesWidget(),
+                            const JumpBackInCard(),
+                            const TeachingShortcuts(),
                             const SizedBox(height: 24),
+                            if (showMyClasses) ...[
+                              const MyClassesWidget(),
+                              const SizedBox(height: 24),
+                            ],
                           ],
-                          const LatestArticles(),
-                          const SizedBox(height: 24),
-                          const LatestVideos(),
-                          SizedBox(height: withTabBarInset(context).bottom),
+                          const [LatestArticles(), SizedBox(height: 24)],
+                          [
+                            const LatestVideos(),
+                            SizedBox(height: withTabBarInset(context).bottom),
+                          ],
                         ],
                       ),
                     ),
