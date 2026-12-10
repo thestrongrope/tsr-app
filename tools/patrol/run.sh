@@ -11,6 +11,8 @@
 #   TSR_PATROL_AUTH_EMULATOR_PORT  host port of the lane's Auth emulator (the app is told 127.0.0.1:9099)
 #   TSR_PATROL_RESET_CMD           resets the lane's data; run before every journey
 #   TSR_REVIEWER_PASSWORD          journeys: the reviewer's emulator password
+#   TSR_PATROL_PRODUCTION=1        set by tools/patrol-production.sh only: the API is https://api.thestrongrope.com, sign-in is
+#                                  real Firebase, nothing is forwarded or reset, and the emulator port and reset command are not read
 #   TSR_PERSONA_PASSWORD           personas: the personas' emulator password
 #   TSR_PATROL_ENROL_TOKEN_CMD     personas: prints the token of the registrant persona-reg.gentsplace@demo.invalid
 #   TSR_PATROL_LINK_TOKEN_CMD      personas: prints the token of persona-link.member@demo.invalid, or nothing when the
@@ -35,14 +37,27 @@ IOS_SIMULATOR="${TSR_IOS_SIMULATOR:-iPhone 17}"
 BUNDLE_ID=com.thestrongrope
 TIMEOUT_SECS="${TSR_PATROL_TIMEOUT:-1800}"
 API="${TSR_PATROL_API_URL:?TSR_PATROL_API_URL not set}"
-if [[ ! "$API" =~ ^http://127\.0\.0\.1:([0-9]+)$ ]]; then
-  echo "patrol-run: TSR_PATROL_API_URL must be http://127.0.0.1:<port>" >&2
-  exit 1
+# Production (tools/patrol-production.sh only): the real API and real Firebase sign-in. Nothing is forwarded, no emulator is
+# named and nothing is reset; only the reviewer journeys that file allows are passed in.
+PRODUCTION=0
+if [ "${TSR_PATROL_PRODUCTION:-0}" = 1 ]; then
+  [ "$API" = "https://api.thestrongrope.com" ] || { echo "patrol-run: production means https://api.thestrongrope.com" >&2; exit 1; }
+  [ "$MODE" = journeys ] || { echo "patrol-run: only the reviewer journeys run on production" >&2; exit 1; }
+  [ $# -gt 0 ] || { echo "patrol-run: on production every journey is named" >&2; exit 1; }
+  PRODUCTION=1
+  API_PORT=""
+  AUTH_EMULATOR_PORT=""
+  RESET_CMD=true
+else
+  if [[ ! "$API" =~ ^http://127\.0\.0\.1:([0-9]+)$ ]]; then
+    echo "patrol-run: TSR_PATROL_API_URL must be http://127.0.0.1:<port>" >&2
+    exit 1
+  fi
+  API_PORT="${BASH_REMATCH[1]}"
+  AUTH_EMULATOR_PORT="${TSR_PATROL_AUTH_EMULATOR_PORT:?TSR_PATROL_AUTH_EMULATOR_PORT not set}"
+  [[ "$AUTH_EMULATOR_PORT" =~ ^[0-9]+$ ]] || { echo "patrol-run: TSR_PATROL_AUTH_EMULATOR_PORT must be a port number" >&2; exit 1; }
+  RESET_CMD="${TSR_PATROL_RESET_CMD:?TSR_PATROL_RESET_CMD not set}"
 fi
-API_PORT="${BASH_REMATCH[1]}"
-AUTH_EMULATOR_PORT="${TSR_PATROL_AUTH_EMULATOR_PORT:?TSR_PATROL_AUTH_EMULATOR_PORT not set}"
-[[ "$AUTH_EMULATOR_PORT" =~ ^[0-9]+$ ]] || { echo "patrol-run: TSR_PATROL_AUTH_EMULATOR_PORT must be a port number" >&2; exit 1; }
-RESET_CMD="${TSR_PATROL_RESET_CMD:?TSR_PATROL_RESET_CMD not set}"
 if [ "$MODE" = personas ]; then
   : "${TSR_PERSONA_PASSWORD:?TSR_PERSONA_PASSWORD not set}"
   : "${TSR_PATROL_ENROL_TOKEN_CMD:?TSR_PATROL_ENROL_TOKEN_CMD not set}"
@@ -53,7 +68,7 @@ else
 fi
 
 # Fail on the real cause, not on a network error inside a journey twenty minutes later.
-curl -s --max-time 4 "$API" > /dev/null 2>&1 || { echo "patrol-run: the API does not answer on $API; is the lane up?" >&2; exit 1; }
+curl -s --max-time 10 "$API" > /dev/null 2>&1 || { echo "patrol-run: the API does not answer on $API; is the lane up?" >&2; exit 1; }
 
 # patrol_cli first runs `flutter build apk --config-only`, which copies each plugin into build/<platform>/SourcePackages for
 # ios and macos too, and fails on a checkout where neither was ever built because the folders do not exist.
@@ -94,7 +109,7 @@ if [ "$PLATFORM" = ios ]; then
   [ -n "$DEVICE" ] || { echo "patrol-run: no available iOS simulator named $IOS_SIMULATOR" >&2; exit 1; }
   xcrun simctl boot "$DEVICE" 2> /dev/null || true
   xcrun simctl bootstatus "$DEVICE" > /dev/null
-  AUTH_HOST="127.0.0.1:$AUTH_EMULATOR_PORT"
+  [ "$PRODUCTION" = 1 ] || AUTH_HOST="127.0.0.1:$AUTH_EMULATOR_PORT"
 else
   if [ -z "$(adb devices | sed '1d' | grep -w device || true)" ]; then
     echo "no device attached; booting $AVD_NAME"
@@ -107,8 +122,10 @@ else
     [ "$BOOT_WAITED" -lt 600 ] || { echo "patrol-run: the emulator did not finish booting in 10 minutes" >&2; exit 1; }
     sleep 2; BOOT_WAITED=$((BOOT_WAITED + 2))
   done
-  adb reverse "tcp:$API_PORT" "tcp:$API_PORT"
-  adb reverse tcp:9099 "tcp:$AUTH_EMULATOR_PORT"
+  if [ "$PRODUCTION" = 0 ]; then
+    adb reverse "tcp:$API_PORT" "tcp:$API_PORT"
+    adb reverse tcp:9099 "tcp:$AUTH_EMULATOR_PORT"
+  fi
 
   # Without a named device patrol_cli asks which one, and with no terminal it asks for ever.
   DEVICE="$(adb devices | sed '1d' | grep -w device | head -1 | cut -f1)"
@@ -185,7 +202,9 @@ approve_links_until_killed() {
 
 run_one() {
   local status=0 approver
-  local defines=(--dart-define "TSR_API_BASE_URL=$API" --dart-define "TSR_AUTH_EMULATOR_HOST=$AUTH_HOST")
+  local defines=(--dart-define "TSR_API_BASE_URL=$API")
+  # No emulator on production: without the define the app signs in at real Firebase.
+  [ "$PRODUCTION" = 1 ] || defines+=(--dart-define "TSR_AUTH_EMULATOR_HOST=$AUTH_HOST")
   if [ "$MODE" = personas ]; then
     defines+=(--dart-define "TSR_PERSONA_PASSWORD=$TSR_PERSONA_PASSWORD" --dart-define "TSR_PERSONA_ENROL_TOKEN=$ENROL_TOKEN" \
       --dart-define "TSR_PERSONA_LINK_MEMBER_TOKEN=$LINK_MEMBER_TOKEN")
