@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../layout/width_class.dart';
 import '../permissions/capabilities.dart';
 import '../providers/permissions_provider.dart';
 import '../theme/app_theme.dart';
@@ -24,6 +25,10 @@ const _meBranch = 4;
 /// Each tab keeps its own stack ([StatefulNavigationShell]), so switching tabs
 /// returns to where the member left it; tapping the tab already open goes back
 /// to its starting screen.
+///
+/// On a wide window of the web or a desktop app the tabs are a side navigation
+/// instead (epic 271); the window can be resized across the two without losing
+/// the open screen.
 ///
 /// The floating bar shows on every screen inside a tab, so a member can switch
 /// tabs from any of them; it is not shown outside the tabs (sign-in and the
@@ -48,6 +53,9 @@ class BottomNavScaffold extends ConsumerWidget {
       );
     }
     final capabilities = ref.watch(capabilitiesProvider);
+    final wide =
+        ref.watch(wideLayoutPlatformProvider) &&
+        WidthClass.ofContext(context).isWide;
     final isManager = capabilities.showManageTab;
     final hasClasses = capabilities.showClassesTab;
 
@@ -69,6 +77,18 @@ class BottomNavScaffold extends ConsumerWidget {
       );
     }
 
+    final selectedIndex = shown.contains(currentBranch)
+        ? shown.indexOf(currentBranch)
+        : 0;
+    final destinations = [
+      for (final branch in shown) _destination(branch, unreadCount),
+    ];
+    // Opening the tab already open returns it to its starting screen.
+    void openTab(int index) => navigationShell.goBranch(
+      shown[index],
+      initialLocation: shown[index] == currentBranch,
+    );
+
     // Back reaches here only on a tab's starting screen: the tab's own stack
     // pops first. From Home it leaves the app; from any other tab it goes Home.
     return PopScope(
@@ -80,31 +100,41 @@ class BottomNavScaffold extends ConsumerWidget {
         backgroundColor: AppTheme.backgroundLight,
         // The page runs behind the floating bar, which blurs it; the body's
         // bottom padding becomes the bar's height (see withTabBarInset).
-        extendBody: true,
-        body: Builder(
-          builder: (context) {
-            // Here the body's bottom padding is the bar's height.
-            final lift =
-                MediaQuery.paddingOf(context).bottom -
-                MediaQuery.viewPaddingOf(context).bottom;
-            return TabBarScope(
-              fabLift: lift < 0 ? 0 : lift,
-              child: navigationShell,
-            );
-          },
-        ),
-        bottomNavigationBar: GlassBottomNavBar(
-          selectedIndex: shown.contains(currentBranch)
-              ? shown.indexOf(currentBranch)
-              : 0,
-          onDestinationSelected: (index) => navigationShell.goBranch(
-            shown[index],
-            initialLocation: shown[index] == currentBranch,
-          ),
-          destinations: [
-            for (final branch in shown) _destination(branch, unreadCount),
+        extendBody: !wide,
+        body: Row(
+          children: [
+            if (wide)
+              _SideNavigation(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: openTab,
+                destinations: destinations,
+              ),
+            // Keyed, so the tabs keep their state when the side navigation
+            // appears or goes as the window is resized.
+            Expanded(
+              key: const ValueKey('tabs'),
+              child: Builder(
+                builder: (context) {
+                  // Here the body's bottom padding is the bar's height.
+                  final lift =
+                      MediaQuery.paddingOf(context).bottom -
+                      MediaQuery.viewPaddingOf(context).bottom;
+                  return TabBarScope(
+                    fabLift: lift < 0 ? 0 : lift,
+                    child: navigationShell,
+                  );
+                },
+              ),
+            ),
           ],
         ),
+        bottomNavigationBar: wide
+            ? null
+            : GlassBottomNavBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: openTab,
+                destinations: destinations,
+              ),
       ),
     );
   }
@@ -144,4 +174,56 @@ class BottomNavScaffold extends ConsumerWidget {
         );
     }
   }
+}
+
+/// The tabs down the side of a wide window, with their names.
+class _SideNavigation extends StatelessWidget {
+  const _SideNavigation({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+    required this.destinations,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+  final List<GlassNavDestination> destinations;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(right: BorderSide(color: Color(0x14000000))),
+      ),
+      child: SafeArea(
+        child: NavigationRail(
+          extended: true,
+          minExtendedWidth: 220,
+          backgroundColor: Colors.transparent,
+          indicatorColor: AppTheme.primaryGreen.withValues(alpha: 0.14),
+          selectedIconTheme: const IconThemeData(color: AppTheme.primaryGreen),
+          selectedLabelTextStyle: const TextStyle(
+            color: AppTheme.primaryGreen,
+            fontWeight: FontWeight.w600,
+          ),
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: [
+            for (final destination in destinations)
+              NavigationRailDestination(
+                icon: _badged(destination, destination.icon),
+                selectedIcon: _badged(destination, destination.selectedIcon),
+                label: Text(destination.label),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _badged(GlassNavDestination destination, IconData icon) => Badge.count(
+    count: destination.badgeCount,
+    isLabelVisible: destination.badgeCount > 0,
+    child: Icon(icon),
+  );
 }
