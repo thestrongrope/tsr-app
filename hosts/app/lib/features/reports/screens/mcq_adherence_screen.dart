@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
@@ -168,7 +169,12 @@ class _McqAdherenceScreenState extends ConsumerState<McqAdherenceScreen> {
               : 'No classes match your search.',
         )
       else
-        for (final c in classes) _ClassCard(summary: c, gender: data.gender),
+        CardColumns(
+          children: [
+            for (final c in classes)
+              _ClassCard(summary: c, gender: data.gender),
+          ],
+        ),
     ];
   }
 }
@@ -319,7 +325,9 @@ class _McqAdherenceClassScreenState
                     '${d.figures.conducted} of ${d.figures.expected} conducted',
                   ),
                   const SizedBox(height: 12),
-                  for (final m in d.mcqs) _McqTile(mcq: m),
+                  CardColumns(
+                    children: [for (final m in d.mcqs) _McqTile(mcq: m)],
+                  ),
                 ],
         ),
       ),

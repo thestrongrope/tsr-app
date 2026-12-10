@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/mcq_summary_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/mcq_summary_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -68,10 +71,12 @@ Widget _wrap(
   Future<McqSummaryReport> Function(McqSummaryQuery) load, {
   List<String> permissions = const ['reports:read:gender'],
   ShareMcqSummaryAll? shareAll,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       mcqSummaryReportProvider.overrideWith((ref, query) => load(query)),
       if (shareAll != null)
@@ -100,10 +105,12 @@ Widget _wrap(
 Widget _wrapClass(
   Future<McqSummaryDetail> Function(McqSummaryClassQuery) load, {
   ShareMcqSummaryClass? share,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       mcqSummaryClassProvider.overrideWith((ref, query) => load(query)),
       if (share != null) shareMcqSummaryClassProvider.overrideWithValue(share),
     ],
@@ -468,5 +475,48 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('A1 · AMMAR'), findsNothing);
+  });
+
+  group('on a wide window', () {
+    final a1 = find.text('A1 · AMMAR');
+    final b1 = find.text('B1 · BILAL');
+    final ali = find.text('Ali');
+    final zayd = find.text('Zayd');
+
+    testWidgets('the classes sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _report(), widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, a1, b1);
+    });
+
+    testWidgets('a tablet keeps the classes in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _report()));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, a1, b1);
+    });
+
+    testWidgets('the students sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrapClass((_) async => _detail, widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, ali, zayd);
+    });
+
+    testWidgets('a tablet keeps the students in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrapClass((_) async => _detail));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, ali, zayd);
+    });
   });
 }

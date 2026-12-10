@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/network/api_client.dart';
@@ -275,8 +276,12 @@ class _PendingReportScreenState extends ConsumerState<PendingReportScreen> {
           ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
         ),
         const SizedBox(height: 8),
-        for (final t in teachers)
-          _TeacherCard(teacher: t, onRemind: () => _remind(t)),
+        CardColumns(
+          children: [
+            for (final t in teachers)
+              _TeacherCard(teacher: t, onRemind: () => _remind(t)),
+          ],
+        ),
       ],
     ];
   }

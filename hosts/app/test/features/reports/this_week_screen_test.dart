@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/this_week.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/this_week_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -116,10 +119,12 @@ Widget _wrap({
   Future<ClassAlignment> Function(int)? alignment,
   List<Uri>? launched,
   bool reachesBoth = false,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith(
         (ref) => _FixedPermissions([
           reachesBoth ? 'reports:read:all' : 'reports:read:gender',
@@ -590,6 +595,28 @@ void main() {
         findsOneWidget,
       );
       handle.dispose();
+    });
+  });
+
+  group('on a wide window', () {
+    // The conduction stage lists classes 1 and 2.
+    final first = find.byKey(const Key('row-conduction-1'));
+    final second = find.byKey(const Key('row-conduction-2'));
+
+    testWidgets('the classes of a stage sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap(widePlatform: true));
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, first, second);
+    });
+
+    testWidgets('a tablet keeps a stage in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap());
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, first, second);
     });
   });
 }

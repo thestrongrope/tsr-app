@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
@@ -206,16 +207,20 @@ class _McqSummaryScreenState extends ConsumerState<McqSummaryScreen> {
               : 'No classes match your search.',
         )
       else
-        for (final c in classes)
-          _ClassCard(
-            summary: c,
-            args: McqSummaryClassArgs(
-              title: '${c.className} · ${c.level}',
-              gender: data.gender,
-              from: data.from,
-              to: data.to,
-            ),
-          ),
+        CardColumns(
+          children: [
+            for (final c in classes)
+              _ClassCard(
+                summary: c,
+                args: McqSummaryClassArgs(
+                  title: '${c.className} · ${c.level}',
+                  gender: data.gender,
+                  from: data.from,
+                  to: data.to,
+                ),
+              ),
+          ],
+        ),
     ];
   }
 }
@@ -361,12 +366,16 @@ class _McqSummaryClassScreenState extends ConsumerState<McqSummaryClassScreen> {
                     '${widget.args.from} to ${widget.args.to} · ${d.mcqs} MCQs',
                   ),
                   const SizedBox(height: 12),
-                  for (final s in d.students)
-                    _StudentCard(
-                      student: s,
-                      mcqs: d.mcqs,
-                      maxMarks: d.maxMarks,
-                    ),
+                  CardColumns(
+                    children: [
+                      for (final s in d.students)
+                        _StudentCard(
+                          student: s,
+                          mcqs: d.mcqs,
+                          maxMarks: d.maxMarks,
+                        ),
+                    ],
+                  ),
                 ],
         ),
       ),

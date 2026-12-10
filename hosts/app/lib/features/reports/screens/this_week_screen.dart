@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/widgets/app_empty_section.dart';
@@ -344,7 +345,9 @@ class _Stage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        for (final row in rows) _RowCard(stage: stage, row: row),
+        CardColumns(
+          children: [for (final row in rows) _RowCard(stage: stage, row: row)],
+        ),
         const SizedBox(height: 16),
       ],
     );
@@ -396,8 +399,11 @@ class _RowCard extends ConsumerWidget {
                     child: const Text('Call'),
                   ),
                 OutlinedButton(
-                  onPressed: () =>
-                      launch(Uri.https('wa.me', '/$digits', {'text': thisWeekMessage(stage, row)})),
+                  onPressed: () => launch(
+                    Uri.https('wa.me', '/$digits', {
+                      'text': thisWeekMessage(stage, row),
+                    }),
+                  ),
                   child: const Text('Message'),
                 ),
               ],
