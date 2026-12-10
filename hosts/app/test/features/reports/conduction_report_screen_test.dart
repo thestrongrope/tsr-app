@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/conduction_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/conduction_report_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions, {PermissionScopes? scopes}) {
@@ -84,10 +87,12 @@ Widget _wrap(
   List<String> permissions = const ['reports:read:gender'],
   ShareConduction? share,
   ShareConductionAllWeeks? shareAll,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith(
         (ref) => _FixedPermissions(
           permissions,
@@ -374,5 +379,39 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nobody');
     await tester.pumpAndSettle();
     expect(find.text('No classes match your search.'), findsNWidgets(2));
+  });
+
+  group('on a wide window', () {
+    final weekRows = find.byType(ListTile);
+    final classCards = find.byType(Card);
+
+    testWidgets('this weeks classes sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _report(), widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, weekRows.at(0), weekRows.at(1));
+    });
+
+    testWidgets('the overall class cards sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _report(), widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, classCards.at(2), classCards.at(3));
+    });
+
+    testWidgets('a tablet keeps both groups in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _report()));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, weekRows.at(0), weekRows.at(1));
+      expectStacked(tester, classCards.at(2), classCards.at(3));
+    });
   });
 }

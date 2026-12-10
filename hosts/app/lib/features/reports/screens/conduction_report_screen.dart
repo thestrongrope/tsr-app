@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
@@ -225,7 +226,9 @@ class _ConductionReportScreenState
               : 'No classes match your search.',
         )
       else
-        for (final row in weekRows) _WeekRowCard(row: row),
+        CardColumns(
+          children: [for (final row in weekRows) _WeekRowCard(row: row)],
+        ),
       const SizedBox(height: 16),
       _Heading(
         data.summaryStart.isEmpty
@@ -239,7 +242,9 @@ class _ConductionReportScreenState
               : 'No classes match your search.',
         )
       else
-        for (final c in classes) _ClassCard(summary: c),
+        CardColumns(
+          children: [for (final c in classes) _ClassCard(summary: c)],
+        ),
     ];
   }
 }

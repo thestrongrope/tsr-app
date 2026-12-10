@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
@@ -236,13 +237,19 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
               : 'No one registered in this period.',
         )
       else
-        for (final r in shown)
-          _RegistrantCard(
-            registrant: r,
-            canReject: ref.watch(capabilitiesProvider).canRejectRegistrations,
-            onPlace: () => _place(r),
-            onReject: () => _reject(r),
-          ),
+        CardColumns(
+          children: [
+            for (final r in shown)
+              _RegistrantCard(
+                registrant: r,
+                canReject: ref
+                    .watch(capabilitiesProvider)
+                    .canRejectRegistrations,
+                onPlace: () => _place(r),
+                onReject: () => _reject(r),
+              ),
+          ],
+        ),
     ];
   }
 }

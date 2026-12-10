@@ -4,11 +4,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/tsr_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/tsr_report_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -82,10 +85,12 @@ Widget _wrap(
   Future<TsrReport> Function(TsrQuery) load, {
   List<String> permissions = const ['reports:read:gender'],
   ShareTsr? share,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       tsrReportProvider.overrideWith((ref, query) => load(query)),
       if (share != null) shareTsrProvider.overrideWithValue(share),
@@ -249,5 +254,28 @@ void main() {
     await tester.pump();
 
     expect(find.byTooltip('Share'), findsNothing);
+  });
+
+  group('on a wide window', () {
+    final first = find.text('Class conduction');
+    final second = find.text('MCQ conduction');
+
+    testWidgets('the sections sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _report(), widePlatform: true),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, first, second);
+    });
+
+    testWidgets('a tablet keeps the sections in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(_wrap((_) async => _report()));
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, first, second);
+    });
   });
 }

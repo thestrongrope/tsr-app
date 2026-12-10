@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/reports/models/quran_leaderboard.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/quran_leaderboard_screen.dart';
+
+import 'card_columns_expect.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -44,10 +47,12 @@ Widget _wrap(
   Future<QuranLeaderboard> Function(QuranLeaderboardQuery) load, {
   List<String> permissions = const ['quran-leaderboard:read:gender'],
   ShareQuranLeaderboard? share,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       quranLeaderboardProvider.overrideWith((ref, query) => load(query)),
       if (share != null) shareQuranLeaderboardProvider.overrideWithValue(share),
@@ -292,5 +297,40 @@ void main() {
 
     await typeMinimum(tester, '1');
     expect(find.text('Ali'), findsOneWidget);
+  });
+
+  group('on a wide window', () {
+    const zayd = LeaderboardStudent(
+      rank: 2,
+      name: 'Zayd',
+      token: 2002,
+      className: 'B1',
+      recitation: 90,
+    );
+    final first = find.text('Ali');
+    final second = find.text('Zayd');
+
+    testWidgets('the students sit side by side', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap(
+          (_) async => _board(students: const [_student, zayd]),
+          widePlatform: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expectSideBySide(tester, first, second);
+    });
+
+    testWidgets('a tablet keeps the students in one column', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap((_) async => _board(students: const [_student, zayd])),
+      );
+      await tester.pumpAndSettle();
+
+      expectStacked(tester, first, second);
+    });
   });
 }
