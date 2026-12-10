@@ -342,6 +342,11 @@ void main() {
       );
       expect(left(tester, 'Latest Videos'), left(tester, 'Latest Articles'));
       expect(
+        left(tester, 'Test Member'),
+        lessThan(100),
+        reason: 'the header starts where the sections do, not centred',
+      );
+      expect(
         _top(tester, find.text('Latest Videos')),
         greaterThan(_top(tester, find.text('Latest Articles'))),
       );

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/section_columns.dart';
-import '../../../core/layout/width_class.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_home.dart';
 import '../../../core/theme/app_theme.dart';
@@ -103,14 +102,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
     }
   }
 
-  /// A wide window gives the sections its whole width, for columns
-  /// (LAYOUT-R5); anywhere else they keep the phone-width column.
-  Widget _capped(Widget sections) {
-    return isWideLayout(context, ref)
-        ? sections
-        : ContentWidthCap(child: sections);
-  }
-
   @override
   Widget build(BuildContext context) {
     final currentUser = ref.watch(currentUserProvider);
@@ -148,8 +139,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: _capped(
-                      SectionColumns(
+                    // Columns on a wide window (LAYOUT-R5); the phone-width
+                    // column anywhere else.
+                    child: ContentWidthCap(
+                      fillWideLayout: true,
+                      child: SectionColumns(
                         groups: [
                           [
                             if (!isSignedIn) ...[
