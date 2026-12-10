@@ -47,8 +47,8 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_LECTURES_SEMANTIC_WEIGHT` | fixed | `0.25` in `docker-compose.yml`: above 0 switches the meaning layer on; 0 switches it off |
 | `TSR_LECTURES_FILE` | fixed | `/var/tsr/lectures/lectures.ndjson`, set on `workers` only: the full lecture file copied into the image from `content/lectures/`; the feed `library-search-feed` (name it in `TSR_WORKERS`) indexes it. A change of the file reaches production by a deploy |
 | `TSR_CONTENT_DIR` | fixed | `/var/tsr/content` in `docker-compose.yml`: the published text content (`articles/`, `categories/`, `pages/`) copied into the image from `content/`; the publication files are not in the API image. Not a setting to change |
+| `TSR_APP_VERSIONS_FILE` | fixed | `/etc/tsr/app_versions.json` in `docker-compose.yml`: the app-version catalog copied into the API image from `domains/platform/app_versions.json` (minimum and recommended builds, release notes). To force an upgrade, raise `minimumBuild` there after the build is live in its store, then deploy. Not a setting to change |
 
-Not wired yet: the app-version catalog file (`TSR_APP_VERSIONS_FILE`; without it the version check allows every build).
 
 ## The WhatsApp device
 

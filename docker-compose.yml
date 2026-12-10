@@ -160,6 +160,8 @@ services:
       TSR_QUIZ_SETTINGS_SHEET_ID: ${TSR_QUIZ_SETTINGS_SHEET_ID:-}
       # The published content baked into the image (hosts/api/Dockerfile); content-load copies it into the database at each deploy.
       TSR_CONTENT_DIR: /var/tsr/content
+      # The app-version catalog baked into the image (domains/platform/app_versions.json): GET /app-version and GET /release-notes read it. Without it every build is allowed.
+      TSR_APP_VERSIONS_FILE: /etc/tsr/app_versions.json
       # The WhatsApp gateway (hosts/notifier), reached on the stack's network only.
       TSR_NOTIFIER_URL: http://notifier:3000
       # Optional, at least 32 characters. The key the WhatsApp notifier sends as X-API-Key to read GET /reports/missing-conduction. Empty: that route answers 500.

@@ -1,0 +1,171 @@
+{
+  "_comment": [
+    "Minimum and recommended build numbers per platform, served by",
+    "GET /app-version. minimumBuild is the integer build number -- the +9 in",
+    "1.0.1+9 -- never the version name, because '1.0.10' sorts below '1.0.9'",
+    "as a string.",
+    "",
+    "RAISE minimumBuild ONLY AFTER A BUILD IS LIVE IN ITS STORE. Raising it in",
+    "the same release you submit hands the App Store or Play reviewer an update",
+    "wall pointing at a listing that does not carry that build yet. The review",
+    "fails and the rejection does not explain itself.",
+    "",
+    "CHANGING THIS FILE NEEDS A DEPLOY. hosts/api/Dockerfile copies it into the",
+    "API image (/etc/tsr/app_versions.json, the setting TSR_APP_VERSIONS_FILE in",
+    "docker-compose.yml). Pulling the lever is a commit, an image rebuild and a",
+    "redeploy -- it needs no app store release, which is the point, but it is",
+    "not a live edit. The tests in domains/platform/api/domain and",
+    "hosts/api/tests check the file: a catalog that cannot be read allows every",
+    "build.",
+    "",
+    "recommendedBuild follows the same rule for the same reason: it names the",
+    "newest build a user can actually install, so it moves AFTER a release is",
+    "live, never when one is submitted. The startup alert (#519) reads it: it",
+    "offers the update, with the notes of the release whose build equals this",
+    "number, so a stale value tells members about an old release.",
+    "",
+    "releases is the history, newest first: {version, date, notes, builds}.",
+    "date is YYYY-MM-DD, notes is a list of short strings, and builds names the",
+    "build number per platform (a platform left out means the release is not on",
+    "it). Add a release here when its build is live in the store, in the same",
+    "commit that moves recommendedBuild -- never at submission.",
+    "",
+    "announcement is optional: {id, title, body}, shown once at startup. A new",
+    "id is what makes it show again, so reword freely under the same id but",
+    "give a different announcement a different id. null or absent means none.",
+    "",
+    "Android and iOS are independent build sequences; both are at 21 (1.4.0).",
+    "A single shared number would be either useless or a lockout.",
+    "",
+    "Both minimums are 23 (1.6.0: live on both stores 2026-11-13, two builds",
+    "behind 1.7.0's 25): older builds are gated to the store."
+  ],
+  "releases": [
+    {
+      "version": "1.7.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Link an extra student to a class from the class screen",
+        "Feedback reviewers see the full feedback list",
+        "New Student Matrix report for coordinators"
+      ],
+      "builds": {
+        "android": 25,
+        "ios": 25
+      }
+    },
+    {
+      "version": "1.6.1",
+      "date": "2026-11-21",
+      "notes": [
+        "Search finds the Me tab's screens, such as Send feedback and Donate",
+        "The country on your profile is picked from a list"
+      ],
+      "builds": {
+        "android": 24,
+        "ios": 24
+      }
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-11-13",
+      "notes": [
+        "Send feedback from the Me tab, even when offline",
+        "Your token number is on the Me tab; tap to copy it",
+        "Article, guide and parent-invite links open in the app",
+        "Classes have shared events, with your own alerts for them",
+        "Conduction reminders go to the teacher only",
+        "A more readable layout on tablets"
+      ],
+      "builds": {
+        "android": 23,
+        "ios": 23
+      }
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-11-07",
+      "notes": [
+        "Link a parent to a member from the app",
+        "Teachers can schedule a notification for their class",
+        "Class admins can grant access to other members",
+        "This Week shows more rows at a glance",
+        "Refreshed screens throughout the app"
+      ],
+      "builds": {
+        "android": 22,
+        "ios": 22
+      }
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-10-31",
+      "notes": [
+        "Tapping a notification opens its class, MCQ, article, video or quiz",
+        "Class and MCQ links open in the app, and admins can copy an MCQ link",
+        "Grand and Mega quizzes are announced to members when they start",
+        "Teachers get Record conduction and Class announcement shortcuts on Home",
+        "A new conduction opens on the class's last Surah, and you can edit the recorded Surah",
+        "Faster screens, and saved copies are cleared from the device when an account is deleted"
+      ],
+      "builds": {
+        "android": 21,
+        "ios": 21
+      }
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-10-24",
+      "notes": [
+        "Record a class conduction with no signal; it is sent when you are back online",
+        "A steadier app on a poor network: saved copies, an offline notice and faster lists",
+        "The quiz admin and winners reveal, for the super admin",
+        "Search across your classes and people, and create a class from the app",
+        "Guides in the app, readable in Hindi, Urdu, Gujarati or Swahili",
+        "More admin tools: WhatsApp reminders, donors, deletion requests and the access log"
+      ],
+      "builds": {
+        "android": 19,
+        "ios": 20
+      }
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-10-18",
+      "notes": [
+        "A Manage tab for admins and class coordinators",
+        "Reports in the app, shared as Excel or PDF, and the Quran leaderboard",
+        "Coordinators can remind teachers about pending class forms and MCQs",
+        "Registrations: place or reject people waiting to join a class",
+        "Deactivated classes and Teachers, editable from the app",
+        "Every TSR publication opens in the app, with new bottom tabs: Home, Library, Classes, Me"
+      ],
+      "builds": { "android": 17, "ios": 17 }
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-10-11",
+      "notes": [
+        "Manage a class from the app: change its details and schedule, and manage its students",
+        "Add a quiz taker to a class from the Students tab",
+        "State and City now fill in from your postal code",
+        "The conduction form has hour and minute buttons, and MIQDAD classes start with their usual subjects",
+        "Your class list now comes from the server first, so it is up to date",
+        "A message at startup tells you when a new version is out",
+        "Fixes to login errors and to links in notifications"
+      ],
+      "builds": { "android": 16, "ios": 16 }
+    }
+  ],
+  "announcement": null,
+  "android": {
+    "minimumBuild": 23,
+    "recommendedBuild": 25,
+    "storeUrl": "https://play.google.com/store/apps/details?id=com.thestrongrope"
+  },
+  "ios": {
+    "minimumBuild": 23,
+    "recommendedBuild": 25,
+    "storeUrl": "https://apps.apple.com/app/id6807232453"
+  }
+}
