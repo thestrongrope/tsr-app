@@ -345,6 +345,9 @@ class QuizAdminState {
     required this.winners,
     required this.activity,
     required this.canReset,
+    this.settingsSheetId,
+    this.responsesSheetId,
+    this.scoresSheetId,
   });
 
   final QuizSettings settings;
@@ -360,6 +363,12 @@ class QuizAdminState {
   /// The server's own answer; the delete-all control follows the
   /// `quiz:reset` permission, and the server refuses it either way.
   final bool canReset;
+
+  /// Google Sheet ids for the admin's links; null when not configured. The
+  /// responses and scoreboard sheets are those of the quiz's current mode.
+  final String? settingsSheetId;
+  final String? responsesSheetId;
+  final String? scoresSheetId;
 
   static QuizAdminState fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
@@ -383,6 +392,9 @@ class QuizAdminState {
       winners: QuizWinnerCounts.fromJson(json['winners']),
       activity: activity,
       canReset: json['can_reset'] == true,
+      settingsSheetId: _textOrNull(json['settings_sheet_id']),
+      responsesSheetId: _textOrNull(json['responses_sheet_id']),
+      scoresSheetId: _textOrNull(json['scores_sheet_id']),
     );
   }
 }

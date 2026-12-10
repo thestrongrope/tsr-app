@@ -8,6 +8,7 @@ import '../../../core/utils/api_datetime.dart';
 import '../models/quiz_admin.dart';
 import '../providers/quiz_admin_provider.dart';
 import '../repositories/quiz_admin_repository.dart';
+import '../widgets/sheet_link.dart';
 import 'quiz_stats_screen.dart';
 import 'quiz_winners_reveal_screen.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -22,7 +23,10 @@ import '../../../core/widgets/tab_bar_inset.dart';
 /// what every action did. Winner names appear only in the reveal (#674), opened
 /// from the Winners section.
 class QuizAdminScreen extends ConsumerStatefulWidget {
-  const QuizAdminScreen({super.key});
+  const QuizAdminScreen({super.key, this.launch = openInBrowser});
+
+  /// Opens a Google Sheet outside the app.
+  final OpenUrl launch;
 
   @override
   ConsumerState<QuizAdminScreen> createState() => _QuizAdminScreenState();
@@ -283,7 +287,35 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
 
   // Sections.
 
-  Widget _settings(QuizSettings s) {
+  Widget _sheetLinks(QuizAdminState state) => Wrap(
+    spacing: 8,
+    children: [
+      if (state.settingsSheetId case final id?)
+        SheetLink(
+          key: const Key('quiz-sheet-settings'),
+          label: 'Settings (Google)',
+          sheetId: id,
+          open: widget.launch,
+        ),
+      if (state.responsesSheetId case final id?)
+        SheetLink(
+          key: const Key('quiz-sheet-responses'),
+          label: 'Responses',
+          sheetId: id,
+          open: widget.launch,
+        ),
+      if (state.scoresSheetId case final id?)
+        SheetLink(
+          key: const Key('quiz-sheet-scores'),
+          label: 'Scoreboard',
+          sheetId: id,
+          open: widget.launch,
+        ),
+    ],
+  );
+
+  Widget _settings(QuizAdminState state) {
+    final s = state.settings;
     final counts = <String>[];
     for (var i = 0; i < s.winnerCounts.length; i++) {
       final label = i < s.winnerLabels.length
@@ -309,6 +341,7 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
       _line('Episodes', s.episodes.isEmpty ? null : '${s.episodes.length}'),
       _line('Winners per episode', counts.isEmpty ? null : counts.join(', ')),
       _line('Mega minimum', s.megaMinimum?.toString()),
+      _sheetLinks(state),
       const SizedBox(height: 8),
       _action(
         key: const Key('quiz-refresh'),
@@ -692,7 +725,7 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
               ),
             ),
           _outcomeBanner(),
-          _settings(state.settings),
+          _settings(state),
           _scoreboard(state),
           _winners(state),
           if (!grand) _publishing(state),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../models/standard_mcqs.dart';
 import '../providers/standard_mcqs_provider.dart';
+import '../widgets/sheet_link.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
 /// Replaces the Standard MCQs from the source sheet (#669), the mobile
@@ -14,7 +15,10 @@ import '../../../core/widgets/tab_bar_inset.dart';
 /// count, or `failed` with a reason); a 403, 409 or 422 arrives as the server's
 /// own words and is shown as they are.
 class StandardMcqsScreen extends ConsumerStatefulWidget {
-  const StandardMcqsScreen({super.key});
+  const StandardMcqsScreen({super.key, this.launch = openInBrowser});
+
+  /// Opens the source sheet outside the app.
+  final OpenUrl launch;
 
   @override
   ConsumerState<StandardMcqsScreen> createState() => _StandardMcqsScreenState();
@@ -158,6 +162,16 @@ class _StandardMcqsScreenState extends ConsumerState<StandardMcqsScreen> {
               'Replace the Standard MCQs from the source sheet, for every '
               'chosen language and level.',
             ),
+            if (data.sheetId case final id?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SheetLink(
+                  key: const Key('standard-mcqs-sheet'),
+                  label: 'Google Sheets',
+                  sheetId: id,
+                  open: widget.launch,
+                ),
+              ),
             _group('Languages', data.languages, _languages, 'language'),
             _group('Levels', data.levels, _levels, 'level'),
             const SizedBox(height: 16),

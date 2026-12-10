@@ -202,7 +202,7 @@ paths:
         - memberToken: []
       responses:
         "200":
-          description: "{languages: [{id, name}], levels: [{id, name}]}"
+          description: "{languages: [{id, name}], levels: [{id, name}], sheet_id (the source sheet, for the Google Sheets link)}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
   /standard-mcqs/update:
@@ -257,7 +257,7 @@ paths:
       summary: The quiz competition overview
       description: |
         Permission quiz:admin (403) first.
-        Answers {settings (next to `colors`, `winners_frame_url`: the winners reveal's frame picture, an https address or null), quiz_day, download, eligibility[], gates{generate, mega, mega_student}, winners{episodes[], mega, mega_student}, activity{...}, can_reset}. No sheet ids, no token lists, no replaced winners. Slice: features/admin-quiz/AdminQuiz.cs.
+        Answers {settings (next to `colors`, `winners_frame_url`: the winners reveal's frame picture, an https address or null), quiz_day, download, eligibility[], gates{generate, mega, mega_student}, winners{episodes[], mega, mega_student}, activity{...}, can_reset, settings_sheet_id, responses_sheet_id, scores_sheet_id}. The three sheet ids are the admin's Google Sheet links (added fields; null when not configured; responses and scores follow the quiz mode's prefix, as publish and download). No token lists, no replaced winners. Slice: features/admin-quiz/AdminQuiz.cs.
       security:
         - memberToken: []
       responses:
