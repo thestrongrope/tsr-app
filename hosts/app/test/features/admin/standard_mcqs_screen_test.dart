@@ -18,6 +18,7 @@ class _FakeRepository implements StandardMcqsRepository {
 
   @override
   Future<StandardMcqSources> getSources() async => StandardMcqSources.fromJson({
+    'sheet_id': 'mcq-sheet-id',
     'languages': [
       {'id': 1, 'name': 'English'},
       {'id': 2, 'name': 'Urdu'},
@@ -53,12 +54,22 @@ class _FakeRepository implements StandardMcqsRepository {
   }
 }
 
-Future<_FakeRepository> _open(WidgetTester tester) async {
+Future<_FakeRepository> _open(
+  WidgetTester tester, {
+  Future<bool> Function(Uri)? launch,
+}) async {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   final repo = _FakeRepository();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [standardMcqsRepositoryProvider.overrideWithValue(repo)],
-      child: const MaterialApp(home: StandardMcqsScreen()),
+      child: MaterialApp(
+        home: launch == null
+            ? const StandardMcqsScreen()
+            : StandardMcqsScreen(launch: launch),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -83,6 +94,25 @@ Future<void> _confirm(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the Google Sheets link opens the source sheet', (tester) async {
+    final opened = <Uri>[];
+    await _open(
+      tester,
+      launch: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+
+    await tester.tap(find.byKey(const Key('standard-mcqs-sheet')));
+    await tester.pump();
+
+    expect(
+      opened.single.toString(),
+      'https://docs.google.com/spreadsheets/d/mcq-sheet-id/edit#gid=0',
+    );
+  });
+
   testWidgets('lists the languages and levels, Update disabled until both '
       'have a choice', (tester) async {
     await _open(tester);

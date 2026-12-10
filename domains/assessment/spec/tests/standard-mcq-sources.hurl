@@ -34,6 +34,7 @@ GET {{base_url}}/standard-mcqs/sources
 Authorization: {{auth_sheets_super}}
 HTTP 200
 [Asserts]
+jsonpath "$.sheet_id" isString
 jsonpath "$.languages" count == 3
 jsonpath "$.languages[0].id" == 1
 jsonpath "$.languages[0].name" == "English"

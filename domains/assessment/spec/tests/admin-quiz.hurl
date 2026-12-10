@@ -59,6 +59,8 @@ jsonpath "$.settings.winner_labels[0]" == ""
 jsonpath "$.settings.colors.heading" == null
 jsonpath "$.settings.colors.heading_text" == null
 jsonpath "$.quiz_day" == 0
+jsonpath "$.responses_sheet_id" == null
+jsonpath "$.scores_sheet_id" == null
 jsonpath "$.download" == null
 jsonpath "$.eligibility" count == 0
 jsonpath "$.gates.generate.allowed" == false

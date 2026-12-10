@@ -122,6 +122,7 @@ Future<_FakeRepository> _open(
   WidgetTester tester,
   Map<String, dynamic> body, {
   List<String> permissions = const ['quiz:admin:all'],
+  Future<bool> Function(Uri)? launch,
 }) async {
   tester.view.physicalSize = const Size(800, 6000);
   tester.view.devicePixelRatio = 1;
@@ -135,7 +136,11 @@ Future<_FakeRepository> _open(
         quizStatsRepositoryProvider.overrideWithValue(_FakeStatsRepository()),
         permissionsProvider.overrideWith((ref) => _Permissions(permissions)),
       ],
-      child: const MaterialApp(home: QuizAdminScreen()),
+      child: MaterialApp(
+        home: launch == null
+            ? const QuizAdminScreen()
+            : QuizAdminScreen(launch: launch),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -163,6 +168,45 @@ Future<void> _reveal(WidgetTester tester, int prize) async {
 }
 
 void main() {
+  testWidgets('the three Google sheet links open their sheets', (tester) async {
+    final opened = <Uri>[];
+    final body = megaBody()
+      ..['settings_sheet_id'] = 'settings-id'
+      ..['responses_sheet_id'] = 'responses-id'
+      ..['scores_sheet_id'] = 'scores-id';
+    await _open(
+      tester,
+      body,
+      launch: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+
+    for (final name in ['settings', 'responses', 'scores']) {
+      await tester.ensureVisible(_key('quiz-sheet-$name'));
+      await tester.tap(_key('quiz-sheet-$name'));
+      await tester.pump();
+    }
+
+    expect(opened.map((u) => u.toString()), [
+      'https://docs.google.com/spreadsheets/d/settings-id/edit#gid=0',
+      'https://docs.google.com/spreadsheets/d/responses-id/edit#gid=0',
+      'https://docs.google.com/spreadsheets/d/scores-id/edit#gid=0',
+    ]);
+  });
+
+  testWidgets('a sheet link whose id is null is hidden', (tester) async {
+    final body = megaBody()
+      ..['settings_sheet_id'] = 'settings-id'
+      ..['responses_sheet_id'] = null;
+    await _open(tester, body);
+
+    expect(_key('quiz-sheet-settings'), findsOneWidget);
+    expect(_key('quiz-sheet-responses'), findsNothing);
+    expect(_key('quiz-sheet-scores'), findsNothing);
+  });
+
   testWidgets('a Mega quiz shows its settings, the download and the table', (
     tester,
   ) async {
