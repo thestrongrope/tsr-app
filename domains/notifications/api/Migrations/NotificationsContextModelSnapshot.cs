@@ -710,6 +710,10 @@ namespace Tsr.Notifications.Api.Migrations
                     b.HasIndex("ReminderId", "StartedAt")
                         .HasDatabaseName("idx_reminder_started");
 
+                    b.HasIndex(new[] { "Status" }, "uq_notifier_runs_one_queued")
+                        .IsUnique()
+                        .HasFilter("status = 'queued'");
+
                     b.ToTable("notifier_runs", "notifications", t =>
                         {
                             t.HasCheckConstraint("ck_notifier_runs_error_message_length", "char_length(\"error_message\") <= 65535");

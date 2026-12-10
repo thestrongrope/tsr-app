@@ -3,16 +3,19 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Notifications.Api.Domain;
+using Tsr.Notifications.Api.Workers;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api.Features.WhatsappReminderRun;
 
-// Slice: POST /admin/whatsapp/reminders/{reminder_id}/run {dryRun} -> 202 {runId, dryRun}: start a run in the notifier. A dry run (previews who would be messaged, sends nothing) UNLESS dryRun is exactly the JSON
-// literal false: a missing, null, malformed or any other value is a dry run, so it can never cause a real send by mistake. whatsapp:manage (403), then the body (422 "Invalid JSON body").
-// The id is PHP's (int) of the segment; the notifier judges it (400 "reminder_id is required and must name a reminder", 409 switched off or a run in progress). The run goes on in the notifier; the app polls /admin/whatsapp/runs/{id}.
-// PHP: routes/whatsapp_reminders.php route_admin_whatsapp_reminder_run (:163). Notifier call: POST /run-weekly {reminder_id, dry_run, triggered_by: token}. Event: none (PHP logs whatsapp.run_started). Contract: spec/api.yaml.
+// Slice: POST /admin/whatsapp/reminders/{reminder_id}/run {dryRun} -> 202 {runId, dryRun}: ask for a run. The route only RECORDS the request (a run of status queued, ReminderRuns.RequestRunAsync); the whatsapp-reminders worker carries it out
+// on its next tick, so a run waits there when no worker is running. A dry run (previews who would be messaged, sends nothing) UNLESS dryRun is exactly the JSON literal false: a missing, null, malformed or any other value is a dry run,
+// so it can never cause a real send by mistake. Order: whatsapp:manage (403), the body (422 "Invalid JSON body"), then the request. The id is PHP's (int) of the segment; one that names no reminder (0, negative, over the table's range) is 400
+// "reminder_id is required and must name a reminder", a switched-off reminder is 409 `reminder "<name>" is switched off`, a run already queued or running is 409 "a run is already in progress". The app polls /admin/whatsapp/runs/{id}.
+// PHP: routes/whatsapp_reminders.php route_admin_whatsapp_reminder_run (:163); the old notifier's POST /run-weekly (server.js :87). Event: none (PHP logs whatsapp.run_started). Contract: spec/api.yaml.
 internal static partial class WhatsappReminderRunSlice
 {
     internal sealed record Started(long RunId, bool DryRun);
@@ -29,7 +32,7 @@ internal static partial class WhatsappReminderRunSlice
     /// <summary>PHP <c>(api_body()['dryRun'] ?? true) !== false</c>.</summary>
     internal static bool IsDryRun(JsonBody body) => body.Get("dryRun").ValueKind != JsonValueKind.False;
 
-    private static async Task<IResult> HandleAsync(string reminder_id, HttpContext context, Permissions permissions, INotifier notifier, ILogger<Notifier> log, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(string reminder_id, HttpContext context, Permissions permissions, NpgsqlDataSource db, TimeProvider clock, ILogger<Notifier> log, CancellationToken ct)
     {
         var (caller, refusal) = await NotifierAccess.RequireManagerAsync(context, permissions, ct);
         if (refusal is not null)
@@ -45,14 +48,31 @@ internal static partial class WhatsappReminderRunSlice
 
         var dryRun = IsDryRun(body!);
         var id = NotifierAccess.IdOf(reminder_id);
-        var (data, failed) = NotifierAsk.Interpret(await notifier.RunWeeklyAsync(id, dryRun, caller!.Token, ct));
-        if (failed is not null)
+        var asked = id is > 0 and <= int.MaxValue
+            ? await ReminderRuns.RequestRunAsync(db, clock, (int)id, dryRun, caller!.Token, ct)
+            : Result.Fail<long>(ReminderRuns.NotFound);
+        if (!asked.IsSuccess)
         {
-            return failed;
+            return await RefusalAsync(db, asked.Error!, id, ct);
         }
 
-        var runId = NotifierRows.Int(NotifierRows.Field(data, "run_id")) ?? 0;
-        LogStarted(log, id, dryRun, runId);
-        return Results.Json(new Started(runId, dryRun), NotificationsJson.Answers.Started, contentType: null, statusCode: StatusCodes.Status202Accepted);
+        LogStarted(log, id, dryRun, asked.Value);
+        return Results.Json(new Started(asked.Value, dryRun), NotificationsJson.Answers.Started, contentType: null, statusCode: StatusCodes.Status202Accepted);
+    }
+
+    private static async Task<IResult> RefusalAsync(NpgsqlDataSource db, string reason, long id, CancellationToken ct)
+    {
+        if (reason == ReminderRuns.Busy)
+        {
+            return Problem.Detail(StatusCodes.Status409Conflict, "a run is already in progress");
+        }
+
+        if (reason == ReminderRuns.SwitchedOff)
+        {
+            var reminder = await WhatsAppLedger.ReminderAsync(db, (int)id, ct);
+            return Problem.Detail(StatusCodes.Status409Conflict, $"reminder \"{reminder?.Name}\" is switched off");
+        }
+
+        return Problem.Detail(StatusCodes.Status400BadRequest, "reminder_id is required and must name a reminder");
     }
 }

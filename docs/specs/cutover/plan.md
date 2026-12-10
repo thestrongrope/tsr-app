@@ -64,10 +64,10 @@ The data has one home at a time. Once it moves, everything that still reads Mari
   which can be run on the web before the cut-over. The subject summary is covered by the app's class summary
   (compared field by field). The dashboard is left out on purpose. Nothing past sign-in has been
   checked in a browser.
-- **The WhatsApp notifier** (Node) and the cron jobs. The runner that sends WhatsApp messages is not built here.
+- **The WhatsApp notifier** (Node) and the cron jobs. Built here (issue 248): the reminder rules, the `whatsapp-reminders` worker (due check, window, once-a-day rule, runs) and the six admin routes on this side's tables; the Node service is reduced to a gateway (`hosts/notifier`). Proved only with a stub gateway. **Still to prove:** a real send through the gateway, and moving the live WhatsApp session (a decision on the day).
   The notifier's missing-conduction reminder fetched a PHP page (`api_conduction_report.php`) over HTTP. Its source now
   exists here: `GET /reports/missing-conduction` (`domains/classes/capabilities/missing-conduction-reminder.md`). When the
-  notifier is hosted, its report path setting must point at that route, and its `REPORT_API_KEY` must equal `TSR_REPORT_API_KEY`.
+  the worker reads it in process through classes' `ConductionReportSupply`; the route and its key (`TSR_REPORT_API_KEY`) stay for any other reader.
 - **Files on the account host that released app builds call**: `quiz_info`, the claim link's page and the app-link
   files.
 
@@ -85,9 +85,11 @@ built here before the cut-over (decision 1 below).
 | 4 | Patrol on iOS, and every journey against the loaded copy | The write paths and the real app on both platforms | Android on synthetic data: reviewer 20 of 20, personas 39 of 39 (3 Dec 2026). iOS 27.2 simulator on synthetic data (6 Dec 2026, with the UIScene change of PR 215, without which the app does not launch): reviewer 15 of 20, personas 31 of 39; the 13 failures are journey and simulator limits or not traced yet, none shown to be the API. The loaded copy: not started, it needs the owner's decision. Detail: `check-4-patrol-ios.md` |
 | 5 | Each outside service once for real: FCM to a test phone, Firebase account deletion on a test account, Google Sheets, a WhatsApp send | The fakes behave like the real services | None proven |
 | 6 | Load test at the real data size | No slow query appears at real volumes | `docs/specs/load-test` exists; not run at real size |
-| 7 | Operations: a PostgreSQL backup and one restore drill, telemetry and alerts (issue 138), the production migrate step | A failure is seen and can be recovered from | Not done |
+| 7 | Operations: a PostgreSQL backup and one restore drill, telemetry and alerts (issue 138), the production migrate step | A failure is seen and can be recovered from | The restore method is proved locally (9 Dec 2026): a `pg_dump` of the dev stack's database (the real data as loaded on 5 Dec) restored into a throwaway PostgreSQL 18 equals the source in schema, all 80 tables row for row, sequences and roles; dump 4 seconds, restore 6 seconds for 252 MB. The script and its report are kept with the private data run, not here. Not done: a backup of production (where it is kept and what takes it on a schedule are not decided) and a restore from it, telemetry and alerts (issue 138), the production migrate step |
 | 8 | A canary with no member data: only the Library and `quiz/info` paths go to this API in production | The production path, TLS and the proxy work under real traffic | Done by the first switch (the website), which sends the Library paths here; `quiz/info` is not part of it |
-| 9 | Dress rehearsal: the whole cut-over on a copy, timed, with the rollback carried out | The day's script works from start to end | Not done |
+| 9 | Dress rehearsal: the whole cut-over on a copy, timed, with the rollback carried out | The day's script works from start to end | Run once locally on the real data (9 Dec 2026, this repository at `1fbefa6`), and it ran to the end. The steps: a snapshot of the PHP database restored into a scratch MariaDB (75 tables, every checksum equal), an empty PostgreSQL migrated, the load (every row, 0 value differences) and the quiz state, a backup, the API and the `search-feed` worker started on it, and a smoke test (66 GET routes as five members, one of each role, and with no sign-in: no unexpected failure). **The window, snapshot to smoke test: 112 seconds** of the agreed hour. Rollback before the first write: this side is stopped and PHP was never changed. Rollback after it: a table was emptied on purpose, the backup restored and served again in 17 seconds, equal to the backup table for table. **Found:** a restored or freshly loaded database has no planner statistics, and a list route (`/admin/teachers`) ran into the read timeout (500) until the database was analysed; an `ANALYZE` after the load and after any restore belongs in the day's script (the load tool has done it itself since PR 254). Not rehearsed, because it cannot be done locally: the freeze of PHP on the production server (to be done by stopping its API and web containers), DNS, TLS and the `mobile-api` host, real Firebase sign-in (the emulator was used), the WhatsApp gateway, the store builds, and raising the minimum build in the real version catalog. The source was the local PHP copy as it stood, not a fresh production backup. The script and its report are kept with the private data run |
+| 10 | A reviewer data set on production's API before the builds are submitted: the reviewer's member and what the review journey touches (a class, a quiz, Library content) | A store reviewer can sign in and walk the app while production holds no members' data | Script built and rehearsed locally (9 Dec 2026), not yet run on production: `tools/reviewer-load.sh` loads tsr-account's reviewer cohort (one teacher, ten students, classes AYD1 and AYD2, all `@demo.invalid`) into a migrated PostgreSQL, refuses a target holding any other member, and puts the real Firebase account's uid on the reviewer's row (`tools/data-load/README.md`). Proof: `tools/data-load/test/prove-reviewer-load.sh`. The day's load replaces the rows (`--truncate`), so anything written during review is discarded. Still open: the owner runs it once on production, and the reviewer's Firebase account must carry the address `appreview@demo.invalid`; the quiz state and place names are loaded only on the day |
+| 11 | The store build pipeline of this repository: Android and iOS builds with `TSR_API_BASE_URL=https://api.thestrongrope.com`, each approved and held for a manual release (App Store Connect: "Manually release this version"; Play Console: managed publishing) | The builds members get on the day call this API, and nothing is published before the data has moved | Codemagic builds this repository since 10 Dec 2026; the release workflows are not yet run: `codemagic.yaml` builds both apps from `main` with the base address, and fails a build whose compiled app lacks it or still names `mobile-api` (`tools/store-build-host-check.sh`). Proved locally: an APK, an AAB and an unsigned iOS archive built with the setting pass the check; the check refuses a wrong address, the old host and a missing file. Done 10 Dec 2026: the one Codemagic app was switched from tsr-account to this repository (its variable groups kept), and the PR check ran on `develop` and passed (build 15: packages at the workspace root, analyze, tests). tsr-account has no Codemagic builds now; the same setting switches it back. Open: the first run of each release workflow, which needs `main` and proves the keystore reference `tsr-app-android` and the App Store Connect integration (neither was looked at); whether a pull request into `main` starts the check by itself; a signed iOS build (the version is 2.0.0+27 since 9 Dec 2026, so 27 is the minimum build to raise on the day) |
 
 Checks 2 and 3 run on the dev stack only, which may hold real data. No row, name or number from them goes into
 this repository, a log or a report: only counts and table names.
@@ -97,6 +99,8 @@ this repository, a log or a report: only counts and table names.
 1. PHP is frozen: the API and the web app stop taking writes. A final MariaDB snapshot is kept.
 2. The final load into PostgreSQL. Counts and checksums must meet the rules the rehearsal set.
 3. A smoke test with the reviewer account, then the route is switched.
+   Then both held builds are released by hand and the minimum build is raised (owner, 9 Dec 2026): `minimumBuild` and `recommendedBuild` to 27 and the 2.0.0 release entry in `domains/platform/app_versions.json`, then a deploy (the catalog is part of the API image since 10 Dec 2026). If either build is
+   not approved, nothing is published and the day moves; PHP and the released builds carry on.
 4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not
    brought back (decision 6).
 
@@ -106,6 +110,7 @@ this repository, a log or a report: only counts and table names.
 - The rehearsal's load and its rollback both finished inside the agreed window.
 - A restore from backup has been done once.
 - Every outside service has one real success.
+- Both store builds are approved and held (check 11).
 
 ## Decisions (owner, 5 Dec 2026)
 
@@ -120,9 +125,7 @@ this repository, a log or a report: only counts and table names.
    build learns it must upgrade (decision 7 says which host and what answers it).
    **The new build calls `api.thestrongrope.com`** (owner, 5 Dec 2026), a host of its own for this API, so the hosts old
    builds know are not reused for it.
-3. **WhatsApp keeps Baileys**: the Node notifier stays and is not rebuilt here. It must then read this side's data, and its
-   missing-conduction reminder, which fetched a PHP page, now has its source here: `GET /reports/missing-conduction`. Point the
-   notifier's path setting at it and give it the key (`TSR_REPORT_API_KEY`).
+3. **WhatsApp keeps Baileys**: the Node service stays, reduced to the session and sending one message (`hosts/notifier`, no database). The rules and tables are here: the worker `whatsapp-reminders` starts due reminders and reads the missing-conduction report in process (classes supplies it). Built and proved with a stub gateway; **still to prove:** a real send, and the move of the live session (hosting, volume, who scans).
 4. **PHP is under a code freeze from the week of 7 Dec 2026**: only critical fixes. So tsr-account stops moving and parity is
    measured against a fixed target (1.8.0 plus the two class-code fixes merged on 5 Dec).
 5. **The window on the day is about one hour** (owner, 5 Dec 2026: "a small downtime about 1hr while we switch databases").

@@ -152,11 +152,22 @@ public sealed class WorkerModeTests
         var environment = new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = Environments.Development };
 
         HostServices.AddDomains(services, environment, configuration, RunMode.Workers);
-        var enabled = WorkerMode.Register(services, workersMode: true, "push-drain,class-schedules,search-feed,content-refresh,library-search-feed");
+        var enabled = WorkerMode.Register(services, workersMode: true, "push-drain,class-schedules,whatsapp-reminders,search-feed,content-refresh,library-search-feed");
 
-        Assert.That(enabled, Has.Count.EqualTo(5));
+        Assert.That(enabled, Has.Count.EqualTo(6));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-        Assert.That(provider.GetServices<IHostedService>().OfType<PeriodicWorker>().Select(w => w.Name), Is.EquivalentTo((string[])["push-drain", "class-schedules", "search-feed", "content-refresh", "library-search-feed"]));
+        Assert.That(provider.GetServices<IHostedService>().OfType<PeriodicWorker>().Select(w => w.Name), Is.EquivalentTo((string[])["push-drain", "class-schedules", "whatsapp-reminders", "search-feed", "content-refresh", "library-search-feed"]));
+    }
+
+    [Test]
+    public void The_whatsapp_reminder_worker_is_a_known_name_and_is_not_registered_unless_named()
+    {
+        Assert.That(WorkerMode.KnownNames, Does.Contain("whatsapp-reminders"));
+        var services = new ServiceCollection();
+
+        WorkerMode.Register(services, workersMode: true, "push-drain");
+
+        Assert.That(services.Any(d => d.ImplementationType?.Name == "WhatsAppReminderWorker"), Is.False);
     }
 
     private sealed class OneLine : Microsoft.Extensions.Logging.ILogger

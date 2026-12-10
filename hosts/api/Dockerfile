@@ -34,6 +34,8 @@ COPY content/categories/ /var/tsr/content/categories/
 COPY content/pages/ /var/tsr/content/pages/
 # The full lecture file the search feed reads (TSR_LECTURES_FILE of the workers service in docker-compose.yml): transcripts and vectors, owner decision a of issue 22. Not under /var/tsr/content: the content load does not read it.
 COPY content/lectures/lectures.ndjson /var/tsr/lectures/lectures.ndjson
+# The app-version catalog (TSR_APP_VERSIONS_FILE in docker-compose.yml): the minimum and recommended builds and the release notes. Changing it needs a deploy.
+COPY domains/platform/app_versions.json /etc/tsr/app_versions.json
 ENV ASPNETCORE_HTTP_PORTS=8080
 USER app
 ENTRYPOINT ["/app/Tsr.Host.Api"]

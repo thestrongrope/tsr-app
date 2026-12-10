@@ -34,6 +34,7 @@ read it before editing.
 | What a domain is called, its actions and events | `domains/<context>/spec/` | `glossary.md`, `api.yaml`; events in the domain's `CLAUDE.md` |
 | A new feature or change: spec, plan, verification | GitHub issue (spec), draft PR description (plan) | `spec-driven-development` skill; templates in `.github/` and `docs/templates/` |
 | API startup, module list, middleware | `hosts/api/` | `Program.cs`, `Modules.cs` |
+| The WhatsApp gateway (the linked session and sending one message; no rules, no database) | `hosts/notifier/` | `README.md`, `server.js` |
 | The gateway of the dev and test stacks (per path: PHP or the new API; production has none) | `hosts/gateway/` | `default.conf` |
 | The Flutter app (the whole member app, moved from tsr-account; screens move into `domains/<context>/app/` as they are touched) and its web image | `hosts/app/` | `lib/main.dart`, `Dockerfile` |
 | The static site generator | `hosts/site/` | `SiteModules.cs`, `Program.cs`; a domain's pages are in `domains/<context>/site/` |
@@ -75,7 +76,7 @@ What the product does today and what is still missing: `docs/specs/capability-ma
 ## Stacks: the rules that must not be broken
 
 - **The dev stack (`https://gateway.tsr-app-dev.orb.local`, an OrbStack name, no port) may hold REAL member data and device tokens.** Never run a contract script, a seed or a reset on it. Never name a sending worker
-  (`push-drain`, `class-schedules`) on it: with FCM credentials it would push to real phones. Update it only with `tools/dev-stack.sh up`.
+  (`push-drain`, `class-schedules`, `whatsapp-reminders`) on it: with FCM credentials it would push to real phones, and `whatsapp-reminders` would send WhatsApp messages to real teachers. Update it only with `tools/dev-stack.sh up`.
 - **Hurl runs only against a synthetic stack**: the test stack (:8089) or a lane (`TSR_STACK=n`, 1 to 8, gateway `8100+n`).
 - **Never run `docker-compose.yml` (production) locally with real settings.** It holds no secret, no published port, no seed and no emulator
   (`hosts/api/tests/ProductionStackTests.cs`); its services and settings: `docs/deployment.md`.

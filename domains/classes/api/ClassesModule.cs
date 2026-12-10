@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Access.Api;
+using Tsr.Notifications.Api.Domain;
 using Tsr.Classes.Api.Features.AdminDeactivatedCandidates;
 using Tsr.Classes.Api.Features.AdminDeactivatedClasses;
 using Tsr.Classes.Api.Features.AdminExtraStudentClaimShare;
@@ -135,6 +136,7 @@ public static class ClassesModule
     {
         services.AddTsrDataSource();
         services.Replace(ServiceDescriptor.Scoped<IClassScopes, ClassScopes>());
+        services.Replace(ServiceDescriptor.Scoped<IConductionReport, ConductionReportSupply>());
         services.TryAddSingleton<MemberRateLimit>();
         ReportApiKey.AddReportApiKey(services);
         return services;

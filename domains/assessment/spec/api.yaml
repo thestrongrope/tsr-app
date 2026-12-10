@@ -257,7 +257,7 @@ paths:
       summary: The quiz competition overview
       description: |
         Permission quiz:admin (403) first.
-        Answers {settings, quiz_day, download, eligibility[], gates{generate, mega, mega_student}, winners{episodes[], mega, mega_student}, activity{...}, can_reset}. No sheet ids, no token lists, no replaced winners. Slice: features/admin-quiz/AdminQuiz.cs.
+        Answers {settings (next to `colors`, `winners_frame_url`: the winners reveal's frame picture, an https address or null), quiz_day, download, eligibility[], gates{generate, mega, mega_student}, winners{episodes[], mega, mega_student}, activity{...}, can_reset}. No sheet ids, no token lists, no replaced winners. Slice: features/admin-quiz/AdminQuiz.cs.
       security:
         - memberToken: []
       responses:

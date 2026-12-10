@@ -111,6 +111,26 @@ services:
         limits:
           memory: 1G
 
+  # The WhatsApp gateway (hosts/notifier): the linked WhatsApp session and sending one message. It has no authentication of its own, so it has no port and
+  # only the api and workers reach it, on this stack's network. The session files are in the volume notifier-auth: without it the device must be linked again at
+  # every start. The image is node:24-bookworm-slim, which ships node and no curl or wget, so the check uses node's fetch (verified with docker run).
+  notifier:
+    build:
+      context: hosts/notifier
+    restart: unless-stopped
+    # Its own network, shared only with the api and the workers: the gateway has no authentication, so no other service of the stack
+    # (site, app, search, embeddings, the PDF service) can ask it to send. Not "internal": it must reach WhatsApp.
+    networks:
+      - notifier-net
+    volumes:
+      - notifier-auth:/app/whatsapp-auth
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   # The native image (target native: one binary, no .NET runtime), as are content-load and workers. Reached from outside: the deployment tool
   # attaches the API's host name to it, port 8080. It answers unknown paths itself and reads the caller's address from the proxy's
   # X-Forwarded-For (shared/api/ClientAddress.cs).
@@ -120,6 +140,9 @@ services:
       dockerfile: hosts/api/Dockerfile
       target: native
     restart: unless-stopped
+    networks:
+      - default
+      - notifier-net
     environment: &api-environment
       ASPNETCORE_ENVIRONMENT: Production
       TSR_DB: "Host=db;Port=5432;Database=tsr;Username=tsr_app;Password=${TSR_APP_DB_PASSWORD:?TSR_APP_DB_PASSWORD is not set}"
@@ -137,7 +160,10 @@ services:
       TSR_QUIZ_SETTINGS_SHEET_ID: ${TSR_QUIZ_SETTINGS_SHEET_ID:-}
       # The published content baked into the image (hosts/api/Dockerfile); content-load copies it into the database at each deploy.
       TSR_CONTENT_DIR: /var/tsr/content
-      TSR_NOTIFIER_URL: ${TSR_NOTIFIER_URL:-}
+      # The app-version catalog baked into the image (domains/platform/app_versions.json): GET /app-version and GET /release-notes read it. Without it every build is allowed.
+      TSR_APP_VERSIONS_FILE: /etc/tsr/app_versions.json
+      # The WhatsApp gateway (hosts/notifier), reached on the stack's network only.
+      TSR_NOTIFIER_URL: http://notifier:3000
       # Optional, at least 32 characters. The key the WhatsApp notifier sends as X-API-Key to read GET /reports/missing-conduction. Empty: that route answers 500.
       TSR_REPORT_API_KEY: ${TSR_REPORT_API_KEY:-}
       # The browser origins that may call the API (a web build of the app), comma-separated. Empty allows none.
@@ -164,13 +190,16 @@ services:
         condition: service_completed_successfully
 
   # The API image in its second run mode: it runs the workers named in TSR_WORKERS. Empty (the default) runs none, so a deploy alone
-  # sends nothing outward. Naming a sending worker (push-drain, class-schedules) is a decision made in the deployment tool's settings.
+  # sends nothing outward. Naming a sending worker (push-drain, class-schedules, whatsapp-reminders) is a decision made in the deployment tool's settings.
   workers:
     build:
       context: .
       dockerfile: hosts/api/Dockerfile
       target: native
     restart: unless-stopped
+    networks:
+      - default
+      - notifier-net
     command: ["--workers"]
     environment:
       <<: *api-environment
@@ -261,7 +290,11 @@ services:
       start_period: 10s
       start_interval: 1s
 
+networks:
+  notifier-net:
+
 volumes:
   db-data:
   es-data:
+  notifier-auth:
   site-data:

@@ -16,6 +16,7 @@ and runs the file. It holds no secret and publishes no port; `hosts/api/tests/Pr
 | `gotenberg` | PDF rendering for report downloads | always |
 | `elasticsearch` | the search index; data in the volume `es-data` | always |
 | `embeddings` | the embedding service of lecture search (`hosts/embeddings`, model `BAAI/bge-small-en-v1.5`, in the image, so it starts offline): reached by `api` and `workers` only, no port; memory limit 1 GB, about 260 MB at rest. Down: lecture search answers from keywords only | always |
+| `notifier` | the WhatsApp gateway (`hosts/notifier`: Node and Baileys): holds the linked WhatsApp session and sends one message; no database, no port, no authentication of its own, so only `api` and `workers` reach it (`TSR_NOTIFIER_URL`, fixed at `http://notifier:3000`). Session files are in the volume `notifier-auth`. Down: the link routes answer 502 and no message is sent | always |
 | `site-build` | the static site generator (`hosts/site`): reads the API, writes the pages into the volume `site-data` with the publication files (`content/downloads/`, about 187 MB, copied into the site-build image and from it into the volume at `/site/downloads/`) | once per start, after `content-load` has succeeded and `api` has started; retried up to five times |
 | `site` | nginx serving `site-data`, read-only; port 80. It forwards one path, `/api/v1/`, to `api` (port 8080) and nothing else. Its image is the stock one with our configuration file baked in (`hosts/site/nginx.conf`, see "The site server and the old addresses"): an address the site does not publish answers 404 with the site's own `404.html` | always |
 | `app` | the web copy of the member app (`hosts/app/Dockerfile`): Flutter Web as a release build served by nginx, port 80. It forwards nothing; the browser calls the API at the address compiled in (`TSR_APP_API_BASE_URL`). The image takes minutes to build | always |
@@ -34,19 +35,24 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_ELASTICSEARCH_PASSWORD` | yes | fixed once the index volume exists |
 | `TSR_FIREBASE_PROJECT_ID` | yes | the Firebase project whose sign-ins the API accepts |
 | `TSR_APP_API_BASE_URL` | no | the API's public address as a browser reaches it, compiled into the web app at build time (no trailing slash; changing it needs a rebuild). Empty: `https://api.thestrongrope.com`. For the web app to work, also name the app's origin in `TSR_CORS_ORIGINS` and add the app's host name to the Firebase project's authorized domains |
-| `TSR_WORKERS` | no | comma-separated worker names. Empty runs none: a deploy alone sends nothing. `push-drain` and `class-schedules` send to members' phones. `library-search-feed` fills both Library search indexes (articles and lectures) and sends nothing outward |
+| `TSR_WORKERS` | no | comma-separated worker names. Empty runs none: a deploy alone sends nothing. `push-drain` and `class-schedules` send to members' phones, `whatsapp-reminders` sends WhatsApp messages to teachers. `library-search-feed` fills both Library search indexes (articles and lectures) and sends nothing outward |
 | `TSR_GOOGLE_SERVICE_ACCOUNT_B64` | no | a service account key in base64: push, Firebase account deletion, sheet reads |
 | `TSR_PUBLIC_WEB_BASE` | no | the base of share links. For the claim link (`domains/classes/capabilities/claim-link.md`) the production value must be `https://` plus the host (and port) of PHP's `REDIRECT_URI`, with no path (PHP builds its own links that way, `functions.php:1383-1398`), because PHP keeps serving the claim page and the app-link files on its account host; this API uses the value as written, less a final `/`. Without it a claim share is 500. Not checked: the production value of `REDIRECT_URI` |
 | `TSR_CORS_ORIGINS` | no | the browser origins that may call the API, comma-separated (for a web build of the app, e.g. `https://app.thestrongrope.com`). Empty allows none. An entry with a path, a trailing slash or a wildcard stops the start |
-| `TSR_QUIZ_SETTINGS_SHEET_ID`, `TSR_NOTIFIER_URL` | no | each empty switches its feature off |
+| `TSR_QUIZ_SETTINGS_SHEET_ID` | no | empty switches its feature off |
+| `TSR_NOTIFIER_URL` | fixed | `http://notifier:3000` in `docker-compose.yml`: the WhatsApp gateway |
 | `TSR_REPORT_API_KEY` | no | the key the WhatsApp notifier sends as the `X-API-Key` header to read `GET /reports/missing-conduction` (`domains/classes/capabilities/missing-conduction-reminder.md`). At least 32 characters, or the API does not start; empty, the route answers 500. The notifier's `REPORT_API_KEY` must hold the same value. Set it in Dokploy, never in git |
 | `TSR_YOUTUBE_CHANNEL_ID` | no | not in the stack: the API reads the channel in the code. Do not set it empty, that switches the Home videos off |
 | `TSR_EMBEDDINGS_URL` | fixed | `http://embeddings:8000` in `docker-compose.yml`: the embedding service. Empty or unreachable: the meaning layer of lecture search is off |
 | `TSR_LECTURES_SEMANTIC_WEIGHT` | fixed | `0.25` in `docker-compose.yml`: above 0 switches the meaning layer on; 0 switches it off |
 | `TSR_LECTURES_FILE` | fixed | `/var/tsr/lectures/lectures.ndjson`, set on `workers` only: the full lecture file copied into the image from `content/lectures/`; the feed `library-search-feed` (name it in `TSR_WORKERS`) indexes it. A change of the file reaches production by a deploy |
 | `TSR_CONTENT_DIR` | fixed | `/var/tsr/content` in `docker-compose.yml`: the published text content (`articles/`, `categories/`, `pages/`) copied into the image from `content/`; the publication files are not in the API image. Not a setting to change |
+| `TSR_APP_VERSIONS_FILE` | fixed | `/etc/tsr/app_versions.json` in `docker-compose.yml`: the app-version catalog copied into the API image from `domains/platform/app_versions.json` (minimum and recommended builds, release notes). To force an upgrade, raise `minimumBuild` there after the build is live in its store, then deploy. Not a setting to change |
 
-Not wired yet: the app-version catalog file (`TSR_APP_VERSIONS_FILE`; without it the version check allows every build).
+
+## The WhatsApp device
+
+The gateway has no authentication of its own. It is on its own network (`notifier-net`), which only `api` and `workers` share, and it has no published port: no other service of the stack and nothing outside can ask it to send. Never attach a host name to it. The gateway starts without a linked device. Link it by scanning the QR from the app's WhatsApp link screen (the admin link routes read it from the gateway), or by copying the session files of an existing link into the volume `notifier-auth` (mounted at `/app/whatsapp-auth`) while the gateway is stopped. Removing that volume unlinks the device. Never publish the gateway's port: anyone who can reach it can send as the linked number. `NOTIFIER_DISABLE_WHATSAPP=1` starts it with no session (the dev and test stacks set it; production must not).
 
 ## First start and later starts
 

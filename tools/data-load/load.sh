@@ -18,6 +18,7 @@
 #   --keep-staging   keep schema "staging" afterwards (default: dropped)
 #   --source-tz ZONE zone of the MariaDB `datetime` columns (a PostgreSQL zone name; default UTC; `timestamp` columns are always UTC)
 #   --report-dir DIR where the report file goes (default build/data-load)
+# After the domains are loaded the target is analysed (planner statistics); a load with a failed domain is analysed by its --retry.
 # The report (stdout and the saved file) starts with the source zone and ends with RESULT: "LOAD INCOMPLETE" when a domain failed, a target
 # table was not loaded or any row was rejected. A failed domain keeps schema staging (it holds source data) so it can be retried.
 # Exit status: 0 loaded (rejected rows and orphans are reported in RESULT, not an exit status); 1 refused, or a domain failed, or a table was not loaded.
@@ -170,6 +171,7 @@ print_timing() {
   echo "== Timing (elapsed seconds; a stage that did not run says so)"
   if [ -n "$T_EXPORT" ]; then printf '%-40s %6s s\n' export "$T_EXPORT"; else printf '%-40s %s\n' export "not run"; fi
   while read -r name secs; do [ -z "$name" ] || printf '%-40s %6s s\n' "domain $name" "$secs"; done <<< "$T_DOMAINS"
+  if [ -n "$T_ANALYSE" ]; then printf '%-40s %6s s\n' analyse "$T_ANALYSE"; else printf '%-40s %s\n' analyse "not run"; fi
   if [ -n "$T_VALUES" ]; then printf '%-40s %6s s\n' "value check" "$T_VALUES"; else printf '%-40s %s\n' "value check" "not run"; fi
   printf '%-40s %6s s\n' total "$((SECONDS - T_START))"
 }
@@ -185,7 +187,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-T_START=$SECONDS; T_EXPORT=""; T_DOMAINS=""; T_VALUES=""
+T_START=$SECONDS; T_EXPORT=""; T_DOMAINS=""; T_ANALYSE=""; T_VALUES=""
 if [ "$CHECK_ONLY" = "1" ]; then
   dst_sql < "$HERE/sql/00-engine.sql" >/dev/null
   echo "insert into staging.run_info (source_tz) values ('$SOURCE_TZ');" | dst_sql >/dev/null
@@ -247,6 +249,15 @@ if [ -n "$RETRY" ]; then
 fi
 set_failed "$FAILED_DOMAINS"
 
+# --- 3b: planner statistics. A freshly loaded database has none, and a list route ran into its read timeout without them
+# (dress rehearsal, 9 Dec 2026). Not made while a domain is failed: its tables are empty, and the retry analyses.
+ANALYSE_FAILED=0
+if [ "$CHECK_ONLY" = "0" ] && [ -z "$FAILED_DOMAINS" ]; then
+  a0=$SECONDS
+  ANALYSE_LIST=$(awk '!/^#/ && NF {print $2}' "$TABLES" | sort -u | paste -sd, -)   # the target tables only: staging is dropped below
+  echo "analyze $ANALYSE_LIST;" | dst_sql >/dev/null || { ANALYSE_FAILED=1; FAILED=1; echo "load.sh: the target could not be analysed" >&2; }
+  T_ANALYSE=$((SECONDS - a0))
+fi
 
 # --- 4: orphans and the report (stdout and a file); counts only. The RESULT line is built here from what really happened.
 emit_check_report() {
@@ -273,6 +284,7 @@ emit_report() {
   [ -z "$not_loaded" ] || parts="$parts${parts:+; }target tables not loaded ($n_not): $not_loaded"
   [ "${rej_rows:-0}" = "0" ] || parts="$parts${parts:+; }rows rejected (not loaded): $rej_rows in $rej_tables table(s)"
   [ "$ORPHANS_FAILED" = "0" ] || parts="$parts${parts:+; }the orphan counts could not be made"
+  [ "$ANALYSE_FAILED" = "0" ] || parts="$parts${parts:+; }the target could not be analysed (run ANALYZE on it before the API serves)"
   [ "$VALUES" != "skipped" ] || parts="$parts${parts:+; }the value check was not run (a domain failed)"
   [ "$VALUES" != "failed" ] || parts="$parts${parts:+; }the value check could not be run"
   [ "$VALUES" != "done" ] || [ "$VC_DIFFS" = "0" ] || parts="$parts${parts:+; }value differences: $VC_DIFFS in $VC_TABLES table(s) (see the DIFF lines)"

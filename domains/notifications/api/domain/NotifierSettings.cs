@@ -13,6 +13,14 @@ internal sealed class NotifierSettings
 
     public string? Url { get; set; }
 
+    /// <summary>The optional setting <c>TSR_NOTIFIER_TZ</c> (Node: <c>NOTIFIER_TZ</c>): the zone whose calendar day is "today" for the once-a-day rule of the reminder runs.</summary>
+    public const string ZoneKey = "TSR_NOTIFIER_TZ";
+
+    /// <summary>The notifier's own default (<c>db.js</c> TZ).</summary>
+    public const string DefaultZone = "Asia/Kolkata";
+
+    public string TimeZone { get; set; } = DefaultZone;
+
     /// <summary>The address with a trailing slash so a relative route is added to it; null when the setting is absent.</summary>
     public Uri? BaseUri => string.IsNullOrEmpty(Url) ? null : new Uri(Url.EndsWith('/') ? Url : Url + "/");
 
@@ -35,8 +43,13 @@ internal sealed class NotifierSettings
     public static IServiceCollection AddNotifierSettings(IServiceCollection services)
     {
         services.AddOptions<NotifierSettings>()
-            .Configure<IConfiguration>((settings, configuration) => settings.Url = configuration[Key])
+            .Configure<IConfiguration>((settings, configuration) =>
+            {
+                settings.Url = configuration[Key];
+                settings.TimeZone = string.IsNullOrWhiteSpace(configuration[ZoneKey]) ? DefaultZone : configuration[ZoneKey]!;
+            })
             .Validate(settings => IsValid(settings.Url), Key + " is not an http(s) URL. Leave it out to run without the notifier.")
+            .Validate(settings => WallClock.Zone(settings.TimeZone) is not null, ZoneKey + " is not a time zone this server knows. Leave it out for " + DefaultZone + ".")
             .ValidateOnStart();
         return services;
     }

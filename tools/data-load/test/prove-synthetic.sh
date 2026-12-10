@@ -43,6 +43,15 @@ while read -r s t mode; do
 done < <(awk '!/^#/ && NF' tools/data-load/tables.txt)
 [ "$bad" = 0 ] || fail "$bad table(s) differ"
 
+echo "--- 2b. planner statistics: every loaded table that holds rows was analysed (reltuples is -1 until then)"
+unanalysed=""
+while read -r _ t mode; do
+  [ "$mode" = "load" ] || continue
+  [ "$(echo "select count(*) from $t" | dst)" != "0" ] || continue
+  [ "$(echo "select reltuples from pg_class where oid = '$t'::regclass" | dst)" != "-1" ] || unanalysed="$unanalysed $t"
+done < <(awk '!/^#/ && NF' tools/data-load/tables.txt)
+[ -z "$unanalysed" ] || fail "loaded but not analysed:$unanalysed"
+
 echo "--- 3. values per type class, and the reject path"
 dst -f - < tools/data-load/test/assert.sql 2>&1 | sed 's/^psql:[^ ]* //' 
 dst -f - < tools/data-load/test/reject.sql 2>&1 | sed 's/^psql:[^ ]* //'

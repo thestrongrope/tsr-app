@@ -1,0 +1,225 @@
+# Codemagic: the store builds of the member app (cut-over plan, check 11). Adapted from tsr-account's file.
+#
+# The Flutter project is hosts/app, inside a Dart workspace whose root is the repository root: packages are
+# resolved at the root, and everything else runs in hosts/app (working_directory).
+#
+# Both release workflows are started by hand on `main` and never publish to production: iOS goes to TestFlight,
+# Android to Play's internal track as a draft. Submitting for review and the release itself are done in each
+# console (App Store Connect: "Manually release this version"; Play Console: managed publishing).
+#
+# Every workflow runs on mac_mini_m2: the free minutes apply to that instance type only.
+#
+# No secret lives in this file. Codemagic's one app builds this repository since 10 Dec 2026 (switched from
+# tsr-account, its settings kept). The file expects, in Codemagic's UI: the keystore reference tsr-app-android,
+# the groups appstore_credentials, play_publishing and notifications, and the App Store Connect integration
+# tsr_app_store_connect. The first release build proves the keystore and the integration.
+
+definitions:
+  flutter_version: &flutter_version 3.47.2
+  # The API the store builds call. A release build without it calls the PHP host (app_constants.dart), so each
+  # release workflow also checks the compiled app (tools/store-build-host-check.sh).
+  api_base_url: &api_base_url https://api.thestrongrope.com
+
+  scripts:
+    - &require_main
+      name: Require branch main
+      script: |
+        if [ "${CM_BRANCH:-}" != "main" ]; then
+          echo "release builds are made from main only, not ${CM_BRANCH:-unknown}" >&2
+          exit 1
+        fi
+    - &flutter_packages
+      name: Get Flutter packages (at the workspace root)
+      script: |
+        set -eu
+        cd ../..
+        flutter pub get
+    - &analyze
+      name: Analyze
+      script: |
+        set -eu
+        cd ../..
+        flutter analyze hosts/app shared/app domains/platform/app
+    # Flutter's plugin copy step failed on a clean build folder without this (seen locally, 9 Dec 2026).
+    - &build_folder
+      name: Create the build folder the plugin copy step needs
+      script: mkdir -p build/macos/SourcePackages
+
+workflows:
+  # Verification only, on release PRs (those into `main`): no signing, no build, no publishing.
+  pr-check:
+    name: PR check (analyze + test)
+    max_build_duration: 20
+    instance_type: mac_mini_m2
+    working_directory: hosts/app
+    environment:
+      flutter: *flutter_version
+    triggering:
+      events:
+        - pull_request
+      # source: false matches the TARGET branch. A PR into `develop` shows no Codemagic check; that is expected.
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: false
+      cancel_previous_builds: true
+    scripts:
+      - *flutter_packages
+      - *analyze
+      - name: Test
+        script: flutter test
+
+  ios-release:
+    name: iOS release (IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: hosts/app
+    integrations:
+      app_store_connect: tsr_app_store_connect
+    environment:
+      flutter: *flutter_version
+      groups:
+        # Holds CERTIFICATE_PRIVATE_KEY, which fetch-signing-files --create needs to issue a distribution certificate.
+        - appstore_credentials
+        - notifications
+      vars:
+        TSR_API_BASE_URL: *api_base_url
+    scripts:
+      - *require_main
+      - *flutter_packages
+      - *analyze
+      - *build_folder
+      - name: Set up keychain
+        script: keychain initialize
+      # --create makes the distribution certificate and App Store profile when they are absent.
+      - name: Fetch signing files, creating them if absent
+        script: |
+          app-store-connect fetch-signing-files com.thestrongrope \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add the signing certificate to the keychain
+        script: keychain add-certificates
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Install pods
+        script: find . -name "Podfile" -execdir pod install \;
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --dart-define=TSR_API_BASE_URL="$TSR_API_BASE_URL" \
+            --export-options-plist=/Users/builder/export_options.plist
+      - name: Check the API host compiled into the app
+        script: |
+          ../../tools/store-build-host-check.sh \
+            build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Frameworks/App.framework/App \
+            "$TSR_API_BASE_URL"
+      # Crashlytics cannot show a native iOS crash without the dSYMs of that build. Firebase comes through Swift
+      # Package Manager, so the uploader is in Flutter's package checkout. A failure here fails the build before
+      # publishing, so that no build reaches TestFlight with unreadable crashes.
+      - name: Upload dSYMs to Crashlytics
+        script: |
+          set -eu
+          uploader=build/ios/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols
+          dsyms=build/ios/archive/Runner.xcarchive/dSYMs
+          if [ ! -x "$uploader" ]; then
+            echo "upload-symbols not found at $uploader" >&2
+            exit 1
+          fi
+          if [ ! -d "$dsyms" ]; then
+            echo "no dSYMs folder at $dsyms" >&2
+            exit 1
+          fi
+          "$uploader" -gsp ios/Runner/GoogleService-Info.plist -p ios -- "$dsyms"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      email:
+        recipients:
+          - $NOTIFICATION_EMAIL
+        notify:
+          success: true
+          failure: true
+      app_store_connect:
+        auth: integration
+        # TestFlight only. The submission for review and the release are made in App Store Connect.
+        submit_to_testflight: true
+
+  # Version name and number come from hosts/app/pubspec.yaml; Codemagic's build counter is not used, because Play
+  # rejects a repeated version code and iOS is built from the same line.
+  android-release:
+    name: Android release (AAB)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: hosts/app
+    environment:
+      flutter: *flutter_version
+      groups:
+        - play_publishing
+        - notifications
+      android_signing:
+        - tsr-app-android
+      vars:
+        TSR_API_BASE_URL: *api_base_url
+        # Public upload-key SHA-1, not a secret.
+        EXPECTED_UPLOAD_SHA1: "EC:00:C9:2E:42:D4:D3:7A:9B:0F:D8:B2:5C:FE:89:8D:B9:E0:98:FA"
+    scripts:
+      - *require_main
+      - *flutter_packages
+      - *analyze
+      - *build_folder
+      # build.gradle.kts signs with the debug key when android/key.properties is absent. This step cannot succeed
+      # without the keystore, so that fallback is unreachable. It never prints a value.
+      - name: Write android/key.properties
+        script: |
+          set -eu
+          for v in CM_KEYSTORE_PATH CM_KEYSTORE_PASSWORD CM_KEY_ALIAS CM_KEY_PASSWORD; do
+            eval "val=\${$v:-}"
+            if [ -z "$val" ]; then
+              echo "$v is not set; is tsr-app-android configured?" >&2
+              exit 1
+            fi
+          done
+          umask 077
+          {
+            printf 'storePassword=%s\n' "$CM_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$CM_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$CM_KEY_ALIAS"
+            printf 'storeFile=%s\n' "$CM_KEYSTORE_PATH"
+          } > android/key.properties
+          test -s android/key.properties
+      - name: Build AAB
+        script: flutter build appbundle --release --dart-define=TSR_API_BASE_URL="$TSR_API_BASE_URL"
+      - name: Check the API host compiled into the app
+        script: |
+          set -eu
+          work="$(mktemp -d)"
+          unzip -q -o build/app/outputs/bundle/release/app-release.aab 'base/lib/arm64-v8a/libapp.so' -d "$work"
+          ../../tools/store-build-host-check.sh "$work/base/lib/arm64-v8a/libapp.so" "$TSR_API_BASE_URL"
+      # No match means debug-signed and unpublishable, so the build fails here, before publishing.
+      - name: Verify the bundle is signed with the upload key
+        script: |
+          set -eu
+          aab=build/app/outputs/bundle/release/app-release.aab
+          keytool -printcert -jarfile "$aab" | grep "CN=The Strong Rope"
+          norm() { printf '%s' "$1" | tr -d ': ' | tr 'a-f' 'A-F'; }
+          actual=$(keytool -printcert -jarfile "$aab" | grep -m1 "SHA1:" | sed 's/.*SHA1:[[:space:]]*//')
+          if [ -z "$actual" ] || [ "$(norm "$actual")" != "$(norm "$EXPECTED_UPLOAD_SHA1")" ]; then
+            echo "AAB signing certificate SHA-1 does not match the upload key" >&2
+            exit 1
+          fi
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+    publishing:
+      email:
+        recipients:
+          - $NOTIFICATION_EMAIL
+        notify:
+          success: true
+          failure: true
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        # A draft is not visible to testers until someone publishes it in Play Console. This workflow never
+        # promotes to production.
+        submit_as_draft: true

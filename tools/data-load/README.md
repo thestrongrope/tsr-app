@@ -53,7 +53,10 @@ and carriage return escaped; NULL is `\N`; an empty string stays empty; `SET tim
 transaction, converting by the TARGET column's type: `datetime` (source zone) and `timestamp` (UTC) to `timestamptz`, wall-clock columns
 (`timestamp`, `time`, `date`) unchanged, `tinyint` to `smallint` or `boolean` as the target is, enum and SET as their text, `bit(1)` to boolean,
 JSON as the target keeps it (`jsonb`, or text with `IS JSON`). `users` is split into `identity.users`, `access.user_roles` (only
-`roleid <> 0`) and `membership.member_profiles` (name cut to 200, picture to 2000, counted). Identities continue at max(id)+1. Then
+`roleid <> 0`) and `membership.member_profiles` (name cut to 200, picture to 2000, counted). Identities continue at max(id)+1. The target is then
+analysed (`ANALYZE`): a freshly loaded database has no planner statistics, and without them a list route ran into its read timeout
+(dress rehearsal, 9 Dec 2026). A load with a failed domain is not analysed until its `--retry` completes; a failed analyse is named in `RESULT`.
+The same holds after a `pg_restore`: analyse a restored database before the API serves. Then
 the logical references are counted (`sql/90-orphans.sql`) and the report is printed and written to `build/data-load/report-<UTC time>.txt`
 (git-ignored).
 
@@ -100,7 +103,7 @@ only), JSON validity decided by two engines, merge tables, rows rejected for a r
 without the same map in `92-values.sql` (that column then reads as skipped or differs).
 
 ## Timing
-The report has an elapsed-seconds section: the export, each domain, the value check and the total (`--retry` and `--check-values` say `not run` for the export).
+The report has an elapsed-seconds section: the export, each domain, the analyse step, the value check and the total (`--retry` and `--check-values` say `not run` for the export).
 
 ## The quiz competition's state (`quiz-state.sh`)
 PHP keeps it in JSON files in its `state` volume, so it is imported apart from the tables, after `load.sh`:
@@ -133,3 +136,12 @@ Proof on invented files: `test/prove-quiz-state.sh` (it empties `assessment.quiz
 (migrated, synthetic only) and runs the checks: counts, `test/assert.sql` (values per type class), `test/reject.sql` (the reject path, rolled back), orphan counts against
 the source, the refusal, `--truncate`, `--source-tz` (`test/assert-tz.sql`).
 `test/prove-values.sh` (same target rule) loads clean, shows the value check finds nothing, then changes one integer, one date and one NULL in the target and expects exactly that table and column named each time.
+
+## The store reviewer's data set (`tools/reviewer-load.sh`)
+Cut-over check 10: puts tsr-account's reviewer cohort (one teacher `appreview@demo.invalid`, ten students, classes AYD1 and AYD2, all `@demo.invalid`) into a migrated PostgreSQL that holds no members, so a store reviewer can sign in and walk the app. It builds the cohort in a scratch MariaDB of the parity stack (`tools/cohort-source.sh`, shared with `tools/patrol-lane.sh`), runs `load.sh --truncate` on it, then writes the real Firebase uid on the reviewer's row.
+```
+TSR_DST_CLIENT="ssh <server> docker exec -i <postgres container> psql -U <user> -d <database>" \
+TSR_REVIEWER_LOAD_CONFIRM=<database name> TSR_REVIEWER_FIREBASE_UID=<uid of the reviewer's Firebase account> \
+PGPASSWORD=... tools/reviewer-load.sh
+```
+The target is a psql client COMMAND, as for `load.sh` (a `docker exec`, with or without `ssh`, or `psql -h ...`). It refuses, before anything is written, when a setting is missing, the confirmation is not the target's database name, the target is not migrated, or any `identity.users` row has an email not ending `@demo.invalid` (a count, never a value). The load also replaces the reference tables of `tables.txt` (levels, syllabus, standard MCQs, Holy Quran, place names) with the synthetic copy's, or empties them: run it on a database that does not yet hold the day's data. It is re-runnable. The uid is read from the environment only, never printed or written. Proof: `test/prove-reviewer-load.sh` (own throwaway container).
