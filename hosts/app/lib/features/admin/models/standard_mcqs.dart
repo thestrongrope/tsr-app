@@ -23,10 +23,17 @@ class McqChoice {
 }
 
 class StandardMcqSources {
-  const StandardMcqSources({required this.languages, required this.levels});
+  const StandardMcqSources({
+    required this.languages,
+    required this.levels,
+    this.sheetId,
+  });
 
   final List<McqChoice> languages;
   final List<McqChoice> levels;
+
+  /// The source sheet's id (the server's `StandardMcqCatalog.SheetId`).
+  final String? sheetId;
 
   static List<McqChoice> _choices(Object? list) =>
       list is List ? list.map(McqChoice.fromJson).toList() : <McqChoice>[];
@@ -38,6 +45,9 @@ class StandardMcqSources {
     return StandardMcqSources(
       languages: _choices(json['languages']),
       levels: _choices(json['levels']),
+      sheetId: json['sheet_id'] is String && json['sheet_id'] != ''
+          ? json['sheet_id'] as String
+          : null,
     );
   }
 }
