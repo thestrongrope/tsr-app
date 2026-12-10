@@ -9,9 +9,10 @@
 #
 # Every workflow runs on mac_mini_m2: the free minutes apply to that instance type only.
 #
-# No secret lives in this file. Set up in Codemagic's UI before the first run: the keystore reference
-# tsr-app-android, the groups appstore_credentials, play_publishing and notifications, and the App Store Connect
-# integration tsr_app_store_connect.
+# No secret lives in this file. Codemagic's one app builds this repository since 10 Dec 2026 (switched from
+# tsr-account, its settings kept). The file expects, in Codemagic's UI: the keystore reference tsr-app-android,
+# the groups appstore_credentials, play_publishing and notifications, and the App Store Connect integration
+# tsr_app_store_connect. The first release build proves the keystore and the integration.
 
 definitions:
   flutter_version: &flutter_version 3.47.2
