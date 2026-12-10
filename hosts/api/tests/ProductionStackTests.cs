@@ -63,6 +63,16 @@ public sealed partial class ProductionStackTests
     /// TC-SITE-R15-01, the text half: the site's server is built from hosts/site/Dockerfile.server, whose one setting answers an
     /// unknown address with the site's own not-found page. The other half runs inside that file's "selftest" build stage.
     /// </summary>
+    // A cached main.dart.js kept the old app in browsers and at the CDN for up to 30 minutes after release 0.14.1 (10 Dec 2026).
+    [Test]
+    public void The_web_app_s_server_tells_browsers_to_ask_again_for_the_files_that_name_the_build()
+    {
+        var config = File.ReadAllText(Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app", "nginx.conf"));
+        var rule = Regex.Match(config, @"location ~ \^/\((?<files>[^)]*)\)\$ \{\s*add_header Cache-Control ""no-cache"";").Groups["files"].Value;
+
+        Assert.That(rule, Does.Contain(@"index\.html").And.Contain(@"flutter_bootstrap\.js").And.Contain(@"flutter_service_worker\.js").And.Contain(@"main\.dart\.js"));
+    }
+
     [Test]
     public void The_site_server_answers_an_unknown_address_with_the_site_s_own_page()
     {
