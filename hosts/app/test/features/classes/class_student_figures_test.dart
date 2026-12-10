@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/widgets/skeleton_box.dart';
 import 'package:the_strong_rope/features/classes/models/class_student_figures.dart';
@@ -91,16 +92,45 @@ class _FakeRepository extends ClassManageRepository {
 void main() {
   Future<void> pumpScreen(
     WidgetTester tester,
-    ClassManageRepository repo,
-  ) async {
+    ClassManageRepository repo, {
+    bool widePlatform = false,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [classManageRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          classManageRepositoryProvider.overrideWithValue(repo),
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+        ],
         child: const MaterialApp(home: ClassStudentFiguresScreen(classId: 10)),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  // LAYOUT-R6 and R6c
+  testWidgets('a wide window stretches the figures to its right edge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester, _FakeRepository(), widePlatform: true);
+
+    expect(tester.getTopLeft(find.text('Ann')).dx, lessThan(100));
+    expect(
+      tester.getTopRight(find.byType(DataTable).last).dx,
+      greaterThan(1850),
+    );
+  });
+
+  testWidgets('a tablet leaves the figures at their own width', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester, _FakeRepository());
+
+    expect(tester.getTopRight(find.byType(DataTable).last).dx, lessThan(1850));
+  });
 
   testWidgets('the attendance tab shows expected, present and percentage', (
     tester,
