@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>يَا مَنْ أَرْجُوهُ لِكُلِّ خَيْرٍ — A Supplication for Rajab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=EB+Garamond:ital@0;1&family=Noto+Nastaliq+Urdu:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#07110d;
+    --ink-2:#0b1a14;
+    --panel:#0f221a;
+    --panel-edge:rgba(201,162,75,.16);
+    --gold:#cda861;
+    --gold-bright:#e8cd8c;
+    --gold-deep:#9a7634;
+    --cream:#efe6cf;
+    --cream-soft:#cdc2a6;
+    --muted:#8c9b8f;
+    --rule:rgba(205,168,97,.22);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+
+  html{-webkit-text-size-adjust:100%}
+
+  body{
+    font-family:"EB Garamond",Georgia,serif;
+    color:var(--cream);
+    background:
+      radial-gradient(120% 80% at 50% -10%, #163026 0%, transparent 60%),
+      radial-gradient(140% 90% at 50% -8%, rgba(205,168,97,.10) 0%, transparent 55%),
+      linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 38%, #050c09 100%);
+    min-height:100dvh;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+
+  /* grain overlay */
+  body::before{
+    content:"";
+    position:fixed;inset:0;
+    pointer-events:none;z-index:9;
+    opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;
+  }
+
+  .sheet{
+    max-width:540px;
+    margin:0 auto;
+    padding:clamp(20px,6vw,40px) clamp(18px,5vw,34px) 48px;
+    position:relative;z-index:1;
+  }
+
+  /* ---- ornamental header / mihrab ---- */
+  header{
+    text-align:center;
+    padding-top:14px;
+    opacity:0;animation:rise .9s .05s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  .arch{
+    width:108px;height:128px;margin:0 auto 22px;
+    display:block;
+  }
+  .arch path,.arch line,.arch circle{
+    stroke:var(--gold);fill:none;
+    vector-effect:non-scaling-stroke;
+  }
+
+  .eyebrow{
+    font-family:"Amiri",serif;
+    font-size:1.05rem;
+    color:var(--gold-bright);
+    letter-spacing:.02em;
+    direction:rtl;
+    margin-bottom:.5rem;
+  }
+  .eyebrow .dot{color:var(--gold-deep);margin:0 .35em}
+
+  h1{
+    font-family:"Cormorant Garamond",serif;
+    font-weight:500;
+    font-size:clamp(1.9rem,7vw,2.7rem);
+    line-height:1.08;
+    letter-spacing:.01em;
+    color:var(--cream);
+    margin:.1rem auto .9rem;
+    max-width:21ch;
+  }
+  h1 em{font-style:italic;color:var(--gold-bright);font-weight:400}
+
+  .cite{
+    display:inline-flex;align-items:center;gap:.6em;
+    flex-wrap:wrap;justify-content:center;
+    font-size:.84rem;letter-spacing:.06em;
+    color:var(--cream-soft);
+    border:1px solid var(--rule);
+    border-radius:999px;
+    padding:.5em 1.1em;
+    background:rgba(205,168,97,.04);
+  }
+  .cite b{color:var(--gold);font-weight:600}
+
+  /* ---- the Imam's promise: narration, not recitation ---- */
+  .promise{
+    margin:26px auto 0;
+    max-width:38ch;
+    padding:18px 20px;
+    border:1px solid var(--panel-edge);
+    border-radius:4px;
+    background:rgba(15,34,26,.55);
+  }
+  .promise .p-ar{
+    font-family:"Amiri",serif;direction:rtl;
+    font-size:1.05rem;line-height:1.95;
+    color:var(--gold-bright);
+  }
+  .promise .p-en{
+    font-family:"Cormorant Garamond",serif;
+    font-family:"EB Garamond",Georgia,serif;
+    font-style:italic;font-size:1.08rem;line-height:1.65;
+    color:var(--cream-soft);margin-top:12px;
+  }
+  .promise .p-src{
+    font-size:.82rem;letter-spacing:.06em;
+    color:var(--cream-soft);margin-top:12px;
+  }
+
+  .flourish{
+    display:flex;align-items:center;justify-content:center;gap:1rem;
+    margin:30px auto 8px;color:var(--gold-deep);
+    opacity:0;animation:fade 1.1s .35s ease forwards;
+  }
+  .flourish::before,.flourish::after{
+    content:"";height:1px;width:64px;
+    background:linear-gradient(90deg,transparent,var(--rule),transparent);
+  }
+  .flourish svg{width:16px;height:16px;fill:var(--gold)}
+
+  /* ---- toggle ---- */
+  .controls{
+    display:flex;justify-content:center;margin:6px 0 26px;
+    opacity:0;animation:fade 1.1s .5s ease forwards;
+  }
+  .toggle{
+    font-family:"EB Garamond",serif;font-size:.82rem;
+    letter-spacing:.12em;text-transform:uppercase;
+    color:var(--cream-soft);background:transparent;
+    border:1px solid var(--rule);border-radius:999px;
+    padding:.45em 1.2em;cursor:pointer;transition:.25s;
+  }
+  .toggle:hover{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(205,168,97,.05)}
+  .toggle[aria-pressed="true"]{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+
+  /* ---- part headings ---- */
+  .part{
+    text-align:center;
+    margin:34px 0 4px;
+    opacity:0;animation:fade 1s .3s ease forwards;
+  }
+  .part .p-num{
+    font-family:"Amiri",serif;direction:rtl;
+    font-size:1.3rem;color:var(--gold);
+    line-height:1.9;
+  }
+  .part .p-label{
+    font-family:"Cormorant Garamond",serif;
+    font-size:.76rem;letter-spacing:.24em;text-transform:uppercase;
+    color:var(--cream-soft);margin-top:6px;
+  }
+  .part::after{
+    content:"";display:block;
+    width:56px;height:1px;margin:14px auto 0;
+    background:linear-gradient(90deg,transparent,var(--gold-deep),transparent);
+  }
+
+  /* ---- verses ---- */
+  .verse{
+    position:relative;
+    padding:22px 4px 24px;
+    opacity:0;transform:translateY(14px);
+    animation:rise .8s ease forwards;
+  }
+  .verse + .verse{border-top:1px solid var(--rule)}
+  .verse::before{
+    content:attr(data-n);
+    position:absolute;top:18px;left:50%;transform:translateX(-50%);
+    font-family:"Cormorant Garamond",serif;font-size:.7rem;
+    letter-spacing:.2em;color:var(--gold-deep);opacity:.7;
+  }
+
+  .ar{
+    font-family:"Amiri",serif;
+    direction:rtl;text-align:center;
+    color:var(--cream);
+    font-size:clamp(1.55rem,6.2vw,2rem);
+    line-height:2.05;
+    margin:14px 0 0;
+    word-spacing:.04em;
+  }
+
+  .tr{
+    direction:ltr;text-align:center;
+    font-style:italic;
+    color:var(--gold-bright);
+    font-family:"EB Garamond",serif;
+    font-size:clamp(.95rem,3.8vw,1.05rem);letter-spacing:.04em;
+    margin-top:14px;line-height:1.7;
+    opacity:1;
+    display:none;
+  }
+  body.show-tr .tr{display:block}
+
+  .en{
+    text-align:center;
+    color:var(--cream-soft);
+    font-family:"EB Garamond",Georgia,serif;
+    font-weight:400;
+    font-size:clamp(1.12rem,4.6vw,1.3rem);
+    line-height:1.65;
+    margin-top:12px;
+    max-width:34ch;margin-left:auto;margin-right:auto;
+  }
+
+  .ur{
+    direction:rtl;text-align:center;
+    font-family:"Noto Nastaliq Urdu",serif;
+    color:var(--cream-soft);
+    font-size:clamp(1.2rem,4.8vw,1.4rem);
+    line-height:2.35;
+    margin-top:16px;
+    max-width:32ch;margin-left:auto;margin-right:auto;
+  }
+
+  /* ---- rubric: the Imam's instruction between the two duas ---- */
+  .rubric{
+    margin:30px auto;max-width:34ch;
+    text-align:center;
+    padding:18px 0;
+    border-top:1px solid var(--rule);
+    border-bottom:1px solid var(--rule);
+    opacity:0;animation:fade 1s .3s ease forwards;
+  }
+  .rubric .r-ar{
+    font-family:"Amiri",serif;direction:rtl;
+    font-size:1.2rem;line-height:1.95;color:var(--gold);
+  }
+  .rubric .r-en{
+    font-family:"EB Garamond",Georgia,serif;font-style:italic;
+    font-size:1.06rem;color:var(--cream-soft);margin-top:8px;
+  }
+  .rubric .r-ur{
+    direction:rtl;font-family:"Noto Nastaliq Urdu",serif;
+    font-size:.95rem;line-height:2.2;color:var(--muted);margin-top:10px;
+  }
+
+  /* opening verse emphasis */
+  .verse.lead .ar{color:var(--gold-bright)}
+
+  /* ---- footer ---- */
+  footer{
+    margin-top:40px;padding-top:26px;
+    border-top:1px solid var(--rule);
+    text-align:center;
+    opacity:0;animation:fade 1.2s .2s ease forwards;
+  }
+  .salawat{
+    font-family:"Amiri",serif;direction:rtl;
+    color:var(--gold);font-size:1.15rem;margin-bottom:18px;
+  }
+  footer p{font-size:.92rem;color:var(--cream-soft);line-height:1.75;letter-spacing:.02em}
+  footer a{color:var(--gold);text-decoration:none;border-bottom:1px solid var(--rule)}
+  footer a:hover{color:var(--gold-bright)}
+  .corner{margin-top:18px;color:var(--gold-deep);font-size:1rem;letter-spacing:.6em}
+
+  @keyframes rise{to{opacity:1;transform:translateY(0)}}
+  @keyframes fade{to{opacity:1}}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;opacity:1!important;transform:none!important}
+  }
+
+  @media print{
+    body{background:#fff;color:#1a1a1a}
+    body::before{display:none}
+    .controls{display:none}
+    .ar,.verse.lead .ar{color:#111}
+    .en,.ur{color:#333}
+    .eyebrow,.cite b,h1 em,.salawat,.part .p-num,.rubric .r-ar,.promise .p-ar{color:#7a5a18}
+    .promise{background:none;border-color:#ddd}
+    .promise .p-en,.part .p-label,.rubric .r-en,.rubric .r-ur,.promise .p-src{color:#444}
+    .tr{display:block;color:#555}
+    footer a{color:#7a5a18}
+  }
+</style>
+</head>
+<body>
+<main class="sheet">
+
+  <header>
+    <svg class="arch" viewBox="0 0 108 128" aria-hidden="true">
+      <path d="M6 126 V58 C6 30 28 6 54 6 C80 6 102 30 102 58 V126" stroke-width="1.4"/>
+      <path d="M14 126 V58 C14 35 32 15 54 15 C76 15 94 35 94 58 V126" stroke-width="1" opacity=".55"/>
+      <circle cx="54" cy="40" r="3.2" stroke-width="1.2"/>
+      <line x1="54" y1="6" x2="54" y2="22" stroke-width="1"/>
+      <path d="M44 30 C49 24 59 24 64 30" stroke-width="1" opacity=".7"/>
+    </svg>
+
+    <div class="eyebrow">مِنْ أَدْعِيَةِ شَهْرِ رَجَب</div>
+    <h1>O He in Whom I Hope <br/><em>for Every Good</em></h1>
+    <span class="cite"><b>Iqbaal al-Aamaal</b> · vol. 2, p. 644</span>
+
+    <div class="promise">
+      <p class="p-ar">قُلْ فِي كُلِّ يَوْمٍ مِنْ رَجَبٍ صَبَاحاً وَ مَسَاءً وَ فِي أَعْقَابِ صَلَوَاتِكَ فِي يَوْمِكَ وَ لَيْلَتِكَ</p>
+      <p class="p-en">“Say on every day of Rajab, morning and evening, and after your prayers by day and by night.”</p>
+      <p class="p-src">Imam Sadeq (a.s.) <span aria-hidden="true">·</span> to Muhammad ibn Zakwaan al-Sajjaad</p>
+    </div>
+
+    <div class="flourish" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 2 L14 10 L22 12 L14 14 L12 22 L10 14 L2 12 L10 10 Z"/></svg>
+    </div>
+
+    <div class="controls">
+      <button class="toggle" id="trBtn" aria-pressed="false">Show transliteration</button>
+    </div>
+  </header>
+
+  <section id="dua">
+
+    <div class="part">
+      <div class="p-label">The Supplication</div>
+    </div>
+
+      <div class="verse lead" data-n="i" style="animation-delay:0.15s">
+        <p class="ar">يَا مَنْ أَرْجُوهُ لِكُلِّ خَيْرٍ</p>
+        <p class="tr">Yā man arjūhu li-kulli khayr</p>
+        <p class="en">O He in whom I place my hope for every good,</p>
+        <p class="ur" lang="ur">اے وہ جس سے میں ہر بھلائی کی امید رکھتا ہوں،</p>
+      </div>
+      <div class="verse" data-n="ii" style="animation-delay:0.22s">
+        <p class="ar">وَ آمَنُ سَخَطَهُ عِنْدَ كُلِّ شَرٍّ</p>
+        <p class="tr">wa āmanu sakhaṭahu ʿinda kulli sharr</p>
+        <p class="en">and from whose displeasure I feel safe at every evil.</p>
+        <p class="ur" lang="ur">اور ہر برائی کے وقت جس کے غضب سے امان میں ہوں۔</p>
+      </div>
+      <div class="verse" data-n="iii" style="animation-delay:0.29s">
+        <p class="ar">يَا مَنْ يُعْطِي الْكَثِيرَ بِالْقَلِيلِ</p>
+        <p class="tr">yā man yuʿṭī l-kathīra bi-l-qalīl</p>
+        <p class="en">O He who gives much in return for little.</p>
+        <p class="ur" lang="ur">اے وہ جو تھوڑے کے بدلے بہت عطا کرتا ہے،</p>
+      </div>
+      <div class="verse" data-n="iv" style="animation-delay:0.36s">
+        <p class="ar">يَا مَنْ يُعْطِي مَنْ سَأَلَهُ</p>
+        <p class="tr">yā man yuʿṭī man saʾalah</p>
+        <p class="en">O He who gives to the one who asks Him.</p>
+        <p class="ur" lang="ur">اے وہ جو ہر سوال کرنے والے کو عطا کرتا ہے،</p>
+      </div>
+      <div class="verse" data-n="v" style="animation-delay:0.43s">
+        <p class="ar">يَا مَنْ يُعْطِي مَنْ لَمْ يَسْأَلْهُ وَ مَنْ لَمْ يَعْرِفْهُ</p>
+        <p class="tr">yā man yuʿṭī man lam yasʾalhu wa man lam yaʿrifh</p>
+        <p class="en">O He who gives to the one who has not asked Him and does not know Him,</p>
+        <p class="ur" lang="ur">اے وہ جو اسے بھی عطا کرتا ہے جو اس سے سوال نہیں کرتا اور اسے پہچانتا بھی نہیں،</p>
+      </div>
+      <div class="verse" data-n="vi" style="animation-delay:0.50s">
+        <p class="ar">تَحَنُّناً مِنْهُ وَ رَحْمَةً</p>
+        <p class="tr">taḥannunan minhu wa raḥmah</p>
+        <p class="en">out of His tenderness and mercy.</p>
+        <p class="ur" lang="ur">اپنی مہربانی اور رحمت سے۔</p>
+      </div>
+      <div class="verse" data-n="vii" style="animation-delay:0.57s">
+        <p class="ar">أَعْطِنِي بِمَسْأَلَتِي إِيَّاكَ جَمِيعَ خَيْرِ الدُّنْيَا وَ جَمِيعَ خَيْرِ الْآخِرَةِ</p>
+        <p class="tr">aʿṭinī bi-masʾalatī iyyāka jamīʿa khayri d-dunyā wa jamīʿa khayri l-ākhirah</p>
+        <p class="en">Grant me, because I ask You, all the good of this world and all the good of the Hereafter,</p>
+        <p class="ur" lang="ur">میرے تجھ سے سوال کرنے کے سبب مجھے دنیا کی تمام بھلائی اور آخرت کی تمام بھلائی عطا فرما،</p>
+      </div>
+      <div class="verse" data-n="viii" style="animation-delay:0.64s">
+        <p class="ar">وَ اصْرِفْ عَنِّي بِمَسْأَلَتِي إِيَّاكَ جَمِيعَ شَرِّ الدُّنْيَا وَ شَرِّ الْآخِرَةِ</p>
+        <p class="tr">wa-ṣrif ʿannī bi-masʾalatī iyyāka jamīʿa sharri d-dunyā wa sharri l-ākhirah</p>
+        <p class="en">and turn away from me, because I ask You, all the evil of this world and the evil of the Hereafter.</p>
+        <p class="ur" lang="ur">اور میرے تجھ سے سوال کرنے کے سبب دنیا کی تمام برائی اور آخرت کی برائی مجھ سے دور فرما،</p>
+      </div>
+      <div class="verse" data-n="ix" style="animation-delay:0.71s">
+        <p class="ar">فَإِنَّهُ غَيْرُ مَنْقُوصٍ مَا أَعْطَيْتَ</p>
+        <p class="tr">fa-innahu ghayru manqūṣin mā aʿṭayt</p>
+        <p class="en">For what You give is never lessened,</p>
+        <p class="ur" lang="ur">کیونکہ جو تو عطا کرتا ہے اس میں کوئی کمی نہیں آتی،</p>
+      </div>
+      <div class="verse" data-n="x" style="animation-delay:0.78s">
+        <p class="ar">وَ زِدْنِي مِنْ فَضْلِكَ يَا كَرِيمُ</p>
+        <p class="tr">wa zidnī min faḍlika yā Karīm</p>
+        <p class="en">and give me more from Your bounty, O Most Generous.</p>
+        <p class="ur" lang="ur">اور اپنے فضل سے مجھے مزید عطا فرما، اے کریم!</p>
+      </div>
+
+    <div class="rubric">
+      <p class="r-ar">ثُمَّ مَدَّ أَبُو عَبْدِ اللَّهِ عَلَيْهِ السَّلَامُ يَدَهُ الْيُسْرَى فَقَبَضَ عَلَى لِحْيَتِهِ وَ دَعَا بِهَذَا الدُّعَاءِ وَ هُوَ يَلُوذُ بِسَبَّابَتِهِ الْيُمْنَى ثُمَّ قَالَ بَعْدَ ذَلِكَ</p>
+      <p class="r-en">Then Imam Sadeq (a.s.) stretched out his left hand and took hold of his beard, and recited this supplication while moving his right forefinger in entreaty. After that he said:</p>
+      <p class="r-ur" lang="ur">پھر امام جعفر صادق علیہ السلام نے اپنا بایاں ہاتھ بڑھا کر اپنی ریش مبارک کو تھاما اور دائیں ہاتھ کی انگشتِ شہادت کو حرکت دیتے ہوئے یہ دعا پڑھی، پھر اس کے بعد فرمایا:</p>
+    </div>
+
+    <div class="part">
+      <div class="p-label">The Closing Words</div>
+    </div>
+
+      <div class="verse" data-n="xi" style="animation-delay:0.85s">
+        <p class="ar">يَا ذَا الْجَلالِ وَ الْإِكْرَامِ</p>
+        <p class="tr">Yā Dha l-jalāli wa-l-ikrām</p>
+        <p class="en">O Lord of Majesty and Honour,</p>
+        <p class="ur" lang="ur">اے صاحبِ جلال و اکرام،</p>
+      </div>
+      <div class="verse" data-n="xii" style="animation-delay:0.92s">
+        <p class="ar">يَا ذَا النَّعْمَاءِ وَ الْجُودِ</p>
+        <p class="tr">yā Dha n-naʿmāʾi wa-l-jūd</p>
+        <p class="en">O Lord of blessings and generosity,</p>
+        <p class="ur" lang="ur">اے نعمتوں اور سخاوت والے،</p>
+      </div>
+      <div class="verse" data-n="xiii" style="animation-delay:0.99s">
+        <p class="ar">يَا ذَا الْمَنِّ وَ الطَّوْلِ</p>
+        <p class="tr">yā Dha l-manni wa-ṭ-ṭawl</p>
+        <p class="en">O Lord of favour and abundant giving,</p>
+        <p class="ur" lang="ur">اے احسان اور عطا والے،</p>
+      </div>
+      <div class="verse" data-n="xiv" style="animation-delay:1.06s">
+        <p class="ar">حَرِّمْ شَيْبَتِي عَلَى النَّارِ</p>
+        <p class="tr">ḥarrim shaybatī ʿala n-nār</p>
+        <p class="en">forbid my grey hair to the Fire.</p>
+        <p class="ur" lang="ur">میرے بڑھاپے کے بالوں کو آگ پر حرام فرما دے۔</p>
+      </div>
+
+  </section>
+
+  <footer>
+    <div class="salawat">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَ آلِ مُحَمَّدٍ</div>
+    <p>
+      Sayyid Ibn Tawoos (r.a.), <em>Iqbaal al-Aamaal</em>, vol. 2, p. 644,<br/>
+      from al-Tiraazi, among the supplications for every day of Rajab
+    </p>
+    <p style="margin-top:10px">
+      Also transmitted in <em>Behaar al-Anwaar</em> 95/390<br/>
+      and <em>Zaad al-Maad</em>, pp. 16–17. The wording here follows <em>Behaar al-Anwaar</em>.
+    </p>
+    <p style="margin-top:10px">
+      In another report: <span dir="rtl">ثُمَّ وَضَعَ يَدَهُ عَلَى لِحْيَتِهِ وَ لَمْ يَرْفَعْهَا إِلَّا وَ قَدِ امْتَلَأَ ظَهْرُ كَفِّهِ دُمُوعاً</span><br/>
+      “Then he placed his hand on his beard, and did not lift it until the back of his hand was filled with tears.”
+    </p>
+    <p style="margin-top:10px">
+      <a href="https://hadith.ahlebaytrepo.com/01407/h/284211" target="_blank" rel="noopener">Read the tradition in full ↗</a>
+    </p>
+    <div class="corner">۞</div>
+  </footer>
+
+</main>
+
+<script>
+  (function(){
+    var btn = document.getElementById('trBtn');
+    btn.addEventListener('click', function(){
+      var on = document.body.classList.toggle('show-tr');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? 'Hide transliteration' : 'Show transliteration';
+    });
+  })();
+</script>
+</body>
+</html>
