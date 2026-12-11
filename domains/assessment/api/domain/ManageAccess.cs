@@ -101,19 +101,8 @@ internal static class ManageAccess
             return null;
         }
 
-        var webApp = (configuration["TSR_APP_WEB_BASE"] ?? string.Empty).TrimEnd('/');
-        var configured = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/');
-        var linkBase = FallbackBase;
-        if (webApp.Length > 0)
-        {
-            linkBase = webApp;
-        }
-        else if (configured.Length > 0)
-        {
-            linkBase = configured;
-        }
-
-        return linkBase + "/mcq/" + Uri.EscapeDataString(code);
+        var configured = ShareLinks.Base(configuration);
+        return (configured.Length > 0 ? configured : FallbackBase) + "/mcq/" + Uri.EscapeDataString(code);
     }
 
     /// <summary>The clock cut to the second, as MariaDB's now() stores it.</summary>

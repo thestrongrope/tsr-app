@@ -25,8 +25,14 @@ void main() {
     ],
     'thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
     'www.thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
-    // The web app's host: the links a teacher copies for a class and a quiz.
-    'app.thestrongrope.com': ['/join/', '/mcq/'],
+    // The web app's host: every link the app or the API hands out to share.
+    'app.thestrongrope.com': [
+      '/join/',
+      '/mcq/',
+      '/link/',
+      '/claim/',
+      '/guide.php',
+    ],
   };
 
   // The weekly teacher reminder links to exactly /classes on the website
@@ -120,6 +126,12 @@ void main() {
     expect(components, [
       {'/': '/join/*'},
       {'/': '/mcq/*'},
+      {'/': '/link/*'},
+      {'/': '/claim/*'},
+      {
+        '/': '/guide.php',
+        '?': {'guide': '?*'},
+      },
     ]);
     expect(aasa, contains('6GBKBN5BK5.com.thestrongrope'));
     expect(
@@ -135,6 +147,9 @@ void main() {
     final server = File('nginx.conf').readAsStringSync();
     expect(server, contains(r'return 302 /#/join/$code$is_args$args;'));
     expect(server, contains(r'return 302 /#/mcq/$code$is_args$args;'));
+    expect(server, contains(r'return 302 /#/link/$code$is_args$args;'));
+    expect(server, contains(r'return 302 /#/claim/$code$is_args$args;'));
+    expect(server, contains(r'return 302 /#/guide.php$is_args$args;'));
     expect(
       server,
       contains('location = /.well-known/apple-app-site-association'),

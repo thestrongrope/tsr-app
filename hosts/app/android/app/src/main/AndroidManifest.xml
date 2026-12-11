@@ -125,7 +125,7 @@
                 <data android:pathPrefix="/articles/" />
                 <data android:path="/classes" />
             </intent-filter>
-            <!-- The web app's host: the class join and MCQ links a teacher copies. -->
+            <!-- The web app's host: every link handed out to share (class join, MCQ, parent invite, claim, guide). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -133,6 +133,9 @@
                 <data android:scheme="https" android:host="app.thestrongrope.com" />
                 <data android:pathPrefix="/join/" />
                 <data android:pathPrefix="/mcq/" />
+                <data android:pathPrefix="/link/" />
+                <data android:pathPrefix="/claim/" />
+                <data android:pathPrefix="/guide.php" />
             </intent-filter>
         </activity>
         

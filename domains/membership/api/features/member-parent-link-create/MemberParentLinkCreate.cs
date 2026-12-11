@@ -82,7 +82,7 @@ internal static class MemberParentLinkCreateSlice
         await Outbox.WriteAsync(tx, "membership.parent_invite_created", new InviteCreated(inviteId!.Value, token, caller.UserId), MembershipJson.Default.InviteCreated, clock, ct);
         await tx.CommitAsync(ct);
 
-        var link = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/') + "/link/" + code;
+        var link = ShareLinks.Base(configuration) + "/link/" + code;
         return Results.Json(
             new Dictionary<string, object?> { ["code"] = code, ["link"] = link, ["url"] = link, ["expires_at"] = LinkRowView.Stamp(expires) },
             MembershipJson.Answers.Answer,

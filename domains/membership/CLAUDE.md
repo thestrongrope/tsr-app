@@ -71,7 +71,7 @@ Each takes the caller's `DbTx` and runs on its transaction; one that is already 
 
 | Setting | Meaning |
 |---|---|
-| `TSR_PUBLIC_WEB_BASE` | configuration; unset means no base, as PHP without `REDIRECT_URI`. Prefixes the invite link of `POST /members/{child_token}/parent-links` |
+| `TSR_APP_WEB_BASE`, else `TSR_PUBLIC_WEB_BASE` (`ShareLinks.Base`, `shared/api`) | configuration; the web app's address in production; both unset means no base, as PHP without `REDIRECT_URI`. Prefixes the invite link of `POST /members/{child_token}/parent-links` |
 
 ## Where things are
 

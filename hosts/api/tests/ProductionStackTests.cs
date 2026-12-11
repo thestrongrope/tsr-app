@@ -95,15 +95,15 @@ public sealed partial class ProductionStackTests
     /// <summary>
     /// The site's server forwards one path and nothing else: /api/v1/ goes to the API of the same stack, because released app builds
     /// read the Library at the website's own host name. Every redirect is relative but two: a shared join or quiz link goes to the
-    /// account host, as today's website sends it. No other line names a host.
+    /// web app's host, which finishes it. No other line names a host.
     /// </summary>
     [Test]
-    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_account_host()
+    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_web_app_host()
     {
         var config = SiteServerConfig();
-        Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/join/$code$is_args$args;"));
-        Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/mcq/$code$is_args$args;"));
-        config = Regex.Replace(config, @"(?m)^.*return 307 https://account\.thestrongrope\.com/(join|mcq)/\$code\$is_args\$args;\n", "");
+        Assert.That(config, Does.Contain("return 307 https://app.thestrongrope.com/join/$code$is_args$args;"));
+        Assert.That(config, Does.Contain("return 307 https://app.thestrongrope.com/mcq/$code$is_args$args;"));
+        config = Regex.Replace(config, @"(?m)^.*return 307 https://app\.thestrongrope\.com/(join|mcq)/\$code\$is_args\$args;\n", "");
 
         Assert.Multiple(() =>
         {
