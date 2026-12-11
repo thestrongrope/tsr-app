@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/mcq_manage.dart';
 import '../providers/mcq_manage_provider.dart';
@@ -54,7 +55,11 @@ class _McqScoresBody extends ConsumerWidget {
           if (data.items.isEmpty)
             _buildEmptyState(context)
           else
-            ...data.items.map((entry) => _ScoreCard(entry: entry)),
+            CardColumns(
+              children: [
+                for (final entry in data.items) _ScoreCard(entry: entry),
+              ],
+            ),
           const SizedBox(height: 32),
         ],
       ),

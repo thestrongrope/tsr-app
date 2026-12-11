@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
@@ -32,13 +33,15 @@ class QuizResultScreen extends ConsumerWidget {
             _buildResultContent(context, ref, score, quizDetailAsync),
         loading: () => Scaffold(
           appBar: AppBar(title: const Text('Result')),
-          body: const ClassLoadingSkeleton(),
+          body: const ReadingWidth(child: ClassLoadingSkeleton()),
         ),
         error: (error, _) => Scaffold(
           appBar: AppBar(title: const Text('Result')),
-          body: AppErrorView(
-            error: error,
-            onRetry: () => ref.invalidate(quizScoreProvider(quizId)),
+          body: ReadingWidth(
+            child: AppErrorView(
+              error: error,
+              onRetry: () => ref.invalidate(quizScoreProvider(quizId)),
+            ),
           ),
         ),
       );
@@ -81,65 +84,68 @@ class QuizResultScreen extends ConsumerWidget {
               ],
             ),
           ),
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  const SizedBox(height: 32),
+          child: ReadingWidth(
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 32),
 
-                  // Result Icon
-                  _ResultIcon(percent: percent),
+                    // Result Icon
+                    _ResultIcon(percent: percent),
 
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // Quiz Name
-                  Text(
-                    quizName,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppTheme.mediumText,
+                    // Quiz Name
+                    Text(
+                      quizName,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: AppTheme.mediumText,
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: 8),
+                    const SizedBox(height: 8),
 
-                  // Grade Text
-                  Text(
-                    _getGradeText(percent),
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: _getGradeColor(percent),
-                      fontWeight: FontWeight.bold,
+                    // Grade Text
+                    Text(
+                      _getGradeText(percent),
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            color: _getGradeColor(percent),
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
-                  ),
 
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 32),
 
-                  // Score Card
-                  _ScoreCard(score: score, total: total, percent: percent),
+                    // Score Card
+                    _ScoreCard(score: score, total: total, percent: percent),
 
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // Stats Row
-                  _StatsRow(correct: score, incorrect: total - score),
+                    // Stats Row
+                    _StatsRow(correct: score, incorrect: total - score),
 
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 32),
 
-                  // Feedback Message
-                  _FeedbackCard(percent: percent),
+                    // Feedback Message
+                    _FeedbackCard(percent: percent),
 
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 32),
 
-                  // Action Buttons
-                  _ActionButtons(
-                    onGoBack: () {
-                      // Clear the quiz state and go back
-                      context.go('/classes');
-                    },
-                    onViewAnswers: () => _showAnswers(context, result),
-                  ),
+                    // Action Buttons
+                    _ActionButtons(
+                      onGoBack: () {
+                        // Clear the quiz state and go back
+                        context.go('/classes');
+                      },
+                      onViewAnswers: () => _showAnswers(context, result),
+                    ),
 
-                  const SizedBox(height: 24),
-                ],
+                    const SizedBox(height: 24),
+                  ],
+                ),
               ),
             ),
           ),
