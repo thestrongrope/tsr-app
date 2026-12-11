@@ -74,6 +74,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | Setting | Read by | Meaning |
 |---|---|---|
 | `TSR_REPORT_API_KEY` | `GET /reports/missing-conduction` | optional; at least 32 characters or the API does not start; empty, the route answers 500; the notifier sends it as `X-API-Key` (`domain/ReportApiKey.cs`) |
+| `TSR_APP_WEB_BASE` | `joinUrl` of `GET /classes`, a class and its manage answer (`domain/ClassCards.cs`) | the web app's address: the join link is this plus `/join/<link>`. Without it the link is on `TSR_PUBLIC_WEB_BASE`; with neither, `joinUrl` is null and the app hides its Copy Link |
 | `TSR_PUBLIC_WEB_BASE` | `GET /me/guides/{slug}`, `POST /admin/extra-students/{token}/claim-link` | `share_url` is this plus `/guide.php?guide=<slug>`, null without the setting; the claim link is this plus `/claim/<code>`, and a share without the setting is 500 |
 
 ## Public routes (no sign-in), and why
