@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/standard_mcqs.dart';
 import 'package:the_strong_rope/features/admin/providers/standard_mcqs_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/standard_mcqs_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/standard_mcqs_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 /// Answers from fixtures and records what the screen asked for; never the
 /// network, never the sheet.
@@ -57,14 +61,23 @@ class _FakeRepository implements StandardMcqsRepository {
 Future<_FakeRepository> _open(
   WidgetTester tester, {
   Future<bool> Function(Uri)? launch,
+  bool? widePlatform,
 }) async {
-  tester.view.physicalSize = const Size(800, 1400);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  if (widePlatform == null) {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  } else {
+    useDesktopWindow(tester);
+  }
   final repo = _FakeRepository();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [standardMcqsRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        standardMcqsRepositoryProvider.overrideWithValue(repo),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: MaterialApp(
         home: launch == null
             ? const StandardMcqsScreen()
@@ -94,6 +107,24 @@ Future<void> _confirm(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the form is a centred column on a wide window', (tester) async {
+    await _open(tester, widePlatform: true);
+
+    expectInCentredColumn(
+      tester,
+      find.byKey(const Key('update-standard-mcqs')),
+    );
+  });
+
+  testWidgets('the form is full width on a tablet', (tester) async {
+    await _open(tester, widePlatform: false);
+
+    expectWiderThanColumn(
+      tester,
+      find.byKey(const Key('update-standard-mcqs')),
+    );
+  });
+
   testWidgets('the Google Sheets link opens the source sheet', (tester) async {
     final opened = <Uri>[];
     await _open(

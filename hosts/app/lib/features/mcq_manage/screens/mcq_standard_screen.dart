@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../models/mcq_manage.dart';
@@ -522,12 +523,15 @@ class _SubjectSection extends StatelessWidget {
               ),
             ),
           ),
-          ...subject.quizzes.map(
-            (quiz) => _StandardQuizCard(
-              quiz: quiz,
-              copying: copyingIds.contains(quiz.id),
-              onCopy: () => onCopy(quiz),
-            ),
+          CardColumns(
+            children: [
+              for (final quiz in subject.quizzes)
+                _StandardQuizCard(
+                  quiz: quiz,
+                  copying: copyingIds.contains(quiz.id),
+                  onCopy: () => onCopy(quiz),
+                ),
+            ],
           ),
         ],
       ),

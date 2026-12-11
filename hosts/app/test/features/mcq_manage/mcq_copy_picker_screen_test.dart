@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/mcq_manage/models/mcq_manage.dart';
 import 'package:the_strong_rope/features/mcq_manage/providers/mcq_manage_provider.dart';
 import 'package:the_strong_rope/features/mcq_manage/repositories/mcq_manage_repository.dart';
 import 'package:the_strong_rope/features/mcq_manage/screens/mcq_copy_picker_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 class _FakeRepository extends McqManageRepository {
   List<McqCopyClass> classes = const [
@@ -31,10 +35,19 @@ class _FakeRepository extends McqManageRepository {
   }
 }
 
-Future<void> _pump(WidgetTester tester, _FakeRepository repository) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeRepository repository, {
+  bool? widePlatform,
+}) async {
+  if (widePlatform != null) useDesktopWindow(tester);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [mcqManageRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        mcqManageRepositoryProvider.overrideWithValue(repository),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: const MaterialApp(home: McqCopyPickerScreen()),
     ),
   );
@@ -49,6 +62,18 @@ Future<void> _choose(WidgetTester tester, String field, String option) async {
 }
 
 void main() {
+  testWidgets('the form is a centred column on a wide window', (tester) async {
+    await _pump(tester, _FakeRepository(), widePlatform: true);
+
+    expectInCentredColumn(tester, find.byType(DropdownButtonFormField<int>));
+  });
+
+  testWidgets('the form is full width on a tablet', (tester) async {
+    await _pump(tester, _FakeRepository(), widePlatform: false);
+
+    expectWiderThanColumn(tester, find.byType(DropdownButtonFormField<int>));
+  });
+
   testWidgets('each step appears after the one before it', (tester) async {
     await _pump(tester, _FakeRepository());
     expect(find.text('From class'), findsOneWidget);

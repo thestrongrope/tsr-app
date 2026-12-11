@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/mcq_manage/models/mcq_offline.dart';
 import 'package:the_strong_rope/features/mcq_manage/providers/mcq_manage_provider.dart';
 import 'package:the_strong_rope/features/mcq_manage/repositories/mcq_manage_repository.dart';
 import 'package:the_strong_rope/features/mcq_manage/repositories/offline_answers_store.dart';
 import 'package:the_strong_rope/features/mcq_manage/screens/mcq_offline_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 const _data = McqOfflineData(
   quizName: 'Wudu',
@@ -82,9 +86,11 @@ void main() {
     repository = _FakeRepository();
   });
 
-  Widget wrap({ShareMcqSheet? share}) => ProviderScope(
+  Widget wrap({ShareMcqSheet? share, bool? widePlatform}) => ProviderScope(
     key: UniqueKey(),
     overrides: [
+      if (widePlatform != null)
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       mcqOfflineProvider.overrideWith((ref, quizId) async => _data),
       offlineAnswersStoreProvider.overrideWithValue(store),
       mcqManageRepositoryProvider.overrideWithValue(repository),
@@ -92,6 +98,49 @@ void main() {
     ],
     child: const MaterialApp(home: McqOfflineScreen(quizId: 10)),
   );
+
+  Future<void> pumpWide(
+    WidgetTester tester, {
+    required bool widePlatform,
+    bool recording = false,
+  }) async {
+    useDesktopWindow(tester);
+    await tester.pumpWidget(wrap(widePlatform: widePlatform));
+    await tester.pumpAndSettle();
+    if (!recording) return;
+    await tester.tap(find.text('Ali'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Record answers (1)'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the student list is a centred column on a wide window', (
+    tester,
+  ) async {
+    await pumpWide(tester, widePlatform: true);
+
+    expectInCentredColumn(tester, find.byType(SwitchListTile));
+  });
+
+  testWidgets('the student list is full width on a tablet', (tester) async {
+    await pumpWide(tester, widePlatform: false);
+
+    expectWiderThanColumn(tester, find.byType(SwitchListTile));
+  });
+
+  testWidgets('a question is a centred column on a wide window', (
+    tester,
+  ) async {
+    await pumpWide(tester, widePlatform: true, recording: true);
+
+    expectInCentredColumn(tester, find.byType(CheckboxListTile));
+  });
+
+  testWidgets('a question is full width on a tablet', (tester) async {
+    await pumpWide(tester, widePlatform: false, recording: true);
+
+    expectWiderThanColumn(tester, find.byType(CheckboxListTile));
+  });
 
   testWidgets(
     'shows students without a phone by default, and everyone on request',

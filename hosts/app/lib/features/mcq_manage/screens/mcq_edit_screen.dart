@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/services/form_draft_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/form_draft_mixin.dart';
@@ -247,74 +248,76 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen>
   ) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.isEdit ? 'Edit Quiz' : 'New Quiz')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          onChanged: draftTouched,
-          child: ListView(
-            key: ValueKey(_epoch),
-            controller: _scrollController,
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (draftRestored) DraftRestoredBanner(onStartOver: _startOver),
-              _buildQuizDetailsCard(context, topicsAsync),
-              const SizedBox(height: 20),
-              _buildQuestionsHeader(context),
-              const SizedBox(height: 8),
-              if (_questions.isEmpty)
-                _buildNoQuestions(context)
-              else
-                ..._questions.asMap().entries.map(
-                  (entry) => _QuestionCard(
-                    key: _questionKeys[entry.key],
-                    index: entry.key,
-                    question: entry.value,
-                    onChanged: (q) => _questions[entry.key] = q,
-                    onRemove: _questions.length > 1
-                        ? () => _removeQuestion(entry.key)
-                        : null,
+      body: ReadingWidth(
+        child: SafeArea(
+          child: Form(
+            key: _formKey,
+            onChanged: draftTouched,
+            child: ListView(
+              key: ValueKey(_epoch),
+              controller: _scrollController,
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (draftRestored) DraftRestoredBanner(onStartOver: _startOver),
+                _buildQuizDetailsCard(context, topicsAsync),
+                const SizedBox(height: 20),
+                _buildQuestionsHeader(context),
+                const SizedBox(height: 8),
+                if (_questions.isEmpty)
+                  _buildNoQuestions(context)
+                else
+                  ..._questions.asMap().entries.map(
+                    (entry) => _QuestionCard(
+                      key: _questionKeys[entry.key],
+                      index: entry.key,
+                      question: entry.value,
+                      onChanged: (q) => _questions[entry.key] = q,
+                      onRemove: _questions.length > 1
+                          ? () => _removeQuestion(entry.key)
+                          : null,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _hasTopic ? _addQuestion : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primaryGreen,
+                    side: BorderSide(
+                      color: AppTheme.primaryGreen.withValues(alpha: 0.5),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add Question'),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _isSubmitting ? null : _save,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.primaryGreen,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.save_rounded),
+                  label: Text(
+                    _isSubmitting
+                        ? 'Saving…'
+                        : widget.isEdit
+                        ? 'Save Changes'
+                        : 'Create Quiz',
                   ),
                 ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _hasTopic ? _addQuestion : null,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.primaryGreen,
-                  side: BorderSide(
-                    color: AppTheme.primaryGreen.withValues(alpha: 0.5),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add Question'),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: _isSubmitting ? null : _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primaryGreen,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.save_rounded),
-                label: Text(
-                  _isSubmitting
-                      ? 'Saving…'
-                      : widget.isEdit
-                      ? 'Save Changes'
-                      : 'Create Quiz',
-                ),
-              ),
-              const SizedBox(height: 32),
-            ],
+                const SizedBox(height: 32),
+              ],
+            ),
           ),
         ),
       ),
@@ -597,16 +600,18 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen>
   Widget _buildLoadingScaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Quiz')),
-      body: ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppTheme.screenPadding),
-        children: [
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppTheme.spacingMD),
-              child: SkeletonBox(height: 120, radius: AppTheme.radiusLG),
-            ),
-        ],
+      body: ReadingWidth(
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppTheme.screenPadding),
+          children: [
+            for (var i = 0; i < 3; i++)
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppTheme.spacingMD),
+                child: SkeletonBox(height: 120, radius: AppTheme.radiusLG),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -617,9 +622,12 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen>
     if (isAccessRefused(error)) unawaited(discardDraft());
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Quiz')),
-      body: AppErrorView(
-        error: error,
-        onRetry: () => ref.invalidate(mcqManageDetailProvider(widget.quizId!)),
+      body: ReadingWidth(
+        child: AppErrorView(
+          error: error,
+          onRetry: () =>
+              ref.invalidate(mcqManageDetailProvider(widget.quizId!)),
+        ),
       ),
     );
   }

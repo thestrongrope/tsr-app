@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/mcq_manage/models/mcq_manage.dart';
 import 'package:the_strong_rope/features/mcq_manage/providers/mcq_manage_provider.dart';
 import 'package:the_strong_rope/features/mcq_manage/repositories/mcq_manage_repository.dart';
 import 'package:the_strong_rope/features/mcq_manage/screens/mcq_edit_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 /// Records what the screen sends instead of calling the API.
 class _FakeRepository implements McqManageRepository {
@@ -46,7 +50,7 @@ class _FakeRepository implements McqManageRepository {
 void main() {
   late _FakeRepository repository;
 
-  Widget createWidgetUnderTest() {
+  Widget createWidgetUnderTest({bool? widePlatform}) {
     // The screen pops itself after saving, so it needs a route to pop back to.
     final router = GoRouter(
       initialLocation: '/new',
@@ -64,7 +68,11 @@ void main() {
       ],
     );
     return ProviderScope(
-      overrides: [mcqManageRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        mcqManageRepositoryProvider.overrideWithValue(repository),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: MaterialApp.router(routerConfig: router),
     );
   }
@@ -73,15 +81,37 @@ void main() {
       find.widgetWithText(OutlinedButton, 'Add Question');
 
   // Tall enough that the ListView builds the whole form, save button included.
-  Future<void> pumpScreen(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(createWidgetUnderTest());
+  Future<void> pumpScreen(WidgetTester tester, {bool? widePlatform}) async {
+    if (widePlatform == null) {
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+    } else {
+      useDesktopWindow(tester);
+    }
+    await tester.pumpWidget(createWidgetUnderTest(widePlatform: widePlatform));
     await tester.pumpAndSettle();
   }
 
   setUp(() => repository = _FakeRepository());
+
+  testWidgets('the form is a centred column on a wide window', (tester) async {
+    await pumpScreen(tester, widePlatform: true);
+
+    expectInCentredColumn(
+      tester,
+      find.widgetWithText(TextFormField, 'Quiz Name *'),
+    );
+  });
+
+  testWidgets('the form is full width on a tablet', (tester) async {
+    await pumpScreen(tester, widePlatform: false);
+
+    expectWiderThanColumn(
+      tester,
+      find.widgetWithText(TextFormField, 'Quiz Name *'),
+    );
+  });
 
   testWidgets('Add Question is disabled until a topic is entered', (
     tester,
