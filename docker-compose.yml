@@ -157,6 +157,8 @@ services:
       # Optional. Empty: no push, no account deletion at Firebase, no sheet refresh (each answers as its slice documents).
       TSR_GOOGLE_SERVICE_ACCOUNT_B64: ${TSR_GOOGLE_SERVICE_ACCOUNT_B64:-}
       TSR_PUBLIC_WEB_BASE: ${TSR_PUBLIC_WEB_BASE:-}
+      # The web app's public address: the links a teacher copies for a class and a quiz are on it (this plus /join/<link> and /mcq/<code>). Set it empty for PHP's links on the public base.
+      TSR_APP_WEB_BASE: ${TSR_APP_WEB_BASE-https://app.thestrongrope.com}
       TSR_QUIZ_SETTINGS_SHEET_ID: ${TSR_QUIZ_SETTINGS_SHEET_ID:-}
       # The published content baked into the image (hosts/api/Dockerfile); content-load copies it into the database at each deploy.
       TSR_CONTENT_DIR: /var/tsr/content

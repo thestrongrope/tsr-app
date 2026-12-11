@@ -48,3 +48,5 @@ FROM nginx:1.27-alpine
 COPY hosts/app/nginx.conf /etc/nginx/conf.d/default.conf
 RUN nginx -t
 COPY --from=build /src/hosts/app/build/web /usr/share/nginx/html
+# The app-link files of the web app's host (the phone apps claim /join/ and /mcq/ on it).
+COPY hosts/app/well-known /usr/share/nginx/html/.well-known

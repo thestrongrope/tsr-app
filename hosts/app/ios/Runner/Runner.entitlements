@@ -35,6 +35,7 @@
 		<string>applinks:account.thestrongrope.com</string>
 		<string>applinks:thestrongrope.com</string>
 		<string>applinks:www.thestrongrope.com</string>
+		<string>applinks:app.thestrongrope.com</string>
 	</array>
 </dict>
 </plist>
