@@ -1,4 +1,6 @@
-# The PRODUCTION stack. The deployment tool (Dokploy) builds and runs it from this file; see docs/deployment.md.
+# The PRODUCTION stack. The deployment tool (Dokploy) runs it from this file; see docs/deployment.md.
+# It builds nothing: our seven images are built and published on GitHub (.github/workflows/images.yml) and pulled at every deploy
+# (pull_policy: always). TSR_IMAGE_TAG names the set: unset is "latest"; set it to sha-<commit> in the deployment tool to pin or roll back.
 # Never run it on a developer's machine with real settings. For local work use docker-compose.dev.yml (tools/dev-stack.sh, tools/test-stack.sh).
 #
 # What it must never hold (hosts/api/tests/ProductionStackTests.cs fails the build otherwise):
@@ -52,10 +54,8 @@ services:
   # One-off: the API's JIT build (target migrate: Entity Framework cannot be native) run with --migrate applies every domain's migrations that are
   # not applied yet, as the owner role.
   migrate:
-    build:
-      context: .
-      dockerfile: hosts/api/Dockerfile
-      target: migrate
+    image: ghcr.io/thestrongrope/tsr-app/migrate:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: "no"
     command: ["--migrate"]
     environment:
@@ -103,8 +103,8 @@ services:
   # The embedding service of lecture search (hosts/embeddings: BAAI/bge-small-en-v1.5, the model that made the stored document vectors). Reached by the other services only: no port, no setting.
   # About 260 MB at rest; the 1 GB limit stops a runaway request, not a normal one. The model is in the image, so it starts offline; the image has its own Python health check (no curl in it).
   embeddings:
-    build:
-      context: hosts/embeddings
+    image: ghcr.io/thestrongrope/tsr-app/embeddings:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     deploy:
       resources:
@@ -115,8 +115,8 @@ services:
   # only the api and workers reach it, on this stack's network. The session files are in the volume notifier-auth: without it the device must be linked again at
   # every start. The image is node:24-bookworm-slim, which ships node and no curl or wget, so the check uses node's fetch (verified with docker run).
   notifier:
-    build:
-      context: hosts/notifier
+    image: ghcr.io/thestrongrope/tsr-app/notifier:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     # Its own network, shared only with the api and the workers: the gateway has no authentication, so no other service of the stack
     # (site, app, search, embeddings, the PDF service) can ask it to send. Not "internal": it must reach WhatsApp.
@@ -135,10 +135,8 @@ services:
   # attaches the API's host name to it, port 8080. It answers unknown paths itself and reads the caller's address from the proxy's
   # X-Forwarded-For (shared/api/ClientAddress.cs).
   api:
-    build:
-      context: .
-      dockerfile: hosts/api/Dockerfile
-      target: native
+    image: ghcr.io/thestrongrope/tsr-app/api:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     networks:
       - default
@@ -179,10 +177,8 @@ services:
   # One-off: the API image run with --load-content copies the image's published content into the database, then stops. When it cannot (it exits 1),
   # Docker tries again, five times at most, and site-build does not start, so the pages built before stay in the volume.
   content-load:
-    build:
-      context: .
-      dockerfile: hosts/api/Dockerfile
-      target: native
+    image: ghcr.io/thestrongrope/tsr-app/api:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: on-failure:5
     command: ["--load-content"]
     environment:
@@ -194,10 +190,8 @@ services:
   # The API image in its second run mode: it runs the workers named in TSR_WORKERS. Empty (the default) runs none, so a deploy alone
   # sends nothing outward. Naming a sending worker (push-drain, class-schedules, whatsapp-reminders) is a decision made in the deployment tool's settings.
   workers:
-    build:
-      context: .
-      dockerfile: hosts/api/Dockerfile
-      target: native
+    image: ghcr.io/thestrongrope/tsr-app/api:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     networks:
       - default
@@ -218,9 +212,8 @@ services:
   # touches the volume, so an API that is not ready yet, or answers an error, leaves the pages built before in place; Docker then tries
   # again, five times at most.
   site-build:
-    build:
-      context: .
-      dockerfile: hosts/site/Dockerfile
+    image: ghcr.io/thestrongrope/tsr-app/site-build:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: on-failure:5
     # As root, unlike the image's default user: the volume belongs to root whichever container creates it first, and this job must
     # replace its files. It serves nothing and is reached by nothing.
@@ -246,14 +239,11 @@ services:
 
   # The web copy of the member app (hosts/app/Dockerfile): Flutter Web as a release build, served by nginx, which forwards nothing. The
   # deployment tool attaches the app's host name to it, port 80. The API's public address is compiled into the app at build time (a container name will not do:
-  # the app runs in the member's browser): https://api.thestrongrope.com unless TSR_APP_API_BASE_URL names another, and a change needs a rebuild. The browser calls the API itself: the API answers it only when TSR_CORS_ORIGINS names the app's
-  # origin, and sign-in works only when the app's host name is an authorized domain of the Firebase project. The image takes minutes to build.
+  # the app runs in the member's browser): https://api.thestrongrope.com, set where the image is built (.github/workflows/images.yml). The browser calls the API itself: the API answers it only when TSR_CORS_ORIGINS names the app's
+  # origin, and sign-in works only when the app's host name is an authorized domain of the Firebase project.
   app:
-    build:
-      context: .
-      dockerfile: hosts/app/Dockerfile
-      args:
-        TSR_API_BASE_URL: ${TSR_APP_API_BASE_URL:-https://api.thestrongrope.com}
+    image: ghcr.io/thestrongrope/tsr-app/app:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     healthcheck:
       # Alpine ships BusyBox wget only: no curl, no --spider.
@@ -269,9 +259,8 @@ services:
   # Its image is the stock server with one setting baked in (hosts/site/Dockerfile.server): an unknown address answers 404
   # with the site's own not-found page. Nothing is mounted but the pages.
   site:
-    build:
-      context: hosts/site
-      dockerfile: Dockerfile.server
+    image: ghcr.io/thestrongrope/tsr-app/site:${TSR_IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     volumes:
       # nocopy: the volume must not start with the image's own welcome page.
