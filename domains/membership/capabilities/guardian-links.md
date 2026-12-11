@@ -75,7 +75,7 @@ Table `membership.user_guardians` (keyed by token, no foreign keys, unique `code
 | ID | Decision | Reason |
 |---|---|---|
 | GRD-D1 | No new unique index; a lock only | old data may hold a duplicate pair (design decision 5) |
-| GRD-D2 | `TSR_PUBLIC_WEB_BASE` (configuration, unset means no base) prefixes the invite link `<base>/link/<code>` of the create-invite route | PHP builds it from `REDIRECT_URI` |
+| GRD-D2 | The share-link base (`TSR_APP_WEB_BASE`, the web app's address, else `TSR_PUBLIC_WEB_BASE`; both unset means no base) prefixes the invite link `<base>/link/<code>` of the create-invite route | PHP builds it from `REDIRECT_URI` |
 | GRD-D3 | The invite code is in no event payload and no log | a code is a bearer secret |
 
 ## 9. Known limitations, gaps and open questions

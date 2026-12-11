@@ -59,9 +59,7 @@ internal static class ClassCards
     /// </summary>
     public static string? JoinUrl(IConfiguration configuration, string? link)
     {
-        var webApp = (configuration["TSR_APP_WEB_BASE"] ?? string.Empty).TrimEnd('/');
-        var publicWebBase = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/');
-        var linkBase = webApp.Length > 0 ? webApp : publicWebBase;
+        var linkBase = ShareLinks.Base(configuration);
         if (linkBase.Length == 0 || string.IsNullOrEmpty(link))
         {
             return null;

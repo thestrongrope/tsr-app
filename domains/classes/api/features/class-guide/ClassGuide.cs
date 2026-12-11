@@ -71,7 +71,7 @@ internal static class ClassGuideSlice
             return Results.Json(new Body(null, null, head.LevelName), ClassesJson.Answers.ClassGuideBody);
         }
 
-        var publicWebBase = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/');
+        var publicWebBase = ShareLinks.Base(configuration);
         var shareUrl = publicWebBase.Length == 0 ? null : publicWebBase + "/guide.php?guide=" + slug;
         return Results.Json(new Body(guides[0], shareUrl, head.LevelName), ClassesJson.Answers.ClassGuideBody);
     }

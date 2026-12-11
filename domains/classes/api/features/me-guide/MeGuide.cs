@@ -61,7 +61,7 @@ internal static class MeGuideSlice
         }
 
         var names = await source.ListAsync($"""select name as "Value" from classes.class_levels where id = {levelId} limit 1""", row => row.Text("Value"), ct);
-        var publicWebBase = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/');
+        var publicWebBase = ShareLinks.Base(configuration);
         var shareUrl = publicWebBase.Length == 0 ? null : publicWebBase + "/guide.php?guide=" + slug;
         return Results.Json(new Body(guides[0], shareUrl, names.Count == 0 ? string.Empty : names[0]), ClassesJson.Answers.MeGuideBody);
     }
