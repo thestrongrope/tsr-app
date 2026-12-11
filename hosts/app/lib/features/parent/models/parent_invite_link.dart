@@ -17,7 +17,7 @@ class ParentInviteLink {
     final code = json['code'] as String? ?? '';
     final defaultBase = kDebugMode
         ? 'https://localhost:4004'
-        : 'https://account.thestrongrope.com';
+        : 'https://app.thestrongrope.com';
 
     if (link.startsWith('/')) {
       link = '$defaultBase$link';
