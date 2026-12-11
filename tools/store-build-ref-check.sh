@@ -32,8 +32,11 @@ version="$(sed -n 's/^version:[[:space:]]*//p' "$PUBSPEC" | tr -d '[:space:]')"
 expected="${TAG_PREFIX}${version}"
 [ "$TAG" = "$expected" ] || die "the tag is $TAG, but $PUBSPEC says $version (the tag must be $expected)"
 
-git fetch --quiet --depth="$MAIN_DEPTH" "$REMOTE" main || die "could not fetch main from $REMOTE"
-if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+# The full name of the branch, into a ref of this script's own: "main" alone can also name a tag.
+MAIN_REF="refs/store-build-ref-check/main"
+git fetch --quiet --no-tags --depth="$MAIN_DEPTH" "$REMOTE" "+refs/heads/main:$MAIN_REF" \
+  || die "could not fetch main from $REMOTE"
+if ! git merge-base --is-ancestor HEAD "$MAIN_REF"; then
   die "the commit of $TAG is not on main (within its newest $MAIN_DEPTH commits)"
 fi
 echo "REF CHECK OK (tag $TAG, on main)"
