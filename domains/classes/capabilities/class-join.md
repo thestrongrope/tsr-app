@@ -24,7 +24,7 @@ A teacher or class admin shares a join link. Anyone who opens it sees the class 
 The API decides everything: permission `classes:join`, the caller's gender against the class's, removal by someone else, rejoin or new enrolment. The refusals and their order are in the header of `domains/classes/api/features/class-join/ClassJoin.cs`; the app only shows them (repo rule 1).
 
 ## 6. Interfaces
-- **Screen:** `hosts/app/lib/features/classes/screens/join_link_screen.dart`, route `/join/:code` (the link `https://account.thestrongrope.com/join/<code>` opens it).
+- **Screen:** `hosts/app/lib/features/classes/screens/join_link_screen.dart`, route `/join/:code`. The link a teacher copies is `joinUrl` from the API: the web app's address plus `/join/<code>` (`https://app.thestrongrope.com/join/<code>` in production; setting `TSR_APP_WEB_BASE`, else `TSR_PUBLIC_WEB_BASE`; `domains/classes/api/domain/ClassCards.Tests.cs`). In a browser the web app's server sends it on to `/#/join/<code>`; the phone apps open it themselves, as they do the older links on the account and website hosts (`hosts/app/test/core/router/app_links_config_test.dart`).
 - **API:** `GET /join/{code}` (public preview), `POST /classes/join` `{"link": "<code>"}`; contract tests in `domains/classes/spec/tests/`.
 
 ## 7. Data
@@ -33,6 +33,7 @@ The app keeps nothing: the class list is reloaded from the API after a join.
 ## 8. Decisions in force
 | ID | Decision | Reason |
 |---|---|---|
+| JOIN-D2 | The copied link is on the web app's host, not the account host (11 Dec 2026) | The web app is where a browser finishes the join, and with no public base set the API gave no link, so the app showed no Copy Link |
 | JOIN-D1 | Joining is finished in the app, never in a browser (8 Dec 2026) | At the cut-over the account host serves this same app, so a hand-over to it would show the same screen again |
 
 ## 9. Known limitations, gaps and open questions

@@ -45,12 +45,13 @@ Read in SQL through published views: `identity.v_token_aliases`, `classes.v_enro
 
 ## Settings
 
-Both optional: the API starts without them, and a sheet route then answers 502 or "could not be read".
+All optional: the API starts without them, and without the first two a sheet route answers 502 or "could not be read".
 
 | Setting | Meaning |
 |---|---|
 | `TSR_GOOGLE_SERVICE_ACCOUNT_B64` | base64 service-account JSON, never logged |
 | `TSR_QUIZ_SETTINGS_SHEET_ID` | PHP `QUIZ_SETTINGS_GOOGLE_SHEET_ID` |
+| `TSR_APP_WEB_BASE` | the web app's address: a published quiz's `link` (the manage list and one quiz) is this plus `/mcq/<code>`. Without it the link is on `TSR_PUBLIC_WEB_BASE`, and without that on PHP's fallback host (`domain/ManageAccess.cs`, tested by `ManageAccess.Tests.cs`). The push of a publish still uses `TSR_PUBLIC_WEB_BASE` |
 
 ## Where things are
 

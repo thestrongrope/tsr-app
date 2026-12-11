@@ -10,6 +10,7 @@ void main() {
     'account.thestrongrope.com',
     'thestrongrope.com',
     'www.thestrongrope.com',
+    'app.thestrongrope.com',
   ];
 
   // Articles live on the website hosts only (#1121); parent invites on the
@@ -24,6 +25,8 @@ void main() {
     ],
     'thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
     'www.thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
+    // The web app's host: the links a teacher copies for a class and a quiz.
+    'app.thestrongrope.com': ['/join/', '/mcq/'],
   };
 
   // The weekly teacher reminder links to exactly /classes on the website
@@ -32,6 +35,7 @@ void main() {
     'account.thestrongrope.com': <String>[],
     'thestrongrope.com': ['/classes'],
     'www.thestrongrope.com': ['/classes'],
+    'app.thestrongrope.com': <String>[],
   };
 
   test('Android verifies each host for its own paths only', () {
@@ -102,5 +106,38 @@ void main() {
       {'/': '/classes'},
     ]);
     expect(aasa, contains('6GBKBN5BK5.com.thestrongrope'));
+  });
+
+  // The web app's host serves its own files (hosts/app/well-known, copied into
+  // the web image), and its server sends a browser on to the page after the #.
+  test('the web app host claims join and MCQ links and serves both files', () {
+    final aasa = File(
+      'well-known/apple-app-site-association',
+    ).readAsStringSync();
+    final components =
+        (jsonDecode(aasa)['applinks']['details'][0]['components']
+            as List<dynamic>);
+    expect(components, [
+      {'/': '/join/*'},
+      {'/': '/mcq/*'},
+    ]);
+    expect(aasa, contains('6GBKBN5BK5.com.thestrongrope'));
+    expect(
+      File('well-known/assetlinks.json').readAsStringSync(),
+      File('../site/wwwroot/.well-known/assetlinks.json').readAsStringSync(),
+    );
+
+    final dockerfile = File('Dockerfile').readAsStringSync();
+    expect(
+      dockerfile,
+      contains('COPY hosts/app/well-known /usr/share/nginx/html/.well-known'),
+    );
+    final server = File('nginx.conf').readAsStringSync();
+    expect(server, contains(r'return 302 /#/join/$code$is_args$args;'));
+    expect(server, contains(r'return 302 /#/mcq/$code$is_args$args;'));
+    expect(
+      server,
+      contains('location = /.well-known/apple-app-site-association'),
+    );
   });
 }
