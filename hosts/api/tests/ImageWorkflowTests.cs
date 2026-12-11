@@ -82,6 +82,8 @@ public sealed partial class ImageWorkflowTests
             Assert.That(Workflow, Does.Not.Contain("pull_request_target"));
             Assert.That(Regex.Matches(Workflow, @"secrets\."), Has.Count.EqualTo(1), "only the workflow's own token");
             Assert.That(Workflow, Does.Contain("password: ${{ secrets.GITHUB_TOKEN }}"));
+            Assert.That(Regex.Matches(Workflow, @"uses: \S+@(?![0-9a-f]{40}\b)"), Is.Empty, "an action not pinned to a commit");
+            Assert.That(Regex.Matches(Workflow, @"uses: \S+@[0-9a-f]{40} # v\d"), Has.Count.EqualTo(4));
         });
     }
 }
