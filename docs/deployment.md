@@ -89,6 +89,12 @@ A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answ
 
 **The account host (cut-over decision 7, `docs/specs/cutover/plan.md`).** The web app's server also answers for `account.thestrongrope.com` (`hosts/app/nginx.conf`, the second server): `/join/<code>`, `/mcq/<code>`, `/link/<code>`, `/claim/<code>` and `/guide.php?guide=<slug>` answer 302 to the same page of the web app on `https://app.thestrongrope.com`, any other address to its first page, and `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` are served as files (`hosts/app/well-known-account`), because the phone apps open those links themselves. Nothing changes until the host name is attached to `app`, port 80, and its DNS leaves PHP: that is the switch, and it ends PHP's web pages. Not built: an answer for the files released app builds call on that host.
 
+## Images built on GitHub
+
+`.github/workflows/images.yml` builds the seven images the stack builds (api, migrate, site-build, site, app, notifier, embeddings) on GitHub's runners. A push to `main` publishes each to `ghcr.io/thestrongrope/tsr-app/<image>`, tagged `latest` and `sha-<commit>`; a pull request that changes a Dockerfile, the stack or the workflow builds them and publishes nothing. `hosts/api/tests/ImageWorkflowTests.cs` fails when the workflow and `docker-compose.yml` build different things. It costs nothing while the repository and the images are public and the runners are the standard ones.
+
+**Not yet used by the server:** the stack still has `build:` for each service, so a deploy compiles on the server as before. Switching the stack to pull the images is a second step and needs three things settled first: the server's processor type (the workflow builds for x86-64 only), how the deployment tool is told to deploy after the images are published and not at the push (today it deploys at the push, before any image exists), and which tag the stack names. The web app's image has production's API address compiled in (`https://api.thestrongrope.com`).
+
 ## Not covered here
 
 Backups and restore, the host names and certificates, moving members' data, and proving the outside services with real calls.
