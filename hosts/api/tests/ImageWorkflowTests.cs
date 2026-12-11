@@ -88,7 +88,9 @@ public sealed partial class ImageWorkflowTests
         Assert.Multiple(() =>
         {
             Assert.That(Workflow, Does.Contain("push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"));
-            Assert.That(Workflow, Does.Contain("permissions:\n  contents: read\n  packages: write\n"));
+            Assert.That(Workflow, Does.Contain("\npermissions:\n  contents: read\n\n"), "the workflow's default is read only");
+            Assert.That(Regex.Matches(Workflow, @"packages: write"), Has.Count.EqualTo(1), "only the job that publishes may write packages");
+            Assert.That(Workflow, Does.Contain("    timeout-minutes: 45\n    permissions:\n      contents: read\n      packages: write\n"));
             Assert.That(Workflow, Does.Not.Contain("pull_request_target"));
             Assert.That(Regex.Matches(Workflow, @"secrets\."), Has.Count.EqualTo(2), "the workflow's own token and the deploy hook's address");
             Assert.That(Workflow, Does.Contain("password: ${{ secrets.GITHUB_TOKEN }}"));
@@ -111,6 +113,8 @@ public sealed partial class ImageWorkflowTests
             Assert.That(deploy, Does.Contain("    needs: build\n"));
             Assert.That(deploy, Does.Contain("    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"));
             Assert.That(deploy, Does.Contain("    permissions: {}\n"));
+            // The hook's address is a secret of this environment, which GitHub gives to runs of main only: another branch's workflow cannot start a deploy.
+            Assert.That(deploy, Does.Contain("    environment: production\n"));
             Assert.That(deploy, Does.Contain("DEPLOY_HOOK: ${{ secrets.DOKPLOY_DEPLOY_HOOK }}"));
             Assert.That(deploy, Does.Contain(@"test ""$status"" = ""200"""));
             Assert.That(deploy, Does.Not.Contain("uses:"));

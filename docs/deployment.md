@@ -97,13 +97,15 @@ The stack builds nothing. Each of the nine services that run our images names `g
 
 **The order of a release.** A merge into `main` starts the workflow. When all seven images are published, its job `deploy` calls the deployment tool's deploy hook, and Dokploy pulls the new set and starts it. The job fails when the hook did not queue a deploy (it must answer 200). The web app's image has production's API address compiled in (`https://api.thestrongrope.com`); the setting `TSR_APP_API_BASE_URL` no longer exists.
 
+**What is not closed:** a workflow on any branch of the repository can still be changed to publish an image as `latest` (the packages follow the repository's write access). The next release overwrites it before it deploys, but a deploy started by hand in between would run it. Pinning `TSR_IMAGE_TAG` to a sha closes it for as long as the pin stays.
+
 **Roll back or pin:** set `TSR_IMAGE_TAG=sha-<commit>` in Dokploy and deploy. The stack file of the deployed branch is still the newest one, so this suits a fault in the code, not a release that changed the stack file itself.
 
 **Set once in Dokploy and on GitHub (not done by the repository):**
 
 1. Dokploy must not deploy at the push: no image exists yet at that moment, so it would start the previous set again. The hook, though, works only while the stack's Auto Deploy is on (it answers 400 otherwise). So give the stack the repository as a plain Git source (the public address, branch `main`), which has no push trigger of its own, and leave Auto Deploy on. With the GitHub source and Auto Deploy on, each release deploys twice: the old set at the push, the new set after the images.
 2. Leave the stack's watch paths empty: the hook is sent no list of changed files, and with watch paths set it answers "Watch Paths Not Match" and deploys nothing.
-3. Store the stack's webhook address (Dokploy, the stack's Deployments tab) as the repository secret `DOKPLOY_DEPLOY_HOOK`. Whoever has it can start a deploy of `main` and nothing else.
+3. Store the stack's webhook address (Dokploy, the stack's Deployments tab) as the secret `DOKPLOY_DEPLOY_HOOK` of the GitHub environment `production` (repository Settings, Environments), never as a repository secret. That environment allows the branch `main` only (set 11 Dec 2026), so a workflow on another branch cannot read the address and cannot start a deploy. Whoever has the address can start a deploy of `main` and nothing else.
 4. Remove `TSR_APP_API_BASE_URL` from Dokploy's settings: nothing reads it.
 
 Not checked against the server: the hook's behaviour above is read from Dokploy's source (its `canary` branch, 11 Dec 2026), not from the version installed.

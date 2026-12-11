@@ -7,7 +7,8 @@
 # - A pull request that changes a Dockerfile, the stack or this file builds each image and publishes nothing, so a broken image is seen before the merge.
 # Every action is pinned to a commit (the version is in the comment beside it), so a moved tag cannot change what runs with the token.
 # Free for this repository: it is public, the runners are the standard ones and the images are public. Two secrets: the workflow's own token and the
-# deploy hook's address (DOKPLOY_DEPLOY_HOOK, which only the job "deploy" reads).
+# deploy hook's address (DOKPLOY_DEPLOY_HOOK, which only the job "deploy" reads). The hook's address is a secret of the environment "production",
+# which GitHub gives to runs of main only: a workflow on another branch cannot read it, so it cannot start a deploy.
 name: images
 
 on:
@@ -24,7 +25,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: images-${{ github.ref }}
@@ -35,6 +35,9 @@ jobs:
     name: ${{ matrix.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +98,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    environment: production
     permissions: {}
     steps:
       - name: Call the deploy hook
