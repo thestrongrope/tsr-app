@@ -82,8 +82,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(site, Does.Contain("context: hosts/site").And.Contain("dockerfile: Dockerfile.server"));
-            Assert.That(site, Does.Not.Contain("image:"));
+            Assert.That(site, Does.Contain(Image("site")));
             Assert.That(dockerfile, Does.Contain("COPY nginx.conf /etc/nginx/conf.d/default.conf"));
             Assert.That(dockerfile, Does.Contain("AS selftest").And.Contain("selftest.sh"));
             Assert.That(config, Does.Contain("error_page 404 /404.html;"));
@@ -138,7 +137,7 @@ public sealed partial class ProductionStackTests
                 Assert.That(dockerfile, Does.Match(@"(?m)^COPY content/" + folder + @"/ /var/tsr/content/" + folder + @"/\s*$"), folder);
             }
 
-            Assert.That(load, Does.Contain("dockerfile: hosts/api/Dockerfile"));
+            Assert.That(load, Does.Contain(Image("api")));
             Assert.That(load, Does.Contain(@"command: [""--load-content""]"));
             Assert.That(load, Does.Contain("<<: *api-environment"));
             Assert.That(load, Does.Match(@"migrate:\s+condition: service_completed_successfully"));
@@ -147,12 +146,17 @@ public sealed partial class ProductionStackTests
 
     /// <summary>
     /// Issue 108: the API, the workers and the content load run the native image; only the migrate job, which needs Entity Framework, runs the JIT one.
-    /// Both are targets of the one Dockerfile; the dev stack (and so the test stack and its lanes) builds the same targets as production.
+    /// Both are targets of the one Dockerfile. Production pulls them as the published images "api" and "migrate" (ImageWorkflowTests holds each
+    /// image to its target); the dev stack (and so the test stack and its lanes) builds the same targets.
     /// </summary>
-    [TestCase("docker-compose.yml", "api", "native")]
-    [TestCase("docker-compose.yml", "workers", "native")]
-    [TestCase("docker-compose.yml", "content-load", "native")]
-    [TestCase("docker-compose.yml", "migrate", "migrate")]
+    [TestCase("api", "api")]
+    [TestCase("workers", "api")]
+    [TestCase("content-load", "api")]
+    [TestCase("migrate", "migrate")]
+    public void Each_production_service_runs_its_published_image_of_the_api(string service, string image) =>
+        Assert.That(Service(service), Does.Contain(Image(image)));
+
+    /// <summary>The dev stack's half of issue 108.</summary>
     [TestCase("docker-compose.dev.yml", "api", "native")]
     [TestCase("docker-compose.dev.yml", "workers", "native")]
     [TestCase("docker-compose.dev.yml", "migrate", "migrate")]
@@ -268,8 +272,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(embeddings, Does.Contain("context: hosts/embeddings"));
-            Assert.That(embeddings, Does.Not.Contain("image:"));
+            Assert.That(embeddings, Does.Contain(Image("embeddings")));
             Assert.That(embeddings, Does.Match(@"(?ms)deploy:\s+resources:\s+limits:\s+memory: 1G"));
             Assert.That(embeddings, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment)\s*:"));
         });
@@ -354,8 +357,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifier, Does.Contain("context: hosts/notifier"));
-            Assert.That(notifier, Does.Not.Contain("image:"));
+            Assert.That(notifier, Does.Contain(Image("notifier")));
             Assert.That(notifier, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|depends_on)\s*:"));
             Assert.That(notifier, Does.Contain("- notifier-auth:/app/whatsapp-auth"));
             // The gateway has no authentication, so only the API and the workers share a network with it: no other service of the stack can ask it to send.
@@ -373,6 +375,9 @@ public sealed partial class ProductionStackTests
     }
 
     private static string Service(string name) => ServiceIn(Stack, name);
+
+    /// <summary>The line that names one of our published images (.github/workflows/images.yml builds it; ImageWorkflowTests holds the two together).</summary>
+    private static string Image(string name) => "image: ghcr.io/thestrongrope/tsr-app/" + name + ":${TSR_IMAGE_TAG:-latest}\n";
 
     private static string ServiceIn(string stack, string name)
     {
@@ -392,9 +397,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(app, Does.Contain("context: ."));
-            Assert.That(app, Does.Contain("dockerfile: hosts/app/Dockerfile"));
-            Assert.That(app, Does.Contain("TSR_API_BASE_URL: ${TSR_APP_API_BASE_URL:-https://api.thestrongrope.com}"));
+            Assert.That(app, Does.Contain(Image("app")));
             Assert.That(app, Does.Not.Contain("TSR_AUTH"));
             Assert.That(app, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|volumes|depends_on)\s*:"));
             Assert.That(app, Does.Contain("healthcheck:"));

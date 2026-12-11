@@ -1,11 +1,13 @@
 # Builds the production images on GitHub and, from main, publishes them to GitHub's container registry (ghcr.io/thestrongrope/tsr-app/<image>).
 # The images are exactly those the production stack builds (docker-compose.yml; hosts/api/tests/ImageWorkflowTests.cs fails when the two differ).
-# The server still builds its own images from docker-compose.yml: this workflow changes nothing in production until the stack is told to pull them.
+# The production stack builds nothing: it pulls these images. After every image of a push to main is published, the job "deploy" calls the deployment tool's
+# deploy hook, so a deploy never runs before its images exist.
 #
 # - A push to main builds and publishes each image twice tagged: "latest" and "sha-<the commit>".
 # - A pull request that changes a Dockerfile, the stack or this file builds each image and publishes nothing, so a broken image is seen before the merge.
 # Every action is pinned to a commit (the version is in the comment beside it), so a moved tag cannot change what runs with the token.
-# Free for this repository: it is public, the runners are the standard ones and the images are public. No secret but the workflow's own token.
+# Free for this repository: it is public, the runners are the standard ones and the images are public. Two secrets: the workflow's own token and the
+# deploy hook's address (DOKPLOY_DEPLOY_HOOK, which only the job "deploy" reads).
 name: images
 
 on:
@@ -84,3 +86,29 @@ jobs:
             ghcr.io/thestrongrope/tsr-app/${{ matrix.image }}:sha-${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # Tells the deployment tool to deploy, once every image is published. The hook answers 200 only when it queued a deploy: it refuses when its
+  # automatic deploys are off or the branch is not the one it follows, and then this job fails. The body is the part of GitHub's push event the hook reads.
+  deploy:
+    name: deploy
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Call the deploy hook
+        env:
+          DEPLOY_HOOK: ${{ secrets.DOKPLOY_DEPLOY_HOOK }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "DOKPLOY_DEPLOY_HOOK is not set" >&2
+            exit 1
+          fi
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 60 \
+            --header 'Content-Type: application/json' --header 'X-GitHub-Event: push' \
+            --data "{\"ref\":\"refs/heads/main\",\"after\":\"$COMMIT\",\"head_commit\":{\"id\":\"$COMMIT\",\"message\":\"images published\"},\"commits\":[]}" \
+            "$DEPLOY_HOOK")
+          echo "The deploy hook answered $status"
+          test "$status" = "200"

@@ -1,7 +1,7 @@
 # Deployment
 
-The production stack is `docker-compose.yml` at the repo root. The deployment tool (Dokploy) builds the images from the repository
-and runs the file. It holds no secret and publishes no port; `hosts/api/tests/ProductionStackTests.cs` fails when that stops being true.
+The production stack is `docker-compose.yml` at the repo root. The deployment tool (Dokploy) runs the file; it builds nothing: our
+seven images are built on GitHub and pulled at each deploy ("Images built on GitHub" below). It holds no secret and publishes no port; `hosts/api/tests/ProductionStackTests.cs` fails when that stops being true.
 
 ## Services
 
@@ -19,7 +19,7 @@ and runs the file. It holds no secret and publishes no port; `hosts/api/tests/Pr
 | `notifier` | the WhatsApp gateway (`hosts/notifier`: Node and Baileys): holds the linked WhatsApp session and sends one message; no database, no port, no authentication of its own, so only `api` and `workers` reach it (`TSR_NOTIFIER_URL`, fixed at `http://notifier:3000`). Session files are in the volume `notifier-auth`. Down: the link routes answer 502 and no message is sent | always |
 | `site-build` | the static site generator (`hosts/site`): reads the API, writes the pages into the volume `site-data` with the publication files (`content/downloads/`, about 187 MB, copied into the site-build image and from it into the volume at `/site/downloads/`) | once per start, after `content-load` has succeeded and `api` has started; retried up to five times |
 | `site` | nginx serving `site-data`, read-only; port 80. It forwards one path, `/api/v1/`, to `api` (port 8080) and nothing else. Its image is the stock one with our configuration file baked in (`hosts/site/nginx.conf`, see "The site server and the old addresses"): an address the site does not publish answers 404 with the site's own `404.html` | always |
-| `app` | the web copy of the member app (`hosts/app/Dockerfile`): Flutter Web as a release build served by nginx, port 80. It forwards nothing; the browser calls the API at the address compiled in (`TSR_APP_API_BASE_URL`). The image takes minutes to build | always |
+| `app` | the web copy of the member app (`hosts/app/Dockerfile`): Flutter Web as a release build served by nginx, port 80. It forwards nothing; the browser calls the API at the address compiled in (`https://api.thestrongrope.com`, set where the image is built) | always |
 
 Three services are reached from outside. Attach the API's host name to `api`, port 8080, the site's host name to `site`, port 80, and the app's host name to `app`, port 80. No path rule is needed on the proxy (8 Dec 2026): released app builds read the Library at `https://thestrongrope.com/api/v1/...`, and the site's own server hands that path to `api` inside the stack (`hosts/site/nginx.conf`), so attaching a host name to `site` is all a deployment does (the same for `www.`). While `api` is away that path answers 502. After the switch, `https://thestrongrope.com/api/v1/taxonomies/categories` must answer JSON, not the site's 404 page. The server's proxy (Traefik) is the
 only proxy: the nginx gateway in `hosts/gateway/` belongs to the dev and test stacks.
@@ -34,7 +34,7 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_APP_DB_PASSWORD` | yes | the API's role. Letters and digits only (it sits inside a connection string). Changing it takes effect at the next start |
 | `TSR_ELASTICSEARCH_PASSWORD` | yes | fixed once the index volume exists |
 | `TSR_FIREBASE_PROJECT_ID` | yes | the Firebase project whose sign-ins the API accepts |
-| `TSR_APP_API_BASE_URL` | no | the API's public address as a browser reaches it, compiled into the web app at build time (no trailing slash; changing it needs a rebuild). Empty: `https://api.thestrongrope.com`. For the web app to work, also name the app's origin in `TSR_CORS_ORIGINS` and add the app's host name to the Firebase project's authorized domains |
+| `TSR_IMAGE_TAG` | no | which published set of our seven images the stack runs. Unset: `latest`, the set of the last push to `main`. To pin or roll back, set `sha-<the full commit of main>` and deploy; remove it to follow `latest` again |
 | `TSR_WORKERS` | no | comma-separated worker names. Empty runs none: a deploy alone sends nothing. `push-drain` and `class-schedules` send to members' phones, `whatsapp-reminders` sends WhatsApp messages to teachers. `library-search-feed` fills both Library search indexes (articles and lectures) and sends nothing outward |
 | `TSR_GOOGLE_SERVICE_ACCOUNT_B64` | no | a service account key in base64: push, Firebase account deletion, sheet reads |
 | `TSR_PUBLIC_WEB_BASE` | no | the base of share links when `TSR_APP_WEB_BASE` is empty (PHP built its links on the account host), and always the base of the link in a quiz publish's push. With neither setting a class has no join link, a guide no share link, and a claim share is 500 |
@@ -91,9 +91,22 @@ A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answ
 
 ## Images built on GitHub
 
-`.github/workflows/images.yml` builds the seven images the stack builds (api, migrate, site-build, site, app, notifier, embeddings) on GitHub's runners. A push to `main` publishes each to `ghcr.io/thestrongrope/tsr-app/<image>`, tagged `latest` and `sha-<commit>`; a pull request that changes a Dockerfile, the stack or the workflow builds them and publishes nothing. `hosts/api/tests/ImageWorkflowTests.cs` fails when the workflow and `docker-compose.yml` build different things. It costs nothing while the repository and the images are public and the runners are the standard ones.
+`.github/workflows/images.yml` builds our seven images (api, migrate, site-build, site, app, notifier, embeddings) on GitHub's runners, for x86-64 only (the server's processor type). A push to `main` publishes each to `ghcr.io/thestrongrope/tsr-app/<image>`, tagged `latest` and `sha-<commit>`; a pull request that changes a Dockerfile, the stack or the workflow builds them and publishes nothing. The packages are public, so the server pulls without signing in. It costs nothing while the repository and the images are public and the runners are the standard ones.
 
-**Not yet used by the server:** the stack still has `build:` for each service, so a deploy compiles on the server as before. Switching the stack to pull the images is a second step and needs three things settled first: the server's processor type (the workflow builds for x86-64 only), how the deployment tool is told to deploy after the images are published and not at the push (today it deploys at the push, before any image exists), and which tag the stack names. The web app's image has production's API address compiled in (`https://api.thestrongrope.com`).
+The stack builds nothing. Each of the nine services that run our images names `ghcr.io/thestrongrope/tsr-app/<image>:${TSR_IMAGE_TAG:-latest}` with `pull_policy: always`, so every deploy asks the registry again. `hosts/api/tests/ImageWorkflowTests.cs` fails when the stack and the workflow name different images, when a `build:` returns to the stack, or when an image's Dockerfile or target changes unnoticed.
+
+**The order of a release.** A merge into `main` starts the workflow. When all seven images are published, its job `deploy` calls the deployment tool's deploy hook, and Dokploy pulls the new set and starts it. The job fails when the hook did not queue a deploy (it must answer 200). The web app's image has production's API address compiled in (`https://api.thestrongrope.com`); the setting `TSR_APP_API_BASE_URL` no longer exists.
+
+**Roll back or pin:** set `TSR_IMAGE_TAG=sha-<commit>` in Dokploy and deploy. The stack file of the deployed branch is still the newest one, so this suits a fault in the code, not a release that changed the stack file itself.
+
+**Set once in Dokploy and on GitHub (not done by the repository):**
+
+1. Dokploy must not deploy at the push: no image exists yet at that moment, so it would start the previous set again. The hook, though, works only while the stack's Auto Deploy is on (it answers 400 otherwise). So give the stack the repository as a plain Git source (the public address, branch `main`), which has no push trigger of its own, and leave Auto Deploy on. With the GitHub source and Auto Deploy on, each release deploys twice: the old set at the push, the new set after the images.
+2. Leave the stack's watch paths empty: the hook is sent no list of changed files, and with watch paths set it answers "Watch Paths Not Match" and deploys nothing.
+3. Store the stack's webhook address (Dokploy, the stack's Deployments tab) as the repository secret `DOKPLOY_DEPLOY_HOOK`. Whoever has it can start a deploy of `main` and nothing else.
+4. Remove `TSR_APP_API_BASE_URL` from Dokploy's settings: nothing reads it.
+
+Not checked against the server: the hook's behaviour above is read from Dokploy's source (its `canary` branch, 11 Dec 2026), not from the version installed.
 
 ## Not covered here
 
