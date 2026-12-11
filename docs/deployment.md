@@ -85,7 +85,9 @@ The server's configuration is the file `hosts/site/nginx.conf`, copied into the 
 | `/account`, `/my-account`, `/register`, `/registration` (the old website's account pages) | 301 to `/` |
 | An address with a comma, also written `%2C` (a bad index entry of the old website, `/articles/<slug>, /articles/<slug>`) | 301 to the part before the comma |
 
-A shared join or quiz link, `/join/<code>` or `/mcq/<code>`, answers 307 to the same path on `https://account.thestrongrope.com`, with its query string, as today's website does. Once members have moved, the target becomes the web app (a change of those two lines).
+A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answers 307 to the same path on `https://app.thestrongrope.com`, with its query string; the web app's server sends it on to the page.
+
+**The account host (cut-over decision 7, `docs/specs/cutover/plan.md`).** The web app's server also answers for `account.thestrongrope.com` (`hosts/app/nginx.conf`, the second server): `/join/<code>`, `/mcq/<code>`, `/link/<code>`, `/claim/<code>` and `/guide.php?guide=<slug>` answer 302 to the same page of the web app on `https://app.thestrongrope.com`, any other address to its first page, and `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` are served as files (`hosts/app/well-known-account`), because the phone apps open those links themselves. Nothing changes until the host name is attached to `app`, port 80, and its DNS leaves PHP: that is the switch, and it ends PHP's web pages. Not built: an answer for the files released app builds call on that host.
 
 ## Not covered here
 

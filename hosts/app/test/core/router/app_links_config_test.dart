@@ -140,4 +140,71 @@ void main() {
       contains('location = /.well-known/apple-app-site-association'),
     );
   });
+
+  // Decision 7 of the cut-over: the account host is pointed at the web app's
+  // server, which sends every link already shared on that host to the web
+  // app's own host. The phone apps keep opening those links themselves, so the
+  // host still serves its two app-link files (no forward: a phone's link check
+  // follows none).
+  test('the account host forwards its shared links to the web app', () {
+    final server = File('nginx.conf').readAsStringSync();
+    final account = server.substring(
+      server.indexOf('server_name account.thestrongrope.com;'),
+    );
+    for (final kind in ['join', 'mcq', 'link', 'claim']) {
+      expect(
+        account,
+        contains(
+          'return 302 https://app.thestrongrope.com/#/$kind/'
+          r'$code$is_args$args;',
+        ),
+      );
+    }
+    expect(
+      account,
+      contains(
+        r'return 302 https://app.thestrongrope.com/#/guide.php$is_args$args;',
+      ),
+    );
+    expect(account, contains('return 302 https://app.thestrongrope.com/;'));
+    expect(account, contains('root /usr/share/nginx/account;'));
+
+    final aasa = File(
+      'well-known-account/apple-app-site-association',
+    ).readAsStringSync();
+    expect(jsonDecode(aasa)['applinks']['details'][0]['components'], [
+      {'/': '/join/*'},
+      {'/': '/mcq/*'},
+      {'/': '/link/*'},
+      {'/': '/claim/*'},
+      {
+        '/': '/guide.php',
+        '?': {'guide': '?*'},
+      },
+    ]);
+    expect(
+      File('well-known-account/assetlinks.json').readAsStringSync(),
+      File('well-known/assetlinks.json').readAsStringSync(),
+    );
+    expect(
+      File('Dockerfile').readAsStringSync(),
+      contains(
+        'COPY hosts/app/well-known-account '
+        '/usr/share/nginx/account/.well-known',
+      ),
+    );
+  });
+
+  test('the website sends a join or quiz link on to the web app', () {
+    final site = File('../site/nginx.conf').readAsStringSync();
+    expect(
+      site,
+      contains(r'return 307 https://app.thestrongrope.com/join/$code'),
+    );
+    expect(
+      site,
+      contains(r'return 307 https://app.thestrongrope.com/mcq/$code'),
+    );
+    expect(site, isNot(contains('account.thestrongrope.com')));
+  });
 }
