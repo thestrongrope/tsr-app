@@ -58,6 +58,8 @@ void main() {
     expect(links.revokedMark.evaluate().length, 1);
     expect(links.revokeButtons.evaluate().length, 1);
 
+    // The active link's card can end below the visible list on a short screen.
+    await links.revokeButtons.scrollTo(view: links.list);
     await links.revokeButtons.tap();
     await links.confirmRevoke.waitUntilVisible();
     await links.confirmRevoke.tap();

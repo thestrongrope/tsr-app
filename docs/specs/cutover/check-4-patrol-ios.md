@@ -39,6 +39,30 @@ After 8 Dec 2026, by single runs of the six journeys above on the same simulator
 `reviewer_send_feedback` failed once with a 401 (the lane's sign-in emulator did not answer in time while the machine was busy) and
 passed when run again.
 
+## Full run (11 and 12 Dec 2026, iOS 27.2 simulator, lanes 5 and 6, `develop` at `0151a31`)
+
+The first full run since the fixes of 8 Dec.
+
+| Set | Ran | Passed |
+|---|---|---|
+| Reviewer journeys | 21 | 18 |
+| Persona journeys | 44 | 41 (40 in the run, and `persona_super_admin_parent_links` after its fix, run alone) |
+
+The six that fail are the first three causes of the table above:
+
+- `reviewer_conduction_offline`: the simulator has no airplane mode.
+- `reviewer_teacher_screens`, `persona_coordinator_claim_link`, `persona_member_notification_open` (`UnimplementedError`) and
+  `persona_gents_admin` ("the share sheet never opened").
+- `reviewer_class_reminders`: "No class reminders were registered". The lane's `GET /classes` returns both classes with their
+  `schedules`, so the API is not the cause. `UNErrorDomain` is not in this run's log, so the permission cause of 6 Dec is likely
+  but not confirmed. Class reminders on iOS are not proven anywhere; that needs a real device.
+
+`persona_super_admin_quiz_admin` passed, so it is proven on iOS too.
+
+`persona_super_admin_parent_links` (added 8 Dec, its first iOS run) failed in the full run: the active link's card ended below
+the visible list and the journey tapped Revoke without scrolling to it. The journey now scrolls the list first and passes, run
+alone on lane 6. The app's button is reachable; the fault was the journey's.
+
 ## Not done
 
 - Android's last full run is 3 Dec 2026 (reviewer 20 of 20, personas 39 of 39), before PR 209. On 6 Dec three journeys ran on Android with
