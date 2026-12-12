@@ -1,0 +1,78 @@
+# Release process
+
+How a change reaches production and the stores. Two things are released, each with its own trigger and tag:
+
+| What | Reaches | Started by | Tag |
+|---|---|---|---|
+| **The server side**: the API, the workers, the static site and the web app (`app.thestrongrope.com`) | production, through Dokploy | a merge of `develop` into `main` | `v<major>.<minor>.<patch>`, for example `v0.15.9` |
+| **The member app** for iOS and Android | TestFlight and Play's internal track, then the stores by hand | a tag on a commit of `main` | `app-v<version>`, the version line of `hosts/app/pubspec.yaml`, for example `app-v2.0.0+27` |
+
+How the stack is set up, its settings and the rollback: `docs/deployment.md`. What each release carried: `docs/status.md`,
+"Releases". Branches: `CLAUDE.md`, "Branches".
+
+**Who decides.** A release PR is merged, a tag is pushed, a build is submitted and a store release is published only on the
+owner's word, each time. An agent prepares, checks and reports; it does not decide.
+
+## A server release
+
+1. **Everything is on `develop`** by pull requests from feature branches.
+2. **Check `develop` locally. No workflow runs the tests on a pull request** (the `images` workflow builds the images, and only
+   when a Dockerfile, the stack file or the workflow itself changed), so this step is the gate:
+   - `dotnet build TsrApp.slnx` with zero warnings;
+   - `dotnet test hosts/api/tests`, `dotnet test hosts/site/tests`, `dotnet test shared/api/tests`, and the tests of every
+     domain the release touches. `hosts/api/tests` pins the production stack file, the Dockerfiles and the servers'
+     configuration files, so run it for a change to any of them, not only for C# changes;
+   - `dotnet test db/tests` when a migration or SQL changed;
+   - `flutter analyze hosts/app shared/app domains/platform/app` and the Flutter tests when the app changed.
+   The commands: `docs/testing.md`.
+3. **Open the release PR from `develop` to `main`**, titled `Release <version>: <what it carries>`. Its description lists what
+   it carries (the feature PRs), any migration, any setting that must be set by hand before it, what was checked and what
+   was not. The version is the next patch number unless the owner names a new minor.
+4. **The owner merges it.** The push to `main` starts `.github/workflows/images.yml`: it builds the seven images, publishes
+   them to `ghcr.io/thestrongrope/tsr-app/<image>` as `latest` and `sha-<commit>`, and its job `deploy` then calls Dokploy's
+   deploy hook. Dokploy pulls the new set and starts it; the `migrate` service applies new migrations before the API starts.
+   A merge alone deploys nothing: the hook does, once every image is published.
+5. **Tag `main`**: an annotated tag `v<version>` on the merge commit, with the PR's title as its message, pushed to the remote.
+6. **Check production from outside, read-only**: `https://api.thestrongrope.com/health` and `/app-version`, the site's first
+   page, the web app's first page, and whatever the release changed. Nothing that writes; no contract script, seed or reset
+   ever runs against production.
+7. **Record it** in `docs/status.md`, "Releases": the version, the date, `main`'s commit and what it carried. This is a pull
+   request to `develop` like any other.
+
+**A migration** is expand-then-contract and is never edited once applied (`CLAUDE.md`, rule 4). A release that removes or
+changes a route or a field must wait until no supported app build calls it (rule 7).
+
+**Rolling back**: set `TSR_IMAGE_TAG=sha-<commit of the last good main>` in Dokploy and deploy. It suits a fault in the code,
+not a release that changed the stack file, and it does not undo a migration (`docs/deployment.md`, "Images built on GitHub").
+
+## A member app release (iOS and Android)
+
+1. **Raise the version** in `hosts/app/pubspec.yaml` (`<name>+<build>`; the build number only goes up) in a pull request,
+   and release it to `main` as above. The store builds are made from `main` only.
+2. **Tag that commit of `main`** `app-v<the version line>`, for example `app-v2.0.1+28`, and push the tag. Codemagic starts
+   both release workflows (`codemagic.yaml`). `tools/store-build-ref-check.sh` refuses a tag that names another version or a
+   commit that is not on `main`; a GitHub ruleset lets only administrators create `app-v*` tags. A build can also be started
+   by hand in Codemagic on `main`.
+3. **The builds publish nothing to members.** iOS goes to TestFlight and Android to Play's internal track as a draft. Each
+   release workflow fails when the compiled app does not call `https://api.thestrongrope.com`
+   (`tools/store-build-host-check.sh`).
+4. **Submit for review by hand, held for a manual release**: App Store Connect with "Manually release this version", Play
+   Console with managed publishing on. An approved build then waits; nothing reaches members.
+5. **Publish by hand** in each console when the owner says so.
+6. **Only after a build is live in its store**, raise `minimumBuild` or `recommendedBuild` and add the release entry in
+   `domains/platform/app_versions.json`, then make a server release: the catalog is part of the API image. Raising it
+   earlier shows reviewers and members an update that the store does not carry yet (the file's own comment says why).
+
+A build number that a store has already received cannot be sent again: a second tag for the same version fails at upload.
+
+## The static site's content
+
+The published articles and pages are files under `content/`. A change to them is a pull request like any other and goes
+out with the next server release: the site is generated when the stack starts, and the API loads the content at each deploy.
+
+## Not automated, and known gaps
+
+- No workflow runs the tests on a pull request; step 2 of a server release is done by hand.
+- The `v*` tag and the entry in `docs/status.md` are made by hand after the deploy.
+- The web app's load time and the store consoles are checked by hand.
+- The first build started by an `app-v` tag has not happened yet (12 Dec 2026): the two 2.0.0+27 builds were started by hand.

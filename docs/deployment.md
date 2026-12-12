@@ -95,7 +95,7 @@ A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answ
 
 The stack builds nothing. Each of the nine services that run our images names `ghcr.io/thestrongrope/tsr-app/<image>:${TSR_IMAGE_TAG:-latest}` with `pull_policy: always`, so every deploy asks the registry again. `hosts/api/tests/ImageWorkflowTests.cs` fails when the stack and the workflow name different images, when a `build:` returns to the stack, or when an image's Dockerfile or target changes unnoticed.
 
-**The order of a release.** A merge into `main` starts the workflow. When all seven images are published, its job `deploy` calls the deployment tool's deploy hook, and Dokploy pulls the new set and starts it. The job fails when the hook did not queue a deploy (it must answer 200). The web app's image has production's API address compiled in (`https://api.thestrongrope.com`); the setting `TSR_APP_API_BASE_URL` no longer exists.
+**The order of a release** (the whole process, with its checks and tags: `docs/release.md`). A merge into `main` starts the workflow. When all seven images are published, its job `deploy` calls the deployment tool's deploy hook, and Dokploy pulls the new set and starts it. The job fails when the hook did not queue a deploy (it must answer 200). The web app's image has production's API address compiled in (`https://api.thestrongrope.com`); the setting `TSR_APP_API_BASE_URL` no longer exists.
 
 **What is not closed:** a workflow on any branch of the repository can still be changed to publish an image as `latest` (the packages follow the repository's write access). The next release overwrites it before it deploys, but a deploy started by hand in between would run it. Pinning `TSR_IMAGE_TAG` to a sha closes it for as long as the pin stays.
 
