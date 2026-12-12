@@ -3,9 +3,11 @@
 # The Flutter project is hosts/app, inside a Dart workspace whose root is the repository root: packages are
 # resolved at the root, and everything else runs in hosts/app (working_directory).
 #
-# Both release workflows are started by hand on `main` and never publish to production: iOS goes to TestFlight,
-# Android to Play's internal track as a draft. Submitting for review and the release itself are done in each
-# console (App Store Connect: "Manually release this version"; Play Console: managed publishing).
+# Both release workflows are started by a tag app-v<version> on a commit of `main` (for example app-v2.0.0+27, the
+# version line of hosts/app/pubspec.yaml), or by hand on `main`; tools/store-build-ref-check.sh refuses anything
+# else. They never publish to production: iOS goes to TestFlight, Android to Play's internal track as a draft.
+# Submitting for review and the release itself are done in each console (App Store Connect: "Manually release this
+# version"; Play Console: managed publishing). The whole process: docs/release.md.
 #
 # Every workflow runs on mac_mini_m2: the free minutes apply to that instance type only.
 #
@@ -20,14 +22,18 @@ definitions:
   # release workflow also checks the compiled app (tools/store-build-host-check.sh).
   api_base_url: &api_base_url https://api.thestrongrope.com
 
+  # One tag starts both release workflows. The API's release tags (v0.15.9) do not match.
+  release_trigger: &release_trigger
+    events:
+      - tag
+    tag_patterns:
+      - pattern: 'app-v*'
+        include: true
+
   scripts:
-    - &require_main
-      name: Require branch main
-      script: |
-        if [ "${CM_BRANCH:-}" != "main" ]; then
-          echo "release builds are made from main only, not ${CM_BRANCH:-unknown}" >&2
-          exit 1
-        fi
+    - &require_release_ref
+      name: Require a tag app-v<version> on main, or branch main
+      script: ../../tools/store-build-ref-check.sh pubspec.yaml
     - &flutter_packages
       name: Get Flutter packages (at the workspace root)
       script: |
@@ -74,6 +80,7 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     working_directory: hosts/app
+    triggering: *release_trigger
     integrations:
       app_store_connect: tsr_app_store_connect
     environment:
@@ -85,7 +92,7 @@ workflows:
       vars:
         TSR_API_BASE_URL: *api_base_url
     scripts:
-      - *require_main
+      - *require_release_ref
       - *flutter_packages
       - *analyze
       - *build_folder
@@ -152,6 +159,7 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     working_directory: hosts/app
+    triggering: *release_trigger
     environment:
       flutter: *flutter_version
       groups:
@@ -164,7 +172,7 @@ workflows:
         # Public upload-key SHA-1, not a secret.
         EXPECTED_UPLOAD_SHA1: "EC:00:C9:2E:42:D4:D3:7A:9B:0F:D8:B2:5C:FE:89:8D:B9:E0:98:FA"
     scripts:
-      - *require_main
+      - *require_release_ref
       - *flutter_packages
       - *analyze
       - *build_folder

@@ -1,0 +1,41 @@
+{
+  "mode": "route",
+  "route": "classes_super",
+  "vus": 1,
+  "measured_seconds": 60,
+  "warmup_seconds": 15,
+  "all": {
+    "requests": 8660,
+    "req_per_s": 144.33333333333334,
+    "http_failed_rate": 0,
+    "latency_ms": {
+      "min": 4.590688,
+      "avg": 6.8036501036951735,
+      "p50": 6.2206545,
+      "p90": 8.120126500000001,
+      "p95": 9.87451845,
+      "p99": 14.736974750000002,
+      "max": 372.900001
+    }
+  },
+  "iterations": 8660,
+  "routes": {
+    "classes_super": {
+      "requests": 8660,
+      "req_per_s": 144.33333333333334,
+      "http_failed_rate": 0,
+      "latency_ms": {
+        "min": 4.590688,
+        "avg": 6.8036501036951735,
+        "p50": 6.2206545,
+        "p90": 8.120126500000001,
+        "p95": 9.87451845,
+        "p99": 14.736974750000002,
+        "max": 372.900001
+      }
+    }
+  },
+  "bad_status": {},
+  "bad_short_body": 0,
+  "checks_failed": 0
+}

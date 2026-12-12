@@ -43,6 +43,8 @@ RUN test -n "$TSR_API_BASE_URL" || { echo "TSR_API_BASE_URL is required (--build
       flutter build web --release \
         --dart-define=TSR_API_BASE_URL="$TSR_API_BASE_URL"; \
     fi
+# The compiled app gets a name of its own content, so a browser may keep it (web-build-version.sh says why).
+RUN ./web-build-version.sh build/web
 
 FROM nginx:1.27-alpine
 COPY hosts/app/nginx.conf /etc/nginx/conf.d/default.conf

@@ -64,13 +64,35 @@ public sealed partial class ProductionStackTests
     /// unknown address with the site's own not-found page. The other half runs inside that file's "selftest" build stage.
     /// </summary>
     // A cached main.dart.js kept the old app in browsers and at the CDN for up to 30 minutes after release 0.14.1 (10 Dec 2026).
+    // Since 12 Dec 2026 the image build names the compiled app after its content (hosts/app/web-build-version.sh), so that
+    // file may be kept for a year, and only the files that name the build must be asked for again.
     [Test]
     public void The_web_app_s_server_tells_browsers_to_ask_again_for_the_files_that_name_the_build()
     {
         var config = File.ReadAllText(Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app", "nginx.conf"));
         var rule = Regex.Match(config, @"location ~ \^/\((?<files>[^)]*)\)\$ \{\s*add_header Cache-Control ""no-cache"";").Groups["files"].Value;
 
-        Assert.That(rule, Does.Contain(@"index\.html").And.Contain(@"flutter_bootstrap\.js").And.Contain(@"flutter_service_worker\.js").And.Contain(@"main\.dart\.js"));
+        Assert.That(rule, Does.Contain(@"index\.html").And.Contain(@"flutter_bootstrap\.js").And.Contain(@"flutter_service_worker\.js").And.Contain(@"version\.json"));
+    }
+
+    /// <summary>
+    /// The compiled app may be kept by a browser only under a name of its own content: the image build gives it one, the server
+    /// lets exactly such names be kept (and answers 404 for one it does not hold), and the plain name main.dart.js is kept nowhere.
+    /// </summary>
+    [Test]
+    public void The_web_app_s_compiled_script_is_kept_only_under_a_name_of_its_content()
+    {
+        var root = RouteCatalog.RepoRoot();
+        var config = File.ReadAllText(Path.Combine(root, "hosts", "app", "nginx.conf"));
+        var dockerfile = File.ReadAllText(Path.Combine(root, "hosts", "app", "Dockerfile"));
+        var versioned = Regex.Match(config, @"location ~ \^/main\\\.dart\\\.\[0-9a-f\]\+\\\.js\$ \{(?<body>[^}]*)\}").Groups["body"].Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dockerfile, Does.Match(@"(?m)^RUN \./web-build-version\.sh build/web$"), "the image build does not rename the compiled app");
+            Assert.That(versioned, Does.Contain("try_files $uri =404;").And.Contain(@"add_header Cache-Control ""public, max-age=31536000, immutable"";"));
+            Assert.That(Regex.Count(config, "immutable"), Is.EqualTo(1), "only the versioned script may be kept without asking");
+        });
     }
 
     [Test]

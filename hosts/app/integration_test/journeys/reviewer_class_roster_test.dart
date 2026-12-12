@@ -34,6 +34,8 @@ void main() {
     // here was this suite's first wrong assumption about the app, and the test
     // now asserts what this screen actually proves: that the teacher UI renders
     // from the seeded cohort rather than from anything the test invented.
+    // Over a real network the dashboard arrives after the tap settles.
+    await classes.classCodeChip.waitUntilVisible();
     expect(classes.classCodeChip, findsOneWidget,
         reason: 'the class code AYD1 comes from the seeded cohort');
     expect(classes.teacherName, findsOneWidget,
