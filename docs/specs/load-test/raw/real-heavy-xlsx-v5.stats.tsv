@@ -1,0 +1,6 @@
+03:10:28	tsr-app-test-5-api-1	63.46%	140.4MiB / 512MiB
+03:10:28	tsr-app-test-5-db-1	259.51%	263MiB / 15.66GiB
+03:10:28	tsr-app-test-5-gateway-1	1.27%	10.88MiB / 15.66GiB
+03:10:28	tsr-app-test-5-firebase-emulator-1	11.21%	521MiB / 15.66GiB
+03:10:28	tsr-app-test-5-gotenberg-1	0.02%	148.7MiB / 15.66GiB
+03:10:28	tsr-app-test-5-elasticsearch-1	0.57%	1.41GiB / 15.66GiB
