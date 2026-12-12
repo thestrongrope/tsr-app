@@ -1,0 +1,41 @@
+{
+  "mode": "heavy",
+  "route": "xlsx",
+  "vus": 5,
+  "measured_seconds": 0,
+  "warmup_seconds": 0,
+  "all": {
+    "requests": 100,
+    "req_per_s": null,
+    "http_failed_rate": 0,
+    "latency_ms": {
+      "min": 48.550599,
+      "avg": 63.73022019000002,
+      "p50": 63.046496000000005,
+      "p90": 74.88427680000001,
+      "p95": 76.22635125,
+      "p99": 85.1328965,
+      "max": 86.167496
+    }
+  },
+  "iterations": 100,
+  "routes": {
+    "xlsx": {
+      "requests": 100,
+      "req_per_s": null,
+      "http_failed_rate": 0,
+      "latency_ms": {
+        "min": 48.550599,
+        "avg": 63.73022019000002,
+        "p50": 63.046496000000005,
+        "p90": 74.88427680000001,
+        "p95": 76.22635125,
+        "p99": 85.1328965,
+        "max": 86.167496
+      }
+    }
+  },
+  "bad_status": {},
+  "bad_short_body": 0,
+  "checks_failed": 0
+}
