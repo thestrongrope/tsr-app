@@ -44,6 +44,8 @@ void main() {
       await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
       await $(AppBar).$('Class students').waitUntilVisible();
+      // Over a real network the rows arrive after the app bar.
+      await $(RegExp(r'^Token \d+$')).first.waitUntilVisible();
       expect(
         $(RegExp(r'^Token \d+$')),
         findsWidgets,
