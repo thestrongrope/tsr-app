@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
@@ -36,109 +37,111 @@ class AboutScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('About Us')),
-      body: ListView(
-        padding: withTabBarInset(
-          context,
-          EdgeInsets.fromLTRB(
-            AppTheme.screenPadding,
-            AppTheme.spacingSM,
-            AppTheme.screenPadding,
-            AppTheme.spacing2XL,
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(
+            context,
+            EdgeInsets.fromLTRB(
+              AppTheme.screenPadding,
+              AppTheme.spacingSM,
+              AppTheme.screenPadding,
+              AppTheme.spacing2XL,
+            ),
           ),
-        ),
-        children: [
-          AppSurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AppIconTile(
-                  icon: Icons.mosque_outlined,
-                  size: AppIconTile.largeSize,
-                ),
-                const SizedBox(height: AppTheme.spacingMD),
-                Text(
-                  'The Strong Rope',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: AppTheme.darkText,
-                    fontWeight: FontWeight.w700,
+          children: [
+            AppSurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppIconTile(
+                    icon: Icons.mosque_outlined,
+                    size: AppIconTile.largeSize,
                   ),
-                ),
-                const SizedBox(height: AppTheme.spacingXS),
-                Text(
-                  'The path of the Ahle Bait (a.s.) — connecting hearts to Islamic knowledge.',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppTheme.sectionSpacing),
-          const AppSectionHeader(title: 'Who we are'),
-          const SizedBox(height: AppTheme.spacingMD),
-          AppSurfaceCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < _whoWeAre.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _BulletRow(text: _whoWeAre[i]),
+                  const SizedBox(height: AppTheme.spacingMD),
+                  Text(
+                    'The Strong Rope',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: AppTheme.darkText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingXS),
+                  Text(
+                    'The path of the Ahle Bait (a.s.) — connecting hearts to Islamic knowledge.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: AppTheme.sectionSpacing),
-          const AppSectionHeader(title: 'What we do'),
-          const SizedBox(height: AppTheme.spacingMD),
-          AppSurfaceCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < _whatWeDo.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _BulletRow(text: _whatWeDo[i]),
+            const SizedBox(height: AppTheme.sectionSpacing),
+            const AppSectionHeader(title: 'Who we are'),
+            const SizedBox(height: AppTheme.spacingMD),
+            AppSurfaceCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < _whoWeAre.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _BulletRow(text: _whoWeAre[i]),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: AppTheme.sectionSpacing),
-          AppSurfaceCard(
-            onTap: () => context.push(AppRoutes.contact),
-            child: Row(
-              children: [
-                AppIconTile(
-                  icon: Icons.forum_outlined,
-                  background: AppTheme.accentGold.withValues(alpha: 0.15),
-                  foreground: AppTheme.accentGold,
-                ),
-                const SizedBox(width: AppTheme.spacingMD),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Connect with us',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppTheme.darkText,
-                          fontWeight: FontWeight.w700,
+            const SizedBox(height: AppTheme.sectionSpacing),
+            const AppSectionHeader(title: 'What we do'),
+            const SizedBox(height: AppTheme.spacingMD),
+            AppSurfaceCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < _whatWeDo.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _BulletRow(text: _whatWeDo[i]),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppTheme.sectionSpacing),
+            AppSurfaceCard(
+              onTap: () => context.push(AppRoutes.contact),
+              child: Row(
+                children: [
+                  AppIconTile(
+                    icon: Icons.forum_outlined,
+                    background: AppTheme.accentGold.withValues(alpha: 0.15),
+                    foreground: AppTheme.accentGold,
+                  ),
+                  const SizedBox(width: AppTheme.spacingMD),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Connect with us',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: AppTheme.darkText,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppTheme.spacingXS),
-                      Text(
-                        'WhatsApp, Telegram, socials and more',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+                        const SizedBox(height: AppTheme.spacingXS),
+                        Text(
+                          'WhatsApp, Telegram, socials and more',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppTheme.spacingSM),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 16,
-                  color: AppTheme.mediumText,
-                ),
-              ],
+                  const SizedBox(width: AppTheme.spacingSM),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 16,
+                    color: AppTheme.mediumText,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

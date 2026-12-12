@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/mcq_offline.dart';
 import '../providers/mcq_manage_provider.dart';
@@ -88,24 +89,28 @@ class _McqOfflineScreenState extends ConsumerState<McqOfflineScreen> {
     return async.when(
       loading: () => Scaffold(
         appBar: AppBar(title: const Text('Offline answers')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const ReadingWidth(
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ),
       error: (error, _) => Scaffold(
         appBar: AppBar(title: const Text('Offline answers')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Could not load this MCQ.'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () =>
-                      ref.invalidate(mcqOfflineProvider(widget.quizId)),
-                  child: const Text('Retry'),
-                ),
-              ],
+        body: ReadingWidth(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Could not load this MCQ.'),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () =>
+                        ref.invalidate(mcqOfflineProvider(widget.quizId)),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -132,70 +137,72 @@ class _McqOfflineScreenState extends ConsumerState<McqOfflineScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (pending.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.accentGold.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${pending.length} student(s) saved on this device, '
-                      'not yet submitted',
+      body: ReadingWidth(
+        child: Column(
+          children: [
+            if (pending.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentGold.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${pending.length} student(s) saved on this device, '
+                        'not yet submitted',
+                      ),
                     ),
-                  ),
-                  FilledButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text('Submit ${pending.length}'),
-                  ),
-                ],
+                    FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      child: _submitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text('Submit ${pending.length}'),
+                    ),
+                  ],
+                ),
               ),
+            SwitchListTile(
+              title: const Text('Show all students'),
+              subtitle: const Text('Otherwise only students without a phone'),
+              value: _showAll,
+              onChanged: (v) => setState(() => _showAll = v),
             ),
-          SwitchListTile(
-            title: const Text('Show all students'),
-            subtitle: const Text('Otherwise only students without a phone'),
-            value: _showAll,
-            onChanged: (v) => setState(() => _showAll = v),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: shown.isEmpty
-                ? const Center(child: Text('No students without a phone.'))
-                : ListView(
-                    children: [
-                      for (final s in shown)
-                        CheckboxListTile(
-                          value: _chosen.contains(s.token),
-                          onChanged: s.submitted
-                              ? null
-                              : (v) => setState(() {
-                                  v == true
-                                      ? _chosen.add(s.token)
-                                      : _chosen.remove(s.token);
-                                }),
-                          title: Text(s.name),
-                          subtitle: s.submitted
-                              ? const Text('Already submitted')
-                              : pending.containsKey(s.token)
-                              ? const Text('Saved on this device')
-                              : null,
-                        ),
-                    ],
-                  ),
-          ),
-        ],
+            const Divider(height: 1),
+            Expanded(
+              child: shown.isEmpty
+                  ? const Center(child: Text('No students without a phone.'))
+                  : ListView(
+                      children: [
+                        for (final s in shown)
+                          CheckboxListTile(
+                            value: _chosen.contains(s.token),
+                            onChanged: s.submitted
+                                ? null
+                                : (v) => setState(() {
+                                    v == true
+                                        ? _chosen.add(s.token)
+                                        : _chosen.remove(s.token);
+                                  }),
+                            title: Text(s.name),
+                            subtitle: s.submitted
+                                ? const Text('Already submitted')
+                                : pending.containsKey(s.token)
+                                ? const Text('Saved on this device')
+                                : null,
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -236,40 +243,44 @@ class _McqOfflineScreenState extends ConsumerState<McqOfflineScreen> {
           onPressed: () => setState(() => _recording = null),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            question.question,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          for (final option in question.options)
-            ListTile(
-              dense: true,
-              leading: Icon(
-                option.isCorrect
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked,
-                color: option.isCorrect ? AppTheme.primaryGreen : null,
+      body: ReadingWidth(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              question.question,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            for (final option in question.options)
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  option.isCorrect
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked,
+                  color: option.isCorrect ? AppTheme.primaryGreen : null,
+                ),
+                title: Text(option.text),
               ),
-              title: Text(option.text),
+            const Divider(height: 32),
+            Text(
+              'Who answered correctly?',
+              style: Theme.of(context).textTheme.titleSmall,
             ),
-          const Divider(height: 32),
-          Text(
-            'Who answered correctly?',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          for (final s in students)
-            CheckboxListTile(
-              value: (_marks[s.token] ?? const <int>{}).contains(question.id),
-              onChanged: (v) => setState(() {
-                final marks = _marks.putIfAbsent(s.token, () => <int>{});
-                v == true ? marks.add(question.id) : marks.remove(question.id);
-              }),
-              title: Text(s.name),
-            ),
-        ],
+            for (final s in students)
+              CheckboxListTile(
+                value: (_marks[s.token] ?? const <int>{}).contains(question.id),
+                onChanged: (v) => setState(() {
+                  final marks = _marks.putIfAbsent(s.token, () => <int>{});
+                  v == true
+                      ? marks.add(question.id)
+                      : marks.remove(question.id);
+                }),
+                title: Text(s.name),
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

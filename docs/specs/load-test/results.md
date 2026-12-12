@@ -337,3 +337,52 @@ TSR_STACK=5 tools/load/run.sh routes 1        # also: mixed 1, heavy, soak, cold
 uv run python tools/load/summarize.py
 ```
 Run it from bash, and do not edit `run.sh` while it runs (bash reads the file as it goes).
+
+## On a copy of the real data (12 Dec 2026, the cut-over's check 6)
+
+The question: does a slow query appear at real volumes, on real text and skew? One repetition, read routes only, the owner's decision
+to use a copy of the real data in a throwaway lane. Raw files: `raw/real-*` (aggregates only; no member's data).
+
+**Result: no request failed (about 3.5 million), and one statement is slow under load: the registrations report.**
+
+| Item | Value |
+|---|---|
+| Stack | Lane 5, `develop` at `1d19092`, the API at 2 CPUs and 512 MB (`run.sh limits`), nothing else limited, its own Elasticsearch and `search-feed` |
+| Data | The dev stack's database (the real data) piped from `pg_dump` into the lane's PostgreSQL, no file written; then the migrations `develop` has beyond it (3). 26,413 users, 245 MB. The 501 published articles of `content/`, by one tick of `content-refresh` |
+| Callers | 525 members: 300 enrolled members, 96 teachers, 41 coordinators, 34 gender admins, 54 super admins. As on 14 Nov, 80 members with no class were given an admin role, in the copy only |
+| Slow statements | The lane's PostgreSQL logged every statement over 100 ms, without parameters |
+| Machine | The same laptop, other stacks running; host load average 4 at the start, about 9 at the end |
+| Afterwards | The lane, its volumes and the caller list were removed |
+
+Latency in ms, 60 s after a 15 s warm-up, no think time:
+
+| Route | 1 user: req/s, p50, p95 | 10 users: req/s, p50, p95 | 50 users: req/s, p50, p95 |
+|---|---|---|---|
+| `me` | 280, 3.0, 5.3 | 876, 9.5, 20 | 1205, 36, 65 |
+| `permissions` | 322, 2.6, 4.3 | 1034, 8.5, 15 | 1325, 34, 63 |
+| `classes_coordinator` | 184, 5.0, 7.7 | 562, 17, 27 | 622, 75, 118 |
+| `classes_super` | 144, 6.2, 9.9 | 408, 23, 35 | 417, 117, 166 |
+| `class_detail` | 260, 3.5, 5.3 | 796, 11, 20 | 1050, 45, 70 |
+| `this_week` | 136, 6.5, 12 | 345, 27, 43 | 410, 119, 170 |
+| `notifications` | 291, 2.8, 4.8 | 935, 9.7, 17 | 1236, 38, 60 |
+| `search` | 156, 5.8, 9.7 | 494, 19, 33 | 586, 81, 136 |
+| `registrations` | 47, 20, 25 | 140, 68, 100 | 131, 369, 526 |
+| `articles` | 921, 0.9, 1.4 | 1817, 4.9, 9.8 | 2052, 21, 46 |
+| `article` | 595, 1.5, 2.1 | 1314, 6.9, 13 | 1526, 30, 55 |
+
+| Scenario | Result |
+|---|---|
+| The app-opening mix, 3 minutes each | 10 users: 955 req/s, p95 17 ms. 50: 1124 req/s, p95 74 ms. 100: 1108 req/s, p95 148 ms. No error (14 Nov: 287, 358 and 177 req/s, with errors at 100) |
+| Heavy, 20 requests a user | xlsx: p95 38 ms alone, 76 ms with 5. PDF: p50 281 ms and p95 400 ms alone; p50 922 ms and p95 1.5 s with 5, worst 1.7 s, no 504. MIS report: p95 29 ms |
+| Soak, the mix at 20 users for 15 minutes | 992 req/s, p95 35 ms, worst 1.5 s; API memory 121 to 129 MiB of 512, 20 to 21 database connections (`raw/real-soak.probe.tsv`) |
+
+Statements over 100 ms in the whole run: 3,332.
+
+- 3,260 are the registrations report's list query (mean 147 ms, worst 1 s). At 1 user the whole request has a p95 of 25 ms, so they come from
+  the 10 and 50 user runs: the report is unpaged (finding F1) and is the one route to watch.
+- 72 others, all in the 50 and 100 user runs: 42 the update of the caller's own row (worst 1 s), 11 a multi-line `select`, 7 `DISCARD ALL`,
+  and single cases. None is slow alone.
+
+Not valid as more than that: one repetition on a shared laptop (a factor of 2 at best); the emulator, not real Firebase, verified every
+token; only the API was limited; the write run was left out. The figures are not comparable row by row with 14 Nov: the build changed
+(native AOT and the fixes since) as well as the data.

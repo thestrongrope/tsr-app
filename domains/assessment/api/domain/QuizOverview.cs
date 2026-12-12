@@ -5,7 +5,7 @@ namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>
 /// What GET /admin/quiz shows and the refresh answers with, as PHP's app route sends it (api_quiz_state, api_quiz_settings, QuizAdminModel::overview and its views, models/quizadmin.php:~520-780, routes/quiz_admin.php:~110-190).
-/// Nothing in it names a sheet or lists tokens: the settings are a whitelist and the eligibility rows are counts. The replaced-winners record is never part of it. Values are cast as PHP's api_cast does:
+/// It names the three Google Sheets the admin links to (ids, added fields) but lists no tokens: the settings are a whitelist and the eligibility rows are counts. The replaced-winners record is never part of it. Values are cast as PHP's api_cast does:
 /// a nullable text that is empty is null, a required one is empty text, a required number is 0.
 /// </summary>
 internal static class QuizOverview
@@ -17,7 +17,7 @@ internal static class QuizOverview
         "mega_student_generated:mega_student_winner_generated", "mega_student_reset:mega_student_winner_reset", "mega_student_published:mega_student_winner_updated",
     ];
 
-    public static JsonObject Build(QuizSettings settings, JsonObject winners, JsonObject timestamps, long quizDay, Feasibility? feasibility, bool canReset)
+    public static JsonObject Build(QuizSettings settings, JsonObject winners, JsonObject timestamps, long quizDay, Feasibility? feasibility, bool canReset, string? settingsSheetId)
     {
         var total = settings.TotalQuizzes;
         return new JsonObject
@@ -30,10 +30,16 @@ internal static class QuizOverview
             ["winners"] = Winners(winners, settings),
             ["activity"] = Activity(timestamps),
             ["can_reset"] = canReset,
+            ["settings_sheet_id"] = SheetId(settingsSheetId),
+            ["responses_sheet_id"] = SheetId(settings.Str(settings.ModePrefix() + "responses_sheet_id")),
+            ["scores_sheet_id"] = SheetId(settings.Str(settings.ModePrefix() + "scores_sheet_id")),
         };
     }
 
-    /// <summary>The settings the app may see (api_quiz_settings over settingsView): no sheet ids, no token lists, no form ids.</summary>
+    /// <summary>A Google Sheet id for the admin's links (PHP quiz_admin.php shows them to a quiz admin); null when not configured.</summary>
+    private static string? SheetId(string? id) => string.IsNullOrWhiteSpace(id) ? null : id.Trim();
+
+    /// <summary>The settings the app may see (api_quiz_settings over settingsView): no sheet ids (the three links are separate fields), no token lists, no form ids.</summary>
     public static JsonObject Settings(QuizSettings settings)
     {
         var episodes = new JsonArray();

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/version/release_notes.dart';
 import 'package:the_strong_rope/core/version/release_notes_screen.dart';
+
+import '../../features/reports/card_columns_expect.dart';
+import '../layout/reading_width_expect.dart';
 
 const _installed = (version: '1.1.0', build: '16');
 
@@ -15,9 +19,14 @@ const _releases = [
   Release(version: '1.0.6', date: '2026-09-20', notes: ['Reminders']),
 ];
 
-Widget _wrap(Widget child, {required Future<List<Release>> Function() load}) {
+Widget _wrap(
+  Widget child, {
+  required Future<List<Release>> Function() load,
+  bool widePlatform = false,
+}) {
   return ProviderScope(
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       installedVersionProvider.overrideWith((ref) async => _installed),
       releaseNotesProvider.overrideWith((ref) => load()),
     ],
@@ -27,6 +36,32 @@ Widget _wrap(Widget child, {required Future<List<Release>> Function() load}) {
 
 void main() {
   group('ReleaseNotesScreen', () {
+    testWidgets('the releases are a centred column on a wide window', (
+      tester,
+    ) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap(
+          const ReleaseNotesScreen(),
+          load: () async => _releases,
+          widePlatform: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expectInCentredColumn(tester, find.byType(Card));
+    });
+
+    testWidgets('the releases are full width on a tablet', (tester) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap(const ReleaseNotesScreen(), load: () async => _releases),
+      );
+      await tester.pumpAndSettle();
+
+      expectWiderThanColumn(tester, find.byType(Card));
+    });
+
     testWidgets('lists releases and marks the installed one', (tester) async {
       await tester.pumpWidget(
         _wrap(const ReleaseNotesScreen(), load: () async => _releases),

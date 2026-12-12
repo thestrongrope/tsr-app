@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
 import 'package:the_strong_rope/features/wordpress/models/tsr_article.dart';
 import 'package:the_strong_rope/features/wordpress/providers/tsr_providers.dart';
 import 'package:the_strong_rope/features/wordpress/screens/tsr_article_detail_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 /// An article opened from a shared link (#1121): what the screen says when the
 /// article is gone or the device is offline, and how the back arrow behaves
@@ -18,8 +22,9 @@ void main() {
 
   Future<GoRouter> pumpLink(
     WidgetTester tester,
-    Future<TsrArticle> Function(String) load,
-  ) async {
+    Future<TsrArticle> Function(String) load, {
+    bool widePlatform = false,
+  }) async {
     final router = GoRouter(
       initialLocation: '/articles/$slug',
       routes: [
@@ -42,7 +47,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        overrides: [tsrArticleDetailProvider.overrideWith((ref, s) => load(s))],
+        overrides: [
+          tsrArticleDetailProvider.overrideWith((ref, s) => load(s)),
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+        ],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
@@ -107,5 +115,28 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.text('Library page'), findsOneWidget);
+  });
+
+  testWidgets('the article is a centred column on a wide window', (
+    tester,
+  ) async {
+    useDesktopWindow(tester);
+    await pumpLink(
+      tester,
+      (_) async => const TsrArticle(slug: slug, title: 'On Patience'),
+      widePlatform: true,
+    );
+
+    expectInCentredColumn(tester, find.byType(SingleChildScrollView));
+  });
+
+  testWidgets('the article is full width on a tablet', (tester) async {
+    useDesktopWindow(tester);
+    await pumpLink(
+      tester,
+      (_) async => const TsrArticle(slug: slug, title: 'On Patience'),
+    );
+
+    expectWiderThanColumn(tester, find.byType(SingleChildScrollView));
   });
 }

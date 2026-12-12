@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/services/form_draft_store.dart';
@@ -139,8 +140,11 @@ class _McqManageListBody extends ConsumerWidget {
           if (data.items.isEmpty)
             _McqEmptyState(classId: classId)
           else
-            ...data.items.map(
-              (quiz) => _McqQuizCard(classId: classId, quiz: quiz),
+            CardColumns(
+              children: [
+                for (final quiz in data.items)
+                  _McqQuizCard(classId: classId, quiz: quiz),
+              ],
             ),
           const SizedBox(height: 80),
         ],

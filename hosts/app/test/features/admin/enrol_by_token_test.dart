@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -16,6 +17,8 @@ import 'package:the_strong_rope/features/admin/screens/admin_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/enrol_by_token_screen.dart';
 import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
+
+import '../../core/layout/reading_width_expect.dart';
 
 const _notFound = 'No registered member has this token';
 const _ambiguous =
@@ -306,15 +309,20 @@ void main() {
       _class(4, 'AYD4', 1, status: 'I'),
     ];
 
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(
+      WidgetTester tester, {
+      Size window = const Size(800, 3000),
+      bool widePlatform = false,
+    }) async {
       // Tall enough that the whole form is built; the list is lazy.
-      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.physicalSize = window;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
           overrides: [
+            wideLayoutPlatformProvider.overrideWithValue(widePlatform),
             lookupMemberProvider.overrideWithValue((token) {
               lookups.add(token);
               return lookup(token);
@@ -348,6 +356,20 @@ void main() {
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('the form is a centred column on a wide window', (
+      tester,
+    ) async {
+      await pump(tester, window: const Size(1920, 3000), widePlatform: true);
+
+      expectInCentredColumn(tester, find.byType(TextField));
+    });
+
+    testWidgets('the form is full width on a tablet', (tester) async {
+      await pump(tester, window: const Size(1920, 3000));
+
+      expectWiderThanColumn(tester, find.byType(TextField));
+    });
 
     testWidgets('the token field takes digits only and must not be empty', (
       tester,

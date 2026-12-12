@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../widgets/about_icon_tile.dart';
@@ -33,77 +34,79 @@ class AccreditationScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('Accreditation')),
-      body: ListView(
-        padding: withTabBarInset(
-          context,
-          EdgeInsets.fromLTRB(
-            AppTheme.screenPadding,
-            AppTheme.spacingSM,
-            AppTheme.screenPadding,
-            AppTheme.spacing2XL,
+      body: ReadingWidth(
+        child: ListView(
+          padding: withTabBarInset(
+            context,
+            EdgeInsets.fromLTRB(
+              AppTheme.screenPadding,
+              AppTheme.spacingSM,
+              AppTheme.screenPadding,
+              AppTheme.spacing2XL,
+            ),
           ),
-        ),
-        children: [
-          AppSurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AppIconTile(
-                  icon: Icons.verified_outlined,
-                  size: AppIconTile.largeSize,
-                ),
-                const SizedBox(height: AppTheme.spacingMD),
-                Text(
-                  'Our Accreditation',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: AppTheme.darkText,
-                    fontWeight: FontWeight.w700,
+          children: [
+            AppSurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppIconTile(
+                    icon: Icons.verified_outlined,
+                    size: AppIconTile.largeSize,
                   ),
-                ),
-                const SizedBox(height: AppTheme.spacingXS),
-                Text(
-                  'The Strong Rope works under the guidance and endorsement of '
-                  'renowned scholars, and holds authority letters from Naba '
-                  'Cultural Organization, I.R. Iran.',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
+                  const SizedBox(height: AppTheme.spacingMD),
+                  Text(
+                    'Our Accreditation',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: AppTheme.darkText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingXS),
+                  Text(
+                    'The Strong Rope works under the guidance and endorsement of '
+                    'renowned scholars, and holds authority letters from Naba '
+                    'Cultural Organization, I.R. Iran.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: AppTheme.sectionSpacing),
-          const AppSectionHeader(title: 'Endorsements'),
-          const SizedBox(height: AppTheme.spacingMD),
-          const _EndorsementCard(
-            imageUrl:
-                'https://thestrongrope.com/uploads/maulana-zeeshan-haider-zaidi-1.jpg',
-            name:
-                'Hujjatul Islam wal Muslimeen Aali Janab Maulana Sayed Zeeshan Haider Zaidi Sahab',
-            role:
-                'Vakil (Representative) of Grand Ayatullah Shaikh Basheer Husain Najafi (d.z.a.)',
-          ),
-          const SizedBox(height: AppTheme.spacingMD),
-          const _EndorsementCard(
-            imageUrl: 'https://thestrongrope.com/uploads/kazim-sahab.png',
-            name:
-                'Hujjatul Islam wal Muslimeen Shaikh Kazim Alam al-Hoda Sahab',
-            role: 'Principal, Hawzah Ilmiyyah Isna Ashariyyah, Kargil',
-          ),
-          const SizedBox(height: AppTheme.sectionSpacing),
-          const AppSectionHeader(title: 'Authority letters'),
-          const SizedBox(height: AppTheme.spacingXS),
-          Text(
-            'Naba Cultural Organization, I.R. Iran',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: AppTheme.darkText,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppTheme.spacingMD),
-          for (final letter in _letters) ...[
-            _LetterCard(letter: letter),
+            const SizedBox(height: AppTheme.sectionSpacing),
+            const AppSectionHeader(title: 'Endorsements'),
             const SizedBox(height: AppTheme.spacingMD),
+            const _EndorsementCard(
+              imageUrl:
+                  'https://thestrongrope.com/uploads/maulana-zeeshan-haider-zaidi-1.jpg',
+              name:
+                  'Hujjatul Islam wal Muslimeen Aali Janab Maulana Sayed Zeeshan Haider Zaidi Sahab',
+              role:
+                  'Vakil (Representative) of Grand Ayatullah Shaikh Basheer Husain Najafi (d.z.a.)',
+            ),
+            const SizedBox(height: AppTheme.spacingMD),
+            const _EndorsementCard(
+              imageUrl: 'https://thestrongrope.com/uploads/kazim-sahab.png',
+              name:
+                  'Hujjatul Islam wal Muslimeen Shaikh Kazim Alam al-Hoda Sahab',
+              role: 'Principal, Hawzah Ilmiyyah Isna Ashariyyah, Kargil',
+            ),
+            const SizedBox(height: AppTheme.sectionSpacing),
+            const AppSectionHeader(title: 'Authority letters'),
+            const SizedBox(height: AppTheme.spacingXS),
+            Text(
+              'Naba Cultural Organization, I.R. Iran',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: AppTheme.darkText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppTheme.spacingMD),
+            for (final letter in _letters) ...[
+              _LetterCard(letter: letter),
+              const SizedBox(height: AppTheme.spacingMD),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

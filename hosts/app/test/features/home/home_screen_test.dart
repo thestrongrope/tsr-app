@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -229,8 +230,12 @@ Widget _home({
   );
 }
 
-Future<void> _pump(WidgetTester tester, Widget home) async {
-  tester.view.physicalSize = const Size(800, 6000);
+Future<void> _pump(
+  WidgetTester tester,
+  Widget home, {
+  Size window = const Size(800, 6000),
+}) async {
+  tester.view.physicalSize = window;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(home);
@@ -316,6 +321,65 @@ void main() {
       expectContentCapped(tester);
     });
   }
+
+  group('on a wide window of the web or a desktop app (LAYOUT-R5)', () {
+    Widget wideHome() => _home(
+      classes: [_class(1, 'Alpha', role: 'attending')],
+      scopes: const PermissionScopes(enrolled: [1]),
+      extraOverrides: [wideLayoutPlatformProvider.overrideWithValue(true)],
+    );
+    double left(WidgetTester tester, String text) =>
+        tester.getTopLeft(find.text(text)).dx;
+
+    testWidgets('the articles and videos sit beside the member\'s sections', (
+      tester,
+    ) async {
+      await _pump(tester, wideHome(), window: const Size(1280, 4000));
+
+      expect(
+        left(tester, 'Latest Articles'),
+        greaterThan(left(tester, 'My Classes') + 400),
+      );
+      expect(left(tester, 'Latest Videos'), left(tester, 'Latest Articles'));
+      expect(
+        left(tester, 'Test Member'),
+        lessThan(100),
+        reason: 'the header starts where the sections do, not centred',
+      );
+      expect(
+        _top(tester, find.text('Latest Videos')),
+        greaterThan(_top(tester, find.text('Latest Articles'))),
+      );
+      expect(
+        _top(tester, find.text('Latest Articles')),
+        lessThan(_top(tester, find.text('My Classes'))),
+      );
+    });
+
+    testWidgets('an extra wide window gives the videos a third column', (
+      tester,
+    ) async {
+      await _pump(tester, wideHome(), window: const Size(2560, 4000));
+
+      expect(
+        left(tester, 'Latest Articles'),
+        greaterThan(left(tester, 'My Classes') + 400),
+      );
+      expect(
+        left(tester, 'Latest Videos'),
+        greaterThan(left(tester, 'Latest Articles') + 400),
+      );
+    });
+
+    testWidgets('a window under 1200 keeps the one capped column', (
+      tester,
+    ) async {
+      await _pump(tester, wideHome(), window: const Size(1199, 6000));
+
+      expect(left(tester, 'Latest Articles'), left(tester, 'My Classes'));
+      expectContentCapped(tester);
+    });
+  });
 
   testWidgets('sections appear in the order header to videos', (tester) async {
     await _pump(

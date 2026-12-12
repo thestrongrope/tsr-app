@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
@@ -27,6 +29,9 @@ List<String> _titles(List<SearchResult> results) =>
     results.map((r) => r.title).toList();
 
 void main() {
+  searchCoversTheLinkedScreens();
+  quizAdminIsFoundOnlyByAQuizAdmin();
+
   test('registrations are found only by whoever may read them', () {
     final may = _find('regis', _holds(['registrations:read:gender']));
     final mayNot = _find('regis', _holds(['reports:read:gender']));
@@ -76,6 +81,16 @@ void main() {
 
   test('every entry opens a route the app really has', () {
     final real = <String>{
+      AppRoutes.adminThisWeek,
+      AppRoutes.adminClassEvents,
+      AppRoutes.adminFeedback,
+      AppRoutes.adminSearchReport,
+      AppRoutes.adminStandardMcqs,
+      AppRoutes.adminMcqCopy,
+      AppRoutes.adminQuiz,
+      AppRoutes.adminClassAccess,
+      AppRoutes.adminEnrolByToken,
+      AppRoutes.adminStudentMatrix,
       AppRoutes.adminNotifications,
       AppRoutes.adminSyllabus,
       AppRoutes.adminReports,
@@ -198,5 +213,48 @@ void main() {
       containsAll(['Teachers', 'Active Teachers']),
     );
     expect(_titles(_find('guide', payload)), ['Guides']);
+  });
+}
+
+// Every screen the Manage tab and the reports list link to must be in the
+// search list, or search silently lacks it (Quiz admin and Update MCQs were
+// missing until 10 Dec 2026).
+void searchCoversTheLinkedScreens() {
+  final linked = RegExp(r'route: AppRoutes\.(\w+)');
+  final listed = File(
+    'lib/features/search/destinations.dart',
+  ).readAsStringSync();
+
+  for (final path in const [
+    'lib/features/admin/screens/admin_screen.dart',
+    'lib/features/reports/screens/reports_screen.dart',
+  ]) {
+    final source = File(path).readAsStringSync();
+    for (final match in linked.allMatches(source)) {
+      final route = match.group(1)!;
+      // The reports list itself is a Manage tile and a search entry already.
+      test('search lists AppRoutes.$route, linked from $path', () {
+        expect(listed, contains('route: AppRoutes.$route,'));
+      });
+    }
+  }
+}
+
+void quizAdminIsFoundOnlyByAQuizAdmin() {
+  test('Quiz admin is found only by whoever holds quiz:admin', () {
+    final may = _find('quiz admin', _holds(['quiz:admin:all']));
+    final mayNot = _find('quiz admin', _holds(['reports:read:all']));
+
+    expect(_titles(may), ['Quiz admin']);
+    expect(may.single.target, AppRoutes.adminQuiz);
+    expect(mayNot, isEmpty);
+  });
+
+  test('Update MCQs is found by "mcq updates", only with its permission', () {
+    final may = _find('mcq updates', _holds(['standard-mcqs:update:all']));
+    final mayNot = _find('mcq updates', _holds(['reports:read:all']));
+
+    expect(_titles(may), ['Update MCQs']);
+    expect(mayNot, isEmpty);
   });
 }

@@ -65,7 +65,7 @@ internal static partial class AdminExtraStudentClaimShareSlice
 
         try
         {
-            return await ShareAsync(source, permissions, caller, MemberLookup.TokenOf(token), (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/'), clock, log, ct);
+            return await ShareAsync(source, permissions, caller, MemberLookup.TokenOf(token), ShareLinks.Base(configuration), clock, log, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

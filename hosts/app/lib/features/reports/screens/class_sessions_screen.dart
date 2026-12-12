@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
@@ -165,7 +166,9 @@ class _ClassSessionsScreenState extends ConsumerState<ClassSessionsScreen> {
               : 'No classes match your search.',
         )
       else
-        for (final c in classes) _ClassCard(summary: c),
+        CardColumns(
+          children: [for (final c in classes) _ClassCard(summary: c)],
+        ),
     ];
   }
 }
@@ -308,7 +311,13 @@ class _ClassSessionHistoryScreenState
           ],
           data: (sessions) => sessions.isEmpty
               ? [const Text('No sessions have been recorded for this class.')]
-              : [for (final s in sessions) _SessionCard(session: s)],
+              : [
+                  CardColumns(
+                    children: [
+                      for (final s in sessions) _SessionCard(session: s),
+                    ],
+                  ),
+                ],
         ),
       ),
     );

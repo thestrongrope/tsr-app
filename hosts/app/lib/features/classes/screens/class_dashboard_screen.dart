@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../core/permissions/capabilities.dart';
@@ -41,7 +42,12 @@ class _ClassDashboardScreenState extends ConsumerState<ClassDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('My Classes')),
-      body: ContentWidthCap(child: _buildBody(classesState)),
+      // Columns of cards on a wide window (LAYOUT-R5); the phone-width column
+      // anywhere else.
+      body: ContentWidthCap(
+        fillWideLayout: true,
+        child: _buildBody(classesState),
+      ),
     );
   }
 
@@ -276,7 +282,9 @@ class _ClassListBodyState extends State<_ClassListBody> {
         color: color,
       ),
       const SizedBox(height: 12),
-      for (final c in classes) _ClassCard(classModel: c),
+      CardColumns(
+        children: [for (final c in classes) _ClassCard(classModel: c)],
+      ),
       const SizedBox(height: 24),
     ];
   }

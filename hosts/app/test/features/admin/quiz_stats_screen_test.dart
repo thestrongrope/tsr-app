@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/utils/api_datetime.dart';
 import 'package:the_strong_rope/features/admin/models/quiz_stats.dart';
@@ -108,13 +109,17 @@ class _FakeRepository implements QuizStatsRepository {
 Future<_FakeRepository> _open(
   WidgetTester tester, {
   void Function(_FakeRepository)? configure,
+  bool widePlatform = false,
 }) async {
   final repo = _FakeRepository();
   configure?.call(repo);
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
-      overrides: [quizStatsRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        quizStatsRepositoryProvider.overrideWithValue(repo),
+        wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
       child: const MaterialApp(home: QuizStatsScreen()),
     ),
   );
@@ -123,6 +128,27 @@ Future<_FakeRepository> _open(
 }
 
 void main() {
+  // LAYOUT-R6
+  testWidgets('a wide window stretches the table across the page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _open(tester, widePlatform: true);
+
+    expect(tester.getSize(find.byType(DataTable)).width, greaterThan(1800));
+  });
+
+  testWidgets('a tablet leaves the table at its own width', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _open(tester);
+
+    expect(tester.getSize(find.byType(DataTable)).width, lessThan(1800));
+  });
+
   testWidgets('shows stats as of, the totals and the city table', (
     tester,
   ) async {

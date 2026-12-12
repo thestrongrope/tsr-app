@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../models/guide_authoring.dart';
 import '../models/guide_html.dart';
 import '../providers/guides_provider.dart';
@@ -19,22 +20,25 @@ class GuideEditorScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(guide.asData?.value.levelName ?? 'Guide')),
-      body: guide.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Couldn't load the guide."),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => ref.invalidate(guideForEditProvider(levelId)),
-                child: const Text('Retry'),
-              ),
-            ],
+      body: ReadingWidth(
+        child: guide.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("Couldn't load the guide."),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () =>
+                      ref.invalidate(guideForEditProvider(levelId)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
+          data: (data) => _GuideEditor(levelId: levelId, guide: data),
         ),
-        data: (data) => _GuideEditor(levelId: levelId, guide: data),
       ),
     );
   }

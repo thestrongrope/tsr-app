@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../models/mcq_manage.dart';
@@ -33,17 +34,19 @@ class _McqCopyPickerScreenState extends ConsumerState<McqCopyPickerScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Copy MCQ')),
-      body: classesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(userMessage(error), textAlign: TextAlign.center),
+      body: ReadingWidth(
+        child: classesAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(userMessage(error), textAlign: TextAlign.center),
+            ),
           ),
+          data: (classes) => classes.isEmpty
+              ? const Center(child: Text('No classes to copy between.'))
+              : _buildForm(classes),
         ),
-        data: (classes) => classes.isEmpty
-            ? const Center(child: Text('No classes to copy between.'))
-            : _buildForm(classes),
       ),
     );
   }

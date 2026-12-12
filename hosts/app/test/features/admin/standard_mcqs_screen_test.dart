@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/standard_mcqs.dart';
 import 'package:the_strong_rope/features/admin/providers/standard_mcqs_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/standard_mcqs_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/standard_mcqs_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 /// Answers from fixtures and records what the screen asked for; never the
 /// network, never the sheet.
@@ -18,6 +22,7 @@ class _FakeRepository implements StandardMcqsRepository {
 
   @override
   Future<StandardMcqSources> getSources() async => StandardMcqSources.fromJson({
+    'sheet_id': 'mcq-sheet-id',
     'languages': [
       {'id': 1, 'name': 'English'},
       {'id': 2, 'name': 'Urdu'},
@@ -53,12 +58,31 @@ class _FakeRepository implements StandardMcqsRepository {
   }
 }
 
-Future<_FakeRepository> _open(WidgetTester tester) async {
+Future<_FakeRepository> _open(
+  WidgetTester tester, {
+  Future<bool> Function(Uri)? launch,
+  bool? widePlatform,
+}) async {
+  if (widePlatform == null) {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  } else {
+    useDesktopWindow(tester);
+  }
   final repo = _FakeRepository();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [standardMcqsRepositoryProvider.overrideWithValue(repo)],
-      child: const MaterialApp(home: StandardMcqsScreen()),
+      overrides: [
+        standardMcqsRepositoryProvider.overrideWithValue(repo),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
+      ],
+      child: MaterialApp(
+        home: launch == null
+            ? const StandardMcqsScreen()
+            : StandardMcqsScreen(launch: launch),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -83,6 +107,43 @@ Future<void> _confirm(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the form is a centred column on a wide window', (tester) async {
+    await _open(tester, widePlatform: true);
+
+    expectInCentredColumn(
+      tester,
+      find.byKey(const Key('update-standard-mcqs')),
+    );
+  });
+
+  testWidgets('the form is full width on a tablet', (tester) async {
+    await _open(tester, widePlatform: false);
+
+    expectWiderThanColumn(
+      tester,
+      find.byKey(const Key('update-standard-mcqs')),
+    );
+  });
+
+  testWidgets('the Google Sheets link opens the source sheet', (tester) async {
+    final opened = <Uri>[];
+    await _open(
+      tester,
+      launch: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+
+    await tester.tap(find.byKey(const Key('standard-mcqs-sheet')));
+    await tester.pump();
+
+    expect(
+      opened.single.toString(),
+      'https://docs.google.com/spreadsheets/d/mcq-sheet-id/edit#gid=0',
+    );
+  });
+
   testWidgets('lists the languages and levels, Update disabled until both '
       'have a choice', (tester) async {
     await _open(tester);

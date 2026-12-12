@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -14,6 +15,8 @@ import 'package:the_strong_rope/features/admin/repositories/quiz_admin_repositor
 import 'package:the_strong_rope/features/admin/repositories/quiz_stats_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/quiz_admin_screen.dart';
 
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 import 'quiz_admin_test.dart' show megaBody;
 
 class _Permissions extends PermissionsNotifier {
@@ -122,10 +125,16 @@ Future<_FakeRepository> _open(
   WidgetTester tester,
   Map<String, dynamic> body, {
   List<String> permissions = const ['quiz:admin:all'],
+  Future<bool> Function(Uri)? launch,
+  bool? widePlatform,
 }) async {
-  tester.view.physicalSize = const Size(800, 6000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  if (widePlatform == null) {
+    tester.view.physicalSize = const Size(800, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  } else {
+    useDesktopWindow(tester);
+  }
 
   final repo = _FakeRepository(body);
   await tester.pumpWidget(
@@ -134,8 +143,14 @@ Future<_FakeRepository> _open(
         quizAdminRepositoryProvider.overrideWithValue(repo),
         quizStatsRepositoryProvider.overrideWithValue(_FakeStatsRepository()),
         permissionsProvider.overrideWith((ref) => _Permissions(permissions)),
+        if (widePlatform != null)
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       ],
-      child: const MaterialApp(home: QuizAdminScreen()),
+      child: MaterialApp(
+        home: launch == null
+            ? const QuizAdminScreen()
+            : QuizAdminScreen(launch: launch),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -163,6 +178,57 @@ Future<void> _reveal(WidgetTester tester, int prize) async {
 }
 
 void main() {
+  testWidgets('the page is a centred column on a wide window', (tester) async {
+    await _open(tester, megaBody(), widePlatform: true);
+
+    expectInCentredColumn(tester, find.byType(SingleChildScrollView));
+  });
+
+  testWidgets('the page is full width on a tablet', (tester) async {
+    await _open(tester, megaBody(), widePlatform: false);
+
+    expectWiderThanColumn(tester, find.byType(SingleChildScrollView));
+  });
+
+  testWidgets('the three Google sheet links open their sheets', (tester) async {
+    final opened = <Uri>[];
+    final body = megaBody()
+      ..['settings_sheet_id'] = 'settings-id'
+      ..['responses_sheet_id'] = 'responses-id'
+      ..['scores_sheet_id'] = 'scores-id';
+    await _open(
+      tester,
+      body,
+      launch: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+
+    for (final name in ['settings', 'responses', 'scores']) {
+      await tester.ensureVisible(_key('quiz-sheet-$name'));
+      await tester.tap(_key('quiz-sheet-$name'));
+      await tester.pump();
+    }
+
+    expect(opened.map((u) => u.toString()), [
+      'https://docs.google.com/spreadsheets/d/settings-id/edit#gid=0',
+      'https://docs.google.com/spreadsheets/d/responses-id/edit#gid=0',
+      'https://docs.google.com/spreadsheets/d/scores-id/edit#gid=0',
+    ]);
+  });
+
+  testWidgets('a sheet link whose id is null is hidden', (tester) async {
+    final body = megaBody()
+      ..['settings_sheet_id'] = 'settings-id'
+      ..['responses_sheet_id'] = null;
+    await _open(tester, body);
+
+    expect(_key('quiz-sheet-settings'), findsOneWidget);
+    expect(_key('quiz-sheet-responses'), findsNothing);
+    expect(_key('quiz-sheet-scores'), findsNothing);
+  });
+
   testWidgets('a Mega quiz shows its settings, the download and the table', (
     tester,
   ) async {

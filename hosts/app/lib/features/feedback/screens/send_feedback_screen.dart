@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/user_message.dart';
@@ -73,44 +74,46 @@ class _SendFeedbackScreenState extends ConsumerState<SendFeedbackScreen> {
     final pending = ref.watch(feedbackQueueProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Send feedback')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppTheme.screenPadding),
-        children: [
-          TextField(
-            controller: _controller,
-            maxLines: 8,
-            maxLength: FeedbackRepository.maxLength,
-            enabled: !_sending,
-            decoration: const InputDecoration(
-              hintText: 'Tell us what is working and what is not.',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: AppTheme.spacingSM),
-          const Text(
-            'Your message is sent with your account, so we know who wrote it. '
-            'Only our team can read it.',
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTheme.spacingSM),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+      body: ReadingWidth(
+        child: ListView(
+          padding: const EdgeInsets.all(AppTheme.screenPadding),
+          children: [
+            TextField(
+              controller: _controller,
+              maxLines: 8,
+              maxLength: FeedbackRepository.maxLength,
+              enabled: !_sending,
+              decoration: const InputDecoration(
+                hintText: 'Tell us what is working and what is not.',
+                border: OutlineInputBorder(),
               ),
             ),
-          if (_notice != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTheme.spacingSM),
-              child: Text(_notice!),
+            const SizedBox(height: AppTheme.spacingSM),
+            const Text(
+              'Your message is sent with your account, so we know who wrote it. '
+              'Only our team can read it.',
             ),
-          const SizedBox(height: AppTheme.spacingMD),
-          FilledButton(
-            onPressed: _sending ? null : _send,
-            child: const Text('Send'),
-          ),
-          for (final item in pending) _PendingItem(item: item),
-        ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppTheme.spacingSM),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (_notice != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppTheme.spacingSM),
+                child: Text(_notice!),
+              ),
+            const SizedBox(height: AppTheme.spacingMD),
+            FilledButton(
+              onPressed: _sending ? null : _send,
+              child: const Text('Send'),
+            ),
+            for (final item in pending) _PendingItem(item: item),
+          ],
+        ),
       ),
     );
   }

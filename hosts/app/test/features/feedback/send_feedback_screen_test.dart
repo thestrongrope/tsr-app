@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/providers/connectivity_provider.dart';
 import 'package:the_strong_rope/core/widgets/sign_in_invite.dart';
@@ -15,6 +16,8 @@ import 'package:the_strong_rope/features/home/providers/recent_actions_provider.
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
 
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 import 'feedback_queue_test.dart' show ScriptedFeedbackRepository;
 
 class _MemoryStore extends FeedbackQueueStore {
@@ -59,6 +62,7 @@ void main() {
     WidgetTester tester, {
     bool offline = false,
     AuthStatus status = AuthStatus.authenticated,
+    bool widePlatform = false,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -67,6 +71,7 @@ void main() {
           feedbackQueueStoreProvider.overrideWithValue(box),
           feedbackRepositoryProvider.overrideWithValue(repo),
           isOfflineProvider.overrideWith(() => _Offline(offline)),
+          wideLayoutPlatformProvider.overrideWithValue(widePlatform),
           authStateProvider.overrideWith(
             (ref) => _FixedAuth(AuthState(status: status)),
           ),
@@ -87,6 +92,22 @@ void main() {
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the message box is a centred column on a wide window', (
+    tester,
+  ) async {
+    useDesktopWindow(tester);
+    await pump(tester, widePlatform: true);
+
+    expectInCentredColumn(tester, find.byType(TextField));
+  });
+
+  testWidgets('the message box is full width on a tablet', (tester) async {
+    useDesktopWindow(tester);
+    await pump(tester);
+
+    expectWiderThanColumn(tester, find.byType(TextField));
+  });
 
   testWidgets('Me shows the Send feedback tile', (tester) async {
     await tester.pumpWidget(

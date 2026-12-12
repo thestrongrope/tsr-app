@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
@@ -196,7 +197,9 @@ class _SummaryReportScreenState extends ConsumerState<SummaryReportScreen> {
               : 'No classes match your search.',
         )
       else
-        for (final c in classes) _ClassCard(summary: c),
+        CardColumns(
+          children: [for (final c in classes) _ClassCard(summary: c)],
+        ),
     ];
   }
 }

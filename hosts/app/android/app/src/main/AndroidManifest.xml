@@ -89,7 +89,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="thestrongrope" android:host="app" />
             </intent-filter>
-            <!-- App links: verified https links on the three TSR hosts for class
+            <!-- App links: verified https links on the TSR hosts for class
                  joins and MCQs, plus articles on the two website hosts and
                  parent invites and claim links on the account host, and exactly /classes on the two website hosts (the weekly
                  teacher reminder). Nothing else on these hosts opens in the app.
@@ -124,6 +124,18 @@
                 <data android:pathPrefix="/mcq/" />
                 <data android:pathPrefix="/articles/" />
                 <data android:path="/classes" />
+            </intent-filter>
+            <!-- The web app's host: every link handed out to share (class join, MCQ, parent invite, claim, guide). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="app.thestrongrope.com" />
+                <data android:pathPrefix="/join/" />
+                <data android:pathPrefix="/mcq/" />
+                <data android:pathPrefix="/link/" />
+                <data android:pathPrefix="/claim/" />
+                <data android:pathPrefix="/guide.php" />
             </intent-filter>
         </activity>
         

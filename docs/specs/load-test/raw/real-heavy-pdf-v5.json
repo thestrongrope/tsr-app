@@ -1,0 +1,41 @@
+{
+  "mode": "heavy",
+  "route": "pdf",
+  "vus": 5,
+  "measured_seconds": 0,
+  "warmup_seconds": 0,
+  "all": {
+    "requests": 100,
+    "req_per_s": null,
+    "http_failed_rate": 0,
+    "latency_ms": {
+      "min": 680.077318,
+      "avg": 971.2241476899995,
+      "p50": 921.455295,
+      "p90": 1127.703438,
+      "p95": 1510.818772,
+      "p99": 1597.0817953,
+      "max": 1662.991768
+    }
+  },
+  "iterations": 100,
+  "routes": {
+    "pdf": {
+      "requests": 100,
+      "req_per_s": null,
+      "http_failed_rate": 0,
+      "latency_ms": {
+        "min": 680.077318,
+        "avg": 971.2241476899995,
+        "p50": 921.455295,
+        "p90": 1127.703438,
+        "p95": 1510.818772,
+        "p99": 1597.0817953,
+        "max": 1662.991768
+      }
+    }
+  },
+  "bad_status": {},
+  "bad_short_body": 0,
+  "checks_failed": 0
+}

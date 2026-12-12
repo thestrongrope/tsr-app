@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/classes/models/class_create.dart';
 import 'package:the_strong_rope/features/classes/models/class_manage.dart';
 import 'package:the_strong_rope/features/classes/providers/class_create_provider.dart';
 import 'package:the_strong_rope/features/classes/screens/create_class_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 CreateClassOptions _options(List<int> genders) => CreateClassOptions(
   genders: genders,
@@ -27,10 +31,12 @@ Widget _wrap({
   CreateClass? create,
   _Calls? calls,
   Object? optionsError,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       createClassOptionsProvider.overrideWith(
         (ref) => optionsError != null
             ? Future<CreateClassOptions>.error(optionsError)
@@ -100,6 +106,22 @@ Future<void> _fillIn(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the form is a centred column on a wide window', (tester) async {
+    useDesktopWindow(tester);
+    await tester.pumpWidget(_wrap(widePlatform: true));
+    await tester.pumpAndSettle();
+
+    expectInCentredColumn(tester, find.byType(DropdownButtonFormField<int>));
+  });
+
+  testWidgets('the form is full width on a tablet', (tester) async {
+    useDesktopWindow(tester);
+    await tester.pumpWidget(_wrap());
+    await tester.pumpAndSettle();
+
+    expectWiderThanColumn(tester, find.byType(DropdownButtonFormField<int>));
+  });
+
   testWidgets('a caller who may create for one gender is not asked', (
     tester,
   ) async {

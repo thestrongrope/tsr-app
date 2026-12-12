@@ -54,17 +54,18 @@ internal static class ClassCards
 
     /// <summary>
     /// PHP ClassesModel::joinUrl: the public join page of a class, the public web base plus /join/ plus the class's link. PHP takes the base from REDIRECT_URI
-    /// (public_web_base()); here it is the setting <c>TSR_PUBLIC_WEB_BASE</c>. Null without a base or without a link, and the app then hides its share tile.
+    /// (public_web_base()); here it is the web app's address where the deployment names one (<c>TSR_APP_WEB_BASE</c>; owner's decision, 11 Dec 2026), else the setting
+    /// <c>TSR_PUBLIC_WEB_BASE</c>. Null without a base or without a link, and the app then hides its share tile.
     /// </summary>
     public static string? JoinUrl(IConfiguration configuration, string? link)
     {
-        var publicWebBase = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/');
-        if (publicWebBase.Length == 0 || string.IsNullOrEmpty(link))
+        var linkBase = ShareLinks.Base(configuration);
+        if (linkBase.Length == 0 || string.IsNullOrEmpty(link))
         {
             return null;
         }
 
-        return publicWebBase + "/join/" + link;
+        return linkBase + "/join/" + link;
     }
 
     /// <summary>api_schedule_spec per slot.</summary>

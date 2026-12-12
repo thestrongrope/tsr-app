@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/theme/app_theme.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -116,14 +117,14 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
     if (!_checkedAttemptStatus) {
       return Scaffold(
         appBar: AppBar(title: const Text('Loading Quiz...')),
-        body: const ClassLoadingSkeleton(),
+        body: const ReadingWidth(child: ClassLoadingSkeleton()),
       );
     }
 
     if (quizState.questions.isEmpty && quizState.error == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Loading Quiz...')),
-        body: const ClassLoadingSkeleton(),
+        body: const ReadingWidth(child: ClassLoadingSkeleton()),
       );
     }
 
@@ -143,17 +144,19 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
         });
         return Scaffold(
           appBar: AppBar(title: const Text('Quiz')),
-          body: const ClassLoadingSkeleton(),
+          body: const ReadingWidth(child: ClassLoadingSkeleton()),
         );
       }
 
       return Scaffold(
         appBar: AppBar(title: const Text('Quiz')),
-        body: AppErrorView(
-          error: quizState.loadFailure ?? quizState.error ?? 'Unknown error',
-          onRetry: () => ref
-              .read(quizTakingProvider(widget.quizId).notifier)
-              .loadQuestions(),
+        body: ReadingWidth(
+          child: AppErrorView(
+            error: quizState.loadFailure ?? quizState.error ?? 'Unknown error',
+            onRetry: () => ref
+                .read(quizTakingProvider(widget.quizId).notifier)
+                .loadQuestions(),
+          ),
         ),
       );
     }
@@ -164,12 +167,14 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
       if (quizState.isLoadingQuestions) {
         return Scaffold(
           appBar: AppBar(title: const Text('Loading...')),
-          body: const ClassLoadingSkeleton(),
+          body: const ReadingWidth(child: ClassLoadingSkeleton()),
         );
       }
       return Scaffold(
         appBar: AppBar(title: const Text('Quiz')),
-        body: const Center(child: Text('No questions available')),
+        body: const ReadingWidth(
+          child: Center(child: Text('No questions available')),
+        ),
       );
     }
 
@@ -190,94 +195,94 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
           onPressed: () => _showExitConfirmation(),
         ),
       ),
-      body: Column(
-        children: [
-          // Progress Indicator
-          _QuizProgressBar(
-            currentQuestion: currentIndex,
-            totalQuestions: totalQuestions,
-            progress: progress,
-          ),
+      body: ReadingWidth(
+        child: Column(
+          children: [
+            // Progress Indicator
+            _QuizProgressBar(
+              currentQuestion: currentIndex,
+              totalQuestions: totalQuestions,
+              progress: progress,
+            ),
 
-          // Question Content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Question Number Badge
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryGreen,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      'Question $currentIndex',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+            // Question Content
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Question Number Badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryGreen,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        'Question $currentIndex',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // Question Text
-                  Text(
-                    currentQuestion.text,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
+                    // Question Text
+                    Text(
+                      currentQuestion.text,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w600, height: 1.4),
                     ),
-                  ),
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // Options
-                  ...currentQuestion.options.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final option = entry.value;
-                    final isSelected =
-                        quizState.answers[currentQuestion.id] == index;
+                    // Options
+                    ...currentQuestion.options.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final option = entry.value;
+                      final isSelected =
+                          quizState.answers[currentQuestion.id] == index;
 
-                    return _OptionCard(
-                      label: _getOptionLabel(index),
-                      text: option,
-                      isSelected: isSelected,
-                      onTap: () {
-                        ref
-                            .read(quizTakingProvider(widget.quizId).notifier)
-                            .selectAnswer(currentQuestion.id, index, option);
-                      },
-                    );
-                  }),
-                ],
+                      return _OptionCard(
+                        label: _getOptionLabel(index),
+                        text: option,
+                        isSelected: isSelected,
+                        onTap: () {
+                          ref
+                              .read(quizTakingProvider(widget.quizId).notifier)
+                              .selectAnswer(currentQuestion.id, index, option);
+                        },
+                      );
+                    }),
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // Navigation Buttons
-          _NavigationButtons(
-            currentIndex: quizState.currentQuestionIndex,
-            totalQuestions: totalQuestions,
-            isSubmitting: _isSubmitting,
-            onPrevious: () {
-              ref
-                  .read(quizTakingProvider(widget.quizId).notifier)
-                  .previousQuestion();
-            },
-            onNext: () {
-              ref
-                  .read(quizTakingProvider(widget.quizId).notifier)
-                  .nextQuestion();
-            },
-            onSubmit: _handleSubmit,
-          ),
-        ],
+            // Navigation Buttons
+            _NavigationButtons(
+              currentIndex: quizState.currentQuestionIndex,
+              totalQuestions: totalQuestions,
+              isSubmitting: _isSubmitting,
+              onPrevious: () {
+                ref
+                    .read(quizTakingProvider(widget.quizId).notifier)
+                    .previousQuestion();
+              },
+              onNext: () {
+                ref
+                    .read(quizTakingProvider(widget.quizId).notifier)
+                    .nextQuestion();
+              },
+              onSubmit: _handleSubmit,
+            ),
+          ],
+        ),
       ),
     );
   }

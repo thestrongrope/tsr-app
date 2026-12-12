@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
@@ -142,7 +143,9 @@ class _ActiveTeachersScreenState extends ConsumerState<ActiveTeachersScreen> {
       if (teachers.isEmpty)
         const Text('No teachers match your search.')
       else
-        for (final t in teachers) _TeacherCard(teacher: t),
+        CardColumns(
+          children: [for (final t in teachers) _TeacherCard(teacher: t)],
+        ),
     ];
   }
 }

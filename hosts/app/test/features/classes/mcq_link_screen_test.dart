@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/classes/screens/mcq_link_screen.dart';
+
+import '../../core/layout/reading_width_expect.dart';
+import '../reports/card_columns_expect.dart';
 
 /// The MCQ link screen (#860, #863): opens the MCQ, shows the result of one
 /// already attempted, or says why it cannot be opened and lists what can.
@@ -16,7 +20,9 @@ void main() {
     required McqLinkResolution link,
     List<McqOpenItem> open = const [],
     bool openFails = false,
+    bool? widePlatform,
   }) async {
+    if (widePlatform != null) useDesktopWindow(tester);
     final router = GoRouter(
       initialLocation: '/mcq/AbCd1234',
       routes: [
@@ -42,6 +48,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (widePlatform != null)
+            wideLayoutPlatformProvider.overrideWithValue(widePlatform),
           mcqLinkResolutionProvider('AbCd1234').overrideWith((_) async => link),
           mcqOpenListProvider.overrideWith((_) async {
             if (openFails) throw Exception('offline');
@@ -54,6 +62,33 @@ void main() {
     await tester.pumpAndSettle();
     return router;
   }
+
+  testWidgets(
+    'the message and the list are a centred column on a wide window',
+    (tester) async {
+      await pump(
+        tester,
+        link: const McqLinkResolution(state: 'closed'),
+        open: openItems,
+        widePlatform: true,
+      );
+
+      expectInCentredColumn(tester, find.byType(ListTile));
+    },
+  );
+
+  testWidgets('the message and the list are full width on a tablet', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      link: const McqLinkResolution(state: 'closed'),
+      open: openItems,
+      widePlatform: false,
+    );
+
+    expectWiderThanColumn(tester, find.byType(ListTile));
+  });
 
   testWidgets('a failed MCQ list shows an error with Retry, not nothing', (
     tester,

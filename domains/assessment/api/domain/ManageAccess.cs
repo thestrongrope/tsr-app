@@ -89,7 +89,11 @@ internal static class ManageAccess
         return topics.Select(PhpText.Trim).Where(t => t.Length > 0).ToList();
     }
 
-    /// <summary>PHP McqModel::link: null until the quiz is published and has a code; else the public base (TSR_PUBLIC_WEB_BASE; unset is PHP's fallback host) plus /mcq/&lt;code&gt;.</summary>
+    /// <summary>
+    /// The link a teacher copies and circulates: null until the quiz is published and has a code. Where the deployment names the web app (TSR_APP_WEB_BASE), it is that plus /mcq/&lt;code&gt;
+    /// (owner's decision, 11 Dec 2026: the web app's server sends a browser on to the page, and the phone apps claim that host). Else PHP McqModel::link: the public base
+    /// (TSR_PUBLIC_WEB_BASE; unset is PHP's fallback host) plus /mcq/&lt;code&gt;.
+    /// </summary>
     public static string? Link(IConfiguration configuration, string? code, DateTimeOffset? publishedAt)
     {
         if (publishedAt is null || string.IsNullOrEmpty(code))
@@ -97,7 +101,7 @@ internal static class ManageAccess
             return null;
         }
 
-        var configured = (configuration["TSR_PUBLIC_WEB_BASE"] ?? string.Empty).TrimEnd('/');
+        var configured = ShareLinks.Base(configuration);
         return (configured.Length > 0 ? configured : FallbackBase) + "/mcq/" + Uri.EscapeDataString(code);
     }
 

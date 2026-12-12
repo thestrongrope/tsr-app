@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -104,38 +105,40 @@ class _McqLinkScreenState extends ConsumerState<McqLinkScreen> {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('MCQ')),
-      body: resolution.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(userMessage(e), textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () =>
-                      ref.invalidate(mcqLinkResolutionProvider(widget.code)),
-                  child: const Text('Try again'),
-                ),
-              ],
+      body: ReadingWidth(
+        child: resolution.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(userMessage(e), textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () =>
+                        ref.invalidate(mcqLinkResolutionProvider(widget.code)),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        data: (link) {
-          final destination = _destination(link);
-          if (destination != null) {
-            if (!_navigated) {
-              _navigated = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) context.pushReplacement(destination);
-              });
+          data: (link) {
+            final destination = _destination(link);
+            if (destination != null) {
+              if (!_navigated) {
+                _navigated = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) context.pushReplacement(destination);
+                });
+              }
+              return const Center(child: CircularProgressIndicator());
             }
-            return const Center(child: CircularProgressIndicator());
-          }
-          return _McqLinkMessage(message: _message(link.state));
-        },
+            return _McqLinkMessage(message: _message(link.state));
+          },
+        ),
       ),
     );
   }

@@ -63,6 +63,16 @@ public sealed partial class ProductionStackTests
     /// TC-SITE-R15-01, the text half: the site's server is built from hosts/site/Dockerfile.server, whose one setting answers an
     /// unknown address with the site's own not-found page. The other half runs inside that file's "selftest" build stage.
     /// </summary>
+    // A cached main.dart.js kept the old app in browsers and at the CDN for up to 30 minutes after release 0.14.1 (10 Dec 2026).
+    [Test]
+    public void The_web_app_s_server_tells_browsers_to_ask_again_for_the_files_that_name_the_build()
+    {
+        var config = File.ReadAllText(Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app", "nginx.conf"));
+        var rule = Regex.Match(config, @"location ~ \^/\((?<files>[^)]*)\)\$ \{\s*add_header Cache-Control ""no-cache"";").Groups["files"].Value;
+
+        Assert.That(rule, Does.Contain(@"index\.html").And.Contain(@"flutter_bootstrap\.js").And.Contain(@"flutter_service_worker\.js").And.Contain(@"main\.dart\.js"));
+    }
+
     [Test]
     public void The_site_server_answers_an_unknown_address_with_the_site_s_own_page()
     {
@@ -72,8 +82,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(site, Does.Contain("context: hosts/site").And.Contain("dockerfile: Dockerfile.server"));
-            Assert.That(site, Does.Not.Contain("image:"));
+            Assert.That(site, Does.Contain(Image("site")));
             Assert.That(dockerfile, Does.Contain("COPY nginx.conf /etc/nginx/conf.d/default.conf"));
             Assert.That(dockerfile, Does.Contain("AS selftest").And.Contain("selftest.sh"));
             Assert.That(config, Does.Contain("error_page 404 /404.html;"));
@@ -85,15 +94,15 @@ public sealed partial class ProductionStackTests
     /// <summary>
     /// The site's server forwards one path and nothing else: /api/v1/ goes to the API of the same stack, because released app builds
     /// read the Library at the website's own host name. Every redirect is relative but two: a shared join or quiz link goes to the
-    /// account host, as today's website sends it. No other line names a host.
+    /// web app's host, which finishes it. No other line names a host.
     /// </summary>
     [Test]
-    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_account_host()
+    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_web_app_host()
     {
         var config = SiteServerConfig();
-        Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/join/$code$is_args$args;"));
-        Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/mcq/$code$is_args$args;"));
-        config = Regex.Replace(config, @"(?m)^.*return 307 https://account\.thestrongrope\.com/(join|mcq)/\$code\$is_args\$args;\n", "");
+        Assert.That(config, Does.Contain("return 307 https://app.thestrongrope.com/join/$code$is_args$args;"));
+        Assert.That(config, Does.Contain("return 307 https://app.thestrongrope.com/mcq/$code$is_args$args;"));
+        config = Regex.Replace(config, @"(?m)^.*return 307 https://app\.thestrongrope\.com/(join|mcq)/\$code\$is_args\$args;\n", "");
 
         Assert.Multiple(() =>
         {
@@ -128,7 +137,7 @@ public sealed partial class ProductionStackTests
                 Assert.That(dockerfile, Does.Match(@"(?m)^COPY content/" + folder + @"/ /var/tsr/content/" + folder + @"/\s*$"), folder);
             }
 
-            Assert.That(load, Does.Contain("dockerfile: hosts/api/Dockerfile"));
+            Assert.That(load, Does.Contain(Image("api")));
             Assert.That(load, Does.Contain(@"command: [""--load-content""]"));
             Assert.That(load, Does.Contain("<<: *api-environment"));
             Assert.That(load, Does.Match(@"migrate:\s+condition: service_completed_successfully"));
@@ -137,12 +146,17 @@ public sealed partial class ProductionStackTests
 
     /// <summary>
     /// Issue 108: the API, the workers and the content load run the native image; only the migrate job, which needs Entity Framework, runs the JIT one.
-    /// Both are targets of the one Dockerfile; the dev stack (and so the test stack and its lanes) builds the same targets as production.
+    /// Both are targets of the one Dockerfile. Production pulls them as the published images "api" and "migrate" (ImageWorkflowTests holds each
+    /// image to its target); the dev stack (and so the test stack and its lanes) builds the same targets.
     /// </summary>
-    [TestCase("docker-compose.yml", "api", "native")]
-    [TestCase("docker-compose.yml", "workers", "native")]
-    [TestCase("docker-compose.yml", "content-load", "native")]
-    [TestCase("docker-compose.yml", "migrate", "migrate")]
+    [TestCase("api", "api")]
+    [TestCase("workers", "api")]
+    [TestCase("content-load", "api")]
+    [TestCase("migrate", "migrate")]
+    public void Each_production_service_runs_its_published_image_of_the_api(string service, string image) =>
+        Assert.That(Service(service), Does.Contain(Image(image)));
+
+    /// <summary>The dev stack's half of issue 108.</summary>
     [TestCase("docker-compose.dev.yml", "api", "native")]
     [TestCase("docker-compose.dev.yml", "workers", "native")]
     [TestCase("docker-compose.dev.yml", "migrate", "migrate")]
@@ -258,8 +272,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(embeddings, Does.Contain("context: hosts/embeddings"));
-            Assert.That(embeddings, Does.Not.Contain("image:"));
+            Assert.That(embeddings, Does.Contain(Image("embeddings")));
             Assert.That(embeddings, Does.Match(@"(?ms)deploy:\s+resources:\s+limits:\s+memory: 1G"));
             Assert.That(embeddings, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment)\s*:"));
         });
@@ -344,8 +357,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(notifier, Does.Contain("context: hosts/notifier"));
-            Assert.That(notifier, Does.Not.Contain("image:"));
+            Assert.That(notifier, Does.Contain(Image("notifier")));
             Assert.That(notifier, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|depends_on)\s*:"));
             Assert.That(notifier, Does.Contain("- notifier-auth:/app/whatsapp-auth"));
             // The gateway has no authentication, so only the API and the workers share a network with it: no other service of the stack can ask it to send.
@@ -363,6 +375,9 @@ public sealed partial class ProductionStackTests
     }
 
     private static string Service(string name) => ServiceIn(Stack, name);
+
+    /// <summary>The line that names one of our published images (.github/workflows/images.yml builds it; ImageWorkflowTests holds the two together).</summary>
+    private static string Image(string name) => "image: ghcr.io/thestrongrope/tsr-app/" + name + ":${TSR_IMAGE_TAG:-latest}\n";
 
     private static string ServiceIn(string stack, string name)
     {
@@ -382,9 +397,7 @@ public sealed partial class ProductionStackTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(app, Does.Contain("context: ."));
-            Assert.That(app, Does.Contain("dockerfile: hosts/app/Dockerfile"));
-            Assert.That(app, Does.Contain("TSR_API_BASE_URL: ${TSR_APP_API_BASE_URL:-https://api.thestrongrope.com}"));
+            Assert.That(app, Does.Contain(Image("app")));
             Assert.That(app, Does.Not.Contain("TSR_AUTH"));
             Assert.That(app, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|volumes|depends_on)\s*:"));
             Assert.That(app, Does.Contain("healthcheck:"));

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
@@ -217,7 +218,9 @@ class _QuranLeaderboardScreenState
               : '${data.total} students',
         ),
         const SizedBox(height: 12),
-        for (final s in data.students) _StudentCard(student: s),
+        CardColumns(
+          children: [for (final s in data.students) _StudentCard(student: s)],
+        ),
       ],
     ];
   }

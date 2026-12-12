@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
+import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
 import 'package:the_strong_rope/core/theme/app_theme.dart';
 import 'package:the_strong_rope/features/wordpress/models/publication.dart';
@@ -80,12 +81,14 @@ Widget _wrap({
   Future<TsrYouTubeResponse> Function()? videos,
   Future<TsrArticlesResponse> Function()? articles,
   Future<List<Publication>> Function()? publications,
+  bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     // A failure is the answer under test; no automatic retries.
     retry: (retryCount, error) => null,
     overrides: [
+      wideLayoutPlatformProvider.overrideWithValue(widePlatform),
       tsrYouTubeProvider.overrideWith(
         (ref, args) => (videos ?? () async => _videos)(),
       ),
@@ -137,6 +140,62 @@ Widget _wrap({
 }
 
 void main() {
+  group('on a wide window of the web or a desktop app (LAYOUT-R5)', () {
+    Future<void> pump(
+      WidgetTester tester,
+      Size window, {
+      bool wide = true,
+    }) async {
+      tester.view.physicalSize = window;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_wrap(widePlatform: wide));
+      await tester.pumpAndSettle();
+    }
+
+    // The section's title: the last, where a shortcut chip has the same name.
+    Offset at(WidgetTester tester, String text) =>
+        tester.getTopLeft(find.text(text).last);
+
+    testWidgets('the video and publications sit beside the articles', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1280, 3000));
+
+      expect(
+        at(tester, 'Featured Video').dx,
+        greaterThan(at(tester, 'Latest Articles').dx + 400),
+      );
+      expect(at(tester, 'Publications').dx, at(tester, 'Featured Video').dx);
+      expect(
+        at(tester, 'Publications').dy,
+        greaterThan(at(tester, 'Featured Video').dy),
+      );
+    });
+
+    testWidgets('an extra wide window gives each section a column', (
+      tester,
+    ) async {
+      await pump(tester, const Size(2560, 3000));
+
+      expect(
+        at(tester, 'Featured Video').dx,
+        greaterThan(at(tester, 'Latest Articles').dx + 400),
+      );
+      expect(
+        at(tester, 'Publications').dx,
+        greaterThan(at(tester, 'Featured Video').dx + 400),
+      );
+    });
+
+    testWidgets('a tablet keeps one column at any width', (tester) async {
+      await pump(tester, const Size(1366, 3000), wide: false);
+
+      expect(at(tester, 'Featured Video').dx, at(tester, 'Latest Articles').dx);
+      expect(at(tester, 'Publications').dx, at(tester, 'Latest Articles').dx);
+    });
+  });
+
   testWidgets('shows the latest articles, a featured video and publications', (
     tester,
   ) async {

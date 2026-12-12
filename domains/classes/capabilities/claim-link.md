@@ -64,7 +64,7 @@ Requirements of the extra-student link that a claim adds to: LINK-R28. The words
 - **API** (`spec/api.yaml`, contract tests in `spec/tests/`): `POST` and `GET /admin/extra-students/{token}/claim-link` (share, state), `GET /claims/{code}` (open), `POST /claims/{code}/accept`. All four sign the caller in with the member-creating sign-in.
 - **Gateway:** `hosts/gateway/default.conf` routes `^/admin/extra-students/[^/]+/claim-link$` and `^/claims/[^/]+(/accept)?$` to this API (the dev and test stacks; production has no gateway).
 - **Events:** `classes.student_claim_shared` {claimId, extraToken, sharedBy} and `classes.student_claim_waiting` {claimId, extraToken, memberToken}, written with the change; no consumer yet; never the code. An accept that moves writes the link's `classes.student_linked` with the sharer as `linkedBy`.
-- **Settings:** `TSR_PUBLIC_WEB_BASE` (the link is this, then `/claim/`, then the code). No setting: a share is 500 (CLAIM-R8). Production must set it to `https://` plus the host (and port) of PHP's `REDIRECT_URI`, no path (`docs/deployment.md`).
+- **Settings:** the share-link base (`ShareLinks.Base`, `shared/api`: `TSR_APP_WEB_BASE`, the web app's address, else `TSR_PUBLIC_WEB_BASE`); the link is this, then `/claim/`, then the code. Neither setting: a share is 500 (CLAIM-R8). In production the link is on the web app's host (owner, 11 Dec 2026), whose server sends a browser on to the claim screen (`docs/deployment.md`).
 - **The page and the app-link files (CLAIM-R31 to R33) are PHP's.** PHP keeps serving them on its account host (`web/.htaccess` sends `^claim/([^/]+)$` to `claim.php`, which is static and reads no code; `web/.well-known/assetlinks.json` hands the whole host to the Android app; `apple-app-site-association` lists `/join/*`, `/mcq/*`, `/link/*` and the guide, not `/claim/*`). Nothing is built here for them.
 
 ## 7. Data
@@ -77,7 +77,7 @@ Requirements of the extra-student link that a claim adds to: LINK-R28. The words
 | CLAIM-D2 | Two outbox events; PHP writes none | the classes rule: each write writes its rows and one outbox row |
 | CLAIM-D3 | The share takes the member lock 7200001 on the extra student's number; PHP locks the `users` row | the same order of work; the link already takes this lock, and one lock cannot form a cycle with the link's ordered set |
 | CLAIM-D4 | The waiting write is a short transaction with its event; PHP's is one statement | the event; the conditional update is the same |
-| CLAIM-D5 | `TSR_PUBLIC_WEB_BASE` is used as written, less a final `/`; PHP builds `https://host[:port]` from `REDIRECT_URI` | the repo's one setting for every share link |
+| CLAIM-D5 | The share-link base (`TSR_APP_WEB_BASE`, else `TSR_PUBLIC_WEB_BASE`) is used as written, less a final `/`; PHP builds `https://host[:port]` from `REDIRECT_URI` | the repo's one setting for every share link |
 | CLAIM-D6 | A claim's `records_changed` builds no preview; PHP builds one and throws it away | no visible difference |
 | CLAIM-D7 | The accept takes the link's lock set, and the person is three deletes | the existing link differences (`extra-student-link.md` section 9) |
 | CLAIM-D8 | Limits are in memory per API process; PHP's are files per host | `MemberRateLimit` |
