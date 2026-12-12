@@ -12,7 +12,7 @@ public sealed partial class ProductionStackTests
     private static readonly string[] RequiredSettings =
         ["TSR_DB_OWNER_PASSWORD", "TSR_APP_DB_PASSWORD", "TSR_ELASTICSEARCH_PASSWORD", "TSR_FIREBASE_PROJECT_ID"];
 
-    private static readonly string[] LongRunningServices = ["db", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
+    private static readonly string[] LongRunningServices = ["db", "db-backup", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
 
     /// <summary>The file without its comments: a comment may name what the stack must not contain.</summary>
     private static readonly string Stack = string.Join(
@@ -423,6 +423,26 @@ public sealed partial class ProductionStackTests
             Assert.That(app, Does.Not.Contain("TSR_AUTH"));
             Assert.That(app, Does.Not.Match(@"(?m)^\s*(ports|profiles|environment|volumes|depends_on)\s*:"));
             Assert.That(app, Does.Contain("healthcheck:"));
+        });
+    }
+
+    [Test]
+    public void The_database_is_dumped_to_its_own_volume_and_each_dump_is_restored_before_it_is_kept()
+    {
+        var backup = Regex.Match(Stack, @"(?ms)^  db-backup:\n(?<body>.*?)(?=^  \S|\z)").Groups["body"].Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(backup, Does.Contain("image: postgres:18"), "the dump must be made by the server's own version");
+            Assert.That(backup, Does.Contain("- db-backups:/backups"));
+            Assert.That(Stack, Does.Match(@"(?m)^volumes:[\s\S]*^  db-backups:"), "the dumps must outlive the container");
+            Assert.That(backup, Does.Not.Contain("db-data"), "the backup service must not reach the database's own files");
+            Assert.That(backup, Does.Match(@"timeout \S+ pg_dump --format=custom"), "a dump that hangs must end");
+            Assert.That(backup, Does.Match(@"timeout \S+ pg_restore --exit-on-error"), "a dump is kept only after it restored");
+            Assert.That(backup, Does.Contain("dropdb --if-exists"), "the restored copy must not stay");
+            Assert.That(backup, Does.Contain("-mtime +"), "old dumps must be removed");
+            Assert.That(backup, Does.Contain("PGPASSWORD: ${TSR_DB_OWNER_PASSWORD:?"));
+            Assert.That(backup, Does.Match(@"migrate:\s+condition: service_completed_successfully"), "never beside a schema change");
         });
     }
 
