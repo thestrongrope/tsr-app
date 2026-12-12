@@ -41,6 +41,7 @@ read it before editing.
 | Plumbing every domain uses (DB, outbox, HTTP client, site API reader) | `shared/api/`, `shared/app/`, `shared/site/` | the file you need; no rules live here |
 | A table or migration | the domain's `api/<Context>Context.cs` and `api/Migrations/` (add: `dotnet ef migrations add <Name> --context <Domain>Context --project domains/<d>/api --startup-project hosts/api --output-dir Migrations -- --TSR_DB=Host=unused --TSR_FIREBASE_PROJECT_ID=demo-design --environment=Production --migrate`; a converted domain's context is registered in migrate mode only, so `--migrate` is needed; the generated files need no edit) | `docs/specs/initial-build/phase-0-design.md` |
 | The production stack and its settings | `docker-compose.yml` | `docs/deployment.md` |
+| Releasing: the server side to production, the member app to the stores | `docs/release.md` | the same; merges to `main`, tags and store steps happen only on the owner's word |
 | Synthetic data | `db/synthetic/seed.sql` | |
 | The published articles, categories, publications page and fixed pages (`content/pages/`, shown only by the site) | `content/` (published only; copied by `tools/content-import.sh`, checked by `dotnet test domains/content/api/tests`) | `content/README.md` |
 | How a database gets its data | migrations create the schema and base data; then the synthetic seed, or a separate load of real data | `docs/specs/repo-structure.md` section 3.3 |
@@ -66,7 +67,7 @@ What the product does today and what is still missing: `docs/specs/capability-ma
 6. **No real member data, ever**: not in code, tests, seeds, docs or logs. Synthetic members only
    (`db/synthetic/seed.sql`, tokens 900000+, emails on `.invalid`). No secrets in git.
 7. **The API stays forward compatible.** A store-live app build keeps calling what it called:
-   add fields and routes freely; never remove or change one without the release process.
+   add fields and routes freely; never remove or change one without the release process (`docs/release.md`).
    Error bodies are `{"detail": "..."}`. **The named exception:** the eight public Library routes under `/api/v1/`
    (six in `domains/content`, article and lecture search in `domains/search`) keep the website's answer shape, `{success, data, meta, pagination}`, and its error shape,
    `{"success": false, "error": {"code", "message"}, "meta"}` (`shared/api/WebsiteV1.cs`, used by both domains), because supported app builds read it.
@@ -109,6 +110,7 @@ Every other command, each script's fixtures and the order of a full run: `docs/t
 
 Both `main` and `develop` are protected on GitHub: a PR only, no force push, no deletion. Never commit to either directly.
 Hotfix and `release/*` branches are not used until there is a production deployment.
+The steps of a release, its checks and its tags (`v<version>` for the server side, `app-v<version>` for the store builds): `docs/release.md`.
 
 ## Done means
 

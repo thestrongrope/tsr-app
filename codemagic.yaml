@@ -7,7 +7,7 @@
 # version line of hosts/app/pubspec.yaml), or by hand on `main`; tools/store-build-ref-check.sh refuses anything
 # else. They never publish to production: iOS goes to TestFlight, Android to Play's internal track as a draft.
 # Submitting for review and the release itself are done in each console (App Store Connect: "Manually release this
-# version"; Play Console: managed publishing).
+# version"; Play Console: managed publishing). The whole process: docs/release.md.
 #
 # Every workflow runs on mac_mini_m2: the free minutes apply to that instance type only.
 #
