@@ -35,8 +35,28 @@
 
   <title>The Strong Rope</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Shown at once, while the app's script is fetched and started; removed at Flutter's first frame. -->
+  <style>
+    #splash {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: #ffffff;
+    }
+    #splash img { width: 96px; height: 96px; }
+    @media (prefers-color-scheme: dark) { #splash { background: #121212; } }
+  </style>
 </head>
 <body>
-  <script src="flutter_bootstrap.js" async></script>
+  <div id="splash"><img src="icons/Icon-192.png" alt="The Strong Rope"></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (splash) { splash.remove(); }
+    });
+  </script>
+  <!-- The loader and the build's configuration, inlined by the build: one request fewer than a flutter_bootstrap.js tag. -->
+  <script>
+    {{flutter_bootstrap_js}}
+  </script>
 </body>
 </html>
