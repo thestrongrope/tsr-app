@@ -1,0 +1,31 @@
+# Asks the three public addresses of production from outside, every 15 minutes. Nothing on the server can report that the server is
+# down, so the check runs here. A failed run is the notice: GitHub mails it to whoever last changed this schedule (their GitHub
+# notification settings, "Actions"). It reads only; it sends no member's data anywhere. hosts/api/tests/OutsideCheckWorkflowTests.cs pins it.
+name: outside-check
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: outside-check
+  cancel-in-progress: true
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        address:
+          - https://api.thestrongrope.com/health
+          - https://thestrongrope.com/
+          - https://app.thestrongrope.com/
+    steps:
+      # Three tries, 20 seconds apart, so one dropped connection is not an outage.
+      - name: Ask ${{ matrix.address }}
+        run: curl --fail --silent --show-error --output /dev/null --max-time 20 --retry 2 --retry-delay 20 --retry-all-errors "${{ matrix.address }}"
