@@ -10,6 +10,7 @@ seven images are built on GitHub and pulled at each deploy ("Images built on Git
 | `db` | PostgreSQL 18; data in the volume `db-data` | always |
 | `db-role` | creates the API's limited role `tsr_app` and sets its password | once per start |
 | `migrate` | the API's JIT build (`hosts/api/Dockerfile` target `migrate`; Entity Framework cannot be native) with `--migrate`: applies the migrations not applied yet | once per start |
+| `db-backup` | PostgreSQL 18's own tools in a loop: a dump of the database at each start and once a day, kept only after it restored; 14 days in the volume `db-backups` ("Backups" below) | always |
 | `content-load` | the native API image with `--load-content`: copies the published content baked into the image (`/var/tsr/content`) into the database, then stops; exit 1 when it could not (the last set is kept) | once per start, after `migrate`; retried up to five times |
 | `api` | the API, the native image (`hosts/api/Dockerfile` target `native`: one binary on a chiseled base: no .NET runtime, no shell and no package manager, so `docker exec ... sh` does not work; it opens one database connection before it listens); port 8080 | always |
 | `workers` | the native API image with `--workers`: runs the workers named in `TSR_WORKERS` | always |
@@ -110,7 +111,44 @@ The stack builds nothing. Each of the nine services that run our images names `g
 
 Not checked against the server: the hook's behaviour above is read from Dokploy's source (its `canary` branch, 11 Dec 2026), not from the version installed.
 
+## Backups
+
+**What is taken.** The service `db-backup` dumps the whole database (`pg_dump`, custom format) when the stack starts, after `migrate`, and
+then once a day. Before a dump is kept it is restored into a scratch database, `tsr_restore_check`, and the number of tables is compared
+with the source; the scratch database is then dropped. So every dump in the volume has restored once. Dumps older than 14 days are removed.
+
+**Where it is kept: the volume `db-backups`, on the same server** (the owner's choice, 12 Dec 2026, "for now"). It protects against a bad
+release, a bad migration, a mistaken delete and a lost container. **It does not protect against a lost server or a lost disk.** A copy off
+the server is not built.
+
+**How a failure shows.** The service writes one line per run to its log: `db-backup: kept <file> (<bytes> bytes), restored and compared`,
+or `db-backup: FAILED for <file>, nothing kept`. Nothing sends a notice: the outside check below sees only the public addresses. Read the
+log in Dokploy (the stack's Logs, service `db-backup`) after a release and from time to time.
+
+**To restore** (on the server, in the stack's folder; the owner's decision, each time). List the dumps, restore the chosen one into a new
+database, check it, and only then point the stack at it or copy from it:
+
+```bash
+docker compose exec db-backup sh -c 'ls -l /backups'
+docker compose exec db-backup sh -c 'createdb -h db -U tsr tsr_restored && pg_restore --exit-on-error -h db -U tsr -d tsr_restored /backups/<file>'
+```
+
+A dump does not undo a migration by itself: restore the dump taken before that release (each deploy takes one after `migrate`, so the
+last dump of the release before) and pin the images to that release (`TSR_IMAGE_TAG`, "Images built on GitHub").
+
+**Proved** (12 Dec 2026, locally, the stack file's own `db`, `db-role`, `migrate` and `db-backup` with made-up settings and the published
+`migrate` image): 80 tables dumped, restored and compared; the restore above gave 80 tables; a wrong password gave the `FAILED` line and
+kept nothing. Not proved: a run on production, the daily repeat and the 14-day removal (each needs time to pass).
+
+## The outside check
+
+`.github/workflows/outside-check.yml` asks `https://api.thestrongrope.com/health`, the site's first page and the web app's first page
+every 15 minutes from GitHub, three tries each. A failed run is the notice: GitHub mails it to whoever last changed the schedule (their
+GitHub notification settings, "Actions": "Send notifications for failed workflows only"). It checks that the three answer, nothing more:
+not a worker, not the database's backup, not a slow answer. GitHub may run a schedule late, and stops schedules in a repository with no
+activity for 60 days. The rest of the telemetry is issue 138.
+
 ## Not covered here
 
-Backups and restore, the host names and certificates, moving members' data, and proving the outside services with real calls.
+The host names and certificates, moving members' data, and proving the outside services with real calls.
 Each is its own issue under the epic "The store apps run on the new API".

@@ -65,6 +65,44 @@ services:
       db-role:
         condition: service_completed_successfully
 
+  # A dump of the database once a day and at every deploy (after migrate, so a dump never runs beside a schema change), kept 14 days in
+  # the volume db-backups ON THIS SERVER: it survives a lost container or a bad release, not a lost server. A dump is kept only after it
+  # restored into the scratch database tsr_restore_check with the same number of tables; a failure writes one line that starts
+  # "db-backup: FAILED" and the next run is a day later. To restore: docs/deployment.md, "Backups". $$ is a literal $ for the shell.
+  db-backup:
+    image: postgres:18
+    restart: unless-stopped
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        tables="select count(*) from pg_tables where schemaname not in ('pg_catalog', 'information_schema')"
+        while true; do
+          dump=/backups/tsr-$$(date -u +%Y%m%dT%H%M%SZ).dump
+          if timeout 1800 pg_dump --format=custom --file="$$dump.tmp" -h db -U tsr -d tsr \
+            && dropdb --if-exists -h db -U tsr tsr_restore_check \
+            && createdb -h db -U tsr tsr_restore_check \
+            && timeout 1800 pg_restore --exit-on-error -h db -U tsr -d tsr_restore_check "$$dump.tmp" \
+            && [ "$$(psql -h db -U tsr -d tsr -Atc "$$tables")" = "$$(psql -h db -U tsr -d tsr_restore_check -Atc "$$tables")" ]
+          then
+            mv "$$dump.tmp" "$$dump"
+            echo "db-backup: kept $$dump ($$(stat -c %s "$$dump") bytes), restored and compared"
+          else
+            echo "db-backup: FAILED for $$dump, nothing kept" >&2
+            rm -f "$$dump.tmp"
+          fi
+          dropdb --if-exists -h db -U tsr tsr_restore_check
+          find /backups -name 'tsr-*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+    environment:
+      PGPASSWORD: ${TSR_DB_OWNER_PASSWORD:?TSR_DB_OWNER_PASSWORD is not set}
+      PGCONNECT_TIMEOUT: "10"
+    volumes:
+      - db-backups:/backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # HTML to PDF for the report downloads. Only the api reaches it. The image ships curl (verified with docker run for the dev stack).
   gotenberg:
     image: gotenberg/gotenberg:8
@@ -286,6 +324,7 @@ networks:
 
 volumes:
   db-data:
+  db-backups:
   es-data:
   notifier-auth:
   site-data:
