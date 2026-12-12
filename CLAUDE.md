@@ -2,7 +2,7 @@
 
 `tsr-app`: The Strong Rope's monorepo, **domain-first**. One product, two delivery paths (a
 Flutter app, a static public site), one API. The API is a C# rebuild of the PHP API in tsr-account and is checked
-against it; it is deployed (0.9.0) but holds no members' data yet, and the store apps still call PHP. The full design is `docs/specs/repo-structure.md` (Part 1 is the one-page summary).
+against it; it is deployed (the version: `docs/status.md`, "Releases") but holds no members' data yet, and the store apps still call PHP. The full design is `docs/specs/repo-structure.md` (Part 1 is the one-page summary).
 
 ## North star (Asif, 11 Nov 2026): everything else is secondary
 
