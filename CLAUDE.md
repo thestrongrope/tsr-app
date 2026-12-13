@@ -2,7 +2,7 @@
 
 `tsr-app`: The Strong Rope's monorepo, **domain-first**. One product, two delivery paths (a
 Flutter app, a static public site), one API. The API is a C# rebuild of the PHP API in tsr-account and is checked
-against it; it is deployed (the version: `docs/status.md`, "Releases") but holds no members' data yet, and the store apps still call PHP. The full design is `docs/specs/repo-structure.md` (Part 1 is the one-page summary).
+against it; it is deployed (the version: `docs/status.md`, "Releases") and since 10 Dec 2026 holds a copy of the real members' data and device tokens, which goes stale until the cut-over's load (`docs/status.md`, "Member data on production"); the store apps still call PHP. The full design is `docs/specs/repo-structure.md` (Part 1 is the one-page summary).
 
 ## North star (Asif, 11 Nov 2026): everything else is secondary
 
@@ -79,6 +79,7 @@ What the product does today and what is still missing: `docs/specs/capability-ma
 - **The dev stack (`https://gateway.tsr-app-dev.orb.local`, an OrbStack name, no port) may hold REAL member data and device tokens.** Never run a contract script, a seed or a reset on it. Never name a sending worker
   (`push-drain`, `class-schedules`, `whatsapp-reminders`) on it: with FCM credentials it would push to real phones, and `whatsapp-reminders` would send WhatsApp messages to real teachers. Update it only with `tools/dev-stack.sh up`.
 - **Hurl runs only against a synthetic stack**: the test stack (:8089) or a lane (`TSR_STACK=n`, 1 to 8, gateway `8100+n`).
+- **Production holds real member data and device tokens.** Never name a sending worker (`push-drain`, `class-schedules`, `whatsapp-reminders`) in its `TSR_WORKERS` and never call a route that sends to members there, except on the owner's word for that one action.
 - **Never run `docker-compose.yml` (production) locally with real settings.** It holds no secret, no published port, no seed and no emulator
   (`hosts/api/tests/ProductionStackTests.cs`); its services and settings: `docs/deployment.md`.
 - The API does not start without `TSR_DB`, `TSR_FIREBASE_PROJECT_ID` and `TSR_GOTENBERG_URL`.

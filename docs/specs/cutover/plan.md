@@ -85,7 +85,7 @@ built here before the cut-over (decision 1 below).
 | 4 | Patrol on iOS, and every journey against the loaded copy | The write paths and the real app on both platforms | Android on synthetic data: reviewer 20 of 20, personas 39 of 39 (3 Dec 2026). iOS 27.2 simulator on synthetic data (6 Dec 2026, with the UIScene change of PR 215, without which the app does not launch): reviewer 15 of 20, personas 31 of 39; the 13 failures are journey and simulator limits or not traced yet, none shown to be the API. The loaded copy: not started, it needs the owner's decision. Detail: `check-4-patrol-ios.md` |
 | 5 | Each outside service once for real: FCM to a test phone, Firebase account deletion on a test account, Google Sheets, a WhatsApp send | The fakes behave like the real services | None proven |
 | 6 | Load test at the real data size | No slow query appears at real volumes | Run on 12 Dec 2026 on a copy of the real data in a throwaway lane (`develop` at `1d19092`, the API at 2 CPUs and 512 MB), read routes only, one repetition: no request failed; the one statement that is slow under load is the registrations report's unpaged list (p95 25 ms alone, 100 ms at 10 users, 526 ms at 50). Detail: `docs/specs/load-test/results.md`, the last section |
-| 7 | Operations: a PostgreSQL backup and one restore drill, telemetry and alerts (issue 138), the production migrate step | A failure is seen and can be recovered from | The restore method is proved locally (9 Dec 2026): a `pg_dump` of the dev stack's database (the real data as loaded on 5 Dec) restored into a throwaway PostgreSQL 18 equals the source in schema, all 80 tables row for row, sequences and roles; dump 4 seconds, restore 6 seconds for 252 MB. The script and its report are kept with the private data run, not here. **Built, 12 Dec 2026, not yet released** (owner's choices: backups on the server only for now; before the cut-over only an outside check): the stack's service `db-backup` dumps the database after `migrate` at each start and daily, keeps a dump only after it restored into a scratch database, 14 days, in a volume on the same server; `.github/workflows/outside-check.yml` asks the API, the site and the web app every 15 minutes and a failed run mails the owner (`docs/deployment.md`, "Backups" and "The outside check"). Proved locally on the stack file with made-up settings: 80 tables dumped, restored and compared. The production migrate step is the stack's `migrate` service, run at every deploy; the last release with a new migration was 0.14.0 and the API has answered on production since (the server's own log was not read). Not done: the first dump on production (at the release that carries this), a copy of the backups off the server, a notice when a backup fails, and the rest of telemetry (issue 138, after the cut-over) |
+| 7 | Operations: a PostgreSQL backup and one restore drill, telemetry and alerts (issue 138), the production migrate step | A failure is seen and can be recovered from | The restore method is proved locally (9 Dec 2026): a `pg_dump` of the dev stack's database (the real data as loaded on 5 Dec) restored into a throwaway PostgreSQL 18 equals the source in schema, all 80 tables row for row, sequences and roles; dump 4 seconds, restore 6 seconds for 252 MB. The script and its report are kept with the private data run, not here. **Built 12 Dec 2026** (owner's choices: backups on the server only for now; before the cut-over only an outside check): the stack's service `db-backup` dumps the database after `migrate` at each start and daily, keeps a dump only after it restored into a scratch database, 14 days, in a volume on the same server; `.github/workflows/outside-check.yml` asks the API, the site and the web app every 15 minutes and a failed run mails the owner (`docs/deployment.md`, "Backups" and "The outside check"). Proved locally on the stack file with made-up settings: 80 tables dumped, restored and compared. The production migrate step is the stack's `migrate` service, run at every deploy; the last release with a new migration was 0.14.0 and the API has answered on production since (the server's own log was not read). **On production since 0.15.11 (12 Dec 2026)**: the first dump (21 MB) was kept after it restored and compared, read from the service's log, and the outside check passed once by hand. Not done: a copy of the backups off the server, a notice when a backup fails, and the rest of telemetry (issue 138, after the cut-over) |
 | 8 | A canary with no member data: only the Library and `quiz/info` paths go to this API in production | The production path, TLS and the proxy work under real traffic | Done by the first switch (the website), which sends the Library paths here; `quiz/info` is not part of it |
 | 9 | Dress rehearsal: the whole cut-over on a copy, timed, with the rollback carried out | The day's script works from start to end | Run once locally on the real data (9 Dec 2026, this repository at `1fbefa6`), and it ran to the end. The steps: a snapshot of the PHP database restored into a scratch MariaDB (75 tables, every checksum equal), an empty PostgreSQL migrated, the load (every row, 0 value differences) and the quiz state, a backup, the API and the `search-feed` worker started on it, and a smoke test (66 GET routes as five members, one of each role, and with no sign-in: no unexpected failure). **The window, snapshot to smoke test: 112 seconds** of the agreed hour. Rollback before the first write: this side is stopped and PHP was never changed. Rollback after it: a table was emptied on purpose, the backup restored and served again in 17 seconds, equal to the backup table for table. **Found:** a restored or freshly loaded database has no planner statistics, and a list route (`/admin/teachers`) ran into the read timeout (500) until the database was analysed; an `ANALYZE` after the load and after any restore belongs in the day's script (the load tool has done it itself since PR 254). Not rehearsed, because it cannot be done locally: the freeze of PHP on the production server (to be done by stopping its API and web containers), DNS, TLS and the `mobile-api` host, real Firebase sign-in (the emulator was used), the WhatsApp gateway, the store builds, and raising the minimum build in the real version catalog. The source was the local PHP copy as it stood, not a fresh production backup. The script and its report are kept with the private data run |
 | 10 | A reviewer data set on production's API before the builds are submitted: the reviewer's member and what the review journey touches (a class, a quiz, Library content) | A store reviewer can sign in and walk the app while production holds no members' data | On production since 10 Dec 2026, by another route than planned: the owner chose a full load of the members' data (from the local copy of the PHP database, one day old), and the reviewer cohort came with it (11 users on `@demo.invalid`, AYD1 and AYD2, the reviewer's row with a Firebase uid, 17 enrolments; 0 rejected rows, 0 value differences; `docs/status.md`). So production holds members' data before the day, and `tools/reviewer-load.sh` must NOT be run there now: it empties the members. Still open: a sign-in as the reviewer on production, which proves the uid is the live Firebase account's. The script, for a production with no members: `tools/reviewer-load.sh` loads tsr-account's reviewer cohort (one teacher, ten students, classes AYD1 and AYD2, all `@demo.invalid`) into a migrated PostgreSQL, refuses a target holding any other member, and puts the real Firebase account's uid on the reviewer's row (`tools/data-load/README.md`). Proof: `tools/data-load/test/prove-reviewer-load.sh`. The day's load replaces the rows (`--truncate`), so anything written during review is discarded. The quiz state is loaded only on the day |
@@ -96,13 +96,54 @@ this repository, a log or a report: only counts and table names.
 
 ## The day
 
-1. PHP is frozen: the API and the web app stop taking writes. A final MariaDB snapshot is kept.
-2. The final load into PostgreSQL. Counts and checksums must meet the rules the rehearsal set.
-3. A smoke test with the reviewer account, then the route is switched.
-   Then both held builds are released by hand and the minimum build is raised (owner, 9 Dec 2026): `minimumBuild` and `recommendedBuild` to 27 and the 2.0.0 release entry in `domains/platform/app_versions.json`, then a deploy (the catalog is part of the API image since 10 Dec 2026). If either build is
-   not approved, nothing is published and the day moves; PHP and the released builds carry on.
-4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not
-   brought back (decision 6).
+Agreed with the owner on 13 Dec 2026. Both store builds (2.0.0+27) are approved and held (owner, 13 Dec 2026; not looked
+at in the consoles). Each step is done on the owner's word.
+
+| # | Step | Time | Notes |
+|---|---|---|---|
+| 1 | Stop the PHP API and web app containers; keep a final MariaDB snapshot | 5 min | From here members have no service |
+| 2 | The final load into production PostgreSQL with `--truncate`, then the quiz state | 2 to 5 min | It replaces the copy of 10 Dec. Counts and checksums must meet the rules the rehearsal set (112 seconds there) |
+| 3 | Sign in once as a member on `api.thestrongrope.com` | 5 min | Up to here the way back is to start PHP again |
+| 4 | Switch the domains in Dokploy: `mobile-api.thestrongrope.com` to the API, `account.thestrongrope.com` to the web app ("Step 4 in Dokploy" below) | 10 min | Before step 6: an old build learns it must upgrade only once `mobile-api` reaches this API. No DNS change and no certificate wait |
+| 5 | Release both held builds by hand | 5 min | Play takes a few hours to reach phones, Apple up to a day |
+| 6 | Raise the minimum build to 27: set the date in PR 317, merge it, then the release PR, the tag and the deploy | 15 min | Some hours after step 5, so a member told to upgrade finds the build in the store. `GET /app-version` then answers 27 for both platforms |
+| 7 | Name the sending workers (`push-drain`, `class-schedules`, `whatsapp-reminders`) in production's `TSR_WORKERS` | 5 min | Without it no push notification or class reminder goes out |
+| 8 | Link the WhatsApp gateway on production by QR scan | 5 min | The live session moves here |
+
+If the load or its checks fail inside the window, PHP is started again and the day moves.
+
+### Step 4 in Dokploy
+
+Read on 13 Dec 2026 (the Domains tab of both stacks and the public DNS; nothing was changed). The PHP stack (`account`)
+and this repository's stack (`app`) are in the same Dokploy project on the same server. All five host names resolve to
+the same Cloudflare proxy addresses and every domain entry shows "Cert: none", so Cloudflare holds the certificates and
+no DNS record changes.
+
+| Host name | Today | After the switch |
+|---|---|---|
+| `mobile-api.thestrongrope.com` | stack `account`, service `mobileapi`, port 80 | stack `app`, service `api`, port 8080 |
+| `account.thestrongrope.com` | stack `account`, service `webapp`, port 80 | stack `app`, service `app`, port 80 |
+
+1. In the `account` stack's Domains tab, remove `mobile-api.thestrongrope.com` and `account.thestrongrope.com`.
+2. In the `app` stack's Domains tab, add the two host names as in the table, path `/`, HTTPS on, no certificate, like
+   the entries already there.
+3. Redeploy the `app` stack: Dokploy applies a domain change only on a deploy. The API restarts for a minute or two,
+   inside the window.
+4. `https://mobile-api.thestrongrope.com/health` answers as `api.thestrongrope.com` does, and
+   `https://account.thestrongrope.com/` shows the web app.
+
+The account host then serves the web app under its own name; it does not redirect to `app.thestrongrope.com`. The way
+back before the first write: the two entries are put back on the `account` stack and it is started again.
+
+Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not brought back
+(decision 6).
+
+Open, not built or checked:
+
+- Whether an old build's requests reach this API unchanged through `mobile-api` (path prefix, certificate). If not, old
+  builds get errors instead of the upgrade screen.
+- Links already shared on the account host (`/join/<code>`, `/claim/<code>`, `/guide.php?guide=<slug>`) opening in the
+  web app after step 4 (decision 7).
 
 ## Go or no-go
 
