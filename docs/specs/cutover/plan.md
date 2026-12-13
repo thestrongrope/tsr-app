@@ -96,13 +96,31 @@ this repository, a log or a report: only counts and table names.
 
 ## The day
 
-1. PHP is frozen: the API and the web app stop taking writes. A final MariaDB snapshot is kept.
-2. The final load into PostgreSQL. Counts and checksums must meet the rules the rehearsal set.
-3. A smoke test with the reviewer account, then the route is switched.
-   Then both held builds are released by hand and the minimum build is raised (owner, 9 Dec 2026): `minimumBuild` and `recommendedBuild` to 27 and the 2.0.0 release entry in `domains/platform/app_versions.json`, then a deploy (the catalog is part of the API image since 10 Dec 2026). If either build is
-   not approved, nothing is published and the day moves; PHP and the released builds carry on.
-4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not
-   brought back (decision 6).
+Agreed with the owner on 13 Dec 2026. Both store builds (2.0.0+27) are approved and held (owner, 13 Dec 2026; not looked
+at in the consoles). Each step is done on the owner's word.
+
+| # | Step | Time | Notes |
+|---|---|---|---|
+| 1 | Stop the PHP API and web app containers; keep a final MariaDB snapshot | 5 min | From here members have no service |
+| 2 | The final load into production PostgreSQL with `--truncate`, then the quiz state | 2 to 5 min | It replaces the copy of 10 Dec. Counts and checksums must meet the rules the rehearsal set (112 seconds there) |
+| 3 | Sign in once as a member on `api.thestrongrope.com` | 5 min | Up to here the way back is to start PHP again |
+| 4 | Switch the domains: `mobile-api.thestrongrope.com` to the API, `account.thestrongrope.com` to the web app | 5 min, then DNS and certificates | Before step 6: an old build learns it must upgrade only once `mobile-api` reaches this API. How the two records are set up was not looked at |
+| 5 | Release both held builds by hand | 5 min | Play takes a few hours to reach phones, Apple up to a day |
+| 6 | Raise the minimum build to 27: set the date in PR 317, merge it, then the release PR, the tag and the deploy | 15 min | Some hours after step 5, so a member told to upgrade finds the build in the store. `GET /app-version` then answers 27 for both platforms |
+| 7 | Name the sending workers (`push-drain`, `class-schedules`, `whatsapp-reminders`) in production's `TSR_WORKERS` | 5 min | Without it no push notification or class reminder goes out |
+| 8 | Link the WhatsApp gateway on production by QR scan | 5 min | The live session moves here |
+
+If the load or its checks fail inside the window, PHP is started again and the day moves.
+
+Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not brought back
+(decision 6).
+
+Open, not built or checked:
+
+- Whether an old build's requests reach this API unchanged through `mobile-api` (path prefix, certificate). If not, old
+  builds get errors instead of the upgrade screen.
+- Links already shared on the account host (`/join/<code>`, `/claim/<code>`, `/guide.php?guide=<slug>`) opening in the
+  web app after step 4 (decision 7).
 
 ## Go or no-go
 
