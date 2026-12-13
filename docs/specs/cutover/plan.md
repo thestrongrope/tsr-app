@@ -104,13 +104,36 @@ at in the consoles). Each step is done on the owner's word.
 | 1 | Stop the PHP API and web app containers; keep a final MariaDB snapshot | 5 min | From here members have no service |
 | 2 | The final load into production PostgreSQL with `--truncate`, then the quiz state | 2 to 5 min | It replaces the copy of 10 Dec. Counts and checksums must meet the rules the rehearsal set (112 seconds there) |
 | 3 | Sign in once as a member on `api.thestrongrope.com` | 5 min | Up to here the way back is to start PHP again |
-| 4 | Switch the domains: `mobile-api.thestrongrope.com` to the API, `account.thestrongrope.com` to the web app | 5 min, then DNS and certificates | Before step 6: an old build learns it must upgrade only once `mobile-api` reaches this API. How the two records are set up was not looked at |
+| 4 | Switch the domains in Dokploy: `mobile-api.thestrongrope.com` to the API, `account.thestrongrope.com` to the web app ("Step 4 in Dokploy" below) | 10 min | Before step 6: an old build learns it must upgrade only once `mobile-api` reaches this API. No DNS change and no certificate wait |
 | 5 | Release both held builds by hand | 5 min | Play takes a few hours to reach phones, Apple up to a day |
 | 6 | Raise the minimum build to 27: set the date in PR 317, merge it, then the release PR, the tag and the deploy | 15 min | Some hours after step 5, so a member told to upgrade finds the build in the store. `GET /app-version` then answers 27 for both platforms |
 | 7 | Name the sending workers (`push-drain`, `class-schedules`, `whatsapp-reminders`) in production's `TSR_WORKERS` | 5 min | Without it no push notification or class reminder goes out |
 | 8 | Link the WhatsApp gateway on production by QR scan | 5 min | The live session moves here |
 
 If the load or its checks fail inside the window, PHP is started again and the day moves.
+
+### Step 4 in Dokploy
+
+Read on 13 Dec 2026 (the Domains tab of both stacks and the public DNS; nothing was changed). The PHP stack (`account`)
+and this repository's stack (`app`) are in the same Dokploy project on the same server. All five host names resolve to
+the same Cloudflare proxy addresses and every domain entry shows "Cert: none", so Cloudflare holds the certificates and
+no DNS record changes.
+
+| Host name | Today | After the switch |
+|---|---|---|
+| `mobile-api.thestrongrope.com` | stack `account`, service `mobileapi`, port 80 | stack `app`, service `api`, port 8080 |
+| `account.thestrongrope.com` | stack `account`, service `webapp`, port 80 | stack `app`, service `app`, port 80 |
+
+1. In the `account` stack's Domains tab, remove `mobile-api.thestrongrope.com` and `account.thestrongrope.com`.
+2. In the `app` stack's Domains tab, add the two host names as in the table, path `/`, HTTPS on, no certificate, like
+   the entries already there.
+3. Redeploy the `app` stack: Dokploy applies a domain change only on a deploy. The API restarts for a minute or two,
+   inside the window.
+4. `https://mobile-api.thestrongrope.com/health` answers as `api.thestrongrope.com` does, and
+   `https://account.thestrongrope.com/` shows the web app.
+
+The account host then serves the web app under its own name; it does not redirect to `app.thestrongrope.com`. The way
+back before the first write: the two entries are put back on the `account` stack and it is started again.
 
 Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not brought back
 (decision 6).
