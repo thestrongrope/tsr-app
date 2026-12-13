@@ -42,6 +42,7 @@ read it before editing.
 | A table or migration | the domain's `api/<Context>Context.cs` and `api/Migrations/` (add: `dotnet ef migrations add <Name> --context <Domain>Context --project domains/<d>/api --startup-project hosts/api --output-dir Migrations -- --TSR_DB=Host=unused --TSR_FIREBASE_PROJECT_ID=demo-design --environment=Production --migrate`; a converted domain's context is registered in migrate mode only, so `--migrate` is needed; the generated files need no edit) | `docs/specs/initial-build/phase-0-design.md` |
 | The production stack and its settings | `docker-compose.yml` | `docs/deployment.md` |
 | Releasing: the server side to production, the member app to the stores | `docs/release.md` | the same; merges to `main`, tags and store steps happen only on the owner's word |
+| Looking after production: is it working, what to do when it fails, what never to do | `docs/operations.md` | the same |
 | Synthetic data | `db/synthetic/seed.sql` | |
 | The published articles, categories, publications page and fixed pages (`content/pages/`, shown only by the site) | `content/` (published only; copied by `tools/content-import.sh`, checked by `dotnet test domains/content/api/tests`) | `content/README.md` |
 | How a database gets its data | migrations create the schema and base data; then the synthetic seed, or a separate load of real data | `docs/specs/repo-structure.md` section 3.3 |
