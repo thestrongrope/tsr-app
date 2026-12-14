@@ -115,16 +115,21 @@ public sealed partial class ProductionStackTests
 
     /// <summary>
     /// The site's server forwards one path and nothing else: /api/v1/ goes to the API of the same stack, because released app builds
-    /// read the Library at the website's own host name. Every redirect is relative but two: a shared join or quiz link goes to the
-    /// web app's host, which finishes it. No other line names a host.
+    /// read the Library at the website's own host name. Every redirect is relative but three: a shared join or quiz link goes to the
+    /// web app's host, which finishes it, and the MCQ video that released app builds open goes to the content host, which holds the
+    /// media that is not in the repository. No other line names a host.
     /// </summary>
     [Test]
-    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_web_app_host()
+    public void The_site_server_configuration_forwards_only_the_library_path_and_names_only_the_web_app_and_content_hosts()
     {
         var config = SiteServerConfig();
         Assert.That(config, Does.Contain("return 307 https://app.thestrongrope.com/join/$code$is_args$args;"));
         Assert.That(config, Does.Contain("return 307 https://app.thestrongrope.com/mcq/$code$is_args$args;"));
         config = Regex.Replace(config, @"(?m)^.*return 307 https://app\.thestrongrope\.com/(join|mcq)/\$code\$is_args\$args;\n", "");
+
+        const string videoRedirect = "        return 302 https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4;\n";
+        Assert.That(config, Does.Contain("location = /video-guides/mcq-conduction-guide.mp4 {\n" + videoRedirect));
+        config = config.Replace(videoRedirect, "");
 
         Assert.Multiple(() =>
         {

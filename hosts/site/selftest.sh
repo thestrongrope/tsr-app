@@ -36,8 +36,10 @@ check /articles/importance-reality-awaiting-intezaar-imam-mahdi 301 'Location: /
 check /articles/importance-reality-awaiting-intezaar-imam-mahdi/ 301 'Location: /articles/importance-virtue-awaiting-intezaar-imam-mahdi/'
 check /real-slug 301 'Location: /articles/real-slug/'
 check /real-slug/ 301 'Location: /articles/real-slug/'
-check /join/ABC123 307 'Location: https://account.thestrongrope.com/join/ABC123'
-check '/mcq/q-1_x?a=1' 307 'Location: https://account.thestrongrope.com/mcq/q-1_x?a=1'
+check /join/ABC123 307 'Location: https://app.thestrongrope.com/join/ABC123'
+check '/mcq/q-1_x?a=1' 307 'Location: https://app.thestrongrope.com/mcq/q-1_x?a=1'
+check /video-guides/mcq-conduction-guide.mp4 302 'Location: https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4'
+check /video-guides/other.mp4 404 'stand-in not-found page'
 check /classes 302 'Location: /'
 check /classes/ 302 'Location: /'
 # The retired addresses of the old website go to the home page, and an address with a comma (a bad index entry of the old

@@ -71,7 +71,7 @@ The content is part of the API image: a change of content reaches production onl
 
 ### The site server and the old addresses
 
-The server's configuration is the file `hosts/site/nginx.conf`, copied into the image by `hosts/site/Dockerfile.server`. It serves the pages, answers an unknown address with `404.html`, and forwards one path, `/api/v1/`, to the service `api` on port 8080 (looked up when a request comes, so the server starts without the API; 5 s to connect, 30 s to read; the caller's address is added to `X-Forwarded-For`, which the API reads behind a trusted proxy). Every redirect is relative (`absolute_redirect off`) but the two share-link redirects below, and the account host in those two is the only host name written in the file. The link file `/.well-known/apple-app-site-association` is served as `application/json`. The files of the old website that the new site still serves (the app link files, `duas/`, `uploads/`, the dark icons) are in `hosts/site/wwwroot/`.
+The server's configuration is the file `hosts/site/nginx.conf`, copied into the image by `hosts/site/Dockerfile.server`. It serves the pages, answers an unknown address with `404.html`, and forwards one path, `/api/v1/`, to the service `api` on port 8080 (looked up when a request comes, so the server starts without the API; 5 s to connect, 30 s to read; the caller's address is added to `X-Forwarded-For`, which the API reads behind a trusted proxy). Every redirect is relative (`absolute_redirect off`) but the two share-link redirects and the video redirect below; the web app's host and the content host in those are the only host names written in the file. The link file `/.well-known/apple-app-site-association` is served as `application/json`. The files of the old website that the new site still serves (the app link files, `duas/`, `uploads/`, the dark icons) are in `hosts/site/wwwroot/`.
 
 | Old address | Answer |
 |---|---|
@@ -87,6 +87,21 @@ The server's configuration is the file `hosts/site/nginx.conf`, copied into the 
 | An address with a comma, also written `%2C` (a bad index entry of the old website, `/articles/<slug>, /articles/<slug>`) | 301 to the part before the comma |
 
 A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answers 307 to the same path on `https://app.thestrongrope.com`, with its query string; the web app's server sends it on to the page.
+
+### Media that is not in the repository (the content host)
+
+Large files that are content, not source (the "How to conduct MCQs" video today), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
+
+To add a file, from a machine with ssh access to the server (`postgres:18` is only a helper image the server already has):
+
+```
+ssh <server> 'docker run --rm -i --network none -v tsr-content-beiq7i_web:/web postgres:18 \
+  sh -c "mkdir -p /web/<folder> && cat > /web/<folder>/<name> && chmod 755 /web/<folder> && chmod 644 /web/<folder>/<name>"' < <local file>
+```
+
+Then open `https://content.thestrongrope.com/<folder>/<name>`. The app links to that address (`AppConstants.mcqVideoUrl`).
+
+App builds up to 2.0.0 open the video at `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`; the site server answers that one address with 302 to the same path on the content host (`hosts/site/nginx.conf`, checked in `hosts/site/selftest.sh`). The file must be on the content host before a release with this redirect is deployed.
 
 **The account host (cut-over decision 7, `docs/specs/cutover/plan.md`).** The web app's server also answers for `account.thestrongrope.com` (`hosts/app/nginx.conf`, the second server): `/join/<code>`, `/mcq/<code>`, `/link/<code>`, `/claim/<code>` and `/guide.php?guide=<slug>` answer 302 to the same page of the web app on `https://app.thestrongrope.com`, any other address to its first page, and `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` are served as files (`hosts/app/well-known-account`), because the phone apps open those links themselves. Nothing changes until the host name is attached to `app`, port 80, and its DNS leaves PHP: that is the switch, and it ends PHP's web pages. Not built: an answer for the files released app builds call on that host.
 
