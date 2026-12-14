@@ -11,11 +11,11 @@ class AppConstants {
   static const String classFormsVideoUrl =
       'https://1drv.ms/v/c/23f54cba2c6f0ff2/EazbJD-YhxBAjUuo0OVm6FgBvKTzfMXCP1VcW-lKiQ6RpA?e=WfBcNk';
 
-  /// The video on conducting MCQs: the web app's own file, on the public site
-  /// host. Where the file lives after the cut-over is decided separately; this
-  /// is the one place to change.
+  /// The video on conducting MCQs, on the content host (media that is not in
+  /// the repository). Builds up to 2.0.0 open it on the public site host,
+  /// which redirects here (`hosts/site/nginx.conf`).
   static const String mcqVideoUrl =
-      'https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
+      'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
 
   static const String appTagline = 'Connecting hearts to Islamic knowledge';
   static const String appDescription =

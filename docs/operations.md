@@ -67,18 +67,9 @@ A deploy happens when a release is merged to `main` (the `images` workflow calls
 The API is replaced in about a minute. Then:
 
 1. Run "Is it working?".
-2. **Put the MCQ video back** (until issue 322 is built). App 2.0.0 opens
-   `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`. The file is not in this repository and the site build
-   deletes every file it did not write, so each deploy removes it. On the server, with the names `docker ps` shows:
-
-   ```
-   docker cp tsr-account-idultr-webapp-1:/var/www/html/web/video-guides/mcq-conduction-guide.mp4 - \
-     | docker run --rm -i --network none -v tsr-app-kznv1p_site-data:/site postgres:18 \
-       sh -c "mkdir -p /site/video-guides && tar -x -C /site/video-guides && chmod 755 /site/video-guides && chmod 644 /site/video-guides/*.mp4"
-   ```
-
-   Then open the address: it must play. Cloudflare keeps a "not found" answer for a few minutes; add `?x=1` to see the
-   server's own answer. The source is the stopped PHP container: this is one more reason not to remove the `account` stack.
+2. Open `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`: it must play. The site only redirects to the
+   content host, which a deploy does not touch (`docs/deployment.md`, "Media that is not in the repository"). A "not found"
+   means the file is missing on the content host: put it back with the command there.
 3. Dokploy, stack `app`, Logs, container `notifier`: `[baileys] connected`. If it asks for a QR code instead, see below.
 
 ## When something fails

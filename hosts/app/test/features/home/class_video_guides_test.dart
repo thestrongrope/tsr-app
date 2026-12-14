@@ -181,11 +181,11 @@ void main() {
     expect(find.text("Couldn't open the video."), findsOneWidget);
   });
 
-  test('the video addresses are web links, the second on the public site', () {
+  test('the video addresses are web links, the second on the content host', () {
     expect(AppConstants.classFormsVideoUrl, startsWith('https://'));
     expect(
       AppConstants.mcqVideoUrl,
-      'https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4',
+      'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4',
     );
   });
 }
