@@ -18,7 +18,10 @@ import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
 import 'package:the_strong_rope/features/home/models/recent_action.dart';
+import 'package:the_strong_rope/features/home/models/pending_class_forms.dart';
 import 'package:the_strong_rope/features/home/presentation/home_screen.dart';
+import 'package:the_strong_rope/features/home/providers/pending_forms_provider.dart';
+import 'package:the_strong_rope/features/home/repositories/pending_forms_repository.dart';
 import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
 import 'package:the_strong_rope/features/home/services/recent_actions_store.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
@@ -92,6 +95,22 @@ class _FixedClasses extends StateNotifier<ClassesState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Stands in for GET /me/pending-forms: the list it answers, or an error, and how often it was asked.
+class _FakePendingForms implements PendingFormsRepository {
+  _FakePendingForms(this.items, {this.fails = false});
+
+  final List<PendingClassForms> items;
+  final bool fails;
+  var calls = 0;
+
+  @override
+  Future<List<PendingClassForms>> getPendingForms() async {
+    calls++;
+    if (fails) throw Exception('offline');
+    return items;
+  }
 }
 
 class _FixedQuiz extends StateNotifier<GrandQuizState>
@@ -172,12 +191,16 @@ Widget _home({
   Future<TsrYouTubeResponse> Function()? videos,
   _FixedClasses? classesNotifier,
   bool permissionsRefreshFails = false,
+  _FakePendingForms? pendingForms,
   List<Override> extraOverrides = const [],
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
       ...extraOverrides,
+      pendingFormsRepositoryProvider.overrideWithValue(
+        pendingForms ?? _FakePendingForms(const []),
+      ),
       authStateProvider.overrideWith((ref) => _FixedAuth()),
       grandQuizProvider.overrideWith((ref) => _FixedQuiz()),
       userNotificationsProvider.overrideWith(_FixedNotifications.new),
@@ -227,6 +250,8 @@ Widget _home({
             '/classes',
             '/classes/1/dashboard',
             '/classes/1/guide',
+            '/classes/1/conduction',
+            '/classes/2/conduction',
           ])
             GoRoute(
               path: path,
@@ -607,5 +632,138 @@ void main() {
     );
     expect(find.text('This week: all clear'), findsOneWidget);
     expect(find.byIcon(Icons.notification_important_rounded), findsNothing);
+  });
+
+  group('Home pending forms reminder', () {
+    final teaching = _class(1, 'Alpha', role: 'conducting');
+
+    testWidgets(
+      'HOME-R5 a teacher sees the class and its count above My Classes',
+      (tester) async {
+        final fake = _FakePendingForms(const [
+          PendingClassForms(
+            classId: 1,
+            code: 'C1',
+            levelName: 'MIQDAD',
+            formsPending: 2,
+          ),
+        ]);
+        await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+        expect(find.text('C1: 2 forms pending'), findsOneWidget);
+        expect(
+          _top(tester, find.text('C1: 2 forms pending')),
+          lessThan(_top(tester, find.text('My Classes'))),
+        );
+      },
+    );
+
+    testWidgets('HOME-R5 one form is singular', (tester) async {
+      final fake = _FakePendingForms(const [
+        PendingClassForms(
+          classId: 1,
+          code: 'C1',
+          levelName: 'MIQDAD',
+          formsPending: 1,
+        ),
+      ]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(find.text('C1: 1 form pending'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R6 a class admin is asked and sees the reminder', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [
+        PendingClassForms(
+          classId: 2,
+          code: 'C2',
+          levelName: 'MIQDAD',
+          formsPending: 3,
+        ),
+      ]);
+      await _pump(
+        tester,
+        _home(
+          classes: [_class(2, 'Beta', role: 'attending', mcqAdmin: true)],
+          pendingForms: fake,
+        ),
+      );
+
+      expect(fake.calls, 1);
+      expect(find.text('C2: 3 forms pending'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R7 a tap opens that class\'s conduction forms', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [
+        PendingClassForms(
+          classId: 2,
+          code: 'C2',
+          levelName: 'MIQDAD',
+          formsPending: 3,
+        ),
+      ]);
+      await _pump(
+        tester,
+        _home(
+          classes: [
+            teaching,
+            _class(2, 'Beta', role: 'conducting'),
+          ],
+          pendingForms: fake,
+        ),
+      );
+
+      await tester.tap(find.text('C2: 3 forms pending'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('screen /classes/2/conduction'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R9 a member who only attends is not asked at all', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const []);
+      await _pump(
+        tester,
+        _home(
+          classes: [_class(1, 'Alpha', role: 'attending')],
+          pendingForms: fake,
+        ),
+      );
+
+      expect(fake.calls, 0);
+    });
+
+    testWidgets('HOME-R10 nothing pending shows no reminder', (tester) async {
+      final fake = _FakePendingForms(const []);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(fake.calls, 1);
+      expect(find.textContaining('pending'), findsNothing);
+      expect(find.text('My Classes'), findsOneWidget);
+    });
+
+    testWidgets('a failed call shows nothing and Home still works', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [], fails: true);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(fake.calls, 1);
+      expect(find.textContaining('pending'), findsNothing);
+      expect(find.text('My Classes'), findsOneWidget);
+    });
+
+    testWidgets('pull to refresh asks again', (tester) async {
+      final fake = _FakePendingForms(const []);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+      await _pullToRefresh(tester);
+
+      expect(fake.calls, 2);
+    });
   });
 }

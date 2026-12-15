@@ -85,6 +85,10 @@ sealed class ClassModel with _$ClassModel {
   /// Whether the user attends (is enrolled in) this class.
   bool get isAttending => !isConducting && !isManaging;
 
+  /// A class the person teaches, or attends as its class admin: the ones they
+  /// fill conduction forms for.
+  bool get isResponsible => isConducting || (isAttending && mcqAdmin);
+
   /// Whether the user sees the staff view of this class, not the student view.
   bool get isStaff => isConducting || isManaging;
 

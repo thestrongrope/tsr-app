@@ -14,10 +14,6 @@ import 'class_video_guides.dart';
 /// class admin of, which always show; the Classes tab holds the rest.
 const _homeClassLimit = 2;
 
-/// A class the person teaches, or attends as its class admin.
-bool _isResponsible(ClassModel c) =>
-    c.isConducting || (c.isAttending && c.mcqAdmin);
-
 /// Classes the person teaches, then manages, then attends; among the
 /// attended ones a class they are class admin of comes first. Each kind keeps
 /// the server's order.
@@ -32,11 +28,11 @@ List<ClassModel> orderForHome(List<ClassModel> classes) => [
 /// the others up to the limit.
 List<ClassModel> classesOnHome(List<ClassModel> ordered) {
   final keptOthers = ordered
-      .where((c) => !_isResponsible(c))
+      .where((c) => !c.isResponsible)
       .take(_homeClassLimit)
       .toSet();
   return ordered
-      .where((c) => _isResponsible(c) || keptOthers.contains(c))
+      .where((c) => c.isResponsible || keptOthers.contains(c))
       .toList();
 }
 
