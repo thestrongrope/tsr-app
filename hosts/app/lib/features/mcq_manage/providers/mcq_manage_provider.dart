@@ -56,6 +56,13 @@ final mcqScoresProvider = FutureProvider.autoDispose
       return repository.getQuizScores(quizId);
     });
 
+/// One student's answers to a quiz, keyed by the quiz and the student's token.
+final mcqStudentAnswersProvider = FutureProvider.autoDispose
+    .family<McqStudentAnswers, ({int quizId, int token})>((ref, key) async {
+      final repository = ref.watch(mcqManageRepositoryProvider);
+      return repository.getStudentAnswers(key.quizId, key.token);
+    });
+
 /// Distinct topics already used by a class.
 final mcqTopicsProvider = FutureProvider.autoDispose.family<List<String>, int>((
   ref,

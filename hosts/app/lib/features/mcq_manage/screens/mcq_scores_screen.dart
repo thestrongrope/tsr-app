@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/layout/card_columns.dart';
@@ -11,9 +12,14 @@ import '../../../core/widgets/tab_bar_inset.dart';
 
 /// Screen showing per-student scores for a published quiz.
 class McqScoresScreen extends ConsumerWidget {
+  final int classId;
   final int quizId;
 
-  const McqScoresScreen({super.key, required this.quizId});
+  const McqScoresScreen({
+    super.key,
+    required this.classId,
+    required this.quizId,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,7 +28,8 @@ class McqScoresScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Quiz Scores')),
       body: scoresAsync.when(
-        data: (data) => _McqScoresBody(quizId: quizId, data: data),
+        data: (data) =>
+            _McqScoresBody(classId: classId, quizId: quizId, data: data),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _McqScoresErrorState(
           error: userMessage(error),
@@ -34,10 +41,15 @@ class McqScoresScreen extends ConsumerWidget {
 }
 
 class _McqScoresBody extends ConsumerWidget {
+  final int classId;
   final int quizId;
   final McqScoresResponse data;
 
-  const _McqScoresBody({required this.quizId, required this.data});
+  const _McqScoresBody({
+    required this.classId,
+    required this.quizId,
+    required this.data,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +69,15 @@ class _McqScoresBody extends ConsumerWidget {
           else
             CardColumns(
               children: [
-                for (final entry in data.items) _ScoreCard(entry: entry),
+                for (final entry in data.items)
+                  _ScoreCard(
+                    entry: entry,
+                    onTap: entry.token == null
+                        ? null
+                        : () => context.push(
+                            '/classes/$classId/mcq/manage/$quizId/scores/${entry.token}',
+                          ),
+                  ),
               ],
             ),
           const SizedBox(height: 32),
@@ -191,8 +211,9 @@ class _HeaderStat extends StatelessWidget {
 
 class _ScoreCard extends StatelessWidget {
   final McqScoreEntry entry;
+  final VoidCallback? onTap;
 
-  const _ScoreCard({required this.entry});
+  const _ScoreCard({required this.entry, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -203,70 +224,77 @@ class _ScoreCard extends StatelessWidget {
         ? AppTheme.warningOrange
         : AppTheme.errorRed;
 
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.cardBackground,
+      elevation: 0,
+      color: AppTheme.cardBackground,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLG),
-        border: Border.all(color: AppTheme.lightGreen),
+        side: const BorderSide(color: AppTheme.lightGreen),
       ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppTheme.lightGreen,
-            child: Text(
-              entry.name.isNotEmpty ? entry.name[0].toUpperCase() : '?',
-              style: const TextStyle(
-                color: AppTheme.primaryGreen,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.name,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.darkText,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Submitted ${DateFormat('d MMM yyyy, h:mm a').format(entry.submitted)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppTheme.mediumText,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
             children: [
-              Text(
-                '${entry.correct}/${entry.outOf}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: color,
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppTheme.lightGreen,
+                child: Text(
+                  entry.name.isNotEmpty ? entry.name[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                    color: AppTheme.primaryGreen,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              Text(
-                '${percent.toStringAsFixed(0)}%',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.name,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.darkText,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Submitted ${DateFormat('d MMM yyyy, h:mm a').format(entry.submitted)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTheme.mediumText,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${entry.correct}/${entry.outOf}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    '${percent.toStringAsFixed(0)}%',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

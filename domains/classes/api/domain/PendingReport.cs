@@ -46,7 +46,7 @@ internal static class PendingReport
         var ids = await ReportScope.KeepAssignedAsync(await scope.ClassIdsAsync(db, 0, ct), permissions, caller, ct);
         var classes = await ReportClasses.ForIdsAsync(db, ids, ct);
         var summary = await SummaryRows.ForMonthsAsync(db, ids, from, to, today, ct);
-        var notFilled = summary.ToDictionary(r => r.Id, r => r.Expected - r.Submitted);
+        var notFilled = PendingForms.NotFilled(summary);
         var mcqs = (await McqAdherence.FiguresAsync(db, ids, ct)).ToDictionary(r => r.ClassId, r => new PendingRules.Mcq(r.Expected, r.Conducted, r.Pending));
 
         var teachers = PendingRules.Group(classes, notFilled, mcqs);

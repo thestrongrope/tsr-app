@@ -324,7 +324,7 @@ public sealed partial class TestSheetsTests
     }
 
     [Test]
-    public async Task The_overview_shows_the_eligibility_funnel_and_gates_and_never_a_sheet_id_a_token_list_or_the_replaced_record()
+    public async Task The_overview_shows_the_eligibility_funnel_gates_and_sheet_links_and_never_a_token_list_or_the_replaced_record()
     {
         await SeedQuizWorldAsync();
         await DownloadAsync();
@@ -342,7 +342,16 @@ public sealed partial class TestSheetsTests
         Assert.That(plain.Json["gates"]!["generate"]!["allowed"]!.GetValue<bool>(), Is.True);
         Assert.That(plain.Json["can_reset"]!.GetValue<bool>(), Is.True);
         Assert.That(noReset.Json!["can_reset"]!.GetValue<bool>(), Is.False);
-        foreach (var text in Of(Responses, Public, "923199", "winners_replaced", "excluded_tokens", "excluded_countries", "Pakistan", "sheet_id"))
+        // The quiz admin's links to the sheets (PR 268) are their own fields; the settings block still carries no sheet id.
+        Assert.That(plain.Json["responses_sheet_id"]!.GetValue<string>(), Is.EqualTo(Responses));
+        Assert.That(plain.Json["scores_sheet_id"]!.GetValue<string>(), Is.EqualTo(Public));
+        var settingsBlock = plain.Json["settings"]!.ToJsonString();
+        foreach (var text in Of(Responses, Public, "sheet_id"))
+        {
+            Assert.That(settingsBlock, Does.Not.Contain(text), text);
+        }
+
+        foreach (var text in Of("923199", "winners_replaced", "excluded_tokens", "excluded_countries", "Pakistan"))
         {
             Assert.That(plain.Body, Does.Not.Contain(text), text);
         }

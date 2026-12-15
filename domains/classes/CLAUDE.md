@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 106 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 107 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -14,6 +14,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `conduction-*` | 6 | a teacher records a class session: list, `new` (the form's data), `check`, one record, `POST`, `PUT` |
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
+| `me-pending-forms` | 1 | Home's reminder: the caller's own classes with conduction forms not filed in the last 15 days (`capabilities/home-my-classes.md`) |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
 | `admin-*` | 19 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `claim-*` | 2 | a member opens a claim link, and accepts it (`GET /claims/{code}`, `POST /claims/{code}/accept`; `capabilities/claim-link.md`) |
@@ -37,7 +38,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 
 `access`, `platform`, `membership`, `identity`, `notifications`, `assessment` (`ClassesModule.Dependencies`; assessment for the link's quiz command). Register it after platform (`Program.cs`): its migration uses platform's collation.
 
-Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens), and for the extra-student link `identity.v_users`, `identity.v_token_aliases`, the six `v_link_blockers` (identity, membership, access, notifications, platform, assessment), `assessment.v_quiz_takings`, `assessment.v_quizzes` and `membership.v_registrations`. The Student Matrix reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
+Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens), and for the extra-student link `identity.v_users`, `identity.v_token_aliases`, the six `v_link_blockers` (identity, membership, access, notifications, platform, assessment), `assessment.v_quiz_takings`, `assessment.v_quizzes` and `membership.v_registrations`. Home's pending MCQs (`domain/PendingMcqs.cs`) read `assessment.v_quizzes` and `v_quiz_takings`. The Student Matrix reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
 
 | Published command or interface used | Owner | Used by |
 |---|---|---|

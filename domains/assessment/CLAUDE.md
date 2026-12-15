@@ -9,7 +9,7 @@ One folder per route under `api/features/`; each slice's header comment names it
 | Group | Slices |
 |---|---|
 | A member takes a quiz and reads scores | 9: `class-quizzes`, `open-quizzes`, `quiz-by-code`, `quiz-detail`, `quiz-questions`, `quiz-submit` (the one write), `quiz-my-score`, `class-my-scores`, `child-scores` |
-| A teacher or class admin manages a class's quizzes | 14: `manage-*` (the sheet is a PDF through platform's `ReportExport.DownloadPageAsync`; publish calls notifications' `AnnounceCountedAsync`) |
+| A teacher or class admin manages a class's quizzes | 15: `manage-*` (the scores list and one student's answers are `manage-scores` and `manage-score-answers`; `capabilities/mcq-scores.md`; the sheet is a PDF through platform's `ReportExport.DownloadPageAsync`; publish calls notifications' `AnnounceCountedAsync`) |
 | Copy picker | 3: `copy-classes`, `copy-topics`, `copy-quizzes` |
 | Standard MCQs from Google Sheets | 2: `standard-mcq-sources`, `standard-mcq-update` |
 | Quiz competition admin | 9: `admin-quiz*` (the last two, `admin-quiz-stats` and `admin-quiz-stats-members`, are the participation statistics by city; `capabilities/quiz-city-stats.md`) |
@@ -93,9 +93,9 @@ Consumed: none.
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_quizzes` | quiz_id, class_id, topic, published_at, max_marks (every quiz, answered or not; migration `QuizTopics`), name (last; the label of a quiz conflict in the extra-student link; migration `PublishLinkBlockers`), deactivated_at (last; migration `QuizzesDeactivatedAt`) | classes (student figures, MCQ summary reports, the Student Matrix) |
+| `v_quizzes` | quiz_id, class_id, topic, published_at, max_marks (every quiz, answered or not; migration `QuizTopics`), name (last; the label of a quiz conflict in the extra-student link; migration `PublishLinkBlockers`), deactivated_at (last; migration `QuizzesDeactivatedAt`) | classes (student figures, MCQ summary reports, the Student Matrix, Home's pending MCQs) |
 | `v_quiz_results` | class_id, token, quiz_id, published_at, correct, max_marks, answered (the member's response count), answered_at (their first response's time), topic (migration `QuizTopics`); migration `QuizResultsAnswered` | classes (my and child performance, roster, student reports, MCQ summary reports) |
 | `v_standard_mcqs` | code, level_id, language_id (standard MCQs not deleted; migration `McqAdherenceViews`), topic, subject, lesson, name, sort_order (migration `McqReportViews`) | classes (pending report, MCQ adherence reports) |
 | `v_class_mcq_copies` | class_id, mcq_code, quiz_id (the latest copy), published_at (the latest publish time); one row per standard MCQ per class, deactivated copies left out; migration `McqAdherenceViews` | classes (pending report, MCQ adherence reports) |
 | `v_link_blockers` | token (null), user_id, source: one row per `quiz_registrations.userid` and `quiz_responses.userid`, read as identity user ids as PHP reads them; migration `PublishLinkBlockers` | classes (the extra-student link, issue 169) |
-| `v_quiz_takings` | quiz_id, token, answered (responses), correct (`is_correct` = 1), submitted_at (the latest submission, null if none); one row per quiz the member has a submission or a response for; migration `PublishLinkBlockers` | classes (the extra-student link preview: each side's numbers) |
+| `v_quiz_takings` | quiz_id, token, answered (responses), correct (`is_correct` = 1), submitted_at (the latest submission, null if none); one row per quiz the member has a submission or a response for; migration `PublishLinkBlockers` | classes (the extra-student link preview: each side's numbers; Home's pending MCQs: who has attempted) |

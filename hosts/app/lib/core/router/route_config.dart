@@ -100,6 +100,8 @@ abstract class AppRoutes {
   static const classMcqManageEdit = '/classes/:classId/mcq/manage/:quizId/edit';
   static const classMcqManageScores =
       '/classes/:classId/mcq/manage/:quizId/scores';
+  static const classMcqManageScoreAnswers =
+      '/classes/:classId/mcq/manage/:quizId/scores/:token';
   static const classMcqManageOffline =
       '/classes/:classId/mcq/manage/:quizId/offline';
   static const classMcqManageCopy = '/classes/:classId/mcq/manage/:quizId/copy';
@@ -488,6 +490,7 @@ abstract class RouteNames {
   static const classMcqManageStandard = 'classMcqManageStandard';
   static const classMcqManageEdit = 'classMcqManageEdit';
   static const classMcqManageScores = 'classMcqManageScores';
+  static const classMcqManageScoreAnswers = 'classMcqManageScoreAnswers';
   static const classMcqManageOffline = 'classMcqManageOffline';
   static const classMcqManageCopy = 'classMcqManageCopy';
   static const classNotification = 'classNotification';

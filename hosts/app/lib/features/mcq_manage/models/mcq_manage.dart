@@ -226,12 +226,15 @@ String mcqFingerprint(McqManageDetail detail) => jsonEncode({
 
 /// A single student's score row.
 class McqScoreEntry {
+  /// The student's token; null from an older API copy, which has no answers page to open.
+  final int? token;
   final String name;
   final DateTime submitted;
   final int correct;
   final int outOf;
 
   const McqScoreEntry({
+    this.token,
     required this.name,
     required this.submitted,
     required this.correct,
@@ -240,6 +243,7 @@ class McqScoreEntry {
 
   factory McqScoreEntry.fromJson(Map<String, dynamic> json) {
     return McqScoreEntry(
+      token: json['token'] as int?,
       name: (json['name'] as String?) ?? '',
       submitted: _parseDate(json['submitted']) ?? DateTime.now(),
       correct: json['correct'] as int? ?? 0,
@@ -248,6 +252,72 @@ class McqScoreEntry {
   }
 
   double get percent => outOf > 0 ? (correct / outOf * 100) : 0;
+}
+
+/// One answer of a student, beside the correct one.
+class McqStudentAnswer {
+  final int questionId;
+  final String? questionText;
+  final String? selectedText;
+  final String? correctText;
+  final bool isCorrect;
+
+  const McqStudentAnswer({
+    required this.questionId,
+    this.questionText,
+    this.selectedText,
+    this.correctText,
+    required this.isCorrect,
+  });
+
+  factory McqStudentAnswer.fromJson(Map<String, dynamic> json) {
+    return McqStudentAnswer(
+      questionId: json['questionId'] as int? ?? 0,
+      questionText: json['questionText'] as String?,
+      selectedText: json['selectedText'] as String?,
+      correctText: json['correctText'] as String?,
+      isCorrect: (json['isCorrect'] as int? ?? 0) == 1,
+    );
+  }
+}
+
+/// One student's answers to a quiz (`GET /mcq/manage/{quiz}/scores/{token}`).
+class McqStudentAnswers {
+  final String quizName;
+  final int studentToken;
+  final String studentName;
+  final int total;
+  final int answered;
+  final int correct;
+  final List<McqStudentAnswer> answers;
+
+  const McqStudentAnswers({
+    required this.quizName,
+    required this.studentToken,
+    required this.studentName,
+    required this.total,
+    required this.answered,
+    required this.correct,
+    this.answers = const <McqStudentAnswer>[],
+  });
+
+  factory McqStudentAnswers.fromJson(Map<String, dynamic> json) {
+    final quiz = json['quiz'] as Map<String, dynamic>? ?? const {};
+    final student = json['student'] as Map<String, dynamic>? ?? const {};
+    return McqStudentAnswers(
+      quizName: (quiz['name'] as String?) ?? '',
+      studentToken: student['token'] as int? ?? 0,
+      studentName: (student['name'] as String?) ?? '',
+      total: json['total'] as int? ?? 0,
+      answered: json['answered'] as int? ?? 0,
+      correct: json['correct'] as int? ?? 0,
+      answers:
+          (json['responses'] as List<dynamic>?)
+              ?.map((e) => McqStudentAnswer.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <McqStudentAnswer>[],
+    );
+  }
 }
 
 /// Scores response for a quiz.

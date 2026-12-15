@@ -66,6 +66,7 @@ using Tsr.Classes.Api.Features.GuidesList;
 using Tsr.Classes.Api.Features.JoinPreview;
 using Tsr.Classes.Api.Features.MeGuide;
 using Tsr.Classes.Api.Features.MeGuides;
+using Tsr.Classes.Api.Features.MePendingForms;
 using Tsr.Classes.Api.Features.MyAttendance;
 using Tsr.Classes.Api.Features.MyPerformance;
 using Tsr.Classes.Api.Features.RegistrationClasses;
@@ -150,6 +151,7 @@ public static class ClassesModule
         routes.MapGuideUpdate();
         routes.MapClassGuide();
         routes.MapMeGuides();
+        routes.MapMePendingForms();
         routes.MapMeGuide();
         routes.MapSyllabusLevels();
         routes.MapSyllabusLevel();

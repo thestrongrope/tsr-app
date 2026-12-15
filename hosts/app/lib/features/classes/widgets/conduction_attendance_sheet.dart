@@ -381,6 +381,12 @@ class _StudentRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                Text(
+                  'Token ${student.token}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                ),
                 if (isExtra)
                   Text(
                     'Extra Student',

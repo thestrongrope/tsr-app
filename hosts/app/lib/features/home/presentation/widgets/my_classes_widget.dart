@@ -10,16 +10,31 @@ import '../../../classes/models/class_model.dart';
 import '../../../classes/providers/classes_provider.dart';
 import 'class_video_guides.dart';
 
-/// How many classes Home shows; the Classes tab holds the rest.
+/// How many classes Home shows besides the ones the person teaches or is
+/// class admin of, which always show; the Classes tab holds the rest.
 const _homeClassLimit = 2;
 
-/// Classes the person attends, then conducts, then manages. Each kind keeps
+/// Classes the person teaches, then manages, then attends; among the
+/// attended ones a class they are class admin of comes first. Each kind keeps
 /// the server's order.
 List<ClassModel> orderForHome(List<ClassModel> classes) => [
-  ...classes.where((c) => c.isAttending),
   ...classes.where((c) => c.isConducting),
   ...classes.where((c) => c.isManaging),
+  ...classes.where((c) => c.isAttending && c.mcqAdmin),
+  ...classes.where((c) => c.isAttending && !c.mcqAdmin),
 ];
+
+/// The classes Home shows, in the given order: every responsible one, and
+/// the others up to the limit.
+List<ClassModel> classesOnHome(List<ClassModel> ordered) {
+  final keptOthers = ordered
+      .where((c) => !c.isResponsible)
+      .take(_homeClassLimit)
+      .toSet();
+  return ordered
+      .where((c) => c.isResponsible || keptOthers.contains(c))
+      .toList();
+}
 
 String _kindLabel(ClassModel c) {
   if (c.isConducting) return 'Conducting';
@@ -42,7 +57,7 @@ class MyClassesWidget extends ConsumerWidget {
     // Do not link to a Classes tab that is not there.
     final linksToClasses = ref.watch(capabilitiesProvider).showClassesLinks;
     final ordered = orderForHome(classesState.classes ?? const []);
-    final shown = ordered.take(_homeClassLimit).toList();
+    final shown = classesOnHome(ordered);
 
     return Column(
       children: [
@@ -52,7 +67,7 @@ class MyClassesWidget extends ConsumerWidget {
           ),
           child: AppSectionHeader(
             title: 'My Classes',
-            actionLabel: linksToClasses && ordered.length > _homeClassLimit
+            actionLabel: linksToClasses && ordered.length > shown.length
                 ? 'View all'
                 : null,
             onAction: () => context.go('/classes'),
@@ -125,6 +140,7 @@ class MyClassesWidget extends ConsumerWidget {
                   // Open the class page directly instead of the list.
                   context.push('/classes/${classModel.id}/dashboard');
                 },
+                onGuide: () => context.push('/classes/${classModel.id}/guide'),
               );
               if (!opensKind) return card;
               return Column(
@@ -151,15 +167,20 @@ class MyClassesWidget extends ConsumerWidget {
 }
 
 class _ClassCard extends StatelessWidget {
-  final dynamic classModel;
+  final ClassModel classModel;
   final VoidCallback onTap;
+  final VoidCallback onGuide;
 
-  const _ClassCard({required this.classModel, required this.onTap});
+  const _ClassCard({
+    required this.classModel,
+    required this.onTap,
+    required this.onGuide,
+  });
 
   @override
   Widget build(BuildContext context) {
     final levelDisplay = classModel.levelName ?? 'Level ${classModel.level}';
-    final codeDisplay = classModel.code?.toString() ?? '';
+    final codeDisplay = classModel.code;
 
     return Container(
       decoration: BoxDecoration(
@@ -182,91 +203,112 @@ class _ClassCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryGreen.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.auto_stories_rounded,
-                    color: AppTheme.primaryGreen,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryGreen.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.auto_stories_rounded,
+                        color: AppTheme.primaryGreen,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
-                            child: Text(
-                              levelDisplay,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.darkText,
-                                  ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (codeDisplay.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryGreen.withValues(
-                                  alpha: 0.1,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  levelDisplay,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.darkText,
+                                      ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text(
-                                codeDisplay,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppTheme.primaryGreen,
+                              if (codeDisplay.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primaryGreen.withValues(
+                                      alpha: 0.1,
                                     ),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    codeDisplay,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppTheme.primaryGreen,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.person_outline,
+                                size: 14,
+                                color: AppTheme.mediumText,
                               ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.person_outline,
-                            size: 14,
-                            color: AppTheme.mediumText,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              classModel.teacherName ?? 'Teacher',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppTheme.mediumText),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  classModel.teacherName ?? 'Teacher',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppTheme.mediumText),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: AppTheme.lightText,
+                    ),
+                  ],
                 ),
-                const Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: AppTheme.lightText,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Tooltip(
+                    message: 'Read the level guide',
+                    child: TextButton.icon(
+                      key: ValueKey('home-class-guide-${classModel.id}'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: onGuide,
+                      icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                      label: const Text('Guide'),
+                    ),
+                  ),
                 ),
               ],
             ),
