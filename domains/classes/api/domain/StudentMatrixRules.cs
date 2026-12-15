@@ -17,8 +17,8 @@ internal static class StudentMatrixRules
 
     internal sealed record SortKey(int SortOrder, string Class, string Name);
 
-    /// <summary>What the reach limits the classes to: every class, the gender's classes, or the listed ids (the union of what is set).</summary>
-    internal sealed record ReachFilter(bool All, bool HasGender, int Gender, int[] Ids);
+    /// <summary>What the reach limits the classes to: every class, the gender's classes, or the listed ids (the union of what is set). AnyLevel (a teacher's own classes, MATRIX-D10) drops the SALMAN and ABUZAR restriction.</summary>
+    internal sealed record ReachFilter(bool All, bool HasGender, int Gender, int[] Ids, bool AnyLevel = false);
 
     private static readonly TimeSpan SiteOffset = TimeSpan.FromMinutes(330);
 
@@ -91,7 +91,7 @@ internal static class StudentMatrixRules
     }
 
     /// <summary>PHP reachSql: null when the reach holds no class at all (nothing is queried).</summary>
-    public static ReachFilter? ReachFilterOf(Reach reach)
+    public static ReachFilter? ReachFilterOf(Reach reach, bool anyLevel = false)
     {
         ArgumentNullException.ThrowIfNull(reach);
         if (!reach.All && reach.Gender is null && reach.ClassIds.Count == 0)
@@ -99,7 +99,7 @@ internal static class StudentMatrixRules
             return null;
         }
 
-        return new ReachFilter(reach.All, reach.Gender is not null, reach.Gender ?? 0, [.. reach.ClassIds]);
+        return new ReachFilter(reach.All, reach.Gender is not null, reach.Gender ?? 0, [.. reach.ClassIds], anyLevel);
     }
 
     private static void Write(Dictionary<int, SortedDictionary<int, string>> levels, int token, int sortOrder, string name)

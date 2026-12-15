@@ -43,10 +43,6 @@ HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to do that"
 
-GET {{base_url}}/reports/student-matrix/download?format=xlsx
-Authorization: {{auth_mx_teacher}}
-HTTP 403
-
 # TC-MATRIX-R3-01: the period is checked after the permission
 GET {{base_url}}/reports/student-matrix/download?format=xlsx&months=7
 Authorization: {{auth_mx_coord}}

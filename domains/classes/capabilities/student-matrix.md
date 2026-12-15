@@ -3,21 +3,21 @@
 Owner domain: `classes` · Status: live
 
 ## 1. Purpose
-A coordinator reads, and downloads as xlsx or PDF, one row per brother per active Abuzar or Salman class in their reach, with his attendance, his MCQs and what he teaches, over the last 3, 6 or 12 months. It is the new API's copy of PHP's Student Matrix (tsr-account issues 1194 and 1208); the app 1.7.0 screen reads it.
+A coordinator, or a teacher for their own students, reads, and downloads as xlsx or PDF, one row per brother per active Abuzar or Salman class in their reach, with his attendance, his MCQs and what he teaches, over the last 3, 6 or 12 months. It is the new API's copy of PHP's Student Matrix (tsr-account issues 1194 and 1208); the app 1.7.0 screen reads it.
 
 ## 2. Actors and scope
-- **Actors:** a member holding `reports:read` at any scope (coordinator, gender admin, super admin).
+- **Actors:** a member holding `reports:read` at any scope (coordinator, gender admin, super admin); a member who teaches at least one active class (holds `student-matrix:read:taught`), for the students of the classes they teach. A class admin (MCQ flag) who does not teach is not an actor.
 - **In scope:** `GET /reports/student-matrix` and `GET /reports/student-matrix/download`.
 - **Out of scope:** the screen and its colour bands, a period other than 3, 6 or 12 months, editing a figure, an admin-access log row (PHP writes none).
 
 Words: *period* (whole calendar months ending today, both ends counted); *his joining day* (the earliest joining day of his memberships of the class that are not removed; none when none records one); *his window* (from the later of the period start and his joining day to the end of the period); *a held session* (marked as taken place, not deleted); *a live quiz* (a spot quiz of the class that is not deactivated); *his sessions* (not deleted, whose teacher is he, dated in the period from its start, in any class, level, status or reach).
 
 ## 3. Requirements (current behaviour)
-Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (screen), `-download.hurl`, `-new-api.hurl`, run on both sides by `tools/contract-matrix.sh`; **DB** = `db/tests/StudentMatrixTests.cs`; **Unit** = `domains/classes/api/domain/StudentMatrixRules.Tests.cs`; **Export** = `tools/export-parity.cases` (matrix block).
+Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (screen), `-download.hurl`, `-new-api.hurl` (new API only; holds the teacher cases), run on both sides by `tools/contract-matrix.sh`; **DB** = `db/tests/StudentMatrixTests.cs`; **Unit** = `domains/classes/api/domain/StudentMatrixRules.Tests.cs`; **Export** = `tools/export-parity.cases` (matrix block).
 
 | ID | Requirement (EARS) | Priority | Verification |
 |---|---|---|---|
-| MATRIX-R1 | IF the caller is not signed in, has no member number, or does not hold `reports:read` THEN the system SHALL refuse the report and the download with no row: "Not authenticated"; "Registration incomplete"; "You do not have permission to do that", in that order | Must | Test: Hurl; DB `TC_MATRIX_R1_02` |
+| MATRIX-R1 | IF the caller is not signed in, has no member number, or holds neither `reports:read` nor `student-matrix:read` THEN the system SHALL refuse the report and the download with no row: "Not authenticated"; "Registration incomplete"; "You do not have permission to do that", in that order | Must | Test: Hurl; DB `TC_MATRIX_R1_02` |
 | MATRIX-R2 | WHEN no period is named THEN the system SHALL use 12 months | Must | Test: Hurl (first big case) |
 | MATRIX-R3 | IF the period is not exactly "3", "6" or "12" THEN the system SHALL refuse with 422 "months must be 3, 6 or 12", after the sign-in and permission checks | Must | Test: Hurl; Unit `Months_*`; DB `TC_MATRIX_R3_02`; Hurl-new |
 | MATRIX-R4 | The system SHALL end the period today in the site's time (+05:30), start it on the same day N calendar months earlier (that month's last day when it has none), and state the first day, the last day and N | Must | Test: Unit `Today_*`, `The_period_starts_*`; Hurl (3, 6, 12 against each database's own dates) |
@@ -46,6 +46,14 @@ Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (scree
 | MATRIX-R27 | WHERE xlsx, member number, names, codes and Teaches are text, percentages numbers, a blank no cell, a value starting "=" never a formula | Must | Test: DB `TC_MATRIX_R27_01`; Export |
 | MATRIX-R28 | WHERE xlsx, the title (size 14), the period line and the headers are bold and every column has a width | Could | Test: DB `TC_MATRIX_R28_01` |
 | MATRIX-R29 | WHERE pdf, an A4 landscape page with the title, the period and one table; loads nothing outside | Must | Test: DB `TC_MATRIX_R29_01`; Hurl |
+| MATRIX-R30 | WHERE the caller teaches at least one active class and does not hold `reports:read`, the system SHALL show only the rows of the students of the active classes they teach, whatever the level of the class | Must | Test: DB `TC_MATRIX_R30_02`, `TC_MATRIX_R30_03`, `TC_MATRIX_R30_04` (a MIQDAD class); Hurl-new `TC-MATRIX-R30-01` |
+| MATRIX-R31 | WHERE the caller is such a teacher, the system SHALL give the download of the same rows, with the same choice of 3, 6 or 12 months | Must | Test: DB `TC_MATRIX_R31_01`; Hurl-new `TC-MATRIX-R31-02` |
+| MATRIX-R32 | The system SHALL give a teacher's rows the same columns and figures, Teaches and Conduction % included, as a coordinator's, with no other detail added | Must | Test: DB `TC_MATRIX_R32_01` |
+| MATRIX-R33 | IF the caller teaches no active class and holds no `reports:read` (a class admin, a student, any member) THEN the system SHALL refuse the report and the download as MATRIX-R1 | Must | Test: DB `TC_MATRIX_R33_01`; Hurl-new `TC-MATRIX-R33-02` |
+| MATRIX-R34 | The system SHALL take a teacher's classes from the member's own taught classes as access resolves them (active classes only), never from the request and never from the MCQ-flag set; IF their classes are all inactive THEN the system SHALL refuse | Must | Test: DB `TC_MATRIX_R34_01`, `TC_MATRIX_R33_01` |
+| MATRIX-R35 | IF a teacher without `reports:read` asks any other report THEN the system SHALL refuse it as before | Must | Test: DB `TC_MATRIX_R35_01`; Hurl-new `TC-MATRIX-R35-02` |
+| MATRIX-R36 | WHERE the member teaches the class and holds `student-matrix:read`, the app SHALL show "My students' progress" on that class's page, opening the Student Matrix; it SHALL show it to nobody else (not to a member who holds `reports:read`) and SHALL leave the Reports hub and every other report hidden from a teacher | Must | Test: Flutter `class_dashboard_ui_test.dart`, `app_router_test.dart`, `permissions_payload_test.dart` |
+| MATRIX-R37 | WHERE the caller holds `reports:read`, the system SHALL answer exactly as before, even when they also teach (their wider reach wins) | Must | Test: DB `TC_MATRIX_R37_01`; Hurl-new `TC-MATRIX-R37-02`; the existing Hurl |
 
 ## 4. Quality requirements
 | ID | Characteristic | Requirement | Priority | Verification |
@@ -53,7 +61,7 @@ Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (scree
 | MATRIX-Q1 | Compatibility | For the same synthetic data, caller and day, the new API answers as PHP: status, fields, values, blanks, order and messages for 3, 6, 12 months and each refusal; the xlsx files have the same sheets and cells | Must | Test: `tools/contract-matrix.sh parity` then `test`; `tools/export-parity.sh` (matrix cases) |
 
 ## 5. Rules and permissions
-`reports:read` through `access` (`CanAsync` with no target, then `ReachAsync`, as PHP's `api_require` and `managedReach`): no gender parameter and no gender lock, so a super admin sees both genders. `ReportScope` is not used (it narrows to one gender and drops the demo class AYD1).
+`reports:read` through `access` (`CanAsync` with no target, then `ReachAsync`, as PHP's `api_require` and `managedReach`); failing that, `student-matrix:read` (scope `taught`, in access's taught set, a new permission with no PHP counterpart) and the reach is the caller's taught class ids (`reach.Search.ClassIds`). `reports:read` is never given to a teacher, so every other report stays closed: no gender parameter and no gender lock, so a super admin sees both genders. `ReportScope` is not used (it narrows to one gender and drops the demo class AYD1).
 
 ## 6. Interfaces
 - **API:** `GET /reports/student-matrix?months=` and `GET /reports/student-matrix/download?format=&months=` (`spec/api.yaml`; slices `features/report-student-matrix*/`; the query and rules `domain/StudentMatrix.cs`, `StudentMatrixRules.cs`). Reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
@@ -73,9 +81,11 @@ Reads only; no table or PII added. Retention as the tables it reads.
 | MATRIX-D6 | A load failure is logged by exception type only | no member data in logs |
 | MATRIX-D7 | A `months[]` or `months[x]` key is refused 422, whatever follows it (PHP: 422 alone, but a plain `months=` after it wins) | simpler; no client sends it |
 | MATRIX-D8 | A class teacher number 0 and a membership number 0 join no guest account (blank teacher; no row) | PHP shows every guest account as the teacher |
+| MATRIX-D10 | A teacher's own classes are shown at any level; the coordinators' matrix (`reports:read`) stays SALMAN and ABUZAR. The attendance, MCQ, Teaches and Conduction queries have no level filter (they follow the class id), so the figures of other levels are computed the same way | owner, issue 330 |
+| MATRIX-D9 | A teacher's reach is the taught classes only; the Teaches and Conduction % columns keep counting sessions in any class (levels and percentages, no names) | owner, issue 330 |
 
 ## 9. Known limitations, gaps and open questions
 - **PHP behaviour kept:** the sheet name is cut inside the last date (R26); name-list attendance counts (R12); a membership's status is not read (R7); Teaches and Conduction count sessions outside the viewer's reach and in the other gender's classes (R15, R16); two levels sharing a place show as one (R17); a number held by two accounts doubles rows (R9, R11); the format is checked before the sign-in (R25); an empty teacher name is blank, a missing member name is "" (R10).
-- **Differences from PHP:** D7, D8; a permissions read that fails is a 500 here (PHP: 403); the period is computed once; the PDF renderer being down is 503.
+- **Differences from PHP:** D7, D8; a teacher may open the matrix (PHP: 403; the PHP stack is stopped, so the shared Hurl files no longer test a teacher refusal); a permissions read that fails is a 500 here (PHP: 403); the period is computed once; the PDF renderer being down is 503.
 - **Open questions for the owner:** O4 (sessions outside the viewer's reach counted), AYD1 shown, the fixed +05:30 where PHP reads `TIME_OFFSET` (production's value not checked).
 - **Found while testing, fixed in issue 180:** the pending report and the two MCQ reports answered 500 for an administrator when a class in reach had no teacher. They now list such a class with teacher number 0 and a blank name, as PHP. The matrix lane still deletes its classes after a full run, so that other lanes' reports do not list them.

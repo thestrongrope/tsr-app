@@ -590,6 +590,35 @@ void main() {
       },
     );
 
+    test(
+      'the Student Matrix opens for student-matrix:read, and no other report does (MATRIX-R35, R36)',
+      () {
+        final teacher = held([
+          'student-matrix:read:taught',
+        ], scopes: const PermissionScopes(taught: [10]));
+        expect(redirectFor(teacher, AppRoutes.adminStudentMatrix), isNull);
+        expect(
+          redirectFor(teacher, AppRoutes.adminReports),
+          equals(AppRoutes.home),
+        );
+        expect(
+          redirectFor(teacher, AppRoutes.adminPendingReport),
+          equals(AppRoutes.home),
+        );
+        expect(
+          redirectFor(
+            held(['reports:read:gender']),
+            AppRoutes.adminStudentMatrix,
+          ),
+          isNull,
+        );
+        expect(
+          redirectFor(held(const []), AppRoutes.adminStudentMatrix),
+          equals(AppRoutes.home),
+        );
+      },
+    );
+
     test('teachers need teachers:read, for the list and for a teacher', () {
       final teachersOnly = held(['teachers:read:gender']);
       for (final path in [AppRoutes.adminTeachers, '/admin/teachers/7']) {

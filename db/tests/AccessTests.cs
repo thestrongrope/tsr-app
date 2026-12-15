@@ -46,9 +46,9 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(107));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(108));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }

@@ -13,7 +13,7 @@ public sealed class AccessEngineTests
         "classes:read:all", "classes:read:assigned", "classes:read:enrolled", "classes:read:gender", "classes:read:own",
         "registrations:read:all", "registrations:read:assigned", "registrations:read:gender",
         "teachers:read:all", "teachers:read:assigned", "teachers:read:gender",
-        "profile:read:self", "sessions:create:own", "mcqs:manage:own", "class-students:update:taught",
+        "profile:read:self", "sessions:create:own", "mcqs:manage:own", "class-students:update:taught", "student-matrix:read:taught",
         "donors:read:all", "quiz:admin:all", "feedback:create:self",
     }.Order(StringComparer.Ordinal).ToArray();
 
@@ -76,6 +76,18 @@ public sealed class AccessEngineTests
 
         Assert.That(teaches.Permissions, Does.Contain("class-students:update:taught"));
         Assert.That(flagged.Permissions, Does.Not.Contain("class-students:update:taught"));
+    }
+
+    [Test]
+    public void The_student_matrix_is_held_only_while_teaching_and_reaches_exactly_the_taught_classes()
+    {
+        var teaches = Resolve(memberships: new([9, 3], [5], [7]));
+        var flagged = Resolve(memberships: new([], [4], []));
+
+        Assert.That(teaches.Permissions, Does.Contain("student-matrix:read:taught"));
+        Assert.That(flagged.Permissions, Does.Not.Contain("student-matrix:read:taught"));
+        Assert.That(AccessEngine.ReachOf(teaches, "student-matrix:read", 1).Search.ClassIds, Is.EqualTo(Expect.List(3, 9)));
+        Assert.That(AccessEngine.HeldScopes(teaches, "reports:read"), Is.Empty);
     }
 
     [Test]
