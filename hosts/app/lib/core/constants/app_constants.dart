@@ -18,6 +18,10 @@ class AppConstants {
   static const String mcqVideoUrl =
       'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
 
+  /// The tour of everything a class admin can do, on the content host.
+  static const String classAdminTourVideoUrl =
+      'https://content.thestrongrope.com/video-guides/class-admin-tour.mp4';
+
   static const String appTagline = 'Connecting hearts to Islamic knowledge';
   static const String appDescription =
       'The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content.';

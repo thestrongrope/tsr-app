@@ -83,7 +83,10 @@ class MyClassesWidget extends ConsumerWidget {
             ),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: ClassVideoGuides(launch: launch),
+              child: ClassVideoGuides(
+                launch: launch,
+                showClassAdminTour: ordered.any((c) => c.mcqAdmin),
+              ),
             ),
           ),
           const SizedBox(height: 12),
