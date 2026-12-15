@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: What we are working on
+    url: https://github.com/orgs/thestrongrope/projects/4
+    about: The board shows every request and problem and where each one stands.
+  - name: Report a security problem privately
+    url: https://github.com/thestrongrope/tsr-app/security/advisories/new
+    about: Never in a public issue.

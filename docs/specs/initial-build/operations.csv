@@ -47,6 +47,7 @@ GET,/guides/{level_id},classes,create,built
 PUT,/guides/{level_id},classes,create,built
 GET,/me/guides,classes,create,built
 GET,/me/guides/{slug},classes,create,built
+GET,/me/pending-forms,classes,create,built
 GET,/classes/{class_id}/my-attendance,classes,create,built
 GET,/classes/{class_id}/my-performance,classes,create,built
 POST,/classes/{class_id}/notifications,notifications,create,built

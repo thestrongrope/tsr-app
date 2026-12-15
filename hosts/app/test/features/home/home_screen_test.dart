@@ -18,7 +18,11 @@ import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
 import 'package:the_strong_rope/features/home/models/recent_action.dart';
+import 'package:the_strong_rope/features/home/models/pending_class_forms.dart';
+import 'package:the_strong_rope/features/home/models/pending_mcq.dart';
 import 'package:the_strong_rope/features/home/presentation/home_screen.dart';
+import 'package:the_strong_rope/features/home/providers/pending_forms_provider.dart';
+import 'package:the_strong_rope/features/home/repositories/pending_forms_repository.dart';
 import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
 import 'package:the_strong_rope/features/home/services/recent_actions_store.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
@@ -94,6 +98,23 @@ class _FixedClasses extends StateNotifier<ClassesState>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Stands in for GET /me/pending-forms: the list it answers, or an error, and how often it was asked.
+class _FakePendingForms implements PendingFormsRepository {
+  _FakePendingForms(this.items, {this.mcqs = const [], this.fails = false});
+
+  final List<PendingClassForms> items;
+  final List<PendingMcq> mcqs;
+  final bool fails;
+  var calls = 0;
+
+  @override
+  Future<PendingReminders> getPending() async {
+    calls++;
+    if (fails) throw Exception('offline');
+    return PendingReminders(forms: items, mcqs: mcqs);
+  }
+}
+
 class _FixedQuiz extends StateNotifier<GrandQuizState>
     implements GrandQuizNotifier {
   _FixedQuiz() : super(const GrandQuizState());
@@ -122,15 +143,17 @@ class _FixedRecent extends RecentActionsNotifier {
   }
 }
 
-ClassModel _class(int id, String name, {String? role}) => ClassModel(
-  id: id,
-  code: 'C$id',
-  name: name,
-  level: 1,
-  gender: 1,
-  status: 'active',
-  role: role,
-);
+ClassModel _class(int id, String name, {String? role, bool mcqAdmin = false}) =>
+    ClassModel(
+      id: id,
+      code: 'C$id',
+      name: name,
+      level: 1,
+      gender: 1,
+      status: 'active',
+      role: role,
+      mcqAdmin: mcqAdmin,
+    );
 
 ThisWeek _week(int flagged) => ThisWeek(
   gender: 1,
@@ -170,12 +193,16 @@ Widget _home({
   Future<TsrYouTubeResponse> Function()? videos,
   _FixedClasses? classesNotifier,
   bool permissionsRefreshFails = false,
+  _FakePendingForms? pendingForms,
   List<Override> extraOverrides = const [],
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
       ...extraOverrides,
+      pendingFormsRepositoryProvider.overrideWithValue(
+        pendingForms ?? _FakePendingForms(const []),
+      ),
       authStateProvider.overrideWith((ref) => _FixedAuth()),
       grandQuizProvider.overrideWith((ref) => _FixedQuiz()),
       userNotificationsProvider.overrideWith(_FixedNotifications.new),
@@ -219,7 +246,16 @@ Widget _home({
             path: '/',
             builder: (_, _) => const Scaffold(body: HomeScreen()),
           ),
-          for (final path in ['/articles', '/videos', '/classes'])
+          for (final path in [
+            '/articles',
+            '/videos',
+            '/classes',
+            '/classes/1/dashboard',
+            '/classes/1/guide',
+            '/classes/1/conduction',
+            '/classes/2/conduction',
+            '/classes/1/mcq/manage/77/scores',
+          ])
             GoRoute(
               path: path,
               builder: (_, _) => Scaffold(body: Text('screen $path')),
@@ -461,13 +497,62 @@ void main() {
     }
   });
 
-  testWidgets('a member who is not enrolled sees no My Classes section', (
+  testWidgets('HOME-R3 Guide opens the level guide, the card the dashboard', (
     tester,
   ) async {
-    await _pump(tester, _home());
-    expect(find.text('My Classes'), findsNothing);
-    expect(find.text('No Classes Yet'), findsNothing);
+    await _pump(
+      tester,
+      _home(classes: [_class(1, 'Alpha', role: 'conducting')]),
+    );
+    final guide = find.byKey(const ValueKey('home-class-guide-1'));
+    expect(find.descendant(of: guide, matching: find.text('Guide')), findsOne);
+    expect(find.byTooltip('Read the level guide'), findsOneWidget);
+    expect(tester.getSize(guide).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(guide);
+    await tester.pumpAndSettle();
+    expect(find.text('screen /classes/1/guide'), findsOneWidget);
+
+    await _pump(
+      tester,
+      _home(classes: [_class(1, 'Alpha', role: 'conducting')]),
+    );
+    await tester.tap(find.text('Level 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('screen /classes/1/dashboard'), findsOneWidget);
   });
+
+  testWidgets('HOME-R3 every class card has a Guide button', (tester) async {
+    await _pump(
+      tester,
+      _home(
+        classes: [
+          _class(1, 'Alpha', role: 'conducting'),
+          _class(2, 'Beta', role: 'attending'),
+        ],
+      ),
+    );
+    expect(find.text('Guide'), findsNWidgets(2));
+  });
+
+  testWidgets('HOME-R3 Guide fits the wide window column', (tester) async {
+    await _pump(
+      tester,
+      _home(classes: [_class(1, 'Alpha', role: 'conducting')]),
+      window: const Size(1400, 6000),
+    );
+    expect(find.text('Guide'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'HOME-R4 a member who is not enrolled sees no My Classes section',
+    (tester) async {
+      await _pump(tester, _home());
+      expect(find.text('My Classes'), findsNothing);
+      expect(find.text('No Classes Yet'), findsNothing);
+    },
+  );
 
   testWidgets('one failing section shows Retry and leaves the others', (
     tester,
@@ -550,5 +635,237 @@ void main() {
     );
     expect(find.text('This week: all clear'), findsOneWidget);
     expect(find.byIcon(Icons.notification_important_rounded), findsNothing);
+  });
+
+  group('Home pending forms reminder', () {
+    final teaching = _class(1, 'Alpha', role: 'conducting');
+
+    testWidgets(
+      'HOME-R5 a teacher sees the class and its count above My Classes',
+      (tester) async {
+        final fake = _FakePendingForms(const [
+          PendingClassForms(
+            classId: 1,
+            code: 'C1',
+            levelName: 'MIQDAD',
+            formsPending: 2,
+          ),
+        ]);
+        await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+        expect(find.text('C1: 2 forms pending'), findsOneWidget);
+        expect(
+          _top(tester, find.text('C1: 2 forms pending')),
+          lessThan(_top(tester, find.text('My Classes'))),
+        );
+      },
+    );
+
+    testWidgets('HOME-R5 one form is singular', (tester) async {
+      final fake = _FakePendingForms(const [
+        PendingClassForms(
+          classId: 1,
+          code: 'C1',
+          levelName: 'MIQDAD',
+          formsPending: 1,
+        ),
+      ]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(find.text('C1: 1 form pending'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R6 a class admin is asked and sees the reminder', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [
+        PendingClassForms(
+          classId: 2,
+          code: 'C2',
+          levelName: 'MIQDAD',
+          formsPending: 3,
+        ),
+      ]);
+      await _pump(
+        tester,
+        _home(
+          classes: [_class(2, 'Beta', role: 'attending', mcqAdmin: true)],
+          pendingForms: fake,
+        ),
+      );
+
+      expect(fake.calls, 1);
+      expect(find.text('C2: 3 forms pending'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R7 a tap opens that class\'s conduction forms', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [
+        PendingClassForms(
+          classId: 2,
+          code: 'C2',
+          levelName: 'MIQDAD',
+          formsPending: 3,
+        ),
+      ]);
+      await _pump(
+        tester,
+        _home(
+          classes: [
+            teaching,
+            _class(2, 'Beta', role: 'conducting'),
+          ],
+          pendingForms: fake,
+        ),
+      );
+
+      await tester.tap(find.text('C2: 3 forms pending'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('screen /classes/2/conduction'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R9 a member who only attends is not asked at all', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const []);
+      await _pump(
+        tester,
+        _home(
+          classes: [_class(1, 'Alpha', role: 'attending')],
+          pendingForms: fake,
+        ),
+      );
+
+      expect(fake.calls, 0);
+    });
+
+    testWidgets('HOME-R10 nothing pending shows no reminder', (tester) async {
+      final fake = _FakePendingForms(const []);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(fake.calls, 1);
+      expect(find.textContaining('pending'), findsNothing);
+      expect(find.text('My Classes'), findsOneWidget);
+    });
+
+    testWidgets('a failed call shows nothing and Home still works', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [], fails: true);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(fake.calls, 1);
+      expect(find.textContaining('pending'), findsNothing);
+      expect(find.text('My Classes'), findsOneWidget);
+    });
+
+    testWidgets('pull to refresh asks again', (tester) async {
+      final fake = _FakePendingForms(const []);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+      await _pullToRefresh(tester);
+
+      expect(fake.calls, 2);
+    });
+  });
+
+  group('Home pending MCQs reminder', () {
+    final teaching = _class(1, 'Alpha', role: 'conducting');
+    const mcq = PendingMcq(
+      classId: 1,
+      code: 'C1',
+      quizId: 77,
+      name: 'Wudu basics',
+      notAttempted: 4,
+    );
+
+    testWidgets('HOME-R11 shows the class code, the MCQ and the count', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [], mcqs: const [mcq]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(
+        find.text('C1: Wudu basics: 4 students have not attempted'),
+        findsOneWidget,
+      );
+      expect(
+        _top(tester, find.textContaining('Wudu basics')),
+        lessThan(_top(tester, find.text('My Classes'))),
+      );
+    });
+
+    testWidgets('HOME-R11 one student is singular', (tester) async {
+      final fake = _FakePendingForms(
+        const [],
+        mcqs: const [
+          PendingMcq(
+            classId: 1,
+            code: 'C1',
+            quizId: 77,
+            name: 'Wudu basics',
+            notAttempted: 1,
+          ),
+        ],
+      );
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(
+        find.text('C1: Wudu basics: 1 student has not attempted'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('HOME-R11 the MCQ rows sit under the form rows', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(
+        const [
+          PendingClassForms(
+            classId: 1,
+            code: 'C1',
+            levelName: 'MIQDAD',
+            formsPending: 2,
+          ),
+        ],
+        mcqs: const [mcq],
+      );
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(
+        _top(tester, find.text('C1: 2 forms pending')),
+        lessThan(_top(tester, find.textContaining('Wudu basics'))),
+      );
+    });
+
+    testWidgets('HOME-R12 a tap opens that MCQ\'s scores', (tester) async {
+      final fake = _FakePendingForms(const [], mcqs: const [mcq]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      await tester.tap(find.textContaining('Wudu basics'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('screen /classes/1/mcq/manage/77/scores'),
+        findsOneWidget,
+      );
+    });
+
+    test('an older API with no mcqs list reads as none', () {
+      final reminders = PendingReminders.fromJson({
+        'items': [
+          {
+            'classId': 1,
+            'code': 'C1',
+            'levelName': 'MIQDAD',
+            'formsPending': 2,
+          },
+        ],
+      });
+
+      expect(reminders.forms, hasLength(1));
+      expect(reminders.mcqs, isEmpty);
+    });
   });
 }

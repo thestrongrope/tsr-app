@@ -7,6 +7,7 @@ class AppConstants {
 
   /// The donation page on the website, opened from Me and from search.
   static const String donateUrl = 'https://thestrongrope.com/donate';
+
   /// The video on filling in the class forms, shown on Home to a conductor.
   static const String classFormsVideoUrl =
       'https://1drv.ms/v/c/23f54cba2c6f0ff2/EazbJD-YhxBAjUuo0OVm6FgBvKTzfMXCP1VcW-lKiQ6RpA?e=WfBcNk';
@@ -155,6 +156,8 @@ class AppConstants {
   static const String guidesEndpoint = '/guides';
   // Reading a level's guide by the slug in a guide link (#1138).
   static const String readerGuidesEndpoint = '/me/guides';
+  // The classes with conduction forms not filed, for Home's reminder (issue 329).
+  static const String pendingFormsEndpoint = '/me/pending-forms';
   static String readerGuideEndpoint(String slug) =>
       '/me/guides/${Uri.encodeComponent(slug)}';
   static const String adminAccessLogEndpoint = '/admin/access-log';

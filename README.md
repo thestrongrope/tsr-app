@@ -7,6 +7,12 @@ missing: [`docs/specs/capability-map/README.md`](docs/specs/capability-map/READM
 
 Design: [`docs/specs/repo-structure.md`](docs/specs/repo-structure.md). Working rules for people and AI agents: [`CLAUDE.md`](CLAUDE.md).
 
+## Requests and progress
+
+Ask for a change or report a problem by [opening an issue](https://github.com/thestrongrope/tsr-app/issues/new/choose); plain words are enough.
+Every issue is on the [public board](https://github.com/orgs/thestrongrope/projects/4), which shows its status
+(Requested, Planned, In progress, In review, Released) and its priority. Do not post personal details of any member.
+
 ## Run it (Windows or Mac)
 
 You need Docker, the .NET 11 SDK, Hurl (contract tests) and Flutter (3.38 or later). No shared secret. The scripts need Bash, curl and jq
