@@ -53,4 +53,65 @@ void main() {
     expect(changed, isNotNull);
     expect(changed!.single.present, isTrue);
   });
+
+  testWidgets('a tap on the name marks the student present (ATT-R3)', (
+    tester,
+  ) async {
+    List<ConductionStudent>? changed;
+    await tester.pumpWidget(
+      _sheet(const [
+        ConductionStudent(token: 900123, name: 'Ali Khan'),
+      ], onChanged: (v) => changed = v),
+    );
+
+    await tester.tap(find.text('Ali Khan'));
+    await tester.pump();
+
+    expect(changed, isNotNull);
+    expect(changed!.single.present, isTrue);
+  });
+
+  testWidgets('a tap on the Para chip does not change present (ATT-R3)', (
+    tester,
+  ) async {
+    List<ConductionStudent>? changed;
+    await tester.pumpWidget(
+      _sheet(const [
+        ConductionStudent(token: 900123, name: 'Ali Khan', present: true),
+      ], onChanged: (v) => changed = v),
+    );
+
+    await tester.tap(find.text('Para 0'));
+    await tester.pumpAndSettle();
+
+    expect(changed, isNull);
+  });
+
+  testWidgets('a tap on the row does nothing when the sheet is read-only', (
+    tester,
+  ) async {
+    List<ConductionStudent>? changed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ConductionAttendanceSheet(
+              students: const [
+                ConductionStudent(token: 900123, name: 'Ali Khan'),
+              ],
+              extraStudents: const [],
+              enabled: false,
+              onStudentsChanged: (v) => changed = v,
+              onExtraStudentsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Ali Khan'));
+    await tester.pump();
+
+    expect(changed, isNull);
+  });
 }
