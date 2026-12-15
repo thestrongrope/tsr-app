@@ -73,6 +73,7 @@ GET,/mcq/copy/classes,routes/mcq_admin.php:539,member,mcqs:copy,"none; model cop
 GET,/mcq/copy/classes/{class_id}/topics,routes/mcq_admin.php:548,member,mcqs:copy,class={class_id} (path),no,
 GET,/mcq/copy/classes/{class_id}/quizzes,routes/mcq_admin.php:566,member,mcqs:copy,class={class_id} (path),no,
 GET,/mcq/manage/{quiz_id}/scores,routes/mcq_admin.php:395,member,mcqs:manage,"class = quiz.class_id (looked up from quiz_id; class must be active, mcq_admin.php:61)",no,
+GET,/mcq/manage/{quiz_id}/scores/{token},new (no PHP route; issue 325),member,mcqs:manage,"class = quiz.class_id (looked up from quiz_id; class must be active)",no,answers and the key of one student: the class's managers only
 GET,/mcq/manage/{quiz_id}/offline,routes/mcq_admin.php:429,member,mcqs:manage,"class = quiz.class_id (looked up from quiz_id; class must be active, mcq_admin.php:61)",no,
 POST,/mcq/manage/{quiz_id}/offline,routes/mcq_admin.php:463,member,mcqs:manage,"class = quiz.class_id (looked up from quiz_id; class must be active, mcq_admin.php:61)",no,
 GET,/mcq/manage/{quiz_id}/sheet,routes/mcq_admin.php:494,member,mcqs:manage,"class = quiz.class_id (looked up from quiz_id; class must be active, mcq_admin.php:61)",no,

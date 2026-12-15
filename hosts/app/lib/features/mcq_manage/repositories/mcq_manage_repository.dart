@@ -177,6 +177,19 @@ class McqManageRepository {
     }
   }
 
+  /// One student's answers to a quiz beside the correct ones.
+  Future<McqStudentAnswers> getStudentAnswers(int quizId, int token) async {
+    try {
+      final response = await _apiClient.get<Map<String, dynamic>>(
+        AppConstants.mcqManageScoreAnswersEndpoint(quizId, token),
+      );
+      return McqStudentAnswers.fromJson(response);
+    } catch (e) {
+      debugPrint('Error fetching student answers: $e');
+      rethrow;
+    }
+  }
+
   /// Distinct topics already used by a class.
   Future<List<String>> getTopics(int classId) async {
     try {

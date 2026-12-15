@@ -679,12 +679,31 @@ paths:
       operationId: listManagedQuizScores
       summary: Every student who answered the quiz, with their correct count
       description: |
-        As the get (404, 404, 403 "You do not have permission to manage MCQs for this class"). 200 {quiz: {id, name, topic, classCode}, total, items: [{name, submitted, correct, outof}]}, newest first, at most 5000.
-        Grouped by the student's name as PHP does (two students with one name are one row); outof is the number of responses. Slice: features/manage-scores/ManageScores.cs.
+        As the get (404, 404, 403 "You do not have permission to manage MCQs for this class"). 200 {quiz: {id, name, topic, classCode}, total, items: [{token, name, submitted, correct, outof}]}, newest first, at most 5000.
+        One row per student (grouped by token: two students with one name are two rows); outof is the number of responses. Slice: features/manage-scores/ManageScores.cs.
       security:
         - memberToken: []
       parameters:
         - {name: quiz_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /mcq/manage/{quiz_id}/scores/{token}:
+    get:
+      operationId: getManagedQuizStudentAnswers
+      summary: One student's answers to the quiz beside the correct answers
+      description: |
+        New route (PHP has none). As the scores (404, 404, 403 "You do not have permission to manage MCQs for this class"), then 404 "No attempt found" when the student gave no answer (or the token is not a member's).
+        200 {quiz: {id, name, topic, classCode}, student: {token, name}, total, answered, correct, percent, responses: [{questionId, questionText, selected, selectedText, correctText, isCorrect}]}, the shape of the student's own result (my-score) plus quiz and student; at most 5000 answers. No mobile number or email.
+        Slice: features/manage-score-answers/ManageScoreAnswers.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: quiz_id, in: path, required: true, schema: {type: string}}
+        - {name: token, in: path, required: true, schema: {type: string}}
       responses:
         "200":
           description: See the description

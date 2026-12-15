@@ -83,6 +83,7 @@ GET,/mcq/copy/classes,assessment,create,built
 GET,/mcq/copy/classes/{class_id}/topics,assessment,create,built
 GET,/mcq/copy/classes/{class_id}/quizzes,assessment,create,built
 GET,/mcq/manage/{quiz_id}/scores,assessment,create,built
+GET,/mcq/manage/{quiz_id}/scores/{token},assessment,create,built
 GET,/mcq/manage/{quiz_id}/offline,assessment,create,built
 POST,/mcq/manage/{quiz_id}/offline,assessment,create,built
 GET,/mcq/manage/{quiz_id}/sheet,assessment,create,built

@@ -239,6 +239,8 @@ class AppConstants {
   static String mcqManageDetailEndpoint(int quizId) => '/mcq/manage/$quizId';
   static String mcqManageScoresEndpoint(int quizId) =>
       '/mcq/manage/$quizId/scores';
+  static String mcqManageScoreAnswersEndpoint(int quizId, int token) =>
+      '/mcq/manage/$quizId/scores/$token';
   static String mcqManageOfflineEndpoint(int quizId) =>
       '/mcq/manage/$quizId/offline';
   static String mcqManageSheetEndpoint(int quizId) =>
