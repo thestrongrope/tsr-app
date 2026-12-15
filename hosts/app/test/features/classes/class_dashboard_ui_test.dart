@@ -26,7 +26,7 @@ void main() {
   );
 
   group('Home class order', () {
-    ClassModel cls(int id, String? role) => ClassModel(
+    ClassModel cls(int id, String? role, {bool mcqAdmin = false}) => ClassModel(
       id: id,
       code: 'C$id',
       name: 'n$id',
@@ -35,9 +35,13 @@ void main() {
       gender: 1,
       status: 'A',
       role: role,
+      mcqAdmin: mcqAdmin,
     );
 
     Future<void> pumpHome(WidgetTester tester, List<ClassModel> classes) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -54,31 +58,70 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    test('orders attended, then conducted, then managed', () {
-      final ordered = orderForHome([
-        cls(1, 'managing'),
-        cls(2, 'conducting'),
-        cls(3, 'attending'),
-        cls(4, null),
-      ]);
-      expect(ordered.map((c) => c.id), [3, 4, 2, 1]);
-    });
+    test(
+      'HOME-R1 orders taught, managed, then attended with class admin first',
+      () {
+        final ordered = orderForHome([
+          cls(1, 'managing'),
+          cls(2, 'conducting'),
+          cls(3, 'attending'),
+          cls(4, null),
+          cls(5, 'attending', mcqAdmin: true),
+          cls(6, 'conducting'),
+        ]);
+        expect(ordered.map((c) => c.id), [2, 6, 1, 5, 3, 4]);
+      },
+    );
 
-    testWidgets('shows the first two in order and offers the full list', (
+    testWidgets('HOME-R2 caps only the classes that are not taught or admin', (
       tester,
     ) async {
       await pumpHome(tester, [
         cls(1, 'managing'),
         cls(2, 'conducting'),
         cls(3, 'attending'),
+        cls(4, 'conducting'),
+        cls(5, 'attending', mcqAdmin: true),
+        cls(6, 'conducting'),
+        cls(7, 'attending'),
       ]);
-      expect(find.text('L3'), findsOneWidget);
-      expect(find.text('L2'), findsOneWidget);
-      expect(find.text('L1'), findsNothing);
+      for (final shown in ['L2', 'L4', 'L6', 'L5', 'L1', 'L3']) {
+        expect(find.text(shown), findsOneWidget, reason: shown);
+      }
+      expect(find.text('L7'), findsNothing);
       expect(find.text('View all'), findsOneWidget);
-      expect(find.text('Attending'), findsOneWidget);
       expect(find.text('Conducting'), findsOneWidget);
-      expect(find.text('Managing'), findsNothing);
+      expect(find.text('Class admin'), findsNothing);
+      expect(find.text('Managing'), findsOneWidget);
+      expect(find.text('Attending'), findsOneWidget);
+    });
+
+    testWidgets('HOME-R2 shows three taught classes with no full list', (
+      tester,
+    ) async {
+      await pumpHome(tester, [
+        cls(1, 'conducting'),
+        cls(2, 'conducting'),
+        cls(3, 'conducting'),
+      ]);
+      for (final shown in ['L1', 'L2', 'L3']) {
+        expect(find.text(shown), findsOneWidget, reason: shown);
+      }
+      expect(find.text('View all'), findsNothing);
+    });
+
+    testWidgets('HOME-R2 keeps the limit of two for other classes', (
+      tester,
+    ) async {
+      await pumpHome(tester, [
+        cls(1, 'managing'),
+        cls(2, 'attending'),
+        cls(3, null),
+      ]);
+      expect(find.text('L1'), findsOneWidget);
+      expect(find.text('L2'), findsOneWidget);
+      expect(find.text('L3'), findsNothing);
+      expect(find.text('View all'), findsOneWidget);
     });
 
     testWidgets('two classes of one kind: one label, no full list', (
@@ -410,31 +453,29 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the list calls the member the conductor but the grant has no '
-      'sessions:create: the badge follows the list, the tile the grant',
-      (tester) async {
-        const conducting = ClassModel(
-          id: 10,
-          code: 'CLS-10',
-          name: 'Fiqh Basics',
-          level: 2,
-          gender: 1,
-          status: 'A',
-          role: 'conducting',
-        );
-        final staleGrant = _FixedPermissions(
-          const ['notifications:send:own'],
-          const PermissionScopes(own: [10], taught: [10]),
-        );
+    testWidgets('the list calls the member the conductor but the grant has no '
+        'sessions:create: the badge follows the list, the tile the grant', (
+      tester,
+    ) async {
+      const conducting = ClassModel(
+        id: 10,
+        code: 'CLS-10',
+        name: 'Fiqh Basics',
+        level: 2,
+        gender: 1,
+        status: 'A',
+        role: 'conducting',
+      );
+      final staleGrant = _FixedPermissions(const [
+        'notifications:send:own',
+      ], const PermissionScopes(own: [10], taught: [10]));
 
-        await pumpDashboard(tester, conducting, staleGrant);
+      await pumpDashboard(tester, conducting, staleGrant);
 
-        expect(conducting.isConducting, isTrue);
-        expect(find.text('Class Conduction'), findsNothing);
-        expect(find.text('Class Notification'), findsOneWidget);
-      },
-    );
+      expect(conducting.isConducting, isTrue);
+      expect(find.text('Class Conduction'), findsNothing);
+      expect(find.text('Class Notification'), findsOneWidget);
+    });
 
     testWidgets(
       'Class Schedule is for the class\'s teacher and MCQ admin, not for managers',
