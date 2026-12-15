@@ -60,6 +60,7 @@ PATROL_QUIZ_STATS="db/synthetic/patrol-quiz-stats.sql"
 PATROL_QUIZ_WINNERS="db/synthetic/patrol-quiz-winners.sql"
 PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
+PATROL_MCQ_ANSWERS="db/synthetic/patrol-mcq-answers.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -164,6 +165,11 @@ load_patrol_join_class() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_JOIN_CLASS" > /dev/null
 }
 
+# One dedicated gents class (code MSC1) taught by the persona gents admin, with a published MCQ the persona member answered.
+load_patrol_mcq_answers() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_ANSWERS" > /dev/null
+}
+
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
 # so the index holds exactly the rows just seeded (as tools/contract-edge.sh does on the default test stack).
 refresh_search_index() {
@@ -226,6 +232,7 @@ YML
     load_patrol_quiz_winners
     load_patrol_extra_students
     load_patrol_join_class
+    load_patrol_mcq_answers
     refresh_search_index
     ensure_persona_accounts
     echo "patrol lane $TSR_STACK reset to the demo cohort and the personas"
