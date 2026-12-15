@@ -12,9 +12,8 @@ import '../screens/class_list_screen.dart';
 /// staff or admin. Needs scripts/persona-cohort.sql; run it through
 /// scripts/patrol-personas.sh.
 void main() {
-  patrolAppTest('member sees their own class and no staff or admin surface', (
-    $,
-  ) async {
+  patrolAppTest('member sees their own class and no staff or admin surface',
+      ($) async {
     await signInAs($, Persona.member);
     final classes = ClassListScreenObject($);
     final admin = AdminSurfaceScreenObject($);
@@ -26,11 +25,8 @@ void main() {
     expect(admin.manageTab, findsNothing);
 
     await pushRoute($, '/admin');
-    expect(
-      admin.title,
-      findsNothing,
-      reason: '/admin must redirect a member back home',
-    );
+    expect(admin.title, findsNothing,
+        reason: '/admin must redirect a member back home');
 
     await openTab($, 'Me');
     expect(admin.manageTab, findsNothing);
