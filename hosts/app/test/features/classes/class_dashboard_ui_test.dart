@@ -58,17 +58,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    test('HOME-R1 orders taught, class admin, managed, then attended', () {
-      final ordered = orderForHome([
-        cls(1, 'managing'),
-        cls(2, 'conducting'),
-        cls(3, 'attending'),
-        cls(4, null),
-        cls(5, 'attending', mcqAdmin: true),
-        cls(6, 'conducting'),
-      ]);
-      expect(ordered.map((c) => c.id), [2, 6, 5, 1, 3, 4]);
-    });
+    test(
+      'HOME-R1 orders taught, managed, then attended with class admin first',
+      () {
+        final ordered = orderForHome([
+          cls(1, 'managing'),
+          cls(2, 'conducting'),
+          cls(3, 'attending'),
+          cls(4, null),
+          cls(5, 'attending', mcqAdmin: true),
+          cls(6, 'conducting'),
+        ]);
+        expect(ordered.map((c) => c.id), [2, 6, 1, 5, 3, 4]);
+      },
+    );
 
     testWidgets('HOME-R2 caps only the classes that are not taught or admin', (
       tester,
@@ -88,7 +91,7 @@ void main() {
       expect(find.text('L7'), findsNothing);
       expect(find.text('View all'), findsOneWidget);
       expect(find.text('Conducting'), findsOneWidget);
-      expect(find.text('Class admin'), findsOneWidget);
+      expect(find.text('Class admin'), findsNothing);
       expect(find.text('Managing'), findsOneWidget);
       expect(find.text('Attending'), findsOneWidget);
     });

@@ -36,10 +36,16 @@ void main() {
     await classes.managingHeader.waitUntilVisible();
     final seen = await walkClassList($, demoCodes);
     expect(seen, contains('AYP1'));
-    expect(seen, isNot(contains('AYD1')),
-        reason: 'a ladies admin must never see a gents class');
-    expect(seen, isNot(contains('AYD2')),
-        reason: 'a ladies admin must never see a gents class');
+    expect(
+      seen,
+      isNot(contains('AYD1')),
+      reason: 'a ladies admin must never see a gents class',
+    );
+    expect(
+      seen,
+      isNot(contains('AYD2')),
+      reason: 'a ladies admin must never see a gents class',
+    );
 
     // Manage Class (#402): classes:update on a ladies class, offered to the
     // ladies admin. The syllabus tile is shown to every role, so it is waited
@@ -48,9 +54,15 @@ void main() {
     await openClassFromList($, 'AYP1');
     await TeacherSurfaceScreenObject($).syllabusTile.waitUntilExists();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-    expect(ManageClassScreenObject($).manageClassTile, findsWidgets,
-        reason: 'a ladies admin holds classes:update on a ladies class');
-    expect(ManageClassScreenObject($).classStudentsTile, findsWidgets,
-        reason: 'an admin gets a direct way to the students as well');
+    expect(
+      ManageClassScreenObject($).manageClassTile,
+      findsWidgets,
+      reason: 'a ladies admin holds classes:update on a ladies class',
+    );
+    expect(
+      ManageClassScreenObject($).classStudentsTile,
+      findsWidgets,
+      reason: 'an admin gets a direct way to the students as well',
+    );
   });
 }
