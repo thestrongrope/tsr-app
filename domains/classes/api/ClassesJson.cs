@@ -115,6 +115,7 @@ namespace Tsr.Classes.Api;
 [JsonSerializable(typeof(IReadOnlyList<Features.AdminTransferSave.AdminTransferSaveSlice.Failed>), TypeInfoPropertyName = "TransferSaveFailedList")]
 [JsonSerializable(typeof(Features.MePendingForms.MePendingFormsSlice.Answer), TypeInfoPropertyName = "MePendingForms")]
 [JsonSerializable(typeof(IReadOnlyList<Features.MePendingForms.MePendingFormsSlice.Item>), TypeInfoPropertyName = "MePendingFormsItemList")]
+[JsonSerializable(typeof(IReadOnlyList<Features.MePendingForms.MePendingFormsSlice.McqItem>), TypeInfoPropertyName = "MePendingFormsMcqList")]
 [JsonSerializable(typeof(Features.MeGuides.MeGuidesSlice.Guide), TypeInfoPropertyName = "MeGuidesGuide")]
 [JsonSerializable(typeof(IReadOnlyList<Features.MeGuides.MeGuidesSlice.Guide>), TypeInfoPropertyName = "MeGuidesGuideList")]
 [JsonSerializable(typeof(IReadOnlyList<string>), TypeInfoPropertyName = "StringReadOnlyList")]
