@@ -79,7 +79,7 @@ Paths are relative to the API base. `{c}` is a class id, `{q}` a quiz id, `{t}` 
 | MCQ | Publish or deactivate an MCQ | mcqs:manage | mcq_manage (list, edit) | POST /mcq/manage/{q}/publish; POST /mcq/manage/{q}/deactivate | writes | none | |
 | MCQ | Add a standard MCQ to a class | mcqs:manage | mcq_manage (standard) | GET /classes/{c}/mcq/standard; POST /classes/{c}/mcq/standard/{id}/copy | writes | none | |
 | MCQ | Copy an MCQ to or from another class | mcqs:copy | mcq_manage (copy, copy_picker) | GET /mcq/copy/classes; GET .../{c}/topics; GET .../{c}/quizzes; POST /mcq/manage/{q}/copy | writes | none | Also a Manage tile ("Copy MCQ"). |
-| MCQ | See every student's score on an MCQ | mcqs:manage | mcq_manage (scores) | GET /mcq/manage/{q}/scores | reads | none | |
+| MCQ | See every student's score on an MCQ, and tap a student to see their answers beside the correct ones | mcqs:manage | mcq_manage (scores, student_answers) | GET /mcq/manage/{q}/scores; GET /mcq/manage/{q}/scores/{token} | reads | none | One row per student (same-named students are not merged). `domains/assessment/capabilities/mcq-scores.md`. |
 | MCQ | Record paper answers for students without a phone | mcqs:manage | mcq_manage (offline) | GET, POST /mcq/manage/{q}/offline | writes | local storage | Marks kept on the device until submitted. |
 | MCQ | Download and share an MCQ's printable sheet | mcqs:manage | mcq_manage | GET /mcq/manage/{q}/sheet | reads | files (temp file, share sheet) | PDF bytes written to a temp file. |
 | Parents | See my children and their classes | Linked parent | parent (my_children, child_classes) | GET /me/children; GET /me/children/{t}/classes | reads | none | |

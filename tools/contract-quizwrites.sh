@@ -27,7 +27,7 @@ if [ "${1:-}" = "--prepare" ]; then
   shift
 fi
 
-FILES=(domains/assessment/spec/tests/manage-create.hurl domains/assessment/spec/tests/manage-standard-copy.hurl domains/assessment/spec/tests/manage-copy.hurl domains/assessment/spec/tests/manage-scores.hurl
+FILES=(domains/assessment/spec/tests/manage-create.hurl domains/assessment/spec/tests/manage-standard-copy.hurl domains/assessment/spec/tests/manage-copy.hurl
   domains/assessment/spec/tests/manage-offline.hurl domains/assessment/spec/tests/manage-offline-save.hurl domains/assessment/spec/tests/manage-sheet.hurl domains/assessment/spec/tests/manage-publish.hurl)
 for extra in domains/assessment/spec/tests/manage-*-new-api.hurl; do
   case "$extra" in

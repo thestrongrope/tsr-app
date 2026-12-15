@@ -1050,7 +1050,27 @@ List<RouteBase> _buildRoutes(
                         final quizId = int.parse(
                           state.pathParameters['quizId']!,
                         );
-                        return McqScoresScreen(quizId: quizId);
+                        final classId = int.parse(
+                          state.pathParameters['classId']!,
+                        );
+                        return McqScoresScreen(
+                          classId: classId,
+                          quizId: quizId,
+                        );
+                      },
+                    ),
+                    GoRoute(
+                      path: ':quizId/scores/:token',
+                      name: RouteNames.classMcqManageScoreAnswers,
+                      builder: (context, state) {
+                        final quizId = int.parse(
+                          state.pathParameters['quizId']!,
+                        );
+                        final token = int.parse(state.pathParameters['token']!);
+                        return McqStudentAnswersScreen(
+                          quizId: quizId,
+                          token: token,
+                        );
                       },
                     ),
                     GoRoute(

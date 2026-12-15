@@ -9,7 +9,7 @@ One folder per route under `api/features/`; each slice's header comment names it
 | Group | Slices |
 |---|---|
 | A member takes a quiz and reads scores | 9: `class-quizzes`, `open-quizzes`, `quiz-by-code`, `quiz-detail`, `quiz-questions`, `quiz-submit` (the one write), `quiz-my-score`, `class-my-scores`, `child-scores` |
-| A teacher or class admin manages a class's quizzes | 14: `manage-*` (the sheet is a PDF through platform's `ReportExport.DownloadPageAsync`; publish calls notifications' `AnnounceCountedAsync`) |
+| A teacher or class admin manages a class's quizzes | 15: `manage-*` (the scores list and one student's answers are `manage-scores` and `manage-score-answers`; `capabilities/mcq-scores.md`; the sheet is a PDF through platform's `ReportExport.DownloadPageAsync`; publish calls notifications' `AnnounceCountedAsync`) |
 | Copy picker | 3: `copy-classes`, `copy-topics`, `copy-quizzes` |
 | Standard MCQs from Google Sheets | 2: `standard-mcq-sources`, `standard-mcq-update` |
 | Quiz competition admin | 9: `admin-quiz*` (the last two, `admin-quiz-stats` and `admin-quiz-stats-members`, are the participation statistics by city; `capabilities/quiz-city-stats.md`) |

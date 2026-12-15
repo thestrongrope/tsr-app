@@ -1,6 +1,6 @@
 # GET /mcq/manage/{quiz_id}/scores contract: every student who answered a quiz with their correct count (students' names and scores: the class's managers only). Runs against any implementation.
 # Variables: base_url and auth_quizwrites_<alias> (tools/contract-quizwrites.sh). Fixtures: db/synthetic/quizwrites-fixtures.sql (read its header). Quiz 9720001 (class 98201, 3 questions) is answered by 922003 (2 right of 3),
-# 922012 (3 of 3), two members both named "Qw Twin" (2 right of 2, 0 of 1) and a token that has no member row (left out). Writes nothing.
+# 922012 (3 of 3), two members both named "Qw Twin" (922020: 2 right of 2, 922021: 0 of 1) and a token that has no member row (left out). Writes nothing.
 
 # 1. Without sign-in: 401
 GET {{base_url}}/mcq/manage/9720001/scores
@@ -65,7 +65,7 @@ GET {{base_url}}/mcq/manage/9720001/scores
 Authorization: {{auth_quizwrites_nobody}}
 HTTP 403
 
-# 4. The class teacher, a class admin student and a super admin read the scores: rows grouped by NAME (the two twins are one row), newest first, the member without a row left out
+# 4. The class teacher, a class admin student and a super admin read the scores: one row per student (the two twins are two rows, each with its token), newest first, the member without a row left out
 GET {{base_url}}/mcq/manage/9720001/scores
 Authorization: {{auth_quizwrites_teacher}}
 HTTP 200
@@ -74,32 +74,40 @@ jsonpath "$.quiz.id" == 9720001
 jsonpath "$.quiz.name" == "Qw Scores"
 jsonpath "$.quiz.topic" == "Qw topic scores"
 jsonpath "$.quiz.classCode" == "QW-G-201"
-jsonpath "$.total" == 3
-jsonpath "$.items" count == 3
+jsonpath "$.total" == 4
+jsonpath "$.items" count == 4
 jsonpath "$.items[0].name" == "Qw Twin"
-jsonpath "$.items[0].correct" == 2
-jsonpath "$.items[0].outof" == 3
+jsonpath "$.items[0].token" == 922021
+jsonpath "$.items[0].correct" == 0
+jsonpath "$.items[0].outof" == 1
 jsonpath "$.items[0].submitted" == "2026-02-03T09:00:03"
-jsonpath "$.items[1].name" == "Qw Member 922012"
-jsonpath "$.items[1].correct" == 3
-jsonpath "$.items[1].outof" == 3
-jsonpath "$.items[1].submitted" == "2026-02-02T09:00:03"
-jsonpath "$.items[2].name" == "Qw Member 922003"
-jsonpath "$.items[2].correct" == 2
+jsonpath "$.items[1].name" == "Qw Twin"
+jsonpath "$.items[1].token" == 922020
+jsonpath "$.items[1].correct" == 2
+jsonpath "$.items[1].outof" == 2
+jsonpath "$.items[1].submitted" == "2026-02-03T09:00:02"
+jsonpath "$.items[2].name" == "Qw Member 922012"
+jsonpath "$.items[2].token" == 922012
+jsonpath "$.items[2].correct" == 3
 jsonpath "$.items[2].outof" == 3
-jsonpath "$.items[2].submitted" == "2026-02-01T09:00:03"
+jsonpath "$.items[2].submitted" == "2026-02-02T09:00:03"
+jsonpath "$.items[3].name" == "Qw Member 922003"
+jsonpath "$.items[3].token" == 922003
+jsonpath "$.items[3].correct" == 2
+jsonpath "$.items[3].outof" == 3
+jsonpath "$.items[3].submitted" == "2026-02-01T09:00:03"
 
 GET {{base_url}}/mcq/manage/9720001/scores
 Authorization: {{auth_quizwrites_admin}}
 HTTP 200
 [Asserts]
-jsonpath "$.total" == 3
+jsonpath "$.total" == 4
 
 GET {{base_url}}/mcq/manage/9720001/scores
 Authorization: {{auth_quizwrites_super}}
 HTTP 200
 [Asserts]
-jsonpath "$.total" == 3
+jsonpath "$.total" == 4
 
 # 5. A quiz nobody answered: an empty list
 GET {{base_url}}/mcq/manage/9720007/scores

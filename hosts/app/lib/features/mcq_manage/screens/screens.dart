@@ -5,3 +5,4 @@ export 'mcq_manage_list_screen.dart';
 export 'mcq_offline_screen.dart';
 export 'mcq_scores_screen.dart';
 export 'mcq_standard_screen.dart';
+export 'mcq_student_answers_screen.dart';
