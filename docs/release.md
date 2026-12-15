@@ -33,6 +33,10 @@ owner's word, each time. An agent prepares, checks and reports; it does not deci
    deploy hook. Dokploy pulls the new set and starts it; the `migrate` service applies new migrations before the API starts.
    A merge alone deploys nothing: the hook does, once every image is published.
 5. **Tag `main`**: an annotated tag `v<version>` on the merge commit, with the PR's title as its message, pushed to the remote.
+   Then publish a GitHub Release from that tag, so people outside the team see what each version changed:
+   `gh release create v<version> --verify-tag --generate-notes --notes-start-tag v<the previous version>`.
+   The notes are the titles of the merged pull requests. An `app-v*` tag gets no Release. Releases start with the
+   first version after 0.15.12; older tags have none.
 6. **Check production from outside, read-only**: `https://api.thestrongrope.com/health` and `/app-version`, the site's first
    page, the web app's first page, and whatever the release changed. Nothing that writes; no contract script, seed or reset
    ever runs against production.
@@ -73,6 +77,6 @@ out with the next server release: the site is generated when the stack starts, a
 ## Not automated, and known gaps
 
 - No workflow runs the tests on a pull request; step 2 of a server release is done by hand.
-- The `v*` tag and the entry in `docs/status.md` are made by hand after the deploy.
+- The `v*` tag, its GitHub Release and the entry in `docs/status.md` are made by hand after the deploy.
 - The web app's load time and the store consoles are checked by hand.
 - The first build started by an `app-v` tag has not happened yet (12 Dec 2026): the two 2.0.0+27 builds were started by hand.
