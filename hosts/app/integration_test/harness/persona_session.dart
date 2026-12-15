@@ -9,7 +9,7 @@ import '../screens/class_list_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/teacher_surface_screen.dart';
 
-/// The six persona accounts. Invented users, one per access level, created by
+/// The seven persona accounts. Invented users, one per access level, created by
 /// scripts/persona-cohort.sql. Each has its own Firebase email/password login.
 enum Persona {
   member('persona.member@demo.invalid'),
@@ -17,7 +17,8 @@ enum Persona {
   gentsAdmin('persona.gentsadmin@demo.invalid'),
   ladiesAdmin('persona.ladiesadmin@demo.invalid'),
   superAdmin('persona.superadmin@demo.invalid'),
-  finance('persona.finance@demo.invalid');
+  finance('persona.finance@demo.invalid'),
+  ladiesTeacher('persona.ladiesteacher@demo.invalid');
 
   const Persona(this.email);
   final String email;
