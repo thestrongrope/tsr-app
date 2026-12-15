@@ -18,6 +18,7 @@
 # outbox and admin-log rows included). One operator may preview and link 30 times an hour, so the link files spread their calls over ten super admins (lk_op1 to lk_op10, about ten each): restart the API between two runs in an hour.
 # The CLAIM fixtures (issue 177) are in the same file, tokens 902670 to 902698: seven more members sign in (cl_m1 to cl_m6, cl_nog, cl_lady, cl_coord0; 902670, 902677 and 902679 do not), and the claim files make few calls
 # per member (the accept allows 20 an hour, the open 60, the share 30 per user: lk_op1 shares 4 times and reads the state 12 times): restart the API between two runs in an hour.
+# The PENDING-FORMS fixtures (classes-pending-forms-fixtures.sql, tokens 903601 to 903605, classes 9841 to 9843, dates relative to today; the new API only) are loaded last and reset the same way.
 # The EXTRA-MIGRATE fixtures (classes-extra-migrate-fixtures.sql, tokens 902701 to 902703, classes 9831 to 9833, sessions 983101 and 983102; the new API only, PHP has no route) are loaded last and reset the same way; classes-extra-migrate-cleanup.sql first deletes the members a migration created.
 # After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
@@ -103,6 +104,10 @@ MEMBERS=(
   "rp_coord=rp.901401@example.invalid"
   "rb_coord=rb.901501@example.invalid"
   "rc_coord=rc.901901@example.invalid"
+  "pf_teacher=pf.903601@example.invalid"
+  "pf_admin=pf.903602@example.invalid"
+  "pf_student=pf.903603@example.invalid"
+  "pf_nobody=pf.903604@example.invalid"
   "lk_op1=lk.902601@example.invalid"
   "lk_op2=lk.902602@example.invalid"
   "lk_op3=lk.902603@example.invalid"
@@ -149,6 +154,7 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-b5c-fixtures.sql
     test_sql < db/synthetic/classes-link-fixtures.sql
     test_sql < db/synthetic/classes-extra-migrate-fixtures.sql
+    test_sql < db/synthetic/classes-pending-forms-fixtures.sql
     HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
     holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"

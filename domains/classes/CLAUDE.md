@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 106 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 107 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -14,6 +14,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `conduction-*` | 6 | a teacher records a class session: list, `new` (the form's data), `check`, one record, `POST`, `PUT` |
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
+| `me-pending-forms` | 1 | Home's reminder: the caller's own classes with conduction forms not filed in the last 15 days (`capabilities/home-my-classes.md`) |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
 | `admin-*` | 19 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `claim-*` | 2 | a member opens a claim link, and accepts it (`GET /claims/{code}`, `POST /claims/{code}/accept`; `capabilities/claim-link.md`) |

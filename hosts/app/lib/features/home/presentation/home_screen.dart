@@ -13,6 +13,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../classes/providers/classes_provider.dart';
 import '../../grand_quiz/providers/grand_quiz_provider.dart';
 import '../../grand_quiz/widgets/grand_quiz_banner.dart';
+import '../providers/pending_forms_provider.dart';
 import '../../notifications/providers/user_notifications_provider.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_banner.dart';
@@ -21,6 +22,7 @@ import 'widgets/store_links_card.dart';
 import 'widgets/latest_videos.dart';
 import 'widgets/latest_articles.dart';
 import 'widgets/my_classes_widget.dart';
+import 'widgets/pending_forms_reminder.dart';
 import 'widgets/teaching_shortcuts.dart';
 import 'widgets/this_week_card.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -83,6 +85,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
       }
 
       await Future.wait(refreshTasks);
+
+      // The reminder asks again; a failure of it shows nothing (HOME-R10).
+      ref.invalidate(pendingFormsProvider);
 
       if (!mounted) return;
 
@@ -183,6 +188,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                             const TeachingShortcuts(),
                             const SizedBox(height: 24),
                             if (showMyClasses) ...[
+                              const PendingFormsReminder(),
                               const MyClassesWidget(),
                               const SizedBox(height: 24),
                             ],
