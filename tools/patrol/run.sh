@@ -156,6 +156,7 @@ persona_for() {
     persona_ladies_admin_*) echo "ladiesadmin AYP1" ;;
     persona_super_admin_*) echo "superadmin AYD1,AYD2,AYP1" ;;
     persona_finance_*)     echo "finance - total=0" ;;
+    persona_ladies_teacher_*) echo "ladiesteacher AYP1" ;;
     *) echo "patrol-run: unknown persona journey: $1" >&2; return 1 ;;
   esac
 }
