@@ -118,6 +118,7 @@ Paths are relative to the API base. `{c}` is a class id, `{q}` a quiz id, `{t}` 
 | Reports | Read student performance and share it | reports:read | reports (student_performance) | GET /reports/students; GET /reports/students/download | reads | files | |
 | Reports | Read "TSR at a glance" and share it | reports:read | reports (tsr_report) | GET /reports/tsr; GET /reports/tsr/download | reads | files | |
 | Reports | See pending work per teacher and nudge a teacher | reports:read | reports (pending_report) | GET /reports/pending; GET .../download; POST /reports/pending/nudge | writes | files | Nudge can preview before sending. |
+| Reports | Read the Student Matrix and download it; a teacher opens it from their class's page ("My students' progress") and sees only their own students | reports:read, or student-matrix:read (taught) | reports (student_matrix) | GET /reports/student-matrix; GET .../download | reads | files | Teacher rows narrowed by the server (MATRIX-R30). |
 | Reports | Read subject conduction and share it | reports:read | reports (subject_conduction) | GET /reports/subject-conduction; GET .../download | reads | files | |
 | Reports | See class sessions, one class's history, and share them | reports:read | reports (class_sessions) | GET /reports/class-sessions; GET .../{c}; GET .../{c}/download; GET .../download-all | reads | files | |
 | Reports | Read the MCQ summary, per class, and share it | reports:read | reports (mcq_summary) | GET /reports/mcq-summary; GET .../{c}; GET .../{c}/download; GET .../download-all | reads | files | |

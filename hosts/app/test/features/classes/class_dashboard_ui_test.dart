@@ -453,6 +453,46 @@ void main() {
       },
     );
 
+    testWidgets(
+      "My students' progress shows for the teacher of this class only (MATRIX-R36)",
+      (tester) async {
+        const card = "My students' progress";
+        final teacher = _FixedPermissions(const [
+          ...teacherPermissions,
+          'student-matrix:read:taught',
+        ], const PermissionScopes(own: [10], taught: [10]));
+        await pumpDashboard(tester, testClass, teacher);
+        expect(find.text(card), findsOneWidget);
+
+        await pumpDashboard(tester, otherClass, teacher);
+        expect(find.text(card), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        final student = _FixedPermissions(const [
+          'classes:read:enrolled',
+        ], const PermissionScopes(enrolled: [10]));
+        await pumpDashboard(tester, testClass, student);
+        expect(find.text(card), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        final coordinator = _FixedPermissions(const [
+          ...teacherPermissions,
+          'student-matrix:read:taught',
+          'reports:read:assigned',
+        ], const PermissionScopes(own: [10], taught: [10], assigned: [10]));
+        await pumpDashboard(tester, testClass, coordinator);
+        expect(find.text(card), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        final classAdmin = _FixedPermissions(const [
+          'mcqs:manage:own',
+          'class-students:read:own',
+        ], const PermissionScopes(own: [10]));
+        await pumpDashboard(tester, testClass, classAdmin);
+        expect(find.text(card), findsNothing);
+      },
+    );
+
     testWidgets('the list calls the member the conductor but the grant has no '
         'sessions:create: the badge follows the list, the tile the grant', (
       tester,

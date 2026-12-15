@@ -151,6 +151,38 @@ void main() {
       },
     );
 
+    test(
+      'student-matrix:read:taught opens the Student Matrix of a taught class only, with no report and no admin module (MATRIX-R35, R36)',
+      () {
+        final p = _parse(
+          _body(['student-matrix:read:taught'], own: [10], taught: [10]),
+        );
+        expect(p.canReadStudentMatrix, isTrue);
+        expect(p.canReadStudentMatrixOf(10), isTrue);
+        expect(p.canReadStudentMatrixOf(11), isFalse);
+        expect(p.canReadReports, isFalse);
+        expect(p.hasAdminModule, isFalse);
+      },
+    );
+
+    test('a member who also holds reports:read gets no card (MATRIX-R36)', () {
+      final p = _parse(
+        _body(
+          ['student-matrix:read:taught', 'reports:read:all'],
+          own: [10],
+          taught: [10],
+        ),
+      );
+      expect(p.canReadStudentMatrix, isTrue);
+      expect(p.canReadStudentMatrixOf(10), isFalse);
+    });
+
+    test('a class admin without the permission cannot open the matrix', () {
+      final p = _parse(_body(['mcqs:manage:own'], own: [10]));
+      expect(p.canReadStudentMatrix, isFalse);
+      expect(p.canReadStudentMatrixOf(10), isFalse);
+    });
+
     test('without reports:read the Reports entry is hidden', () {
       final p = _parse(_body(['sessions:create:assigned'], assigned: [395]));
       expect(p.canReadReports, isFalse);

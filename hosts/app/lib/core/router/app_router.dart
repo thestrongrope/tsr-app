@@ -434,12 +434,17 @@ String? _handleRedirect(
             debugPrint('🚫 No syllabus admin permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
+        } else if (currentLocation == AppRoutes.adminStudentMatrix) {
+          // The one report a teacher may open (MATRIX-R36); the server narrows the rows.
+          if (!capabilities.canOpenStudentMatrix) {
+            debugPrint('🚫 No Student Matrix permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
         } else if (currentLocation == AppRoutes.adminReports ||
             currentLocation == AppRoutes.adminConductionReport ||
             currentLocation == AppRoutes.adminWeeklyReport ||
             currentLocation == AppRoutes.adminSummaryReport ||
             currentLocation == AppRoutes.adminStudentPerformance ||
-            currentLocation == AppRoutes.adminStudentMatrix ||
             currentLocation == AppRoutes.adminTsrReport ||
             currentLocation == AppRoutes.adminPendingReport ||
             currentLocation == AppRoutes.adminSubjectConduction ||

@@ -22,9 +22,9 @@ public sealed class PermissionSetsTests
     }
 
     [Test]
-    public void The_taught_set_has_2_names()
+    public void The_taught_set_has_3_names()
     {
-        Assert.That(PermissionSets.Taught, Is.EquivalentTo(Expect.List("class-students:update:taught", "parents:add-direct:taught")));
+        Assert.That(PermissionSets.Taught, Is.EquivalentTo(Expect.List("class-students:update:taught", "parents:add-direct:taught", "student-matrix:read:taught")));
     }
 
     [Test]

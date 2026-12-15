@@ -12,6 +12,15 @@ extension ManageCapabilities on Capabilities {
 
   // Manage hub tiles: each reads the permission it gates on.
   bool get canReadReports => payload?.canReadReports ?? false;
+
+  /// The Student Matrix opens for a member who reads every report and for a
+  /// teacher who holds only `student-matrix:read` (MATRIX-R36).
+  bool get canOpenStudentMatrix =>
+      canReadReports || (payload?.canReadStudentMatrix ?? false);
+
+  /// The "My students' progress" card on the page of class [classId].
+  bool canReadStudentMatrixOf(int classId) =>
+      payload?.canReadStudentMatrixOf(classId) ?? false;
   bool get canReadAuditLog => payload?.canReadAuditLog ?? false;
   bool get canBroadcast => payload?.canBroadcast ?? false;
   bool get canManageClassEvents => payload?.canManageClassEvents ?? false;

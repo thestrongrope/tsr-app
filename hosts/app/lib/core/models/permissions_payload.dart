@@ -205,6 +205,18 @@ class PermissionsPayload {
   /// admin or a coordinator; the server narrows what each of them sees.
   bool get canReadReports => _heldScopes('reports:read').isNotEmpty;
 
+  /// Holds `student-matrix:read` (scope `taught`: a teacher of an active
+  /// class). Opens the Student Matrix only, never another report; the server
+  /// narrows the rows to the member's own students (MATRIX-R30).
+  bool get canReadStudentMatrix =>
+      _heldScopes('student-matrix:read').isNotEmpty;
+
+  /// May the user open the Student Matrix from the page of class [classId]?
+  /// Needs the permission and that the member teaches that class. A member who
+  /// holds `reports:read` has the Reports hub instead, so the card is not theirs.
+  bool canReadStudentMatrixOf(int classId) =>
+      !canReadReports && can('student-matrix:read', classId: classId);
+
   /// Holds `quran-leaderboard:read` in any scope (a gender admin holds it for
   /// their gender; the server narrows what they see).
   bool get canReadQuranLeaderboard =>

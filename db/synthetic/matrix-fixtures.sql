@@ -5,6 +5,7 @@
  * Every date is T less n days, T being today in IST asked of the database (now() at time zone 'Asia/Kolkata'). T-3m, T-6m, T-12m use the database's month arithmetic. Every row is at least 2 days from a period boundary.
  * Every published_at is an explicit wall time, 10:00 on its day. Levels are the base data: 1 SALMAN, 2 ABUZAR, 3 MIQDAD.
  *
+ * Callers (issue 330): 929011 teaches the active classes 99101 and 99107 (the teacher's matrix: mx_teacher11); 929061 holds the MCQ flag on the active MIQDAD class 99103 and teaches nothing (mx_classadmin).
  * Callers: 929001 super admin (role 1)  929002 gents admin (3)  929003 ladies admin (4)  929004 coordinator mx_coord (5; one access rule per gender with the condition city Mxville: classes 99101 99102 99104 99107)  929005 coordinator with no class mx_empty (5)  929006 plain member mx_plain.
  * Classes: 99101 MX-G-2 gents ABUZAR Mxville teacher 929011; 99107 MX-G-10 gents ABUZAR Mxville teacher 929011; 99102 MX-G-1 gents SALMAN Mxville teacher 929012 (held by TWO accounts, Mx Teacher One and Mx Teacher Two);
  *   99104 MX-L-1 ladies ABUZAR Mxville no teacher; 99106 MX-G-6 gents ABUZAR Mxother teacher 929099 (no account); 99103 MX-G-3 gents MIQDAD Mxother teacher 929023; 99105 MX-G-5 gents ABUZAR Mxother CLOSED teacher 929024.
@@ -30,7 +31,8 @@ SELECT v.token, v.email FROM (VALUES
   (929001, 'mx.929001@example.invalid'), (929002, 'mx.929002@example.invalid'), (929003, 'mx.929003@example.invalid'), (929004, 'mx.929004@example.invalid'), (929005, 'mx.929005@example.invalid'), (929006, 'mx.929006@example.invalid'),
   (929011, 'mx.929011@example.invalid'), (929012, 'mx.929012@example.invalid'), (929012, 'mx.929012b@example.invalid'),
   (929021, 'mx.929021@example.invalid'), (929022, 'mx.929022@example.invalid'), (929023, 'mx.929023@example.invalid'), (929024, 'mx.929024@example.invalid'), (929025, 'mx.929025@example.invalid'),
-  (929026, 'mx.929026@example.invalid'), (929026, 'mx.929026b@example.invalid'), (929028, 'mx.929028@example.invalid'), (929029, 'mx.929029@example.invalid'), (929030, 'mx.929030@example.invalid'), (929031, 'mx.929031@example.invalid')
+  (929026, 'mx.929026@example.invalid'), (929026, 'mx.929026b@example.invalid'), (929028, 'mx.929028@example.invalid'), (929029, 'mx.929029@example.invalid'), (929030, 'mx.929030@example.invalid'), (929031, 'mx.929031@example.invalid'),
+  (929061, 'mx.929061@example.invalid')
 ) AS v (token, email)
 WHERE NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.email = v.email);
 
@@ -43,7 +45,7 @@ FROM (VALUES
   ('mx.929012@example.invalid', 'Mx Teacher One'), ('mx.929012b@example.invalid', 'Mx Teacher Two'), ('mx.929021@example.invalid', 'Mx Alpha'), ('mx.929022@example.invalid', 'mx beta'),
   ('mx.929023@example.invalid', 'Mx Gamma'), ('mx.929024@example.invalid', 'Mx Delta'), ('mx.929025@example.invalid', 'Mx Removed'), ('mx.929026@example.invalid', 'Mx Twin A'),
   ('mx.929026b@example.invalid', 'Mx Twin B'), ('mx.929028@example.invalid', '=1+1 Mx Formula'), ('mx.929029@example.invalid', 'Mx Lady'), ('mx.929030@example.invalid', 'Mx Two Classes'),
-  ('mx.929031@example.invalid', 'Mx Far')
+  ('mx.929031@example.invalid', 'Mx Far'), ('mx.929061@example.invalid', 'Mx Class Admin')
 ) AS v (email, name) JOIN identity.users u ON u.email = v.email
 ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile;
 
@@ -92,7 +94,8 @@ INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin
   (9790512, 99104, 929029, :'f12'::date - 30, 0, NULL, NULL, NULL, 'A'),
   (9790513, 99105, 929030, :'f12'::date - 30, 0, NULL, NULL, NULL, 'A'),
   (9790514, 99103, 929030, :'f12'::date - 30, 0, NULL, NULL, NULL, 'A'),
-  (9790515, 99106, 929031, :'f12'::date - 30, 0, NULL, NULL, NULL, 'A');
+  (9790515, 99106, 929031, :'f12'::date - 30, 0, NULL, NULL, NULL, 'A'),
+  (9790516, 99103, 929061, :'f12'::date - 30, 1, NULL, NULL, NULL, 'A');
 
 INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, non_conduction_reason, duration, attendance, created_by, created_at, deleted_at) VALUES
   (9790601, 99101, 929011, :'t'::date - 10, 1, NULL, 45, NULL, 929011, now(), NULL),
