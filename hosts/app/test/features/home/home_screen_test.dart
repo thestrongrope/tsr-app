@@ -19,6 +19,7 @@ import 'package:the_strong_rope/features/classes/providers/classes_provider.dart
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
 import 'package:the_strong_rope/features/home/models/recent_action.dart';
 import 'package:the_strong_rope/features/home/models/pending_class_forms.dart';
+import 'package:the_strong_rope/features/home/models/pending_mcq.dart';
 import 'package:the_strong_rope/features/home/presentation/home_screen.dart';
 import 'package:the_strong_rope/features/home/providers/pending_forms_provider.dart';
 import 'package:the_strong_rope/features/home/repositories/pending_forms_repository.dart';
@@ -99,17 +100,18 @@ class _FixedClasses extends StateNotifier<ClassesState>
 
 /// Stands in for GET /me/pending-forms: the list it answers, or an error, and how often it was asked.
 class _FakePendingForms implements PendingFormsRepository {
-  _FakePendingForms(this.items, {this.fails = false});
+  _FakePendingForms(this.items, {this.mcqs = const [], this.fails = false});
 
   final List<PendingClassForms> items;
+  final List<PendingMcq> mcqs;
   final bool fails;
   var calls = 0;
 
   @override
-  Future<List<PendingClassForms>> getPendingForms() async {
+  Future<PendingReminders> getPending() async {
     calls++;
     if (fails) throw Exception('offline');
-    return items;
+    return PendingReminders(forms: items, mcqs: mcqs);
   }
 }
 
@@ -252,6 +254,7 @@ Widget _home({
             '/classes/1/guide',
             '/classes/1/conduction',
             '/classes/2/conduction',
+            '/classes/1/mcq/manage/77/scores',
           ])
             GoRoute(
               path: path,
@@ -764,6 +767,105 @@ void main() {
       await _pullToRefresh(tester);
 
       expect(fake.calls, 2);
+    });
+  });
+
+  group('Home pending MCQs reminder', () {
+    final teaching = _class(1, 'Alpha', role: 'conducting');
+    const mcq = PendingMcq(
+      classId: 1,
+      code: 'C1',
+      quizId: 77,
+      name: 'Wudu basics',
+      notAttempted: 4,
+    );
+
+    testWidgets('HOME-R11 shows the class code, the MCQ and the count', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(const [], mcqs: const [mcq]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(
+        find.text('C1: Wudu basics: 4 students have not attempted'),
+        findsOneWidget,
+      );
+      expect(
+        _top(tester, find.textContaining('Wudu basics')),
+        lessThan(_top(tester, find.text('My Classes'))),
+      );
+    });
+
+    testWidgets('HOME-R11 one student is singular', (tester) async {
+      final fake = _FakePendingForms(
+        const [],
+        mcqs: const [
+          PendingMcq(
+            classId: 1,
+            code: 'C1',
+            quizId: 77,
+            name: 'Wudu basics',
+            notAttempted: 1,
+          ),
+        ],
+      );
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(
+        find.text('C1: Wudu basics: 1 student has not attempted'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('HOME-R11 the MCQ rows sit under the form rows', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms(
+        const [
+          PendingClassForms(
+            classId: 1,
+            code: 'C1',
+            levelName: 'MIQDAD',
+            formsPending: 2,
+          ),
+        ],
+        mcqs: const [mcq],
+      );
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(
+        _top(tester, find.text('C1: 2 forms pending')),
+        lessThan(_top(tester, find.textContaining('Wudu basics'))),
+      );
+    });
+
+    testWidgets('HOME-R12 a tap opens that MCQ\'s scores', (tester) async {
+      final fake = _FakePendingForms(const [], mcqs: const [mcq]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      await tester.tap(find.textContaining('Wudu basics'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('screen /classes/1/mcq/manage/77/scores'),
+        findsOneWidget,
+      );
+    });
+
+    test('an older API with no mcqs list reads as none', () {
+      final reminders = PendingReminders.fromJson({
+        'items': [
+          {
+            'classId': 1,
+            'code': 'C1',
+            'levelName': 'MIQDAD',
+            'formsPending': 2,
+          },
+        ],
+      });
+
+      expect(reminders.forms, hasLength(1));
+      expect(reminders.mcqs, isEmpty);
     });
   });
 }
