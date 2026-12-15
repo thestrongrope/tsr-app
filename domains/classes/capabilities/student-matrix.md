@@ -54,6 +54,9 @@ Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (scree
 | MATRIX-R35 | IF a teacher without `reports:read` asks any other report THEN the system SHALL refuse it as before | Must | Test: DB `TC_MATRIX_R35_01`; Hurl-new `TC-MATRIX-R35-02` |
 | MATRIX-R36 | WHERE the member teaches the class and holds `student-matrix:read`, the app SHALL show "My students' progress" on that class's page, opening the Student Matrix; it SHALL show it to nobody else (not to a member who holds `reports:read`) and SHALL leave the Reports hub and every other report hidden from a teacher | Must | Test: Flutter `class_dashboard_ui_test.dart`, `app_router_test.dart`, `permissions_payload_test.dart` |
 | MATRIX-R37 | WHERE the caller holds `reports:read`, the system SHALL answer exactly as before, even when they also teach (their wider reach wins) | Must | Test: DB `TC_MATRIX_R37_01`; Hurl-new `TC-MATRIX-R37-02`; the existing Hurl |
+| MATRIX-R38 | WHEN a member opens the Student Matrix THEN the app SHALL offer a sort choice: name (today's order, the default), attendance %, MCQ score % | Must | Test: Flutter `student_matrix_screen_test.dart` (`TC-MATRIX-R38-01`), `student_matrix_sort_test.dart` |
+| MATRIX-R39 | WHEN the member picks a percentage THEN the rows SHALL be ordered by it, highest first, a student with no figure last, ties in today's order | Must | Test: Flutter `student_matrix_sort_test.dart`, `student_matrix_screen_test.dart` (`TC-MATRIX-R39-01`) |
+| MATRIX-R40 | The choice SHALL apply to the rows the member is allowed to see and SHALL NOT change which rows those are, nor the download | Must | Test: Flutter `student_matrix_screen_test.dart` (`TC-MATRIX-R40-01`: one request, same rows); the download is built by the server and takes no sort |
 
 ## 4. Quality requirements
 | ID | Characteristic | Requirement | Priority | Verification |

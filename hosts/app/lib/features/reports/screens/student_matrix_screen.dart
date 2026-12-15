@@ -29,6 +29,7 @@ class StudentMatrixScreen extends ConsumerStatefulWidget {
 
 class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
   int _months = 12;
+  MatrixSort _sort = MatrixSort.name;
   bool _sharing = false;
 
   /// Shares the report for the months on screen; the server builds the file
@@ -90,6 +91,18 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
                 setState(() => _months = choice.first),
           ),
           const SizedBox(height: 12),
+          DropdownButtonFormField<MatrixSort>(
+            initialValue: _sort,
+            decoration: const InputDecoration(labelText: 'Sort by'),
+            items: [
+              for (final s in MatrixSort.values)
+                DropdownMenuItem(value: s, child: Text(s.label)),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _sort = value);
+            },
+          ),
+          const SizedBox(height: 12),
           ...report.when(
             loading: () => [
               const Padding(
@@ -140,7 +153,7 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
               DataColumn(label: Text('Conduction')),
             ],
             rows: [
-              for (final r in data.rows)
+              for (final r in sortMatrixRows(data.rows, _sort))
                 DataRow(
                   cells: [
                     DataCell(Text(r.token)),
