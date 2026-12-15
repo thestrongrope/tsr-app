@@ -114,7 +114,7 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
               onAddParent: _addParent,
               onClassAdmin: (s, on) => _run(
                 () => notifier.setClassAdmin(s.token, on),
-                on ? 'Made MCQ admin' : 'MCQ admin removed',
+                on ? 'Made class admin' : 'Class admin removed',
               ),
             ),
             _StudentView.removed => _RemovedList(
@@ -343,7 +343,7 @@ class _ActiveList extends StatelessWidget {
           isThreeLine: contact.isNotEmpty,
           leading: s.mcqAdmin
               ? Tooltip(
-                  message: 'MCQ admin',
+                  message: 'Class admin',
                   child: Icon(
                     Icons.verified_user,
                     color: AppTheme.primaryGreen,
@@ -372,7 +372,7 @@ class _ActiveList extends StatelessWidget {
                 PopupMenuItem(
                   value: 'admin',
                   child: Text(
-                    s.mcqAdmin ? 'Remove MCQ admin' : 'Make MCQ admin',
+                    s.mcqAdmin ? 'Remove class admin' : 'Make class admin',
                   ),
                 ),
               if (can.transfer)

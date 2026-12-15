@@ -96,7 +96,7 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminClassAccess,
     allowed: (c) => c.canManageClassAccess,
-    keywords: const ['class access', 'data admin', 'mcq admin'],
+    keywords: const ['class access', 'data admin', 'mcq admin', 'class admin'],
   ),
   SearchDestination(
     title: 'Enrol by token',

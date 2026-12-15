@@ -5,7 +5,7 @@ Request: GitHub issue 340 (replaces the older "How to conduct MCQs (Video)" link
 - **Audience:** volunteer teachers and class admins. Not technical.
 - **Target length:** 4 to 5 minutes (the table adds up to about 4 minutes 40 seconds; shots 12 and 17 are optional).
 - **After watching, the viewer can:** create an MCQ (from the Standard MCQs library or from scratch), add questions, publish it so students are notified, share its link, see who attempted and the scores, open one student's answers, and use the Home reminder to chase students who have not attempted.
-- **Who does this:** teacher and class admin both. Both hold "Manage MCQs for own classes" (`mcqs:manage:own`, `PermissionSets.Own`). The class admin is a student of the class with the MCQ admin mark; the app calls this "MCQ admin" on the student list. Nothing in this video is teacher-only.
+- **Who does this:** teacher and class admin both. Both hold "Manage MCQs for own classes" (`mcqs:manage:own`, `PermissionSets.Own`). The class admin is a student of the class with the class admin mark; the app calls this "MCQ admin" on the student list. Nothing in this video is teacher-only.
 
 ## Before recording
 
