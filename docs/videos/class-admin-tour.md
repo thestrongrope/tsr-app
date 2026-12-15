@@ -5,12 +5,12 @@ Request: GitHub issue 341 ("A video of all features for class admins").
 - **Audience:** volunteer class admins (and teachers who want the full picture). Not technical.
 - **Target length:** 6 to 8 minutes (the table adds up to about 6 minutes 50 seconds).
 - **After watching, the viewer knows:** every tile and button the app gives a class admin, what each is for, which videos to watch for the forms and the MCQs, and what a class admin cannot do (so they do not look for it).
-- **Who a class admin is in the app:** a student of the class who has been marked "MCQ admin" (student list: "Make MCQ admin" / "Remove MCQ admin"). They sit in the "Attending" group on the class list and have no label of their own (`home-my-classes.md`, HOME-D1). Their rights are the "Own" set (`PermissionSets.Own`): record and edit conduction, send class notifications, manage MCQs, read the class students, set the class schedule, add parents. A teacher also holds the "Taught" set: edit class students, add parents directly, and the Student Matrix.
+- **Who a class admin is in the app:** a student of the class who has been marked class admin (student list: "Make class admin" / "Remove class admin"). They sit in the "Attending" group on the class list and have no label of their own (`home-my-classes.md`, HOME-D1). Their rights are the "Own" set (`PermissionSets.Own`): record and edit conduction, send class notifications, manage MCQs, read the class students, set the class schedule, add parents. A teacher also holds the "Taught" set: edit class students, add parents directly, and the Student Matrix.
 
 ## Before recording
 
 1. **Record ONLY on a stack with synthetic demo data (the demo cohort).** Never on production or the dev stack. No real members' names, tokens or phone numbers on screen. Do not tap any send button on a stack that holds real members.
-2. Sign in as a synthetic **class admin**: a synthetic student of a synthetic class, marked "MCQ admin" (a teacher of that class marks them on the class's Students tab). Check that the Home header name is the synthetic name.
+2. Sign in as a synthetic **class admin**: a synthetic student of a synthetic class, marked class admin (a teacher of that class marks them on the class's Students tab). Check that the Home header name is the synthetic name.
 3. Data that must exist:
    - The class has a weekly schedule (at least 2 days), 8 or more synthetic students (names like "Demo Student 01") and a level that has a Guide.
    - At least 2 past dates with no form (Home shows "<class code>: 2 forms pending").
@@ -52,7 +52,6 @@ Total about 405 seconds (6 minutes 45).
 
 ## Notes for the voice-over
 
-- Say "class admin" always, even though the student list says "MCQ admin".
 - Do not read every tile aloud in shots 10 and 11; point to the other videos.
 - The Home reminder rows and their wording come from `pending_forms_reminder.dart`.
 
@@ -74,4 +73,3 @@ Shot 23: Home, the class card, tap "Guide" (tooltip "Read the level guide"). Voi
 10. **Student performance date range chip and "Absolute" / "%" toggle** are from `class_student_figures_screen.dart`; confirm the chip label on screen (the key is `studentFiguresRange`).
 11. **The two help-video buttons** on Home open the old videos until `AppConstants.classFormsVideoUrl` and `mcqVideoUrl` change (`core/constants/app_constants.dart`). Update after upload (a code change, not part of these scripts).
 12. **Parents.** The Own set also holds `parents:add:own`; I did not find where a class admin uses it in the app. Left out of the tour. Check `manage_students_tab.dart` and `add_parent_dialog.dart` if it should be shown.
-13. **Cut-over wording.** Check with the coordinators whether to use the word "class admin" or "MCQ admin" in the captions; the app uses "MCQ admin" on the student list and "class admin" in Home reminders and the docs.
