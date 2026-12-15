@@ -14,26 +14,31 @@ import 'class_video_guides.dart';
 /// class admin of, which always show; the Classes tab holds the rest.
 const _homeClassLimit = 2;
 
-/// Classes the person teaches, then is class admin of, then manages, then
-/// attends. Each kind keeps the server's order.
+/// Classes the person teaches, then manages, then attends; among the
+/// attended ones a class they are class admin of comes first. Each kind keeps
+/// the server's order.
 List<ClassModel> orderForHome(List<ClassModel> classes) => [
   ...classes.where((c) => c.isConducting),
-  ...classes.where((c) => c.isAttending && c.mcqAdmin),
   ...classes.where((c) => c.isManaging),
+  ...classes.where((c) => c.isAttending && c.mcqAdmin),
   ...classes.where((c) => c.isAttending && !c.mcqAdmin),
 ];
 
-/// The classes Home shows: every responsible one, then the others up to the limit.
+/// The classes Home shows, in the given order: every responsible one, and
+/// the others up to the limit.
 List<ClassModel> classesOnHome(List<ClassModel> ordered) {
-  final responsible = ordered.where((c) => c.isResponsible).toList();
-  final others = ordered.where((c) => !c.isResponsible);
-  return [...responsible, ...others.take(_homeClassLimit)];
+  final keptOthers = ordered
+      .where((c) => !c.isResponsible)
+      .take(_homeClassLimit)
+      .toSet();
+  return ordered
+      .where((c) => c.isResponsible || keptOthers.contains(c))
+      .toList();
 }
 
 String _kindLabel(ClassModel c) {
   if (c.isConducting) return 'Conducting';
   if (c.isManaging) return 'Managing';
-  if (c.mcqAdmin) return 'Class admin';
   return 'Attending';
 }
 

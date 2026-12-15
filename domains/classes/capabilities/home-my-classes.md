@@ -16,7 +16,7 @@ Tests: **DB** = `db/tests/MePendingFormsTests.cs`, **Reminder** = `hosts/app/tes
 
 | ID | Requirement (EARS) | Priority | Verification |
 |---|---|---|---|
-| HOME-R1 | The app SHALL list a member's classes on Home in this order: the classes they teach, the classes where they are class admin, the classes they manage, the classes they attend; each group keeps the server's order | Must | Test: Widget "HOME-R1" |
+| HOME-R1 | The app SHALL list a member's classes on Home in this order: the classes they teach, the classes they manage, the classes they attend, and among the attended ones a class they are class admin of first; each group keeps the server's order | Must | Test: Widget "HOME-R1" |
 | HOME-R2 | The app SHALL show every class the member teaches or is class admin of; the limit of two SHALL apply only to the remaining classes, and "View all" SHALL show while a class is left out | Must | Test: Widget "HOME-R2" (three cases) |
 | HOME-R3 | WHEN a member taps "Guide" on a class card THEN the app SHALL open that class's level guide; a tap elsewhere on the card opens the class's page. The button has a tooltip "Read the level guide" and a tap target of at least 48 px | Must | Test: Home "HOME-R3" (three cases) |
 | HOME-R4 | IF the member has no class THEN the app SHALL NOT show the "My Classes" section | Must | Test: Home "HOME-R4" |
@@ -31,7 +31,7 @@ Tests: **DB** = `db/tests/MePendingFormsTests.cs`, **Reminder** = `hosts/app/tes
 ## 4. Interfaces
 - **App:** `hosts/app/lib/features/home/presentation/widgets/my_classes_widget.dart` (`orderForHome`, `classesOnHome`); routes `/classes/{id}/dashboard` and `/classes/{id}/guide`.
 - **API:** `GET /me/pending-forms` -> `{items: [{classId, code, levelName, formsPending}]}`, only classes with something pending, only the caller's own (access scope `Own`, each allowing `sessions:create`); `domain/PendingForms.cs` with `SummaryRows.ForDaysAsync` (the pending report's own rule, for a range of days). App: `home/providers/pending_forms_provider.dart` (asked only when the member has a class they teach or are class admin of; pull-to-refresh asks again), `widgets/pending_forms_reminder.dart`.
-- A group label ("Conducting", "Class admin", "Managing", "Attending") opens each group.
+- A group label ("Conducting", "Managing", "Attending") opens each group.
 
 ## 5. Decisions in force
-- HOME-D1: the label "Class admin" is shown for an attended class the member is class admin of, so it is not mixed with the plain "Attending" group.
+- HOME-D1: a class the member attends as its class admin is listed under "Attending", as the PHP web app did (owner, 15 Dec 2026); it has no label of its own.
