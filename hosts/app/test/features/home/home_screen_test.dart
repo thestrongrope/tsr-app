@@ -122,15 +122,17 @@ class _FixedRecent extends RecentActionsNotifier {
   }
 }
 
-ClassModel _class(int id, String name, {String? role}) => ClassModel(
-  id: id,
-  code: 'C$id',
-  name: name,
-  level: 1,
-  gender: 1,
-  status: 'active',
-  role: role,
-);
+ClassModel _class(int id, String name, {String? role, bool mcqAdmin = false}) =>
+    ClassModel(
+      id: id,
+      code: 'C$id',
+      name: name,
+      level: 1,
+      gender: 1,
+      status: 'active',
+      role: role,
+      mcqAdmin: mcqAdmin,
+    );
 
 ThisWeek _week(int flagged) => ThisWeek(
   gender: 1,
@@ -219,7 +221,13 @@ Widget _home({
             path: '/',
             builder: (_, _) => const Scaffold(body: HomeScreen()),
           ),
-          for (final path in ['/articles', '/videos', '/classes'])
+          for (final path in [
+            '/articles',
+            '/videos',
+            '/classes',
+            '/classes/1/dashboard',
+            '/classes/1/guide',
+          ])
             GoRoute(
               path: path,
               builder: (_, _) => Scaffold(body: Text('screen $path')),
@@ -461,13 +469,62 @@ void main() {
     }
   });
 
-  testWidgets('a member who is not enrolled sees no My Classes section', (
+  testWidgets('HOME-R3 Guide opens the level guide, the card the dashboard', (
     tester,
   ) async {
-    await _pump(tester, _home());
-    expect(find.text('My Classes'), findsNothing);
-    expect(find.text('No Classes Yet'), findsNothing);
+    await _pump(
+      tester,
+      _home(classes: [_class(1, 'Alpha', role: 'conducting')]),
+    );
+    final guide = find.byKey(const ValueKey('home-class-guide-1'));
+    expect(find.descendant(of: guide, matching: find.text('Guide')), findsOne);
+    expect(find.byTooltip('Read the level guide'), findsOneWidget);
+    expect(tester.getSize(guide).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(guide);
+    await tester.pumpAndSettle();
+    expect(find.text('screen /classes/1/guide'), findsOneWidget);
+
+    await _pump(
+      tester,
+      _home(classes: [_class(1, 'Alpha', role: 'conducting')]),
+    );
+    await tester.tap(find.text('Level 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('screen /classes/1/dashboard'), findsOneWidget);
   });
+
+  testWidgets('HOME-R3 every class card has a Guide button', (tester) async {
+    await _pump(
+      tester,
+      _home(
+        classes: [
+          _class(1, 'Alpha', role: 'conducting'),
+          _class(2, 'Beta', role: 'attending'),
+        ],
+      ),
+    );
+    expect(find.text('Guide'), findsNWidgets(2));
+  });
+
+  testWidgets('HOME-R3 Guide fits the wide window column', (tester) async {
+    await _pump(
+      tester,
+      _home(classes: [_class(1, 'Alpha', role: 'conducting')]),
+      window: const Size(1400, 6000),
+    );
+    expect(find.text('Guide'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'HOME-R4 a member who is not enrolled sees no My Classes section',
+    (tester) async {
+      await _pump(tester, _home());
+      expect(find.text('My Classes'), findsNothing);
+      expect(find.text('No Classes Yet'), findsNothing);
+    },
+  );
 
   testWidgets('one failing section shows Retry and leaves the others', (
     tester,
