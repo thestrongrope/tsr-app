@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('A1 · AMMAR'), findsOneWidget);
-    expect(find.text('Held 9 Sep 2026'), findsNWidgets(2));
+    expect(find.text('Conducted 9 Sep 2026'), findsNWidgets(2));
     expect(find.text('Arabic: Alphabet'), findsNWidgets(2));
     expect(find.text('Aqaed: —'), findsNWidgets(2));
     expect(find.text('Ahkam: Wudu; Ghusl'), findsNWidgets(2));
@@ -112,8 +112,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Held 9 Sep 2026'), findsOneWidget);
-    expect(find.text('Held 16 Sep 2026'), findsOneWidget);
+    expect(find.text('Conducted 9 Sep 2026'), findsOneWidget);
+    expect(find.text('Conducted 16 Sep 2026'), findsOneWidget);
   });
 
   testWidgets('opens on the current month only', (tester) async {
@@ -156,7 +156,7 @@ void main() {
     await tester.pumpWidget(_wrap((_) async => _report(classes: [])));
     await tester.pumpAndSettle();
 
-    expect(find.text('No classes were held in this period.'), findsOneWidget);
+    expect(find.text('No classes were conducted in this period.'), findsOneWidget);
   });
 
   testWidgets('a failure offers Try again, which asks again', (tester) async {

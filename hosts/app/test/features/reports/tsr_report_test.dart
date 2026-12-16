@@ -109,7 +109,7 @@ void main() {
   test('a class says when it last held a session, or that it has not', () {
     final classes = TsrReport.fromJson(_body()).sections[0].classes;
 
-    expect(classes[0].detail, 'Last held 2026-10-08');
+    expect(classes[0].detail, 'Last conducted 2026-10-08');
     expect(classes[1].detail, 'None in this period');
     expect(
       TsrReport.fromJson(_body()).sections[1].classes.single.detail,

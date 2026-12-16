@@ -276,7 +276,7 @@ void main() {
     );
   });
 
-  testWidgets('history lists each session and marks one not held', (
+  testWidgets('history lists each session and marks one not conducted', (
     tester,
   ) async {
     await tester.pumpWidget(_wrapHistory((_) async => [_held, _notHeld]));
@@ -287,7 +287,7 @@ void main() {
     expect(find.text('Quran: Maryam:5'), findsOneWidget);
     expect(find.text('Ahkam: Wudu'), findsOneWidget);
     expect(find.text('2 Sep 2026'), findsOneWidget);
-    expect(find.text('Not held: Eid'), findsOneWidget);
+    expect(find.text('Not Conducted: Eid'), findsOneWidget);
   });
 
   testWidgets('a class with no sessions says so and offers no Share', (

@@ -10,7 +10,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ReportWeeklyDownload;
 
-// Slice: GET /reports/weekly/download?format=xlsx|pdf&gender&from&to&level -> the whole range in one table, a row per class (Class, Level, Teacher) and a column per week with the screen's words (Held, Held (n), Not held, Not filled). Contract: spec/api.yaml.
+// Slice: GET /reports/weekly/download?format=xlsx|pdf&gender&from&to&level -> the whole range in one table, a row per class (Class, Level, Teacher) and a column per week with the screen's words (Conducted, Conducted (n), Not Conducted, Not filled). Contract: spec/api.yaml.
 // PHP: routes/reports.php route_reports_weekly_download (:324). Order as PHP: format (422, before the sign-in), sign-in, reports:read, months (422), then the same classes as the screen (domain/WeeklyReport.cs). No 404: no class is a file with headers only.
 // Title "Weekly report: Gents|Ladies, <from>[ to <to>]", file "Weekly-Gents|Ladies-<from>[-to-<to>].<format>" (the months are validated MM-YYYY). Writes nothing.
 
@@ -56,9 +56,9 @@ internal static class ReportWeeklyDownloadSlice
 
     private static string Word(WeeklyReport.CellItem week) => week.Status switch
     {
-        "held" when week.Sessions > 1 => "Held (" + week.Sessions.ToString(CultureInfo.InvariantCulture) + ")",
-        "held" => "Held",
-        "notHeld" => "Not held",
+        "held" when week.Sessions > 1 => "Conducted (" + week.Sessions.ToString(CultureInfo.InvariantCulture) + ")",
+        "held" => "Conducted",
+        "notHeld" => "Not Conducted",
         _ => "Not filled",
     };
 }

@@ -235,9 +235,9 @@ class _ClassCard extends StatelessWidget {
               'Attendance ${summary.percentAttendance}%',
             ),
             Text(
-              'Held ${summary.conducted} of ${summary.expected} · '
+              'Conducted ${summary.conducted} of ${summary.expected} · '
               '${summary.notFilled} not filled · '
-              '${summary.notConducted} not held',
+              '${summary.notConducted} not conducted',
               style: muted,
             ),
             Text(
