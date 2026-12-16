@@ -96,6 +96,14 @@ public sealed partial class ReportsB5bTests
         await SeesInFileAsync(Granted, "/reports/pending/download?format=xlsx&from=11-2025&to=11-2025", [Assigned], [OtherGents, Ladies, Closed]);
     }
 
+    [TestCase("/reports/conduction/download?format=xlsx&year=2025&week=45")]
+    [TestCase("/reports/weekly/download?format=xlsx&from=11-2025&to=11-2025")]
+    [TestCase("/reports/summary/download?format=xlsx&from=11-2025&to=11-2025")]
+    [TestCase("/reports/subject-conduction/download?format=xlsx&from=11-2025&to=11-2025")]
+    [TestCase("/reports/tsr/download?format=xlsx&from=2025-11-01&to=2025-11-30")]
+    public async Task A_download_says_Conducted_as_the_conduction_form_does_never_Held(string route) =>
+        await SeesInFileAsync(GentsAdmin, route + "&gender=2", ["Conducted"], ["Held", " held"]);
+
     [Test]
     public async Task Tsr_download_holds_only_the_classes_in_reach_and_the_gender_asked_for() =>
         await AssertDownloadScopeAsync("/reports/tsr/download?format=xlsx&from=2025-11-01&to=2025-11-30");

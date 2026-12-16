@@ -15,7 +15,7 @@ namespace Tsr.Classes.Api.Features.ReportSubjectConductionDownload;
 
 internal static class ReportSubjectConductionDownloadSlice
 {
-    private static readonly string[] Headers = ["Class", "Level", "Teacher", "Week", "Held on", "Arabic", "Aqaed", "Ahkam", "Akhlaq", "Other"];
+    private static readonly string[] Headers = ["Class", "Level", "Teacher", "Week", "Conducted on", "Arabic", "Aqaed", "Ahkam", "Akhlaq", "Other"];
 
     public static IEndpointRouteBuilder MapReportSubjectConductionDownload(this IEndpointRouteBuilder routes)
     {

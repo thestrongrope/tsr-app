@@ -15,7 +15,7 @@ namespace Tsr.Classes.Api.Features.ReportClassSessionHistoryDownload;
 
 internal static class ReportClassSessionHistoryDownloadSlice
 {
-    private static readonly string[] Headers = ["#", "Date", "Held", "Quran", "Arabic", "Aqaed", "Ahkam", "Akhlaq", "Other"];
+    private static readonly string[] Headers = ["#", "Date", "Conducted", "Quran", "Arabic", "Aqaed", "Ahkam", "Akhlaq", "Other"];
 
     public static IEndpointRouteBuilder MapReportClassSessionHistoryDownload(this IEndpointRouteBuilder routes)
     {

@@ -18,7 +18,7 @@ internal static class ReportSummaryDownloadSlice
 {
     private static readonly string[] Headers =
     [
-        "Class", "Level", "Teacher", "Expected", "Held", "Not filled", "Not held", "Avg students", "% not filled", "% conduction", "% attendance", "Avg minutes",
+        "Class", "Level", "Teacher", "Expected", "Conducted", "Not filled", "Not Conducted", "Avg students", "% not filled", "% conduction", "% attendance", "Avg minutes",
         "Arabic", "Aqaed", "Ahkam", "Akhlaq", "Other",
     ];
 

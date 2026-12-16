@@ -18,7 +18,7 @@ internal static class ReportConductionDownloadSlice
 {
     private static readonly string[] WeekHeaders = ["Class", "Level", "Teacher", "Status", "Date", "Present", "Minutes", "Reason"];
 
-    private static readonly string[] OverallHeaders = ["Class", "Level", "Teacher", "Conduction %", "Attendance %", "Held", "Expected", "Not filled", "Not held", "Students"];
+    private static readonly string[] OverallHeaders = ["Class", "Level", "Teacher", "Conduction %", "Attendance %", "Conducted", "Expected", "Not filled", "Not Conducted", "Students"];
 
     public static IEndpointRouteBuilder MapReportConductionDownload(this IEndpointRouteBuilder routes)
     {
@@ -67,8 +67,8 @@ internal static class ReportConductionDownloadSlice
     /// <summary>PHP's <c>$weekStatus</c>; any other word stays as it is.</summary>
     private static string StatusOf(string conducted) => conducted switch
     {
-        "Yes" => "Held",
-        "No" => "Not held",
+        "Yes" => "Conducted",
+        "No" => "Not Conducted",
         "Not Filled" => "Not filled",
         _ => conducted,
     };
