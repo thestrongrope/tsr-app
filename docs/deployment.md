@@ -90,7 +90,7 @@ A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answ
 
 ### Media that is not in the repository (the content host)
 
-Large files that are content, not source (the "How to conduct MCQs" video today), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
+Large files that are content, not source (today the three Home video guides in `video-guides/`: `class-form-guide.mp4`, `mcq-conduction-guide.mp4` and `class-admin-tour.mp4`), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
 
 To add a file, from a machine with ssh access to the server (`postgres:18` is only a helper image the server already has):
 
@@ -99,7 +99,7 @@ ssh <server> 'docker run --rm -i --network none -v tsr-content-beiq7i_web:/web p
   sh -c "mkdir -p /web/<folder> && cat > /web/<folder>/<name> && chmod 755 /web/<folder> && chmod 644 /web/<folder>/<name>"' < <local file>
 ```
 
-Then open `https://content.thestrongrope.com/<folder>/<name>`. The app links to that address (`AppConstants.mcqVideoUrl`).
+Then open `https://content.thestrongrope.com/<folder>/<name>`. The app links to those addresses (`AppConstants.classFormsVideoUrl`, `mcqVideoUrl` and `classAdminTourVideoUrl`).
 
 App builds up to 2.0.0 open the video at `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`; the site server answers that one address with 302 to the same path on the content host (`hosts/site/nginx.conf`, checked in `hosts/site/selftest.sh`). The file must be on the content host before a release with this redirect is deployed.
 

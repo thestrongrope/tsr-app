@@ -28,6 +28,7 @@ ClassModel _class(int id, String role, {bool mcqAdmin = false}) => ClassModel(
 
 const _formsLabel = 'How to fill class forms (Video)';
 const _mcqLabel = 'How to conduct MCQs (Video)';
+const _tourLabel = 'Class admin tour (Video)';
 
 /// The two how-to video links on Home's My Classes, as the web's index shows
 /// them: above "Classes (Conducting)" for a conductor, and above "Classes
@@ -181,8 +182,39 @@ void main() {
     expect(find.text("Couldn't open the video."), findsOneWidget);
   });
 
-  test('the video addresses are web links, the second on the content host', () {
-    expect(AppConstants.classFormsVideoUrl, startsWith('https://'));
+  testWidgets('a class admin also sees the class admin tour', (tester) async {
+    final launched = await pump(tester, [
+      _class(1, 'attending', mcqAdmin: true),
+    ]);
+
+    expect(find.text(_tourLabel), findsOneWidget);
+
+    await tester.tap(find.text(_tourLabel));
+    await tester.pump();
+    expect(launched, [Uri.parse(AppConstants.classAdminTourVideoUrl)]);
+  });
+
+  testWidgets('a conductor who is class admin of nothing sees no tour', (
+    tester,
+  ) async {
+    await pump(tester, [_class(1, 'conducting')]);
+
+    expect(find.text(_formsLabel), findsOneWidget);
+    expect(find.text(_tourLabel), findsNothing);
+  });
+
+  test('the class admin tour is on the content host', () {
+    expect(
+      AppConstants.classAdminTourVideoUrl,
+      'https://content.thestrongrope.com/video-guides/class-admin-tour.mp4',
+    );
+  });
+
+  test('the video addresses are on the content host', () {
+    expect(
+      AppConstants.classFormsVideoUrl,
+      'https://content.thestrongrope.com/video-guides/class-form-guide.mp4',
+    );
     expect(
       AppConstants.mcqVideoUrl,
       'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4',
