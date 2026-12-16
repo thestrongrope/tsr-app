@@ -93,7 +93,7 @@ void main() {
     expect(find.text('A1 · AMMAR'), findsOneWidget);
     expect(find.text('Conduction 67% · Attendance 73%'), findsNWidgets(2));
     expect(
-      find.text('Held 8 of 12 · 1 not filled · 3 not held'),
+      find.text('Conducted 8 of 12 · 1 not filled · 3 not conducted'),
       findsNWidgets(2),
     );
     expect(find.text('Avg 14 students · 55 min'), findsNWidgets(2));

@@ -295,10 +295,10 @@ class _ClassWeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, color) = switch (cell.status) {
       WeekStatus.held => (
-        cell.sessions > 1 ? 'Held (${cell.sessions})' : 'Held',
+        cell.sessions > 1 ? 'Conducted (${cell.sessions})' : 'Conducted',
         AppTheme.successGreen,
       ),
-      WeekStatus.notHeld => ('Not held', AppTheme.errorRed),
+      WeekStatus.notHeld => ('Not Conducted', AppTheme.errorRed),
       WeekStatus.notFilled => ('Not filled', AppTheme.warningOrange),
     };
 

@@ -91,7 +91,7 @@ class TsrReport {
           (l) =>
               '${_n(l, 'conducted')} of ${_n(l, 'total')} '
               '(${_percent(l['percent'])}%)',
-          (c) => _lastConducted(c, 'Last held'),
+          (c) => _lastConducted(c, 'Last conducted'),
         ),
         _section(
           'MCQ conduction',
