@@ -210,8 +210,11 @@ void main() {
     );
   });
 
-  test('the video addresses are web links, the second on the content host', () {
-    expect(AppConstants.classFormsVideoUrl, startsWith('https://'));
+  test('the video addresses are on the content host', () {
+    expect(
+      AppConstants.classFormsVideoUrl,
+      'https://content.thestrongrope.com/video-guides/class-form-guide.mp4',
+    );
     expect(
       AppConstants.mcqVideoUrl,
       'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4',
