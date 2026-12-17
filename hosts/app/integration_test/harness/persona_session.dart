@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -261,6 +262,37 @@ const demoCodes = [
   'AYP1',
 ];
 
+/// The iOS share sheet. It is outside Flutter, so it is found through the
+/// native tree.
+const _iosShareSheet = IOSSelector(
+  identifier: 'ShareSheet.RemoteContainerView',
+);
+
+bool get _onIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Whether the system share sheet is on screen. On Android it takes the app
+/// out of the foreground; on iOS the app stays resumed, so the sheet itself is
+/// looked for.
+Future<bool> _shareSheetIsUp(PatrolIntegrationTester $) async {
+  if (!_onIos) {
+    return $.tester.binding.lifecycleState != AppLifecycleState.resumed;
+  }
+  final views = await $.platform.ios.getNativeViews(_iosShareSheet);
+  return views.roots.isNotEmpty;
+}
+
+/// Closes the system share sheet: the back button on Android. iOS has no back
+/// button and its sheet has no close button, so there it first waits for the
+/// sheet and then taps the dimmed screen above it.
+Future<void> closeShareSheet(PatrolIntegrationTester $) async {
+  if (_onIos) {
+    await $.platform.ios.waitUntilVisible(_iosShareSheet);
+    await $.platform.ios.tapAt(const Offset(0.5, 0.1));
+  } else {
+    await $.platform.android.pressBack();
+  }
+}
+
 /// Taps Share as PDF and waits for the system share sheet: the real path,
 /// download from the local API, save, open the sheet. A failed download would
 /// show the failure message instead of the sheet. Then backs out of the sheet
@@ -282,10 +314,10 @@ Future<void> _shareAsPdfAndReturn(
       findsNothing,
       reason: 'the report file must download and reach the share sheet',
     );
-    sheetOpened = $.tester.binding.lifecycleState != AppLifecycleState.resumed;
+    sheetOpened = await _shareSheetIsUp($);
   }
   expect(sheetOpened, isTrue, reason: 'the share sheet never opened');
-  await $.platform.android.pressBack();
+  await closeShareSheet($);
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await screenTitle.waitUntilVisible();
 }

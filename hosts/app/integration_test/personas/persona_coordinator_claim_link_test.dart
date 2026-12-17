@@ -74,7 +74,7 @@ void main() {
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
     // The system share sheet is up: close it, then Edit student shows the claim.
-    await $.platform.android.pressBack();
+    await closeShareSheet($);
     await $.pumpAndSettle(timeout: const Duration(seconds: 10));
     await $(
       find.textContaining('Expires on'),

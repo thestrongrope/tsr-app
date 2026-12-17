@@ -58,7 +58,9 @@ void main() {
     }
 
     Future<void> closeSheet() async {
-      await $.platform.android.pressBack();
+      // The route pop a system back press makes, on any platform: the sheet
+      // is a Flutter route, and iOS has no back button.
+      await $.tester.binding.handlePopRoute();
       await $.pumpAndSettle();
     }
 
