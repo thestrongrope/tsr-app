@@ -318,8 +318,8 @@ class _WeekRowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (row.status) {
-      WeekStatus.held => ('Held', AppTheme.successGreen),
-      WeekStatus.notHeld => ('Not held', AppTheme.errorRed),
+      WeekStatus.held => ('Conducted', AppTheme.successGreen),
+      WeekStatus.notHeld => ('Not Conducted', AppTheme.errorRed),
       WeekStatus.notFilled => ('Not filled', AppTheme.warningOrange),
     };
     final detail = [
@@ -377,7 +377,7 @@ class _ClassCard extends StatelessWidget {
                 ),
                 if (summary.neverHeld)
                   const Chip(
-                    label: Text('Never held'),
+                    label: Text('Never conducted'),
                     visualDensity: VisualDensity.compact,
                   ),
               ],
@@ -395,9 +395,9 @@ class _ClassCard extends StatelessWidget {
               'Attendance ${summary.percentAttendance}%',
             ),
             Text(
-              'Held ${summary.conducted} of ${summary.expected} · '
+              'Conducted ${summary.conducted} of ${summary.expected} · '
               '${summary.notFilled} not filled · '
-              '${summary.notConducted} not held',
+              '${summary.notConducted} not conducted',
               style: textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
             ),
           ],

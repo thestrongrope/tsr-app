@@ -50,8 +50,8 @@ internal static class ReportTsrDownloadSlice
 
     private static List<ReportSection> Sections(TsrReport.Answer report) =>
     [
-        Table("Class conduction", ["Level", "Held", "Classes", "%"], report.Conduction.Levels.Select(Counts)),
-        Table("Class conduction: classes", ["Level", "Class", "Teacher", "Last held"], report.Conduction.Classes.Select(Last)),
+        Table("Class conduction", ["Level", "Conducted", "Classes", "%"], report.Conduction.Levels.Select(Counts)),
+        Table("Class conduction: classes", ["Level", "Class", "Teacher", "Last conducted"], report.Conduction.Classes.Select(Last)),
         Table("MCQ conduction", ["Level", "Set an MCQ", "Classes", "%"], report.Mcq.Levels.Select(Counts)),
         Table("MCQ conduction: classes", ["Level", "Class", "Teacher", "Last MCQ"], report.Mcq.Classes.Select(Last)),
         Table("Attendance", ["Level", "Attendance %"], report.Attendance.Levels.Select(l => (IReadOnlyList<object?>)[l.Level, l.Percent])),

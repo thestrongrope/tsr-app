@@ -78,6 +78,7 @@ public sealed class AccessPublicApiTests
         "TYPE Reach",
         "TYPE SearchReach",
         "TYPE SearchReportPermission",
+        "TYPE StudentMatrixTaughtPermission",
         "TYPE UserAccess",
         "UserAccess..ctor(System.Collections.Generic.IReadOnlyList`1[System.String] Permissions, Tsr.Access.Api.AccessScopes Scopes)",
         "UserAccess.Permissions:System.Collections.Generic.IReadOnlyList`1[System.String] get,init",

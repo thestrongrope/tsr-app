@@ -15,13 +15,6 @@ HTTP 403
 jsonpath "$.detail" == "You do not have permission to do that"
 jsonpath "$.rows" not exists
 
-GET {{base_url}}/reports/student-matrix
-Authorization: {{auth_mx_teacher}}
-HTTP 403
-[Asserts]
-jsonpath "$.detail" == "You do not have permission to do that"
-jsonpath "$.rows" not exists
-
 # TC-MATRIX-R3-01: a bad period is 422 after the sign-in and permission checks
 GET {{base_url}}/reports/student-matrix?months=7
 Authorization: {{auth_mx_coord}}

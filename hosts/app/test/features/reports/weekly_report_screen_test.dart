@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sep-2026 · Wk 2'), findsOneWidget);
-    expect(find.text('Held (2)'), findsOneWidget);
+    expect(find.text('Conducted (2)'), findsOneWidget);
     expect(find.text('Not filled'), findsOneWidget);
   });
 
@@ -108,8 +108,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sep-2026 · Wk 1'), findsOneWidget);
-    expect(find.text('Held'), findsOneWidget);
-    expect(find.text('Not held'), findsOneWidget);
+    expect(find.text('Conducted'), findsOneWidget);
+    expect(find.text('Not Conducted'), findsOneWidget);
     expect(
       tester
           .widget<IconButton>(

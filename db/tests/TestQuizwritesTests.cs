@@ -182,7 +182,7 @@ public sealed class TestQuizwritesTests
     [Test]
     public async Task The_scores_and_the_offline_screen_reach_only_a_manager_of_the_class_and_a_refusal_carries_nothing()
     {
-        foreach (var path in new[] { $"/mcq/manage/{Scores}/scores", $"/mcq/manage/{OfflineSave}/offline" })
+        foreach (var path in new[] { $"/mcq/manage/{Scores}/scores", $"/mcq/manage/{Scores}/scores/{Student}", $"/mcq/manage/{OfflineSave}/offline" })
         {
             foreach (var caller in new[] { Teacher, ClassAdmin, SuperAdmin })
             {
@@ -203,12 +203,54 @@ public sealed class TestQuizwritesTests
         Assert.That(((int)scores.Json!["total"]!, (int)scores.Json["items"]![0]!["correct"]!, (int)scores.Json["items"]![0]!["outof"]!), Is.EqualTo((1, 1, 2)));
     }
 
+    // MCQS-R2: two students with one name are two rows, each with its token (they were one row with the answers added together).
+    [Test]
+    public async Task Two_students_with_one_name_are_two_rows_each_with_its_token()
+    {
+        await MembershipTestKit.AddMemberAsync(922030, "Qw Twin");
+        await MembershipTestKit.AddMemberAsync(922031, "Qw Twin");
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quiz_responses (spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) values "
+            + $"({Scores}, 9720501, 922030, 'SECRET-1', 'SECRET-1', 1), ({Scores}, 9720502, 922030, 'SECRET-2', 'SECRET-2', 1), ({Scores}, 9720501, 922031, 'b', 'SECRET-1', 0)");
+
+        var scores = await GetAsync(Teacher, $"/mcq/manage/{Scores}/scores");
+
+        var rows = scores.Json!["items"]!.AsArray().Where(i => i!["name"]!.GetValue<string>() == "Qw Twin")
+            .Select(i => ((int)i!["token"]!, (int)i["correct"]!, (int)i["outof"]!)).OrderBy(r => r.Item1).ToList();
+        Assert.That(rows, Is.EqualTo(new[] { (922030, 2, 2), (922031, 0, 1) }));
+        Assert.That(scores.Json["total"]!.GetValue<int>(), Is.EqualTo(3));
+    }
+
+    // MCQS-R3, R5, R6: one student's answers beside the key, no contact; none given is a 404.
+    [Test]
+    public async Task One_students_answers_come_with_the_key_the_name_and_no_contact_and_no_attempt_is_a_404()
+    {
+        var reply = await GetAsync(Teacher, $"/mcq/manage/{Scores}/scores/{Student}");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var body = reply.Json!;
+        Assert.That(((int)body["quiz"]!["id"]!, body["quiz"]!["classCode"]!.GetValue<string>()), Is.EqualTo((Scores, "QW-1")));
+        Assert.That(((int)body["student"]!["token"]!, body["student"]!["name"]!.GetValue<string>()), Is.EqualTo((Student, "Qw Member " + Student)));
+        Assert.That(((int)body["total"]!, (int)body["answered"]!, (int)body["correct"]!), Is.EqualTo((2, 2, 1)));
+        var answers = body["responses"]!.AsArray();
+        Assert.That(
+            answers.Select(a => (a!["questionText"]!.GetValue<string>(), a["selectedText"]!.GetValue<string>(), a["correctText"]!.GetValue<string>(), (int)a["isCorrect"]!)),
+            Is.EqualTo(new[] { ("q1", "SECRET-1", "SECRET-1", 1), ("q2", "b", "SECRET-2", 0) }));
+        Assert.That(reply.Body, Does.Not.Contain("@").And.Not.Contain("mobile").And.Not.Contain("email"));
+
+        foreach (var token in new[] { ClassAdmin.ToString(System.Globalization.CultureInfo.InvariantCulture), "99999999", "abc" })
+        {
+            var none = await GetAsync(Teacher, $"/mcq/manage/{Scores}/scores/{token}");
+            Assert.That((none.Status, none.Detail), Is.EqualTo((HttpStatusCode.NotFound, "No attempt found")), token);
+        }
+    }
+
     [Test]
     public async Task A_missing_or_closed_class_or_quiz_is_a_404_before_the_permission_check_on_every_route()
     {
         var routes = new[]
         {
-            (HttpMethod.Get, "/mcq/manage/{0}/scores"), (HttpMethod.Get, "/mcq/manage/{0}/offline"), (HttpMethod.Post, "/mcq/manage/{0}/offline"), (HttpMethod.Get, "/mcq/manage/{0}/sheet"),
+            (HttpMethod.Get, "/mcq/manage/{0}/scores"), (HttpMethod.Get, "/mcq/manage/{0}/scores/922003"),(HttpMethod.Get, "/mcq/manage/{0}/offline"), (HttpMethod.Post, "/mcq/manage/{0}/offline"), (HttpMethod.Get, "/mcq/manage/{0}/sheet"),
             (HttpMethod.Post, "/mcq/manage/{0}/publish"), (HttpMethod.Post, "/mcq/manage/{0}/copy"),
         };
         foreach (var (method, template) in routes)

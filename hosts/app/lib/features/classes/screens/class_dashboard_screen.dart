@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/layout/card_columns.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
+import '../../../core/permissions/capabilities_manage.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../widgets/class_notification_settings_sheet.dart';
@@ -758,7 +760,9 @@ class ClassDashboardContent extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              const Expanded(child: SizedBox()),
+              Expanded(
+                child: _StudentMatrixQuickAction(classModel: classModel),
+              ),
             ],
           ),
 
@@ -1569,6 +1573,31 @@ class _StudentFiguresQuickAction extends ConsumerWidget {
       subtitle: 'Attendance, MCQs and recitation by student',
       path: '/classes/${classModel.id}/students/performance',
       icon: Icons.insights_rounded,
+    );
+  }
+}
+
+/// "My students' progress" (MATRIX-R36): the Student Matrix, for the teacher of
+/// this class. The server returns only the teacher's own students.
+class _StudentMatrixQuickAction extends ConsumerWidget {
+  final ClassModel classModel;
+
+  const _StudentMatrixQuickAction({required this.classModel});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canSee = ref
+        .watch(capabilitiesProvider)
+        .canReadStudentMatrixOf(classModel.id);
+    if (!canSee) return const SizedBox.shrink();
+
+    return _QuickActionCard(
+      title: "My students' progress",
+      subtitle: 'Attendance and MCQs',
+      icon: Icons.groups_outlined,
+      iconColor: const Color(0xFF5C6BC0),
+      backgroundColor: const Color(0xFFE8EAF6),
+      onTap: () => context.push(AppRoutes.adminStudentMatrix),
     );
   }
 }

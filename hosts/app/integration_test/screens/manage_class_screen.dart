@@ -88,12 +88,12 @@ class ManageClassScreenObject {
   PatrolFinder get studentMenus => $(PopupMenuButton<String>);
 
   PatrolFinder get editItem => $('Edit details');
-  PatrolFinder get makeMcqAdminItem => $('Make MCQ admin');
-  PatrolFinder get removeMcqAdminItem => $('Remove MCQ admin');
+  PatrolFinder get makeMcqAdminItem => $('Make class admin');
+  PatrolFinder get removeMcqAdminItem => $('Remove class admin');
 
   /// The row icon shown once a student holds the flag. It appears when the
   /// roster has reloaded, so wait for it before opening the student's menu.
-  PatrolFinder get mcqAdminBadge => $(find.byTooltip('MCQ admin'));
+  PatrolFinder get mcqAdminBadge => $(find.byTooltip('Class admin'));
   PatrolFinder get transferItem => $('Transfer');
   PatrolFinder get removeItem => $('Remove');
 

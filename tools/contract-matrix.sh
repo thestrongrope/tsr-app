@@ -39,6 +39,8 @@ MEMBERS=(
   "mx_empty=mx.929005@example.invalid"
   "mx_plain=mx.929006@example.invalid"
   "mx_teacher=mx.929023@example.invalid"
+  "mx_teacher11=mx.929011@example.invalid"
+  "mx_classadmin=mx.929061@example.invalid"
 )
 
 php_sql() { parity_db; }

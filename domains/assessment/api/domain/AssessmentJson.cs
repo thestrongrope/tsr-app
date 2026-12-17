@@ -55,6 +55,7 @@ internal sealed record AnnounceCriteria(string Type, IReadOnlyList<string> Value
 [JsonSerializable(typeof(Features.ManageOfflineSave.ManageOfflineSaveSlice.Body), TypeInfoPropertyName = "ManageOfflineSave")]
 [JsonSerializable(typeof(Features.ManageOfflineSave.ManageOfflineSaveSlice.Conflict))]
 [JsonSerializable(typeof(Features.ManageScores.ManageScoresSlice.Body), TypeInfoPropertyName = "ManageScores")]
+[JsonSerializable(typeof(Features.ManageScoreAnswers.ManageScoreAnswersSlice.Body), TypeInfoPropertyName = "ManageScoreAnswers")]
 [JsonSerializable(typeof(Features.ManagePublish.ManagePublishSlice.Body), TypeInfoPropertyName = "ManagePublish")]
 [JsonSerializable(typeof(List<Features.CopyClasses.CopyClassesSlice.Item>), TypeInfoPropertyName = "CopyClasses")]
 [JsonSerializable(typeof(List<Features.CopyQuizzes.CopyQuizzesSlice.Item>), TypeInfoPropertyName = "CopyQuizzes")]

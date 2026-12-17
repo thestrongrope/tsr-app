@@ -35,7 +35,7 @@ Future<void> _open(WidgetTester tester, {required bool widePlatform}) async {
         wideLayoutPlatformProvider.overrideWithValue(widePlatform),
         mcqScoresProvider(3).overrideWith((ref) async => _scores),
       ],
-      child: const MaterialApp(home: McqScoresScreen(quizId: 3)),
+      child: const MaterialApp(home: McqScoresScreen(classId: 1, quizId: 3)),
     ),
   );
   await tester.pumpAndSettle();

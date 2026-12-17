@@ -434,12 +434,17 @@ String? _handleRedirect(
             debugPrint('🚫 No syllabus admin permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
+        } else if (currentLocation == AppRoutes.adminStudentMatrix) {
+          // The one report a teacher may open (MATRIX-R36); the server narrows the rows.
+          if (!capabilities.canOpenStudentMatrix) {
+            debugPrint('🚫 No Student Matrix permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
         } else if (currentLocation == AppRoutes.adminReports ||
             currentLocation == AppRoutes.adminConductionReport ||
             currentLocation == AppRoutes.adminWeeklyReport ||
             currentLocation == AppRoutes.adminSummaryReport ||
             currentLocation == AppRoutes.adminStudentPerformance ||
-            currentLocation == AppRoutes.adminStudentMatrix ||
             currentLocation == AppRoutes.adminTsrReport ||
             currentLocation == AppRoutes.adminPendingReport ||
             currentLocation == AppRoutes.adminSubjectConduction ||
@@ -1050,7 +1055,27 @@ List<RouteBase> _buildRoutes(
                         final quizId = int.parse(
                           state.pathParameters['quizId']!,
                         );
-                        return McqScoresScreen(quizId: quizId);
+                        final classId = int.parse(
+                          state.pathParameters['classId']!,
+                        );
+                        return McqScoresScreen(
+                          classId: classId,
+                          quizId: quizId,
+                        );
+                      },
+                    ),
+                    GoRoute(
+                      path: ':quizId/scores/:token',
+                      name: RouteNames.classMcqManageScoreAnswers,
+                      builder: (context, state) {
+                        final quizId = int.parse(
+                          state.pathParameters['quizId']!,
+                        );
+                        final token = int.parse(state.pathParameters['token']!);
+                        return McqStudentAnswersScreen(
+                          quizId: quizId,
+                          token: token,
+                        );
                       },
                     ),
                     GoRoute(

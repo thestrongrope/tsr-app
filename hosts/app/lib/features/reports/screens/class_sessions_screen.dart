@@ -350,8 +350,8 @@ class _SessionCard extends StatelessWidget {
             if (!session.held)
               Text(
                 (session.reason ?? '').isEmpty
-                    ? 'Not held'
-                    : 'Not held: ${session.reason}',
+                    ? 'Not Conducted'
+                    : 'Not Conducted: ${session.reason}',
                 style: muted,
               ),
             if (session.quran.isNotEmpty)

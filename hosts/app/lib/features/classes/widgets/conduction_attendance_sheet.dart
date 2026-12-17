@@ -320,7 +320,7 @@ class _StudentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final row = Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
@@ -337,32 +337,29 @@ class _StudentRow extends StatelessWidget {
       child: Row(
         children: [
           // Present/Absent toggle
-          GestureDetector(
-            onTap: enabled ? () => onTogglePresent(!student.present) : null,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: student.present
-                    ? AppTheme.successGreen
-                    : Colors.grey.shade200,
-                shape: BoxShape.circle,
-                boxShadow: student.present
-                    ? [
-                        BoxShadow(
-                          color: AppTheme.successGreen.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Icon(
-                student.present ? Icons.check_rounded : Icons.close_rounded,
-                color: student.present ? Colors.white : Colors.grey.shade500,
-                size: 20,
-              ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: student.present
+                  ? AppTheme.successGreen
+                  : Colors.grey.shade200,
+              shape: BoxShape.circle,
+              boxShadow: student.present
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.successGreen.withValues(alpha: 0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Icon(
+              student.present ? Icons.check_rounded : Icons.close_rounded,
+              color: student.present ? Colors.white : Colors.grey.shade500,
+              size: 20,
             ),
           ),
           const SizedBox(width: 12),
@@ -380,6 +377,12 @@ class _StudentRow extends StatelessWidget {
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  'Token ${student.token}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
                 ),
                 if (isExtra)
                   Text(
@@ -405,6 +408,13 @@ class _StudentRow extends StatelessWidget {
           ],
         ],
       ),
+    );
+    // The whole row marks present or absent (ATT-R3); the Para chip keeps its
+    // own tap.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? () => onTogglePresent(!student.present) : null,
+      child: row,
     );
   }
 }

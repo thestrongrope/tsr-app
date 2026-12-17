@@ -120,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('04-Oct to 10-Oct'), findsOneWidget);
-    expect(find.text('Held'), findsOneWidget);
+    expect(find.text('Conducted'), findsOneWidget);
     expect(find.text('Not filled'), findsOneWidget);
     expect(
       find.textContaining('2026-10-08 · 14 present · 60 min'),
@@ -137,7 +137,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Never held'), findsOneWidget);
+    expect(find.text('Never conducted'), findsOneWidget);
   });
 
   testWidgets('a level chip narrows both lists without a new request', (
@@ -188,7 +188,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Held'), findsOneWidget);
+    expect(find.text('Conducted'), findsOneWidget);
     expect(requests, 2);
   });
 
@@ -281,7 +281,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Week 40'), findsOneWidget);
-    expect(find.text('Held'), findsOneWidget);
+    expect(find.text('Conducted'), findsOneWidget);
     // Share is usable again afterwards.
     final menu = tester.widget<PopupMenuButton<ConductionShare>>(
       find.byType(PopupMenuButton<ConductionShare>),

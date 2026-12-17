@@ -1,0 +1,38 @@
+name: Problem
+description: Report something that does not work as it should.
+title: "Problem: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not post personal details** of any member (names, phone numbers, emails, tokens) or screenshots that show them.
+        **Do not report a security problem here.** Report it privately: the repository's Security tab, "Report a vulnerability".
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - The app on an iPhone or iPad
+        - The app on Android
+        - The app in a browser
+        - The website
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: If you know it. Leave empty for the website.
+  - type: input
+    id: when
+    attributes:
+      label: When did it happen?
+      description: The day and about what time, with your country or time zone.

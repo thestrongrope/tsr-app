@@ -26,6 +26,7 @@ using Tsr.Assessment.Api.Features.ManageOffline;
 using Tsr.Assessment.Api.Features.ManageOfflineSave;
 using Tsr.Assessment.Api.Features.ManagePublish;
 using Tsr.Assessment.Api.Features.ManageQuiz;
+using Tsr.Assessment.Api.Features.ManageScoreAnswers;
 using Tsr.Assessment.Api.Features.ManageScores;
 using Tsr.Assessment.Api.Features.ManageSheet;
 using Tsr.Assessment.Api.Features.ManageStandard;
@@ -124,6 +125,7 @@ public static class AssessmentModule
         routes.MapManageStandardCopy();
         routes.MapManageCopy();
         routes.MapManageScores();
+        routes.MapManageScoreAnswers();
         routes.MapManageOffline();
         routes.MapManageOfflineSave();
         routes.MapManageSheet();

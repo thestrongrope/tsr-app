@@ -153,7 +153,7 @@ void main() {
     expect(find.text('Class conduction · AMMAR'), findsOneWidget);
     expect(find.text('A1'), findsOneWidget);
     expect(find.text('Teacher A'), findsOneWidget);
-    expect(find.text('Last held 2026-10-08'), findsOneWidget);
+    expect(find.text('Last conducted 2026-10-08'), findsOneWidget);
     expect(find.text('None in this period'), findsOneWidget);
     expect(find.text('B1'), findsNothing, reason: 'that is BILAL\'s');
     expect(requests, 1, reason: 'the drill-down does not ask the server again');

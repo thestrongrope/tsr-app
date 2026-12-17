@@ -21,6 +21,14 @@ internal static class SummaryRows
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(ids);
         var (start, end) = ReportCalendar.Window(from, to, today);
+        return await ForDaysAsync(db, ids, start, end, today, ct);
+    }
+
+    /// <summary>The rows of the classes <paramref name="ids"/> for the days <paramref name="start"/> to <paramref name="end"/> (no alignment to weeks; a week cut by either end counts only its days in range); none when the range starts after it ends. One query.</summary>
+    public static async Task<List<Row>> ForDaysAsync(NpgsqlDataSource db, int[] ids, DateOnly start, DateOnly end, DateOnly today, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(ids);
         if (start > end)
         {
             return [];

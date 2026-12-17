@@ -182,7 +182,7 @@ class _SubjectConductionScreenState
 
   List<Widget> _body(SubjectConductionReport data) {
     if (!data.hasSessions) {
-      return [const Text('No classes were held in this period.')];
+      return [const Text('No classes were conducted in this period.')];
     }
     // The class chosen, if it is still one of this report's.
     final chosen = _level == null
@@ -272,7 +272,7 @@ class _ClassCard extends StatelessWidget {
             for (final w in subjectClass.weeks) ...[
               const SizedBox(height: 12),
               Text(
-                'Held ${w.heldOn}',
+                'Conducted ${w.heldOn}',
                 style: textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),

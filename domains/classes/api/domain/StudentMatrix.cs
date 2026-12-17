@@ -9,7 +9,7 @@ namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
 /// The Student Matrix as data, for the screen (GET /reports/student-matrix) and the download (its /download): one row per brother per active Abuzar or Salman class in the caller's reach, with attendance, MCQs and what he teaches.
-/// PHP: routes/reports.php api_require_student_matrix (:581), models/studentmatrix.php; the rules are <see cref="StudentMatrixRules"/>. Guard order as PHP: sign-in (the slice), reports:read (no target), months, then the load.
+/// PHP: routes/reports.php api_require_student_matrix (:581), models/studentmatrix.php; the rules are <see cref="StudentMatrixRules"/>. Guard order as PHP: sign-in (the slice), reports:read (no target), months, then the load. Not PHP: a member holding student-matrix:read:taught (teaches an active class) and not reports:read gets the classes they teach (issue 330).
 /// Copied: the reach is PHP's managedReach (every class, the caller's gender, or the assigned classes; no gender parameter, no gender lock, the demo class AYD1 included); a member number held by two accounts, or a class teacher
 /// number held by two, doubles the rows; the membership's status is not read; teaching counts sessions in any class, from the period start; a name-list attendance row whose place equals the number counts.
 /// Deliberate differences: a class teacher number of 0 and a membership number of 0 join no account (PHP joins every guest account); a months[] key is refused; ties are in account id order; a failed load logs the exception type only.
@@ -41,7 +41,8 @@ internal static partial class StudentMatrix
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(caller);
-        if (!await permissions.CanAsync(caller, "reports:read", AccessTarget.None, ct))
+        var (reach, anyLevel) = await ReachOfAsync(permissions, caller, ct);
+        if (reach is null)
         {
             return (null, Refusals.NotPermitted());
         }
@@ -54,7 +55,7 @@ internal static partial class StudentMatrix
             return (null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, "months must be 3, 6 or 12"));
         }
 
-        var filter = StudentMatrixRules.ReachFilterOf(await permissions.ReachAsync(caller, "reports:read", ct));
+        var filter = StudentMatrixRules.ReachFilterOf(reach, anyLevel);
         var to = StudentMatrixRules.Today(clock);
         var from = StudentMatrixRules.PeriodStart(to, months.Value);
         try
@@ -67,6 +68,23 @@ internal static partial class StudentMatrix
             LogFailed(log, e.GetType().Name);
             return (null, Problem.Detail(StatusCodes.Status500InternalServerError, "The Student Matrix could not be loaded. Try again."));
         }
+    }
+
+    // MATRIX-R37: reports:read keeps today's reach, whatever else the caller holds. MATRIX-R30/R34: otherwise the classes access resolves as taught, at any level (MATRIX-D10; never request input, never the MCQ-flag set); a null reach refuses.
+    private static async Task<(Reach? Reach, bool AnyLevel)> ReachOfAsync(Permissions permissions, Caller caller, CancellationToken ct)
+    {
+        if (await permissions.CanAsync(caller, "reports:read", AccessTarget.None, ct))
+        {
+            return (await permissions.ReachAsync(caller, "reports:read", ct), false);
+        }
+
+        if (!await permissions.CanAsync(caller, "student-matrix:read", AccessTarget.None, ct))
+        {
+            return (null, false);
+        }
+
+        var taught = await permissions.ReachAsync(caller, "student-matrix:read", ct);
+        return (new Reach(false, null, taught.Search.ClassIds, null, null, taught.Search), true);
     }
 
     private static string Text(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -124,7 +142,7 @@ internal static partial class StudentMatrix
               from classes.class_students cs
               join classes.classes c on c.id = cs.class_id
               join classes.class_levels cl on cl.id = c.class_level_id
-              where cs.removed_at is null and cs.token_no <> 0 and c.status = 'A' and c.class_level_id = any({LevelIds})
+              where cs.removed_at is null and cs.token_no <> 0 and c.status = 'A' and ({filter.AnyLevel} or c.class_level_id = any({LevelIds}))
                 and ({filter.All} or ({filter.HasGender} and c.gender = {filter.Gender}) or c.id = any({filter.Ids}))
               group by cs.class_id, cs.token_no, c.code, c.teacher, cl.name, cl.sort_order)
             select r.enrol_id, r.class_id, r.token_no, r.class_code, r.level_name, r.sort_order, r.win_start, m.name::text as name, t.name::text as teacher_name

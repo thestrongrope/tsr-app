@@ -7,15 +7,21 @@ class AppConstants {
 
   /// The donation page on the website, opened from Me and from search.
   static const String donateUrl = 'https://thestrongrope.com/donate';
-  /// The video on filling in the class forms, shown on Home to a conductor.
-  static const String classFormsVideoUrl =
-      'https://1drv.ms/v/c/23f54cba2c6f0ff2/EazbJD-YhxBAjUuo0OVm6FgBvKTzfMXCP1VcW-lKiQ6RpA?e=WfBcNk';
 
-  /// The video on conducting MCQs: the web app's own file, on the public site
-  /// host. Where the file lives after the cut-over is decided separately; this
-  /// is the one place to change.
+  /// The video on filling in the class forms, shown on Home to a conductor,
+  /// on the content host.
+  static const String classFormsVideoUrl =
+      'https://content.thestrongrope.com/video-guides/class-form-guide.mp4';
+
+  /// The video on conducting MCQs, on the content host (media that is not in
+  /// the repository). Builds up to 2.0.0 open it on the public site host,
+  /// which redirects here (`hosts/site/nginx.conf`).
   static const String mcqVideoUrl =
-      'https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
+      'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
+
+  /// The tour of everything a class admin can do, on the content host.
+  static const String classAdminTourVideoUrl =
+      'https://content.thestrongrope.com/video-guides/class-admin-tour.mp4';
 
   static const String appTagline = 'Connecting hearts to Islamic knowledge';
   static const String appDescription =
@@ -155,6 +161,8 @@ class AppConstants {
   static const String guidesEndpoint = '/guides';
   // Reading a level's guide by the slug in a guide link (#1138).
   static const String readerGuidesEndpoint = '/me/guides';
+  // The classes with conduction forms not filed, for Home's reminder (issue 329).
+  static const String pendingFormsEndpoint = '/me/pending-forms';
   static String readerGuideEndpoint(String slug) =>
       '/me/guides/${Uri.encodeComponent(slug)}';
   static const String adminAccessLogEndpoint = '/admin/access-log';
@@ -239,6 +247,8 @@ class AppConstants {
   static String mcqManageDetailEndpoint(int quizId) => '/mcq/manage/$quizId';
   static String mcqManageScoresEndpoint(int quizId) =>
       '/mcq/manage/$quizId/scores';
+  static String mcqManageScoreAnswersEndpoint(int quizId, int token) =>
+      '/mcq/manage/$quizId/scores/$token';
   static String mcqManageOfflineEndpoint(int quizId) =>
       '/mcq/manage/$quizId/offline';
   static String mcqManageSheetEndpoint(int quizId) =>

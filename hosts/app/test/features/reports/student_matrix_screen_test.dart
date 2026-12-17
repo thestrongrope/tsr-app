@@ -188,4 +188,79 @@ void main() {
     await tester.pump();
     expect(find.byTooltip('Share'), findsNothing);
   });
+
+  // TC-MATRIX-R38-01, R39-01, R40-01
+  group('sort by', () {
+    StudentMatrix sortable() => _report(
+      rows: [
+        _row('Name A', attendance: 60).copyScore(10),
+        _row('Name B', attendance: 90).copyScore(null),
+        _row('Name C', attendance: null).copyScore(80),
+      ],
+    );
+
+    List<String> shown(WidgetTester tester) {
+      final y = <String, double>{
+        for (final n in ['Name A', 'Name B', 'Name C'])
+          n: tester.getTopLeft(find.text(n)).dy,
+      };
+      return (y.keys.toList()..sort((a, b) => y[a]!.compareTo(y[b]!)));
+    }
+
+    Future<void> pick(WidgetTester tester, String label) async {
+      await tester.tap(find.byType(DropdownButtonFormField<MatrixSort>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens on Name, in the order the server sent', (tester) async {
+      await tester.pumpWidget(_wrap((m) async => sortable()));
+      await tester.pumpAndSettle();
+
+      final box = tester.widget<DropdownButtonFormField<MatrixSort>>(
+        find.byType(DropdownButtonFormField<MatrixSort>),
+      );
+      expect(box.initialValue, MatrixSort.name);
+      expect(shown(tester), ['Name A', 'Name B', 'Name C']);
+    });
+
+    testWidgets('each choice reorders the rows, same rows, no new request', (
+      tester,
+    ) async {
+      final asked = <int>[];
+      await tester.pumpWidget(
+        _wrap((m) async {
+          asked.add(m);
+          return sortable();
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      await pick(tester, 'Attendance %');
+      expect(shown(tester), ['Name B', 'Name A', 'Name C']);
+
+      await pick(tester, 'MCQ score %');
+      expect(shown(tester), ['Name C', 'Name A', 'Name B']);
+
+      await pick(tester, 'Name');
+      expect(shown(tester), ['Name A', 'Name B', 'Name C']);
+      expect(asked, [12]);
+    });
+  });
+}
+
+extension on StudentMatrixRow {
+  StudentMatrixRow copyScore(int? score) => StudentMatrixRow(
+    token: token,
+    name: name,
+    level: level,
+    className: className,
+    teacher: teacher,
+    attendance: attendance,
+    mcqAttempted: mcqAttempted,
+    mcqScore: score,
+    conduction: conduction,
+    teaches: teaches,
+  );
 }

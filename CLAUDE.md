@@ -2,7 +2,7 @@
 
 `tsr-app`: The Strong Rope's monorepo, **domain-first**. One product, two delivery paths (a
 Flutter app, a static public site), one API. The API is a C# rebuild of the PHP API in tsr-account and is checked
-against it; it is deployed (the version: `docs/status.md`, "Releases") and since 10 Dec 2026 holds a copy of the real members' data and device tokens, which goes stale until the cut-over's load (`docs/status.md`, "Member data on production"); the store apps still call PHP. The full design is `docs/specs/repo-structure.md` (Part 1 is the one-page summary).
+against it; it is deployed (the version: `docs/status.md`, "Releases") and since the cut-over of 13 Dec 2026 it is the members' one home: production holds the real members' data and device tokens, the store apps (2.0.0 and later) and the web app call it, and PHP is stopped (`docs/status.md`, "The cut-over"). The full design is `docs/specs/repo-structure.md` (Part 1 is the one-page summary).
 
 ## North star (Asif, 11 Nov 2026): everything else is secondary
 
@@ -42,6 +42,7 @@ read it before editing.
 | A table or migration | the domain's `api/<Context>Context.cs` and `api/Migrations/` (add: `dotnet ef migrations add <Name> --context <Domain>Context --project domains/<d>/api --startup-project hosts/api --output-dir Migrations -- --TSR_DB=Host=unused --TSR_FIREBASE_PROJECT_ID=demo-design --environment=Production --migrate`; a converted domain's context is registered in migrate mode only, so `--migrate` is needed; the generated files need no edit) | `docs/specs/initial-build/phase-0-design.md` |
 | The production stack and its settings | `docker-compose.yml` | `docs/deployment.md` |
 | Releasing: the server side to production, the member app to the stores | `docs/release.md` | the same; merges to `main`, tags and store steps happen only on the owner's word |
+| Looking after production: is it working, what to do when it fails, what never to do | `docs/operations.md` | the same |
 | Synthetic data | `db/synthetic/seed.sql` | |
 | The published articles, categories, publications page and fixed pages (`content/pages/`, shown only by the site) | `content/` (published only; copied by `tools/content-import.sh`, checked by `dotnet test domains/content/api/tests`) | `content/README.md` |
 | How a database gets its data | migrations create the schema and base data; then the synthetic seed, or a separate load of real data | `docs/specs/repo-structure.md` section 3.3 |
@@ -79,7 +80,7 @@ What the product does today and what is still missing: `docs/specs/capability-ma
 - **The dev stack (`https://gateway.tsr-app-dev.orb.local`, an OrbStack name, no port) may hold REAL member data and device tokens.** Never run a contract script, a seed or a reset on it. Never name a sending worker
   (`push-drain`, `class-schedules`, `whatsapp-reminders`) on it: with FCM credentials it would push to real phones, and `whatsapp-reminders` would send WhatsApp messages to real teachers. Update it only with `tools/dev-stack.sh up`.
 - **Hurl runs only against a synthetic stack**: the test stack (:8089) or a lane (`TSR_STACK=n`, 1 to 8, gateway `8100+n`).
-- **Production holds real member data and device tokens.** Never name a sending worker (`push-drain`, `class-schedules`, `whatsapp-reminders`) in its `TSR_WORKERS` and never call a route that sends to members there, except on the owner's word for that one action.
+- **Production holds real member data and device tokens, and since 13 Dec 2026 its sending workers are on** (`push-drain`, `class-schedules`, `whatsapp-reminders` in `TSR_WORKERS`, set by the owner). Whatever is queued there reaches real phones and teachers: never call a route that sends to members, never run a script, a seed or a load against it, and never change `TSR_WORKERS`, except on the owner's word for that one action.
 - **Never run `docker-compose.yml` (production) locally with real settings.** It holds no secret, no published port, no seed and no emulator
   (`hosts/api/tests/ProductionStackTests.cs`); its services and settings: `docs/deployment.md`.
 - The API does not start without `TSR_DB`, `TSR_FIREBASE_PROJECT_ID` and `TSR_GOTENBERG_URL`.

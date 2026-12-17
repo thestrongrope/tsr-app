@@ -138,6 +138,50 @@ paths:
                         name: {type: string}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+  /me/pending-forms:
+    get:
+      operationId: listMyPendingForms
+      summary: For Home, the caller's own classes with conduction forms not filed in the last 15 days, and their recent MCQs not attempted by every student
+      description: |
+        Any signed-in member (401 without). The classes are the caller's own, taught or class admin of (the MCQ flag), each allowing sessions:create; a member with none gets an
+        empty list, never another class's figures. A form is pending by the rule of GET /reports/pending (the slots a class had minus the sessions recorded) over the 15 days before
+        today (UTC); today is not counted. Only classes with something pending are listed, in the report's class order.
+        mcqs lists, for the same classes, each live MCQ published from the start of the day 7 days before today until now that some current students (the roster's: not removed, status A,
+        a member with a profile) have not attempted (no submission and no response), newest published first, at most 50; notAttempted is always at least 1. Slice: features/me-pending-forms/MePendingForms.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: "{items: [{classId, code, levelName, formsPending}], mcqs: [{classId, code, quizId, name, notAttempted}]}"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, mcqs]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [classId, code, levelName, formsPending]
+                      properties:
+                        classId: {type: integer}
+                        code: {type: string}
+                        levelName: {type: string}
+                        formsPending: {type: integer, minimum: 1}
+                  mcqs:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      required: [classId, code, quizId, name, notAttempted]
+                      properties:
+                        classId: {type: integer}
+                        code: {type: string}
+                        quizId: {type: integer}
+                        name: {type: string}
+                        notAttempted: {type: integer, minimum: 1}
+        "401": {$ref: "#/components/responses/Problem"}
   /me/guides/{slug}:
     get:
       operationId: getReaderGuide
@@ -1863,7 +1907,7 @@ paths:
       operationId: reportConductionDownload
       summary: The conduction report as an xlsx or PDF file
       description: |
-        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), then year and week (422 "Invalid year or week"). The same rows and level narrowing as GET /reports/conduction: a section of the week's classes (Class, Level, Teacher, Status Held / Not held / Not filled, Date, Present, Minutes, Reason) and a section of the overall figures (whole percentages). Named Conduction-Gents-week-W-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-conduction-download/ReportConductionDownload.cs.
+        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), then year and week (422 "Invalid year or week"). The same rows and level narrowing as GET /reports/conduction: a section of the week's classes (Class, Level, Teacher, Status Conducted / Not Conducted / Not filled, Date, Present, Minutes, Reason) and a section of the overall figures (whole percentages). Named Conduction-Gents-week-W-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-conduction-download/ReportConductionDownload.cs.
       security:
         - memberToken: []
       parameters:
@@ -1889,7 +1933,7 @@ paths:
       operationId: reportWeeklyDownload
       summary: The weekly report as an xlsx or PDF file
       description: |
-        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), then the months (422). One table of the same classes as GET /reports/weekly: Class, Level, Teacher and a column per week (Held, Held (n), Not held, Not filled). Named Weekly-Gents-MM-YYYY or Weekly-Gents-MM-YYYY-to-MM-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-weekly-download/ReportWeeklyDownload.cs.
+        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), then the months (422). One table of the same classes as GET /reports/weekly: Class, Level, Teacher and a column per week (Conducted, Conducted (n), Not Conducted, Not filled). Named Weekly-Gents-MM-YYYY or Weekly-Gents-MM-YYYY-to-MM-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-weekly-download/ReportWeeklyDownload.cs.
       security:
         - memberToken: []
       parameters:
@@ -1941,7 +1985,7 @@ paths:
       operationId: reportSubjectConductionDownload
       summary: The subject conduction report as an xlsx or PDF file
       description: |
-        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), the months (422), a classId the caller does not reach (403). The same rows as GET /reports/subject-conduction, one per class and week (Class, Level, Teacher, Week, Held on and a column per subject). Named Subject-conduction-Gents-MM-YYYY or with -to-MM-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-subject-conduction-download/ReportSubjectConductionDownload.cs.
+        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), the months (422), a classId the caller does not reach (403). The same rows as GET /reports/subject-conduction, one per class and week (Class, Level, Teacher, Week, Conducted on and a column per subject). Named Subject-conduction-Gents-MM-YYYY or with -to-MM-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-subject-conduction-download/ReportSubjectConductionDownload.cs.
       security:
         - memberToken: []
       parameters:

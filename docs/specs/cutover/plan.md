@@ -96,6 +96,8 @@ this repository, a log or a report: only counts and table names.
 
 ## The day
 
+**Done on 13 Dec 2026** (`docs/status.md`, "The cut-over"): all eight steps, 21 minutes without service; the minimum build went out with release 0.15.12. What follows is the plan as it stood that morning.
+
 Agreed with the owner on 13 Dec 2026. Both store builds (2.0.0+27) are approved and held (owner, 13 Dec 2026; not looked
 at in the consoles). Each step is done on the owner's word.
 

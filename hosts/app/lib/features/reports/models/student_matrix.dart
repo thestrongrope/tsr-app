@@ -91,3 +91,41 @@ class StudentMatrix {
     );
   }
 }
+
+/// How the matrix rows are ordered on screen. Chosen per visit.
+enum MatrixSort {
+  name('Name'),
+  attendance('Attendance %'),
+  mcqScore('MCQ score %');
+
+  const MatrixSort(this.label);
+
+  final String label;
+}
+
+/// A copy of [rows] in the order [sort] asks for. A percentage goes highest
+/// first, a null last; ties (and [MatrixSort.name]) keep the server's order.
+List<StudentMatrixRow> sortMatrixRows(
+  List<StudentMatrixRow> rows,
+  MatrixSort sort,
+) {
+  int? figure(StudentMatrixRow r) => switch (sort) {
+    MatrixSort.name => null,
+    MatrixSort.attendance => r.attendance,
+    MatrixSort.mcqScore => r.mcqScore,
+  };
+
+  final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
+  if (sort != MatrixSort.name) {
+    indexed.sort((a, b) {
+      final x = figure(a.$2);
+      final y = figure(b.$2);
+      if (x == null && y == null) return a.$1.compareTo(b.$1);
+      if (x == null) return 1;
+      if (y == null) return -1;
+      final byFigure = y.compareTo(x);
+      return byFigure != 0 ? byFigure : a.$1.compareTo(b.$1);
+    });
+  }
+  return [for (final e in indexed) e.$2];
+}

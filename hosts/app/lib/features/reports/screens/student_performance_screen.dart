@@ -232,6 +232,8 @@ class _StudentPerformanceScreenState
           Expanded(
             child: DropdownButtonFormField<String?>(
               initialValue: _class,
+              // Fill half the row; the longest choice must not set the width.
+              isExpanded: true,
               key: ValueKey('class-$_level-$_class'),
               decoration: const InputDecoration(labelText: 'Class'),
               items: [
@@ -249,6 +251,8 @@ class _StudentPerformanceScreenState
           Expanded(
             child: DropdownButtonFormField<StudentSort>(
               initialValue: _sort,
+              // Fill half the row; the longest choice must not set the width.
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Order by'),
               items: [
                 for (final s in StudentSort.values)

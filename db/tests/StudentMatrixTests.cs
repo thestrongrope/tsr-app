@@ -207,6 +207,153 @@ public sealed partial class StudentMatrixTests
         Assert.That(all, Is.EquivalentTo(SuperSees));
     }
 
+    private const int Coach = 929061;
+    private const int ClassAdmin = 929062;
+    private const int PlainStudent = 929063;
+
+    private static readonly string[] TeacherRows = ["929071", "929072"];
+    private static readonly int[] NotTeachers = [ClassAdmin, PlainStudent];
+    private static readonly string[] OtherReports = ["/reports/students", "/reports/pending", "/reports/summary"];
+    private static readonly string[] CoordinatorSees = ["MX-T-1", "MX-T-2", "MX-O-1"];
+
+    private static async Task<(string Own1, string Own2)> TeacherWorldAsync()
+    {
+        await MembershipTestKit.AddMemberAsync(Coach, "Mx Coach", "1");
+        await MembershipTestKit.AddMemberAsync(ClassAdmin, "Mx ClassAdmin", "1");
+        await MembershipTestKit.AddMemberAsync(PlainStudent, "Mx Plain", "1");
+        await ClassAsync(101, "MX-T-1", 1, 1, Coach);
+        await ClassAsync(102, "MX-T-2", 2, 1, Coach);
+        await ClassAsync(103, "MX-O-1", 1, 1, null);
+        await ClassAsync(104, "MX-I-1", 1, 1, Coach, status: "I");
+        foreach (var (cls, token) in new[] { (101, 929071), (102, 929072), (103, 929073), (104, 929074) })
+        {
+            await MembershipTestKit.AddMemberAsync(token, "Mx Pupil " + token, "1");
+            await EnrolAsync(cls, token, null);
+        }
+
+        await EnrolAsync(103, ClassAdmin, null);
+        await TestDatabase.ExecuteAsync($"update classes.class_students set mcq_admin = 1 where class_id = 103 and token_no = {ClassAdmin}");
+        return ("MX-T-1", "MX-T-2");
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R30_02_A_teacher_sees_only_the_students_of_the_active_classes_they_teach()
+    {
+        var (own1, own2) = await TeacherWorldAsync();
+
+        var rows = RowsOf(await kit.SendAsync(Coach, HttpMethod.Get, Screen));
+
+        Assert.That(rows.Select(r => (string?)r["class"]), Is.EquivalentTo([own1, own2]));
+        Assert.That(rows.Select(r => (string?)r["token"]), Is.EquivalentTo(TeacherRows));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R30_04_A_teacher_of_a_class_of_any_level_sees_its_students_with_their_figures_and_a_coordinator_still_does_not()
+    {
+        await TeacherWorldAsync();
+        await ClassAsync(105, "MX-M-1", 3, 1, Coach);
+        await MembershipTestKit.AddMemberAsync(929075, "Mx Miqdad Pupil", "1");
+        await EnrolAsync(105, 929075, Ago(30));
+        await AttendAsync(await SessionAsync(105, Coach, Ago(5)), 929075);
+        await TestDatabase.ExecuteAsync(
+            $"insert into access.user_permissions (user_id, permission) select id, 'reports:read:all' from identity.users where token = {Super}");
+
+        var mine = RowsOf(await kit.SendAsync(Coach, HttpMethod.Get, Screen)).Single(r => (string?)r["token"] == "929075");
+        var wide = RowsOf(await kit.SendAsync(Super, HttpMethod.Get, Screen));
+
+        Assert.That((string?)mine["level"], Is.EqualTo("MIQDAD"));
+        Assert.That((int?)mine["attendance"], Is.EqualTo(100));
+        Assert.That(wide.Select(r => (string?)r["token"]), Does.Not.Contain("929075"));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R30_03_A_teacher_of_one_class_sees_nothing_of_a_class_they_do_not_teach()
+    {
+        await TeacherWorldAsync();
+        await TestDatabase.ExecuteAsync("update classes.classes set teacher = null where id = 102");
+
+        var classes = Classes(await kit.SendAsync(Coach, HttpMethod.Get, Screen));
+
+        Assert.That(classes, Is.EqualTo(["MX-T-1"]));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R31_01_The_download_obeys_the_same_filter_and_the_months()
+    {
+        await TeacherWorldAsync();
+
+        var file = await kit.DownloadAsync(Coach, Download + "?format=xlsx&months=3");
+        var bad = await kit.SendAsync(Coach, HttpMethod.Get, Screen + "?months=7");
+
+        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK));
+        using var book = file.Workbook();
+        var tokens = book.Worksheets.First().RowsUsed().Skip(3).Select(r => r.Cell(1).GetString()).ToList();
+        Assert.That(tokens, Is.EquivalentTo(TeacherRows));
+        Assert.That(bad.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R32_01_A_teachers_rows_carry_the_same_figures_and_the_teaches_column_as_a_coordinators()
+    {
+        await TeacherWorldAsync();
+        await AttendAsync(await SessionAsync(101, Coach, Ago(5)), 929071);
+
+        var mine = RowsOf(await kit.SendAsync(Coach, HttpMethod.Get, Screen)).Single(r => (string?)r["token"] == "929071");
+        var theirs = RowsOf(await kit.SendAsync(Super, HttpMethod.Get, Screen)).Single(r => (string?)r["token"] == "929071");
+
+        Assert.That(mine.ToJsonString(), Is.EqualTo(theirs.ToJsonString()));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R33_01_A_member_who_does_not_teach_is_refused_a_class_admin_and_a_plain_student_alike()
+    {
+        await TeacherWorldAsync();
+        await EnrolAsync(103, PlainStudent, null);
+
+        foreach (var who in NotTeachers)
+        {
+            var screen = await kit.SendAsync(who, HttpMethod.Get, Screen);
+            var file = await kit.DownloadAsync(who, Download + "?format=xlsx");
+            Assert.That((screen.Status, screen.Detail), Is.EqualTo((HttpStatusCode.Forbidden, "You do not have permission to do that")), who.ToString(CultureInfo.InvariantCulture));
+            Assert.That(file.Status, Is.EqualTo(HttpStatusCode.Forbidden), who.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R34_01_Teaching_an_inactive_class_alone_gives_nothing()
+    {
+        await TeacherWorldAsync();
+        await TestDatabase.ExecuteAsync("update classes.classes set status = 'I' where id in (101, 102)");
+
+        var answer = await kit.SendAsync(Coach, HttpMethod.Get, Screen);
+
+        Assert.That(answer.Status, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R35_01_A_teacher_is_refused_every_other_report()
+    {
+        await TeacherWorldAsync();
+
+        foreach (var path in OtherReports)
+        {
+            var answer = await kit.SendAsync(Coach, HttpMethod.Get, path);
+            Assert.That(answer.Status, Is.EqualTo(HttpStatusCode.Forbidden), path);
+        }
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R37_01_A_coordinator_who_also_teaches_keeps_the_coordinators_reach()
+    {
+        await TeacherWorldAsync();
+        await TestDatabase.ExecuteAsync(
+            $"insert into access.user_permissions (user_id, permission) select id, 'reports:read:all' from identity.users where token = {Coach}");
+
+        var classes = Classes(await kit.SendAsync(Coach, HttpMethod.Get, Screen));
+
+        Assert.That(classes, Is.EquivalentTo(CoordinatorSees));
+    }
+
     [Test]
     public async Task TC_MATRIX_R8_02_The_window_starts_at_the_later_of_the_period_start_and_the_joining_day()
     {

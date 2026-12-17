@@ -44,8 +44,8 @@ CATALOG="$ACCOUNT_DIR/web/data/app_versions.json"
 PERSONA_TEARDOWN="$ACCOUNT_DIR/scripts/persona-cohort-teardown.sql"
 PERSONA_SEED="$ACCOUNT_DIR/scripts/persona-cohort.sql"
 REVIEWER=appreview@demo.invalid
-# The six personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
-PERSONAS="member coord gentsadmin ladiesadmin superadmin finance"
+# The seven personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
+PERSONAS="member coord gentsadmin ladiesadmin superadmin finance ladiesteacher"
 # Local-only placeholder; it guards accounts of an in-memory emulator on 127.0.0.1.
 PERSONA_PASSWORD="patrol-persona-local-only"
 EMULATOR="http://127.0.0.1:$TSR_TEST_EMULATOR_PORT/identitytoolkit.googleapis.com/v1"
@@ -60,6 +60,9 @@ PATROL_QUIZ_STATS="db/synthetic/patrol-quiz-stats.sql"
 PATROL_QUIZ_WINNERS="db/synthetic/patrol-quiz-winners.sql"
 PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
+PATROL_TEACHER_CLASS="db/synthetic/patrol-teacher-class.sql"
+PATROL_MCQ_ANSWERS="db/synthetic/patrol-mcq-answers.sql"
+PATROL_TEACHER_REMINDERS="db/synthetic/patrol-teacher-reminders.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -85,6 +88,8 @@ seed_personas() {
     # <token>@thestrongrope.com placeholder only from token 900000 up, so start the numbering there.
     sed 's/^SET @base := (SELECT MAX(token) FROM users);$/SET @base := (SELECT GREATEST(MAX(token), 899990) FROM users);/' "$PERSONA_SEED"
   } | maria "$SOURCE_DB" > /dev/null
+  # The fixture gives the ladies teacher (a plain member who teaches AYP1, holds no reports:read) no sign-in; give her the fixed id.
+  echo "UPDATE users SET firebase_uid = 'patrol-persona-ladiesteacher' WHERE email = 'persona.ladiesteacher@demo.invalid'" | maria "$SOURCE_DB" > /dev/null
 }
 
 # tools/data-load does not move student_claims yet (classes/capabilities/claim-link.md), so the fixture's claim rows are
@@ -164,6 +169,21 @@ load_patrol_join_class() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_JOIN_CLASS" > /dev/null
 }
 
+# One dedicated gents class (code PFC1) taught by the persona gents admin: pending forms, an MCQ two students have not all attempted.
+load_patrol_teacher_reminders() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACHER_REMINDERS" > /dev/null
+}
+
+# One dedicated gents class (code MSC1) taught by the persona gents admin, with a published MCQ the persona member answered.
+load_patrol_mcq_answers() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_ANSWERS" > /dev/null
+}
+
+# One dedicated gents class (code HTC1) taught by the persona gents admin, for the Home classes journey.
+load_patrol_teacher_class() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACHER_CLASS" > /dev/null
+}
+
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
 # so the index holds exactly the rows just seeded (as tools/contract-edge.sh does on the default test stack).
 refresh_search_index() {
@@ -226,6 +246,10 @@ YML
     load_patrol_quiz_winners
     load_patrol_extra_students
     load_patrol_join_class
+    # Home lists taught classes newest id first, and the Home classes journey expects HTC1 first: load HTC1 last.
+    load_patrol_teacher_reminders
+    load_patrol_mcq_answers
+    load_patrol_teacher_class
     refresh_search_index
     ensure_persona_accounts
     echo "patrol lane $TSR_STACK reset to the demo cohort and the personas"
