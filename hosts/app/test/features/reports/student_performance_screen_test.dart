@@ -199,6 +199,18 @@ void main() {
     expect(_order(tester), ['Ann Test', 'Bob Test', 'Cy Test']);
   });
 
+  testWidgets('Class and Order by fit side by side on a phone', (tester) async {
+    // An iPhone 17 is 402 wide. A dropdown takes the width of its longest
+    // choice unless told to fill its half of the row.
+    tester.view.physicalSize = const Size(402, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_wrap((_) async => _report()));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a period with no students says so', (tester) async {
     await tester.pumpWidget(_wrap((_) async => _report(students: [])));
     await tester.pumpAndSettle();
