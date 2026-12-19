@@ -8,7 +8,7 @@ Authorization: {{auth_qm_teacher}}
 HTTP 200
 [Asserts]
 jsonpath "$.items" count == 12
-jsonpath "$.items[?(@.id == 963401)].source" nth 0 == "own"
-jsonpath "$.items[?(@.id == 963408)].source" nth 0 == "standard"
+jsonpath "$.items[?(@.id == 963401)].source" == "own"
+jsonpath "$.items[?(@.id == 963408)].source" == "standard"
 jsonpath "$.items[*].source" not contains "copied"
 jsonpath "$.items[11].link" == null
