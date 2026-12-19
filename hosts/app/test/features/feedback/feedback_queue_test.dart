@@ -10,6 +10,7 @@ import 'package:the_strong_rope/features/feedback/providers/feedback_queue_provi
 import 'package:the_strong_rope/features/feedback/repositories/feedback_repository.dart';
 import 'package:the_strong_rope/features/feedback/services/feedback_queue_store.dart';
 import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
+import 'package:the_strong_rope/core/services/app_analytics.dart';
 
 /// A server that answers each text the way the test says, and records the
 /// client ids it was sent.
@@ -232,17 +233,61 @@ void main() {
       expect(only().clientId, 'b');
     });
 
-    test('messages saved before the app was closed are sent on start', () async {
+    test(
+      'messages saved before the app was closed are sent on start',
+      () async {
+        await FeedbackQueueStore(box).write(100, [item('a', 'Hello')]);
+        container.dispose();
+        container = build();
+
+        container.read(feedbackQueueProvider);
+        while (container.read(feedbackQueueProvider).isNotEmpty) {
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        expect(repo.sentIds, ['a']);
+      },
+    );
+  });
+
+  group('feedback_sent says whether the message had to wait', () {
+    late List<String> events;
+
+    setUp(() {
+      events = [];
+      AppAnalytics.sink = (name, parameters) async =>
+          events.add('$name $parameters');
+    });
+
+    tearDown(AppAnalytics.resetSink);
+
+    test('accepted on the first try: not offline', () async {
+      await notifier().enqueue('a', 'Hello');
+      await notifier().replay();
+
+      expect(events, ['feedback_sent {offline: false}']);
+    });
+
+    test('the server could not be reached first: offline', () async {
+      repo.answers['Hello'] = _unreachable;
+      await notifier().enqueue('a', 'Hello');
+      await notifier().replay();
+      expect(events, isEmpty);
+
+      repo.answers.clear();
+      await notifier().replay();
+
+      expect(events, ['feedback_sent {offline: true}']);
+    });
+
+    test('left unsent by an earlier start of the app: offline', () async {
       await FeedbackQueueStore(box).write(100, [item('a', 'Hello')]);
       container.dispose();
       container = build();
-
       container.read(feedbackQueueProvider);
-      while (container.read(feedbackQueueProvider).isNotEmpty) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await pumpEventQueue();
 
-      expect(repo.sentIds, ['a']);
+      expect(events, ['feedback_sent {offline: true}']);
     });
   });
 }

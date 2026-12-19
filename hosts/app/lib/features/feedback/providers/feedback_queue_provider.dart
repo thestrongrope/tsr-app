@@ -49,6 +49,11 @@ final feedbackQueueProvider =
 class FeedbackQueueNotifier extends Notifier<List<QueuedFeedback>> {
   bool _replaying = false;
 
+  /// Client ids of the messages that could not be sent the moment they were
+  /// written, for the `offline` value of the analytics event. In memory only:
+  /// a message read back from the device at start is added in [build].
+  final _waited = <String>{};
+
   int? get _token => ref.read(recentActionsMemberProvider);
 
   @override
@@ -63,6 +68,7 @@ class FeedbackQueueNotifier extends Notifier<List<QueuedFeedback>> {
     ref.onDispose(retry.cancel);
     if (token == null) return const [];
     final saved = ref.read(feedbackQueueStoreProvider).read(token);
+    _waited.addAll(saved.map((i) => i.clientId));
     if (saved.isNotEmpty) Future.microtask(replay);
     return saved;
   }
@@ -76,6 +82,7 @@ class FeedbackQueueNotifier extends Notifier<List<QueuedFeedback>> {
       payload: {'text': text},
       writtenAt: DateTime.now(),
     );
+    if (ref.read(isOfflineProvider)) _waited.add(clientId);
     await _save(token, [
       for (final i in state)
         if (i.clientId != clientId) i,
@@ -114,14 +121,16 @@ class FeedbackQueueNotifier extends Notifier<List<QueuedFeedback>> {
       for (final item in state.where((i) => !i.failed).toList()) {
         try {
           await repo.send(item.clientId, item.text);
-          AppAnalytics.feedbackSent();
+          AppAnalytics.feedbackSent(offline: _waited.remove(item.clientId));
           if (!ref.mounted) return;
           await _save(token, [
             for (final i in state)
               if (i.clientId != item.clientId) i,
           ]);
         } catch (e) {
-          if (isUnreachable(e) || !ref.mounted) return;
+          if (!ref.mounted) return;
+          _waited.addAll(state.map((i) => i.clientId));
+          if (isUnreachable(e)) return;
           debugPrint('🟡 Queued feedback refused: $e');
           await _save(token, [
             for (final i in state)

@@ -33,11 +33,14 @@ class AppAnalytics {
   /// A member sent the class registration form.
   static void registrationSubmitted() => _log('registration_submitted');
 
-  /// The server accepted a teacher's class conduction.
-  static void conductionRecorded() => _log('conduction_recorded');
+  /// The server accepted a teacher's class conduction. [offline] says whether
+  /// the record had to wait on the device first.
+  static void conductionRecorded({required bool offline}) =>
+      _log('conduction_recorded', {'offline': '$offline'});
 
   /// A teacher published an MCQ for a class.
-  static void mcqPublished() => _log('mcq_published');
+  static void mcqPublished(McqSource source) =>
+      _log('mcq_published', {'source': source.name});
 
   /// A member submitted a class MCQ.
   static void quizSubmitted({required int unansweredCount}) =>
@@ -65,8 +68,10 @@ class AppAnalytics {
   static void registrationDecided(RegistrationDecision decision) =>
       _log('registration_decided', {'decision': decision.name});
 
-  /// The server accepted a member's feedback.
-  static void feedbackSent() => _log('feedback_sent');
+  /// The server accepted a member's feedback. [offline] says whether the
+  /// message had to wait on the device first.
+  static void feedbackSent({required bool offline}) =>
+      _log('feedback_sent', {'offline': '$offline'});
 
   /// A member ran a search. Sent once per visit to the search screen, and
   /// never with what was typed.
@@ -120,6 +125,11 @@ typedef AnalyticsSink =
     Future<void> Function(String name, Map<String, Object> parameters);
 
 enum SignInMethod { google, apple, password }
+
+/// Where a published MCQ came from: written by the teacher, copied from another
+/// class, or copied from the standard MCQs. Unknown when this device did not
+/// make it.
+enum McqSource { own, copied, standard, unknown }
 
 enum StudentAddMethod { single, bulk, link }
 

@@ -22,15 +22,15 @@ void main() {
   test('each action sends its event with its parameters', () async {
     AppAnalytics.login(SignInMethod.google);
     AppAnalytics.registrationSubmitted();
-    AppAnalytics.conductionRecorded();
-    AppAnalytics.mcqPublished();
+    AppAnalytics.conductionRecorded(offline: true);
+    AppAnalytics.mcqPublished(McqSource.standard);
     AppAnalytics.quizSubmitted(unansweredCount: 2);
     AppAnalytics.grandQuizOpened();
     AppAnalytics.reportOpened(Report.studentMatrix);
     AppAnalytics.reportExported(Report.conduction, 'Conduction-12.xlsx');
     AppAnalytics.studentAdded(StudentAddMethod.bulk);
     AppAnalytics.registrationDecided(RegistrationDecision.placed);
-    AppAnalytics.feedbackSent();
+    AppAnalytics.feedbackSent(offline: false);
     AppAnalytics.search();
     AppAnalytics.libraryItemOpened(LibraryKind.video);
     AppAnalytics.notificationOpened('quiz_release');
@@ -39,15 +39,15 @@ void main() {
     expect(sent.map((e) => '${e.$1} ${e.$2}'), [
       'login {method: google}',
       'registration_submitted {}',
-      'conduction_recorded {}',
-      'mcq_published {}',
+      'conduction_recorded {offline: true}',
+      'mcq_published {source: standard}',
       'quiz_submitted {unanswered_count: 2}',
       'grand_quiz_opened {}',
       'report_opened {report: student_matrix}',
       'report_exported {report: conduction, format: xlsx}',
       'student_added {method: bulk}',
       'registration_decided {decision: placed}',
-      'feedback_sent {}',
+      'feedback_sent {offline: false}',
       'search {}',
       'library_item_opened {kind: video}',
       'notification_opened {type: quiz_release}',
@@ -81,7 +81,7 @@ void main() {
   test('a failure to send never reaches the caller', () async {
     AppAnalytics.sink = (_, _) async => throw StateError('no Firebase');
 
-    AppAnalytics.conductionRecorded();
+    AppAnalytics.conductionRecorded(offline: false);
     await pumpEventQueue();
   });
 
