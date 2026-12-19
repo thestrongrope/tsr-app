@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../router/app_router.dart';
+import 'play_update.dart';
 import 'startup_alert.dart';
 import 'version_provider.dart';
 
@@ -47,19 +50,12 @@ class _StartupAlertHostState extends ConsumerState<StartupAlertHost> {
       );
 
       for (final alert in alerts) {
-        final context = await _navigatorContext();
-        if (context == null || !context.mounted) return;
-
         switch (alert) {
           case ReleaseAlert():
-            final updated = await showDialog<bool>(
-              context: context,
-              builder: (_) => _ReleaseDialog(alert: alert),
-            );
-            // Going to the store is not a dismissal: a member who comes back
-            // without updating is asked again.
-            if (updated != true) await store.dismissRelease(alert.build);
+            await _offerRelease(alert, store);
           case AnnouncementAlert():
+            final context = await _navigatorContext();
+            if (context == null || !context.mounted) return;
             await showDialog<void>(
               context: context,
               builder: (_) => _AnnouncementDialog(alert: alert),
@@ -70,6 +66,84 @@ class _StartupAlertHostState extends ConsumerState<StartupAlertHost> {
     } catch (e) {
       // An alert is a courtesy: whatever goes wrong, the app carries on.
       debugPrint('Startup alert skipped: $e');
+    }
+  }
+
+  /// Offers a newer build: through Google Play where it can (#362), with the
+  /// store-link prompt otherwise.
+  ///
+  /// A Google Play download is not awaited: it can take minutes and the alerts
+  /// after this one must not wait for it.
+  Future<void> _offerRelease(
+    ReleaseAlert alert,
+    StartupAlertStore store,
+  ) async {
+    final play = ref.read(playUpdaterProvider);
+
+    switch (await play.backgroundState()) {
+      case PlayUpdateState.unavailable:
+        await _offerFromStore(alert, store);
+      case PlayUpdateState.downloaded:
+        unawaited(_guarded(() => _offerRestart(play)));
+      case PlayUpdateState.available:
+        unawaited(_guarded(() => _downloadFromPlay(play, alert, store)));
+    }
+  }
+
+  Future<void> _downloadFromPlay(
+    PlayUpdater play,
+    ReleaseAlert alert,
+    StartupAlertStore store,
+  ) async {
+    switch (await play.download()) {
+      case PlayUpdateOutcome.done:
+        await _offerRestart(play);
+      case PlayUpdateOutcome.cancelled:
+        // Nothing more this session. Nothing is recorded either, so the next
+        // start offers the update again.
+        break;
+      case PlayUpdateOutcome.unavailable:
+        await _offerFromStore(alert, store);
+    }
+  }
+
+  /// The restart that finishes a downloaded update. Only the member's own
+  /// choice restarts the app.
+  Future<void> _offerRestart(PlayUpdater play) async {
+    final context = await _navigatorContext();
+    if (context == null || !context.mounted) return;
+
+    final restart = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _RestartDialog(),
+    );
+    if (restart == true) await play.install();
+  }
+
+  /// The app's own prompt, which opens the store listing.
+  Future<void> _offerFromStore(
+    ReleaseAlert alert,
+    StartupAlertStore store,
+  ) async {
+    final context = await _navigatorContext();
+    if (context == null || !context.mounted) return;
+
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ReleaseDialog(alert: alert),
+    );
+    // Going to the store is not a dismissal: a member who comes back
+    // without updating is asked again.
+    if (updated != true) await store.dismissRelease(alert.build);
+  }
+
+  /// Runs work that nothing awaits, with the same rule as [_show]: whatever
+  /// goes wrong, the app carries on.
+  Future<void> _guarded(Future<void> Function() work) async {
+    try {
+      await work();
+    } catch (e) {
+      debugPrint('Update offer skipped: $e');
     }
   }
 
@@ -132,6 +206,30 @@ class _ReleaseDialog extends StatelessWidget {
             onPressed: () => _openStore(context),
             child: const Text('Update'),
           ),
+      ],
+    );
+  }
+}
+
+class _RestartDialog extends StatelessWidget {
+  const _RestartDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Update ready'),
+      content: const Text(
+        'The update has downloaded. Restart the app to finish installing it.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Later'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Restart'),
+        ),
       ],
     );
   }

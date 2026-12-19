@@ -31,6 +31,10 @@ sign-in has expired, and a lost or half-edited catalog file must never lock anyo
 | APPVER-R10 | The system SHALL keep only non-empty string notes of a release, in order | empty lines are noise | Should | Test: H case 1; U `Notes_keep_only_non_empty_strings_in_order`, `Notes_that_are_not_a_list_become_an_empty_list`, `Missing_notes_are_an_empty_list` |
 | APPVER-R11 | WHEN the catalog has an `announcement` with a non-empty string `id` and `title` THEN the system SHALL add it with `body` as the string given, else ""; a null, absent or malformed one SHALL be left out, not null | a new id is what makes the app show it again | Must | Test: H case 3; U `A_valid_announcement_is_added_after_the_platforms`, `A_missing_or_malformed_announcement_is_left_out_not_null`, `An_announcement_body_that_is_not_a_string_becomes_empty` |
 | APPVER-R12 | The system SHALL ignore unknown keys, and when a key repeats SHALL use the last value | hand-edited files carry comments | Should | Test: U `Unknown_keys_are_ignored_and_the_last_duplicate_wins` |
+| APPVER-R13 | WHERE the app runs on Android and Google Play can offer the update, WHEN it starts below the minimum build THEN the app SHALL start Google Play's full-screen update (issue 362, AIU-R2) | the member updates without leaving the app | Must | Test: `hosts/app/test/core/version/update_required_screen_test.dart` "AIU-R2"; on a real install: not yet (section 9) |
+| APPVER-R14 | WHERE the app runs on Android and Google Play can offer the update, WHEN it starts below the recommended build THEN the app SHALL let Google Play download it in the background and, once downloaded, offer a dismissable restart; only the member's choice restarts the app (AIU-R3, R4, R5) | the same, without interrupting | Must | Test: `hosts/app/test/core/version/startup_alert_host_test.dart` "AIU-R3, R4", "AIU-R5", "a downloaded update waiting" |
+| APPVER-R15 | IF Google Play cannot offer the update, or the update fails, or the member leaves a required update THEN the app SHALL show its store-link prompt (blocking when required) (AIU-R6, R7, R9) | an update must never strand a member | Must | Test: the same file "AIU-R6" (two cases); `update_required_screen_test.dart` "AIU-R6, R7"; `play_update_test.dart` |
+| APPVER-R16 | IF the member says no to a recommended update in Google Play THEN the app SHALL show no other update prompt in that session and SHALL offer it again on the next start (AIU-R8) | no nagging in one sitting | Must | Test: `startup_alert_host_test.dart` "AIU-R8" |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -57,5 +61,6 @@ The catalog file, read on every request (no cache). No table, no PII. Changing i
 | APPVER-D3 | JSON is written with unescaped slashes and non-ASCII characters (.NET "relaxed" escaping) | PHP `JSON_UNESCAPED_*`; `<`, `>`, `&` and ` ` may differ in bytes from PHP, never in meaning |
 
 ## 9. Known limitations, gaps and open questions
+- **Google Play in-app update (APPVER-R13 to R16) is not proven on a build installed from Google Play.** The tests use a stand-in for Google Play; the real paths need internal app sharing.
 - **Test gaps:** the 1 MiB size cap of the catalog (APPVER-R2) has no test; an unreadable file (permissions) has none.
 - PHP does not bound the file size; the new API does (a deliberate difference).

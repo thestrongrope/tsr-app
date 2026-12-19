@@ -36,6 +36,7 @@ import 'core/models/user.dart';
 import 'core/services/form_draft_store.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/scheduled_notification_service.dart';
+import 'core/version/play_update.dart';
 import 'core/version/version_gate.dart';
 import 'core/version/version_provider.dart';
 import 'features/classes/providers/conduction_queue_provider.dart';
@@ -250,7 +251,10 @@ class TSRApp extends ConsumerWidget {
             title: AppConstants.appName,
             theme: AppTheme.lightTheme,
             debugShowCheckedModeBanner: false,
-            home: UpdateRequiredScreen(storeUrl: versionCheck!.policy.storeUrl),
+            home: UpdateRequiredScreen(
+              storeUrl: versionCheck!.policy.storeUrl,
+              startPlayUpdate: ref.read(playUpdaterProvider).immediate,
+            ),
           );
         }
 
