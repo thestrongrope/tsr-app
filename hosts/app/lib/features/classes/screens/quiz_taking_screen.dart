@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/reading_width.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../models/quiz.dart';
 import '../providers/providers.dart';
 import '../../../core/utils/user_message.dart';
 
@@ -23,6 +25,9 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
   bool _isSubmitting = false;
   bool _checkedAttemptStatus = false;
 
+  /// Why the quiz could not be loaded (a 401 when signed out, say), or null.
+  Object? _loadFailure;
+
   @override
   void initState() {
     super.initState();
@@ -34,7 +39,13 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
 
   Future<void> _checkAndLoadQuiz() async {
     // First check if quiz is already attempted via quiz detail
-    final quizDetail = await ref.read(quizDetailProvider(widget.quizId).future);
+    final Quiz quizDetail;
+    try {
+      quizDetail = await ref.read(quizDetailProvider(widget.quizId).future);
+    } catch (e) {
+      if (mounted) setState(() => _loadFailure = e);
+      return;
+    }
 
     if (!mounted) return;
 
@@ -112,6 +123,21 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
   Widget build(BuildContext context) {
     final quizState = ref.watch(quizTakingProvider(widget.quizId));
     final quizDetailAsync = ref.watch(quizDetailProvider(widget.quizId));
+
+    final loadFailure = _loadFailure;
+    if (loadFailure != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Quiz')),
+        body: AppErrorView(
+          error: loadFailure,
+          onRetry: () {
+            ref.invalidate(quizDetailProvider(widget.quizId));
+            setState(() => _loadFailure = null);
+            _checkAndLoadQuiz();
+          },
+        ),
+      );
+    }
 
     // Show loading while checking attempt status
     if (!_checkedAttemptStatus) {
@@ -313,8 +339,13 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
       ),
     );
 
-    if (shouldExit == true && mounted) {
+    if (shouldExit != true || !mounted) return;
+    // A quiz opened from an MCQ link or a notification can be the only
+    // screen, with nothing to go back to.
+    if (context.canPop()) {
       context.pop();
+    } else {
+      context.go(AppRoutes.home);
     }
   }
 }
