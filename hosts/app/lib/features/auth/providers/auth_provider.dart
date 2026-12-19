@@ -55,16 +55,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
       (raw) => applyDeletionStatus(DeletionStatus.fromApi(raw)),
     );
 
+    // A sign-in that can no longer be renewed, seen on any screen's request,
+    // ends the session here.
+    _signInLostSignals = ApiClient().signInLostSignals.listen(
+      (_) => applySignInLost(),
+    );
+
     // Schedule initialization to avoid state modification during build
     Future.microtask(() => _initializeAuth());
   }
 
   final AuthService _authService;
   late final StreamSubscription<String> _deletionSignals;
+  late final StreamSubscription<void> _signInLostSignals;
 
   @override
   void dispose() {
     _deletionSignals.cancel();
+    _signInLostSignals.cancel();
     super.dispose();
   }
 
@@ -238,6 +246,38 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     debugPrint('🔵 Deletion status is now $status');
     state = state.copyWith(deletionStatus: status);
+  }
+
+  /// The sign-in can no longer be renewed (the API refused the token and
+  /// Firebase gave no fresh one): end the session on this device, so the router
+  /// shows the sign-in page. Without this every screen fails on its own and
+  /// nothing tells the member to sign in again.
+  ///
+  /// The device is not unregistered with the API: that call would be refused
+  /// too. The push token is dropped on the device instead.
+  Future<void> applySignInLost() async {
+    // Several requests can be refused at the same moment; only a signed-in
+    // session is ended, and marking it loading first stops a second run.
+    if (state.status != AuthStatus.authenticated) return;
+    debugPrint('🔵 Sign-in cannot be renewed — ending the session');
+    state = state.copyWith(status: AuthStatus.loading);
+
+    try {
+      await NotificationService().deleteToken().timeout(
+        const Duration(seconds: 3),
+      );
+    } catch (e) {
+      debugPrint('🟡 FCM token delete failed, continuing: $e');
+    }
+    // Each step is guarded on its own; nothing here throws.
+    await _authService.clearSession();
+    await _clearPermissionsAfterSignOut();
+    try {
+      _authService._ref.read(classesProvider.notifier).clear();
+    } catch (e) {
+      debugPrint('🟡 Clearing classes after a lost sign-in failed: $e');
+    }
+    state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
   /// Leave the terminal deletion screen, so signing in is reachable again.
@@ -522,11 +562,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 /// Authentication service implementation
 class AuthService {
   // Suggestion 1: Inject Ref to read providers.
-  AuthService(
-    this._ref, {
-    Future<void> Function()? signOutOfIdentityProviders,
-  }) : _signOutOfIdentityProviders =
-           signOutOfIdentityProviders ?? _defaultSignOutOfIdentityProviders;
+  AuthService(this._ref, {Future<void> Function()? signOutOfIdentityProviders})
+    : _signOutOfIdentityProviders =
+          signOutOfIdentityProviders ?? _defaultSignOutOfIdentityProviders;
 
   final Ref _ref;
   final Future<void> Function() _signOutOfIdentityProviders;
