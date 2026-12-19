@@ -48,6 +48,9 @@ void main() {
         roleId: 1,
       ),
     );
+    // A saved copy of the member's own data, as the app keeps for offline use.
+    await Hive.openBox<dynamic>(AppConstants.offlineBoxKey);
+    await Hive.box<dynamic>(AppConstants.offlineBoxKey).put('draft', 'mine');
     api = _FakeApiClient();
     container = ProviderContainer(
       overrides: [apiClientProvider.overrideWithValue(api)],
@@ -83,6 +86,17 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'the saved copies of their data leave the device, as on sign-out',
+    () async {
+      notifier.signedIn();
+
+      await notifier.applySignInLost();
+
+      expect(Hive.box<dynamic>(AppConstants.offlineBoxKey).isEmpty, isTrue);
+    },
+  );
 
   test('someone who is not signed in is left as they are', () async {
     expect(notifier.state.status, AuthStatus.unauthenticated);
