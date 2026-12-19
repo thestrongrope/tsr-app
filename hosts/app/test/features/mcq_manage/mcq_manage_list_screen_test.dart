@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/layout/width_class.dart';
+import 'package:the_strong_rope/core/services/app_analytics.dart';
 import 'package:the_strong_rope/features/mcq_manage/models/mcq_manage.dart';
 import 'package:the_strong_rope/features/mcq_manage/providers/mcq_manage_provider.dart';
 import 'package:the_strong_rope/features/mcq_manage/repositories/mcq_manage_repository.dart';
@@ -10,6 +11,17 @@ import 'package:the_strong_rope/features/mcq_manage/screens/mcq_manage_list_scre
 import '../reports/card_columns_expect.dart';
 
 class _FakeRepository extends McqManageRepository {
+  final published = <(int, McqSource)>[];
+
+  @override
+  Future<Map<String, dynamic>> publishQuiz(
+    int quizId, {
+    McqSource source = McqSource.unknown,
+  }) async {
+    published.add((quizId, source));
+    return {};
+  }
+
   @override
   Future<McqManageListResponse> getManageQuizzes(
     int classId, {
@@ -27,6 +39,7 @@ class _FakeRepository extends McqManageRepository {
         name: 'Alpha quiz',
         classId: classId,
         createdAt: DateTime(2026, 10, 1),
+        source: McqSource.copied,
       ),
       McqManageQuiz(
         id: 2,
@@ -41,18 +54,23 @@ class _FakeRepository extends McqManageRepository {
   );
 }
 
-Future<void> _open(WidgetTester tester, {required bool widePlatform}) async {
+Future<_FakeRepository> _open(
+  WidgetTester tester, {
+  required bool widePlatform,
+}) async {
+  final repository = _FakeRepository();
   useDesktopWindow(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         wideLayoutPlatformProvider.overrideWithValue(widePlatform),
-        mcqManageRepositoryProvider.overrideWithValue(_FakeRepository()),
+        mcqManageRepositoryProvider.overrideWithValue(repository),
       ],
       child: const MaterialApp(home: McqManageListScreen(classId: 5)),
     ),
   );
   await tester.pumpAndSettle();
+  return repository;
 }
 
 void main() {
@@ -64,6 +82,20 @@ void main() {
 
     expect(find.text('2 quizzes · create, publish & track scores'), findsOne);
     expectSideBySide(tester, find.text('Alpha quiz'), find.text('Bravo quiz'));
+  });
+
+  // MCQSRC-R5 (issue 373)
+  testWidgets('TC-MCQSRC-R5-03: publishing sends the source the list gave', (
+    tester,
+  ) async {
+    final repository = await _open(tester, widePlatform: false);
+
+    await tester.tap(find.text('Publish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Publish'));
+    await tester.pumpAndSettle();
+
+    expect(repository.published, [(1, McqSource.copied)]);
   });
 
   testWidgets('a tablet keeps one column', (tester) async {

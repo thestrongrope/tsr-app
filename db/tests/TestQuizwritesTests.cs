@@ -394,6 +394,35 @@ public sealed class TestQuizwritesTests
 
     // ---------------------------------------------------------------- copy from a standard MCQ and between classes
 
+    /// <summary>Issue 373: a copy between classes records its original, and the manager's list names each MCQ's source.</summary>
+    [Test]
+    public async Task TC_MCQSRC_R1_01_A_copy_records_its_original_and_the_list_names_each_source()
+    {
+        var copy = await kit.SendAsync(SuperAdmin, HttpMethod.Post, $"/mcq/manage/{CopySource}/copy", "{\"targetClassId\": 98202}");
+        Assert.That(copy.Status, Is.EqualTo(HttpStatusCode.Created), copy.Body);
+        var copyId = (int)copy.Json!["id"]!;
+        var standard = await PostAsync(Teacher, "/classes/98202/mcq/standard/9720101/copy");
+        Assert.That(standard.Status, Is.EqualTo(HttpStatusCode.Created), standard.Body);
+        var standardId = (int)standard.Json!["id"]!;
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, code, mcq_code, copied_from, name, class_id, created_by) values "
+            + $"(9720990, 'QWQ990', null, null, 'Own', 98202, {Teacher}), (9720991, 'QWQ991', 'DBS-1', {CopySource}, 'Both', 98202, {Teacher})");
+
+        Assert.That(await TextAsync($"select copied_from from assessment.spot_quizzes where id = {copyId}"), Is.EqualTo(CopySource.ToString(System.Globalization.CultureInfo.InvariantCulture)), "MCQSRC-R1");
+        Assert.That(await TextAsync($"select mcq_code from assessment.spot_quizzes where id = {copyId}"), Is.Empty, "MCQSRC-R4: the source's standard code is not carried over");
+        Assert.That(await Count("assessment.v_class_mcq_copies", $"quiz_id = {copyId}"), Is.Zero, "MCQSRC-R4: not a standard copy to the reports");
+        Assert.That(await TextAsync($"select copied_from from assessment.spot_quizzes where id = {standardId}"), Is.Empty, "a standard copy is not a copy between classes");
+
+        var list = await GetAsync(Teacher, "/classes/98202/mcq/manage?pageSize=50");
+        Assert.That(list.Status, Is.EqualTo(HttpStatusCode.OK), list.Body);
+        var sources = list.Json!["items"]!.AsArray().ToDictionary(i => (int)i!["id"]!, i => (string?)i!["source"]);
+        Assert.That(sources[copyId], Is.EqualTo("copied"), "MCQSRC-R2");
+        Assert.That(sources[standardId], Is.EqualTo("standard"), "MCQSRC-R2");
+        Assert.That(sources[9720990], Is.EqualTo("own"), "MCQSRC-R2");
+        Assert.That(sources[9720991], Is.EqualTo("standard"), "MCQSRC-R3: standard wins");
+        Assert.That(sources.Values, Is.All.AnyOf("standard", "copied", "own"));
+    }
+
     [Test]
     public async Task A_standard_copy_shows_in_the_copy_view_with_the_standards_code_and_a_second_copy_keeps_one_row_with_the_latest_quiz()
     {

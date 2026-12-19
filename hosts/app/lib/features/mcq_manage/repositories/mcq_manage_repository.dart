@@ -6,19 +6,13 @@ import '../../../core/network/api_client.dart';
 import '../../../core/services/app_analytics.dart';
 import '../models/mcq_manage.dart';
 import '../models/mcq_offline.dart';
-import '../services/mcq_source_store.dart';
 
 /// Repository for MCQ management (teacher/admin) API operations.
 class McqManageRepository {
   final ApiClient _apiClient;
 
-  /// Where each unpublished MCQ made on this device came from, for the
-  /// `source` of the `mcq_published` analytics event.
-  final McqSourceStore _sources;
-
-  McqManageRepository({ApiClient? apiClient, McqSourceStore? sources})
-    : _apiClient = apiClient ?? ApiClient(),
-      _sources = sources ?? McqSourceStore();
+  McqManageRepository({ApiClient? apiClient})
+    : _apiClient = apiClient ?? ApiClient();
 
   /// Paginated list of all MCQs for a class (including drafts/deactivated).
   Future<McqManageListResponse> getManageQuizzes(
@@ -54,7 +48,7 @@ class McqManageRepository {
           'restrictToClass': restrictToClass,
         },
       );
-      return _sources.remember(response['id'] as int, McqSource.own);
+      return response['id'] as int;
     } catch (e) {
       debugPrint('Error creating quiz: $e');
       rethrow;
@@ -98,13 +92,17 @@ class McqManageRepository {
     }
   }
 
-  /// Publish a quiz (sends push notifications to the class).
-  Future<Map<String, dynamic>> publishQuiz(int quizId) async {
+  /// Publish a quiz (sends push notifications to the class). [source] is where
+  /// the MCQ came from, as the class's MCQ list gave it; only analytics reads it.
+  Future<Map<String, dynamic>> publishQuiz(
+    int quizId, {
+    McqSource source = McqSource.unknown,
+  }) async {
     try {
       final response = await _apiClient.post<Map<String, dynamic>>(
         AppConstants.mcqManagePublishEndpoint(quizId),
       );
-      AppAnalytics.mcqPublished(_sources.take(quizId));
+      AppAnalytics.mcqPublished(source);
       return response;
     } catch (e) {
       debugPrint('Error publishing quiz: $e');
@@ -165,7 +163,7 @@ class McqManageRepository {
         AppConstants.mcqManageCopyEndpoint(quizId),
         data: {'targetClassId': targetClassId},
       );
-      return _sources.remember(response['id'] as int, McqSource.copied);
+      return response['id'] as int;
     } catch (e) {
       debugPrint('Error copying quiz: $e');
       rethrow;
@@ -230,7 +228,7 @@ class McqManageRepository {
       final response = await _apiClient.post<Map<String, dynamic>>(
         AppConstants.mcqStandardCopyEndpoint(classId, mcqId),
       );
-      return _sources.remember(response['id'] as int, McqSource.standard);
+      return response['id'] as int;
     } catch (e) {
       debugPrint('Error copying standard quiz: $e');
       rethrow;

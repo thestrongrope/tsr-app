@@ -11,8 +11,8 @@ internal static class NewQuiz
 {
     public const int MaxAttempts = 20;
 
-    /// <summary>What a new quiz carries. <paramref name="McqCode"/> is the standard MCQ it was copied from (null otherwise): the column the copy reports read.</summary>
-    internal sealed record Fields(int ClassId, string Name, string? Topic, string? McqCode, int RestrictToClass, int CreatedBy);
+    /// <summary>What a new quiz carries. <paramref name="McqCode"/> is the standard MCQ it was copied from (null otherwise): the column the copy reports read. <paramref name="CopiedFrom"/> is the quiz of another class it was copied from (null otherwise).</summary>
+    internal sealed record Fields(int ClassId, string Name, string? Topic, string? McqCode, int RestrictToClass, int CreatedBy, int? CopiedFrom = null);
 
     public static async Task<int> InsertAsync(DbTx tx, Fields quiz, DateTimeOffset at, CancellationToken ct, Func<string>? draw = null)
     {
@@ -23,8 +23,8 @@ internal static class NewQuiz
             var code = (draw ?? QuizCode.Generate)();
             var ids = await tx.ListAsync(
                 $"""
-                insert into assessment.spot_quizzes (code, mcq_code, name, class_id, topic, restrict_to_class, created_by, created_at)
-                values ({code}, {quiz.McqCode}, {quiz.Name}, {quiz.ClassId}, {quiz.Topic}, {quiz.RestrictToClass}::smallint, {quiz.CreatedBy}, {at})
+                insert into assessment.spot_quizzes (code, mcq_code, copied_from, name, class_id, topic, restrict_to_class, created_by, created_at)
+                values ({code}, {quiz.McqCode}, {quiz.CopiedFrom}, {quiz.Name}, {quiz.ClassId}, {quiz.Topic}, {quiz.RestrictToClass}::smallint, {quiz.CreatedBy}, {at})
                 on conflict (code) do nothing
                 returning id as "Value"
                 """,
