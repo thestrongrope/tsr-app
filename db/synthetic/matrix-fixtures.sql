@@ -12,7 +12,7 @@
  * Members: 929021 Mx Alpha (99101, 99102, joined before T-12m)  929022 mx beta (99101, joined T-120)  929023 Mx Gamma (99101: three memberships, joined null, joined T-50, removed)  929024 Mx Delta (99101, status I)
  *   929025 (99101, removed only)  929026 Mx Twin A and Mx Twin B (two accounts, 99101)  929027 (99101, no account)  929028 "=1+1 Mx Formula" (99107)  929029 Mx Lady (99104)  929030 (99105 and 99103 only)  929031 Mx Far (99106).
  * Sessions of 99101 filed by 929011: held T-10, T-20, T-40, T-200, T-12m-20; not held T-15; held but deleted T-25. Attendance: Alpha present T-10 and T-20, absent T-40; beta present T-10 and a name-list row (extra_student 1) present T-20; Gamma present T-40.
- * Quizzes of 99101: Q1 T-5 (3 questions), Q2 T-30 (2), Q3 T-8 (2, deactivated), Q4 T-12m-20 (2). Alpha answers all of Q1 (2 right) and one of Q2 (wrong); Gamma answers Q3 only. 99107: Q5 T-9 with no questions.
+ * Quizzes of 99101: Q1 T-5 (3 questions), Q2 T-30 (2), Q3 T-8 (2, deactivated), Q4 T-12m-20 (2). Alpha answers all of Q1 (2 right) and one of Q2 (wrong); Gamma answers Q3 only. 99107: Q5 T-9 with no questions. Q1 to Q5 are copies of standard MCQs (mcq_code set). Q6 of 99101 (T-6, 2 questions, Alpha answers one right) is a teacher's own MCQ, here only: the matrix counts standard MCQs (issue 371), so no figure below moves.
  * Teaching by 929021: held T-11 in 99106; held T-12 and not held T-13 in 99105; held T-14 in 99103; deleted T-16 in 99105; held T-5m+10 in 99105. 929023 leads 99103 (no session); 929024 leads only the closed 99105.
  *
  * Expected for mx_coord (12 months; the 3 month figure after "/"):
@@ -118,19 +118,22 @@ INSERT INTO classes.class_attendance (id, session_id, token, name, extra_student
   (9790705, 9790603, 929021, NULL, 0, 0, 0), (9790706, 9790603, 929023, NULL, 0, 1, 0);
 
 INSERT INTO assessment.spot_quizzes (id, code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, topic, published_at, published_by, deactivated_at, created_by, created_at) VALUES
-  (9790101, 'MXQ9790101', NULL, 71, 2, 'Mx quiz 1', 99101, 1, 'Mx Topic 1', ((:'t'::date - 5) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
-  (9790102, 'MXQ9790102', NULL, 71, 2, 'Mx quiz 2', 99101, 1, 'Mx Topic 2', ((:'t'::date - 30) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
-  (9790103, 'MXQ9790103', NULL, 71, 2, 'Mx quiz 3', 99101, 1, 'Mx Topic 3', ((:'t'::date - 8) + time '10:00') AT TIME ZONE 'UTC', 929011, ((:'t'::date - 7) + time '10:00') AT TIME ZONE 'UTC', 929011, now()),
-  (9790104, 'MXQ9790104', NULL, 71, 2, 'Mx quiz 4', 99101, 1, 'Mx Topic 4', ((:'f12'::date - 20) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
-  (9790105, 'MXQ9790105', NULL, 71, 2, 'Mx quiz 5', 99107, 1, 'Mx Topic 5', ((:'t'::date - 9) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now());
+  (9790101, 'MXQ9790101', 'MX-STD-1', 71, 2, 'Mx quiz 1', 99101, 1, 'Mx Topic 1', ((:'t'::date - 5) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
+  (9790102, 'MXQ9790102', 'MX-STD-2', 71, 2, 'Mx quiz 2', 99101, 1, 'Mx Topic 2', ((:'t'::date - 30) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
+  (9790103, 'MXQ9790103', 'MX-STD-3', 71, 2, 'Mx quiz 3', 99101, 1, 'Mx Topic 3', ((:'t'::date - 8) + time '10:00') AT TIME ZONE 'UTC', 929011, ((:'t'::date - 7) + time '10:00') AT TIME ZONE 'UTC', 929011, now()),
+  (9790104, 'MXQ9790104', 'MX-STD-4', 71, 2, 'Mx quiz 4', 99101, 1, 'Mx Topic 4', ((:'f12'::date - 20) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
+  (9790105, 'MXQ9790105', 'MX-STD-5', 71, 2, 'Mx quiz 5', 99107, 1, 'Mx Topic 5', ((:'t'::date - 9) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now()),
+  (9790106, 'MXQ9790106', NULL, 71, 2, 'Mx quiz 6 (own)', 99101, 1, 'Mx Topic 6', ((:'t'::date - 6) + time '10:00') AT TIME ZONE 'UTC', 929011, NULL, 929011, now());
 
 INSERT INTO assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer) VALUES
   (9790201, 9790101, false, 'Mx q1', 'a', 'b', 1), (9790202, 9790101, false, 'Mx q2', 'a', 'b', 1), (9790203, 9790101, false, 'Mx q3', 'a', 'b', 1),
   (9790204, 9790102, false, 'Mx q4', 'a', 'b', 1), (9790205, 9790102, false, 'Mx q5', 'a', 'b', 1),
   (9790206, 9790103, false, 'Mx q6', 'a', 'b', 1), (9790207, 9790103, false, 'Mx q7', 'a', 'b', 1),
-  (9790208, 9790104, false, 'Mx q8', 'a', 'b', 1), (9790209, 9790104, false, 'Mx q9', 'a', 'b', 1);
+  (9790208, 9790104, false, 'Mx q8', 'a', 'b', 1), (9790209, 9790104, false, 'Mx q9', 'a', 'b', 1),
+  (9790210, 9790106, false, 'Mx q10', 'a', 'b', 1), (9790211, 9790106, false, 'Mx q11', 'a', 'b', 1);
 
 INSERT INTO assessment.spot_quiz_responses (id, spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) VALUES
   (9790301, 9790101, 9790201, 929021, 'a', 'a', 1), (9790302, 9790101, 9790202, 929021, 'a', 'a', 1), (9790303, 9790101, 9790203, 929021, 'b', 'a', 0),
   (9790304, 9790102, 9790204, 929021, 'b', 'a', 0),
-  (9790305, 9790103, 9790206, 929023, 'a', 'a', 1), (9790306, 9790103, 9790207, 929023, 'a', 'a', 1);
+  (9790305, 9790103, 9790206, 929023, 'a', 'a', 1), (9790306, 9790103, 9790207, 929023, 'a', 'a', 1),
+  (9790307, 9790106, 9790210, 929021, 'a', 'a', 1);
