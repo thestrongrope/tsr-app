@@ -14,12 +14,49 @@ import '../theme/app_theme.dart';
 /// PopScope, no AppBar, no close button. A gate with a way round it is not a
 /// gate, and the point of this screen is that the build behind it is one we
 /// have decided must not keep talking to the API.
-class UpdateRequiredScreen extends StatelessWidget {
+///
+/// On Android it first hands the update to Google Play's full-screen update
+/// (#362). When that cannot run, fails, or the member leaves it, this screen is
+/// what remains: still blocking, with the store link.
+class UpdateRequiredScreen extends StatefulWidget {
   /// Where to send the user. An empty string hides the button rather than
   /// opening nothing — see the note in [_launch].
   final String storeUrl;
 
-  const UpdateRequiredScreen({super.key, required this.storeUrl});
+  /// Starts Google Play's full-screen update. Called once, when the screen is
+  /// first shown. Null where there is no Google Play.
+  final Future<void> Function()? startPlayUpdate;
+
+  const UpdateRequiredScreen({
+    super.key,
+    required this.storeUrl,
+    this.startPlayUpdate,
+  });
+
+  @override
+  State<UpdateRequiredScreen> createState() => _UpdateRequiredScreenState();
+}
+
+class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
+  String get storeUrl => widget.storeUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startPlayUpdate());
+  }
+
+  Future<void> _startPlayUpdate() async {
+    final start = widget.startPlayUpdate;
+    if (start == null) return;
+
+    try {
+      await start();
+    } catch (e) {
+      // The store link on this screen is the fallback.
+      debugPrint('Google Play update not started: $e');
+    }
+  }
 
   Future<void> _launch() async {
     // If the server sent no URL there is nothing useful to do, and a button
