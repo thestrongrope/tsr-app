@@ -75,6 +75,15 @@ class ApiClient {
   /// mean the user's grants changed, so the permissions provider refetches.
   Stream<void> get forbiddenSignals => _forbiddenSignals.stream;
 
+  final StreamController<void> _signInLostSignals =
+      StreamController<void>.broadcast();
+
+  /// Fires when a 401 could not be cured by a fresh Firebase token: there is
+  /// no signed-in Firebase user, or Firebase declined to mint one. The stored
+  /// token is gone by then, so every later request would fail too; the auth
+  /// state ends the session so the member reaches the sign-in page.
+  Stream<void> get signInLostSignals => _signInLostSignals.stream;
+
   final StreamController<String> _revisionSignals =
       StreamController<String>.broadcast();
 
@@ -280,6 +289,7 @@ class ApiClient {
             // No user, or Firebase refused to mint a token. Now the stored
             // token really is worthless.
             await _secureStorage.delete(key: AppConstants.firebaseTokenKey);
+            if (!_signInLostSignals.isClosed) _signInLostSignals.add(null);
           }
 
           // A refusal from the account deletion gate carries the state that
