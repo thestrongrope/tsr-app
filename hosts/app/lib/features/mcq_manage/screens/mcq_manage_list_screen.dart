@@ -16,6 +16,7 @@ import '../models/mcq_manage.dart';
 import '../providers/mcq_manage_provider.dart';
 import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// Screen for teachers/admins to manage a class's MCQs.
 ///
@@ -440,6 +441,7 @@ class _McqQuizCard extends ConsumerWidget {
 
     try {
       await ref.read(mcqManageRepositoryProvider).publishQuiz(quiz.id);
+      AppAnalytics.mcqPublished();
       if (!context.mounted) return;
       AppSnackBar.showSuccess(
         context,

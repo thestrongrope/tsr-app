@@ -9,6 +9,7 @@ import '../../../core/utils/user_message.dart';
 import '../../home/providers/recent_actions_provider.dart';
 import '../services/conduction_queue_store.dart';
 import 'classes_provider.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// How often a record still waiting is tried again. The device reporting
 /// "online" does not mean the server is reachable, and a send that fails then
@@ -103,6 +104,7 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
       for (final item in state.where((i) => !i.failed).toList()) {
         try {
           await repo.addConduction(item.classId, item.payload);
+          AppAnalytics.conductionRecorded();
           if (!ref.mounted) return;
           await _save(token, [
             for (final i in state)

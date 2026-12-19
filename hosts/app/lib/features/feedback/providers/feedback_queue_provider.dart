@@ -10,6 +10,7 @@ import '../../../core/utils/user_message.dart';
 import '../../home/providers/recent_actions_provider.dart';
 import '../repositories/feedback_repository.dart';
 import '../services/feedback_queue_store.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// How often a message still waiting is tried again; see the conduction queue
 /// for why the device being "online" is not enough.
@@ -113,6 +114,7 @@ class FeedbackQueueNotifier extends Notifier<List<QueuedFeedback>> {
       for (final item in state.where((i) => !i.failed).toList()) {
         try {
           await repo.send(item.clientId, item.text);
+          AppAnalytics.feedbackSent();
           if (!ref.mounted) return;
           await _save(token, [
             for (final i in state)

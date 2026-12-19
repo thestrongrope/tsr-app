@@ -8,6 +8,7 @@ import '../models/class_manage.dart';
 import '../repositories/class_manage_repository.dart';
 import 'classes_provider.dart';
 import '../../../core/utils/user_message.dart';
+import '../../../core/services/app_analytics.dart';
 
 final classManageRepositoryProvider = Provider<ClassManageRepository>((ref) {
   return ClassManageRepository();
@@ -132,8 +133,10 @@ class ClassManageNotifier extends StateNotifier<ClassManageState> {
     ),
   );
 
-  Future<void> addStudent(int token) =>
-      _applyRoster(_repository.addStudent(classId, token));
+  Future<void> addStudent(int token) async {
+    await _applyRoster(_repository.addStudent(classId, token));
+    AppAnalytics.studentAdded(StudentAddMethod.single);
+  }
 
   /// Enrol a pasted list (#691); keeps the roster the server sent back.
   Future<BulkAddResult> bulkAddStudents(
@@ -145,6 +148,7 @@ class ClassManageNotifier extends StateNotifier<ClassManageState> {
       lines,
       resolutions,
     );
+    if (result.added > 0) AppAnalytics.studentAdded(StudentAddMethod.bulk);
     final payload = state.payload;
     final roster = result.roster;
     if (roster != null && payload != null) {
@@ -188,6 +192,7 @@ class ClassManageNotifier extends StateNotifier<ClassManageState> {
     List<LinkResolution> resolutions,
   ) async {
     await _repository.linkStudent(extraToken, memberToken, resolutions);
+    AppAnalytics.studentAdded(StudentAddMethod.link);
     final payload = state.payload;
     if (payload == null) return;
     try {
