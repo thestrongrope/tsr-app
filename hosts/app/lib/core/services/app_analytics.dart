@@ -127,8 +127,8 @@ typedef AnalyticsSink =
 enum SignInMethod { google, apple, password }
 
 /// Where a published MCQ came from: written by the teacher, copied from another
-/// class, or copied from the standard MCQs. Unknown when this device did not
-/// make it.
+/// class, or copied from the standard MCQs, as the server recorded it. Unknown
+/// when the server gave no source.
 enum McqSource { own, copied, standard, unknown }
 
 enum StudentAddMethod { single, bulk, link }

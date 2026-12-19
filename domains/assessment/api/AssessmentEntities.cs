@@ -31,6 +31,9 @@ internal sealed class SpotQuiz
 
     public short RestrictToClass { get; set; } = 1;
 
+    /// <summary>The quiz this one was copied from, by a copy between classes; null for a quiz written by hand or taken from a standard MCQ. A plain number, not a foreign key: the original may be deleted later.</summary>
+    public int? CopiedFrom { get; set; }
+
     public DateTimeOffset? PublishedAt { get; set; }
 
     public int? PublishedBy { get; set; }

@@ -356,7 +356,7 @@ paths:
       summary: A class's quizzes (drafts and deactivated too) for the member who manages them
       description: |
         Active class (404 "Class not found"), then mcqs:manage on the class (403 "You do not have permission to manage MCQs for this class": the class teacher, a current class admin student, a super admin). page (min 1), pageSize (1 to 50, default 20).
-        200 {total, page, pageSize, hasNext, items: [{id, code, name, topic, classId, createdAt, publishedAt, deactivatedAt, restrictToClass, questionCount, submittedCount, link}]}, newest first; link null until published.
+        200 {total, page, pageSize, hasNext, items: [{id, code, name, topic, classId, createdAt, publishedAt, deactivatedAt, restrictToClass, questionCount, submittedCount, link, source}]}, newest first; link null until published; source is "standard" (a copy of a standard MCQ), "copied" (a copy of another class's quiz) or "own".
         Slice: features/manage-list/ManageList.cs.
       security:
         - memberToken: []
