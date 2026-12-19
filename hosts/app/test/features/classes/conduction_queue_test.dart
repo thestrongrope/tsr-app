@@ -12,6 +12,7 @@ import 'package:the_strong_rope/features/classes/providers/conduction_queue_prov
 import 'package:the_strong_rope/features/classes/repositories/classes_repository.dart';
 import 'package:the_strong_rope/features/classes/services/conduction_queue_store.dart';
 import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
+import 'package:the_strong_rope/core/services/app_analytics.dart';
 
 /// A server that answers each unsent record the way the test says.
 class _ScriptedRepository extends ClassesRepository {
@@ -251,6 +252,66 @@ void main() {
 
       expect(repo.sent, [7]);
       expect(container.read(conductionQueueProvider), isEmpty);
+    });
+  });
+
+  group('conduction_recorded says whether the record had to wait', () {
+    late List<String> events;
+
+    setUp(() {
+      events = [];
+      AppAnalytics.sink = (name, parameters) async =>
+          events.add('$name $parameters');
+    });
+
+    tearDown(AppAnalytics.resetSink);
+
+    ConductionQueueNotifier queue() =>
+        container.read(conductionQueueProvider.notifier);
+
+    test('accepted on the first try: not offline', () async {
+      await queue().enqueue(7, _payload('2026-10-20'));
+      await queue().replay();
+
+      expect(events, ['conduction_recorded {offline: false}']);
+    });
+
+    test('the server could not be reached first: offline', () async {
+      repo.answers['2026-10-20'] = const ApiException('offline', 0);
+      await queue().enqueue(7, _payload('2026-10-20'));
+      await queue().replay();
+      expect(events, isEmpty);
+
+      repo.answers.clear();
+      await queue().replay();
+
+      expect(events, ['conduction_recorded {offline: true}']);
+    });
+
+    test('recorded while the device was offline: offline', () async {
+      container.read(conductionQueueProvider);
+      offline.set(true);
+      await queue().enqueue(7, _payload('2026-10-20'));
+      offline.set(false);
+      await pumpEventQueue();
+
+      expect(events, ['conduction_recorded {offline: true}']);
+    });
+
+    test('left unsent by an earlier start of the app: offline', () async {
+      await ConductionQueueStore(box).write(100, [
+        QueuedConduction(
+          classId: 7,
+          conductedOn: '2026-10-20',
+          payload: _payload('2026-10-20'),
+        ),
+      ]);
+      container.dispose();
+      container = build();
+      container.read(conductionQueueProvider);
+      await pumpEventQueue();
+
+      expect(events, ['conduction_recorded {offline: true}']);
     });
   });
 }
