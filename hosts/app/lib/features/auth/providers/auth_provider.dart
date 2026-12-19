@@ -269,14 +269,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       debugPrint('🟡 FCM token delete failed, continuing: $e');
     }
-    // Each step is guarded on its own; nothing here throws.
+    // As a sign-out does: the saved copies of the member's own data leave the
+    // device, so the next person to sign in here cannot see them. Each step
+    // is guarded on its own; nothing here throws.
+    await clearPerUserLocalData();
     await _authService.clearSession();
     await _clearPermissionsAfterSignOut();
-    try {
-      _authService._ref.read(classesProvider.notifier).clear();
-    } catch (e) {
-      debugPrint('🟡 Clearing classes after a lost sign-in failed: $e');
-    }
+    await _clearClassesStateAfterSignOut();
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
