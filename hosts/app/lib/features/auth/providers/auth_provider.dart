@@ -18,6 +18,7 @@ import '../../classes/providers/classes_provider.dart';
 import '../../account_deletion/models/deletion_request.dart';
 import '../../account_deletion/repositories/deletion_repository.dart';
 import '../models/auth_state.dart';
+import '../../../core/services/app_analytics.dart';
 
 // Suggestion 1: Provide ApiClient via Riverpod for better dependency management.
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
@@ -154,32 +155,43 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Sign in with Google
   Future<void> signInWithGoogle() {
-    return _signIn('Google Sign-In', () => _authService.signInWithGoogle());
+    return _signIn(
+      'Google Sign-In',
+      SignInMethod.google,
+      () => _authService.signInWithGoogle(),
+    );
   }
 
   /// Sign in with an email address and password
   Future<void> signInWithEmail(String email, String password) {
     return _signIn(
       'Email Sign-In',
+      SignInMethod.password,
       () => _authService.signInWithEmail(email, password),
     );
   }
 
   /// Sign in with Apple
   Future<void> signInWithApple() {
-    return _signIn('Apple Sign-In', () => _authService.signInWithApple());
+    return _signIn(
+      'Apple Sign-In',
+      SignInMethod.apple,
+      () => _authService.signInWithApple(),
+    );
   }
 
   /// Run a sign-in method and move the state along with its result.
   /// Every sign-in method behaves the same way once Firebase has answered.
   Future<void> _signIn(
     String label,
+    SignInMethod method,
     Future<app_user.User> Function() signIn,
   ) async {
     state = state.copyWith(status: AuthStatus.loading, error: null);
     try {
       debugPrint('Starting $label...');
       final user = await signIn();
+      AppAnalytics.login(method);
       debugPrint('$label successful, user: ${user.email}');
       // Reset the deletion state: this may be a new account signing in on a
       // device where the previous one was deleted.

@@ -96,6 +96,7 @@ import '../../features/account_deletion/screens/account_deleted_screen.dart';
 import '../../features/claim/screens/claim_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
+import '../services/app_analytics.dart';
 
 /// Navigator keys for managing navigation stack
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -140,6 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     observers: [
       FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
       recentActionsObserver(),
+      AppAnalyticsObserver(),
     ],
     refreshListenable: _routerRefreshNotifier,
     // A guide link that arrives while the app is open goes on top (#1138).
@@ -838,7 +840,7 @@ List<RouteBase> _buildRoutes(
       branches: [
         // Home
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             GoRoute(
               path: AppRoutes.home,
@@ -870,7 +872,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Library
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             GoRoute(
               path: AppRoutes.library,
@@ -918,7 +920,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Classes
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             // === CLASS ROUTES (Nested for back-stack) ===
             GoRoute(
@@ -1178,7 +1180,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Manage: the admin tools, for anyone who holds an admin module
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             // === ADMIN ROUTES (Nested for back-stack) ===
             GoRoute(
@@ -1466,7 +1468,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Me: profile and notifications
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             GoRoute(
               path: AppRoutes.me,

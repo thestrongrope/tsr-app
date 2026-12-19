@@ -10,6 +10,7 @@ import '../widgets/class_loading_skeleton.dart';
 import '../models/class_registration.dart';
 import '../providers/class_registration_provider.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// Native class request form.
 ///
@@ -263,6 +264,7 @@ class _ClassRegistrationScreenState
     try {
       final repo = ref.read(classRegistrationRepositoryProvider);
       await repo.submit(payload);
+      AppAnalytics.registrationSubmitted();
       if (!mounted) return;
       // Re-fetch so the form pre-fills with what was just saved.
       ref.invalidate(classRegistrationFormProvider);
