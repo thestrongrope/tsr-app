@@ -11,7 +11,7 @@ namespace Tsr.Classes.Api.Domain;
 // PHP: routes/reports.php api_require_students_report (:508), mis.php studentPerformanceReport (:1354), studentPerformance (:1213), withRecitation, quranrecitation.php getLeaderboardData (:17).
 // Queries: the class ids of the scope, the level order, the students with their attendance and quiz figures (PHP: five derived tables), the recitation leaderboard: 4.
 // Copied: only students with an attendance mark of a held session in the range are listed (a student of a class with none is dropped), one row per enrolment not removed (a student in two classes is listed twice, each with that class's figures);
-// quizzes count by their publish time as a time (one published after midnight of the `to` day is not in the range); the figures are decimals at four places and the score their mean at eight; percentages are whole numbers, half away from zero.
+// only live standard MCQs count (issue 371: `mcq_code` set, not deactivated; PHP counted every quiz), by their publish time as a time (one published after midnight of the `to` day is not in the range); the figures are decimals at four places and the score their mean at eight; percentages are whole numbers, half away from zero.
 // THE RECITATION is PHP's global leaderboard, not the class's own marks: every attendance mark of the range (held or not, any class, any gender) is summed per token and ranked, THEN limited to enrolments with status 'A' (not removed_at) in an
 // active class, to the members whose own gender is the asked one (the stored text), and, for a caller whose reach is assigned classes only, to those classes; only the first 1000 such rows (by rank) count, so a student ranked after them has recitation 0
 // (a student with two enrolments takes two rows). Ties at the cut are decided by token here (PHP: by the database). Deviation: at most 20000 student rows (PHP has none).
@@ -88,12 +88,12 @@ internal static class StudentsReport
                 qc as (
                     select q.class_id, count(*)::int as quizzes, coalesce(sum(q.max_marks), 0)::bigint as questions
                     from assessment.v_quizzes q
-                    where q.class_id = any({ids}) and q.published_at >= {fromTime} and q.published_at <= {toTime}
+                    where q.class_id = any({ids}) and q.published_at >= {fromTime} and q.published_at <= {toTime} and q.mcq_code is not null and q.deactivated_at is null
                     group by q.class_id),
                 qr as (
                     select r.class_id, r.token, count(*)::int as responded, coalesce(sum(r.correct), 0)::bigint as correct
                     from assessment.v_quiz_results r
-                    where r.class_id = any({ids}) and r.published_at >= {fromTime} and r.published_at <= {toTime}
+                    where r.class_id = any({ids}) and r.published_at >= {fromTime} and r.published_at <= {toTime} and r.mcq_code is not null and r.deactivated_at is null
                     group by r.class_id, r.token)
                 select u.token::bigint as "Token", u.name::text as "Name", cl.name::text as "Level", c.code::text as "Class", att.sessions as "Sessions", att.present as "Present",
                        coalesce(qc.quizzes, 0) as "Quizzes", coalesce(qc.questions, 0)::bigint as "Questions", coalesce(qr.responded, 0) as "Responded", coalesce(qr.correct, 0)::bigint as "Correct"

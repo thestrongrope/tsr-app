@@ -338,6 +338,63 @@ public sealed partial class ReportsB5bTests
         Assert.That(coordinator.Body, Does.Not.Contain(Closed), "a class assigned by a rule is an active one");
     }
 
+    // Issue 371. Three MCQs of class 9701 published in the range, each with one question answered right by 901731: a standard copy, an own MCQ, a deactivated standard copy.
+    private static Task SeedOwnAndDeactivatedAsync() => TestDatabase.ExecuteAsync(
+        "insert into assessment.spot_quizzes (id, code, mcq_code, class_id, published_at, deactivated_at) values "
+        + "(9712, 'RTQOWN', null, 9701, timestamptz '2025-11-13 10:00:00+00', null), (9713, 'RTQOFF', 'RT-M9', 9701, timestamptz '2025-11-14 10:00:00+00', timestamptz '2025-11-15 10:00:00+00'); "
+        + "insert into assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer) values (9712, 9712, false, 'q', 'a', 'b', 1), (9713, 9713, false, 'q', 'a', 'b', 1); "
+        + "insert into assessment.spot_quiz_responses (spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) values (9712, 9712, 901731, 'a', 'a', 1), (9713, 9713, 901731, 'a', 'a', 1)");
+
+    private static Task SeedStandardAsync() => TestDatabase.ExecuteAsync(
+        "insert into assessment.spot_quizzes (id, code, mcq_code, class_id, published_at) values (9711, 'RTQSTD', 'RT-M9', 9701, timestamptz '2025-11-12 10:00:00+00'); "
+        + "insert into assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer) values (9711, 9711, false, 'q', 'a', 'b', 1), (9714, 9711, false, 'q', 'a', 'b', 1); "
+        + "insert into assessment.spot_quiz_responses (spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) values (9711, 9711, 901731, 'a', 'a', 1)");
+
+    private static Task ClearQuizzesAsync() => TestDatabase.ExecuteAsync("truncate assessment.spot_quiz_responses, assessment.spot_quiz_questions, assessment.spot_quizzes restart identity cascade");
+
+    private async Task<string> NodeAsync(string url, Func<System.Text.Json.Nodes.JsonNode, System.Text.Json.Nodes.JsonNode?> pick)
+    {
+        var answer = await kit.SendAsync(Admin, HttpMethod.Get, url);
+        Assert.That(answer.Status, Is.EqualTo(HttpStatusCode.OK), answer.Body);
+        return pick(answer.Json!)!.ToJsonString();
+    }
+
+    [Test]
+    public async Task TC_STDMCQ_R3_01_The_students_report_counts_live_standard_MCQs_only()
+    {
+        const string Url = "/reports/students?from=2025-11-01&to=2025-11-30&gender=1";
+        static System.Text.Json.Nodes.JsonNode? Student(System.Text.Json.Nodes.JsonNode body) => body["students"]!.AsArray().Single(s => s!["token"]!.GetValue<string>() == "901731");
+        await ClearQuizzesAsync();
+        await SeedStudentsAsync();
+        var none = await NodeAsync(Url, Student);
+        await SeedStandardAsync();
+        var standard = await NodeAsync(Url, Student);
+        await SeedOwnAndDeactivatedAsync();
+        var all = await kit.SendAsync(Admin, HttpMethod.Get, Url);
+
+        Assert.That(standard, Is.Not.EqualTo(none), "the standard MCQ counts");
+        Assert.That(Student(all.Json!)!["totalMcqs"]!.GetValue<int>(), Is.EqualTo(1));
+        Assert.That(Student(all.Json!)!.ToJsonString(), Is.EqualTo(standard), "STDMCQ-R3, R6: the own MCQ, the deactivated copy and the answers to them change no figure");
+    }
+
+    [Test]
+    public async Task TC_STDMCQ_R5_01_Tsr_at_a_glance_counts_live_standard_MCQs_only()
+    {
+        const string Url = "/reports/tsr?from=2025-11-01&to=2025-11-30&gender=1";
+        await ClearQuizzesAsync();
+        await SeedStudentsAsync();
+        var none = await NodeAsync(Url, body => body["mcq"]);
+        await SeedOwnAndDeactivatedAsync();
+        var others = await NodeAsync(Url, body => body["mcq"]);
+        await SeedStandardAsync();
+        var standard = await NodeAsync(Url, body => body["mcq"]);
+
+        Assert.That(others, Is.EqualTo(none), "STDMCQ-R5, R6: a class with only an own MCQ and a deactivated copy has set no MCQ");
+        Assert.That(standard, Is.Not.EqualTo(none));
+        Assert.That(standard, Does.Contain("2025-11-12 10:00:00"), "the last MCQ time is the standard copy's, not the later own MCQ's");
+        Assert.That(standard, Does.Not.Contain("2025-11-13"));
+    }
+
     /// <summary>One student per class (member tokens 901731 to 901734, in 9701 to 9704), each with a mark in the class's held session and a recitation figure: who sees whose name and token.</summary>
     private static async Task SeedStudentsAsync()
     {

@@ -150,7 +150,7 @@ public sealed partial class StudentMatrixTests
         var columns = await TestDatabase.ScalarAsync<string>(
             "select string_agg(column_name::text, ',' order by ordinal_position) from information_schema.columns where table_schema = 'assessment' and table_name = 'v_quizzes'",
             TestDatabase.OwnerConnection);
-        Assert.That(columns, Is.EqualTo("quiz_id,class_id,topic,published_at,max_marks,name,deactivated_at"));
+        Assert.That(columns, Is.EqualTo("quiz_id,class_id,topic,published_at,max_marks,name,deactivated_at,mcq_code"));
 
         var rows = await TestDatabase.ScalarAsync<long>("select count(deactivated_at) from assessment.v_quizzes", TestDatabase.AppConnection);
         Assert.That(rows, Is.GreaterThanOrEqualTo(0));
@@ -462,6 +462,25 @@ public sealed partial class StudentMatrixTests
         Assert.That((int?)row["mcqScore"], Is.EqualTo(33), "one right answer of three questions");
     }
 
+    /// <summary>Issue 371: an MCQ that is not a class's copy of a standard MCQ is not counted, answered or not.</summary>
+    [Test]
+    public async Task TC_STDMCQ_R4_01_Only_standard_MCQs_count_in_the_matrix()
+    {
+        await ClassAsync(101, "MX-G-2", 2, 1, null);
+        await MembershipTestKit.AddMemberAsync(Alpha, "Mx Alpha", "1");
+        await EnrolAsync(101, Alpha, Ago(400));
+        var standard = await QuizAsync(101, Ago(30) + " 10:00:00", 2);
+        var own = await QuizAsync(101, Ago(20) + " 10:00:00", 3, standard: false);
+        await QuizAsync(101, Ago(10) + " 10:00:00", 5, standard: false);
+        await AnswerAsync(standard, Alpha, correct: true);
+        await AnswerAsync(own, Alpha, correct: true);
+
+        var row = RowsOf(await kit.SendAsync(Super, HttpMethod.Get, Screen)).Single();
+
+        Assert.That((int?)row["mcqAttempted"], Is.EqualTo(100), "the one standard MCQ, answered; the two others are not counted");
+        Assert.That((int?)row["mcqScore"], Is.EqualTo(50), "one right answer of the standard MCQ's two questions");
+    }
+
     [Test]
     public async Task TC_MATRIX_R15_02_Teaching_counts_a_session_in_any_class_from_the_period_start_and_not_a_deleted_one_or_one_of_a_missing_class()
     {
@@ -719,11 +738,11 @@ public sealed partial class StudentMatrixTests
     private static Task AttendAsync(int session, int token, bool present = true) =>
         TestDatabase.ExecuteAsync($"insert into classes.class_attendance (session_id, token, present) values ({session}, {token}, {(present ? 1 : 0)})");
 
-    private static async Task<int> QuizAsync(int classId, string publishedUtc, int questions, bool deactivated = false)
+    private static async Task<int> QuizAsync(int classId, string publishedUtc, int questions, bool deactivated = false, bool standard = true)
     {
         var id = await TestDatabase.ScalarAsync<int>(
-            "insert into assessment.spot_quizzes (code, language_id, level_id, name, class_id, restrict_to_class, published_at, published_by, created_by, created_at, deactivated_at) values "
-            + $"('MXQ' || nextval(pg_get_serial_sequence('assessment.spot_quizzes', 'id')), 1, 2, 'Mx quiz', {classId}, 1, timestamptz '{publishedUtc}+00', {Super}, {Super}, now(), "
+            "insert into assessment.spot_quizzes (code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, published_at, published_by, created_by, created_at, deactivated_at) values "
+            + $"('MXQ' || nextval(pg_get_serial_sequence('assessment.spot_quizzes', 'id')), {(standard ? "'MX-STD'" : "null")}, 1, 2, 'Mx quiz', {classId}, 1, timestamptz '{publishedUtc}+00', {Super}, {Super}, now(), "
             + $"{(deactivated ? "now()" : "null")}) returning id",
             TestDatabase.OwnerConnection);
         await TestDatabase.ExecuteAsync(

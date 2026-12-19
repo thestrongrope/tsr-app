@@ -169,7 +169,7 @@ internal static partial class StudentMatrix
             r => (Id: r.Int("enrol_id"), Counts: new Counts(r.Int("sessions"), r.Int("present"))),
             ct)).ToDictionary(x => x.Id, x => x.Counts);
 
-    // PHP quizSql: the live quizzes of his class published in his window (a quiz published today counts) and their questions.
+    // PHP quizSql, narrowed to standard MCQs (issue 371): the live copies of standard MCQs of his class published in his window (a quiz published today counts) and their questions.
     private static async Task<Dictionary<int, Counts>> QuizzesAsync(NpgsqlDataSource db, Enrolments e, DateOnly to, CancellationToken ct)
     {
         var end = DayEnd(to);
@@ -177,7 +177,7 @@ internal static partial class StudentMatrix
             $"""
             select r.enrol_id, count(*)::int as quizzes, coalesce(sum(q.max_marks), 0)::int as questions
             from unnest({e.Ids}, {e.ClassIds}, {e.Tokens}, {e.WinStarts}) as r(enrol_id, class_id, token_no, win_start)
-            join assessment.v_quizzes q on q.class_id = r.class_id and q.deactivated_at is null
+            join assessment.v_quizzes q on q.class_id = r.class_id and q.deactivated_at is null and q.mcq_code is not null
               and q.published_at >= (r.win_start::date)::timestamp at time zone 'UTC' and q.published_at < {end}
             group by r.enrol_id
             """,
@@ -193,7 +193,7 @@ internal static partial class StudentMatrix
             $"""
             select r.enrol_id, count(*)::int as attempted, coalesce(sum(x.correct), 0)::int as correct
             from unnest({e.Ids}, {e.ClassIds}, {e.Tokens}, {e.WinStarts}) as r(enrol_id, class_id, token_no, win_start)
-            join assessment.v_quizzes q on q.class_id = r.class_id and q.deactivated_at is null
+            join assessment.v_quizzes q on q.class_id = r.class_id and q.deactivated_at is null and q.mcq_code is not null
               and q.published_at >= (r.win_start::date)::timestamp at time zone 'UTC' and q.published_at < {end}
             join assessment.v_quiz_takings x on x.quiz_id = q.quiz_id and x.token = r.token_no and x.answered > 0
             group by r.enrol_id

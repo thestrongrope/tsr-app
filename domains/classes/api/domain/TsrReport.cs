@@ -11,7 +11,7 @@ namespace Tsr.Classes.Api.Domain;
 // PHP: routes/reports.php api_require_tsr_report (:590), mis.php tsrSummaryReport (:1397) and its eight queries (getSummaryConduction, getConductionReport, getSummaryMCQs, getMCQReport, attendanceSummary,
 // getAttendanceReport, recitationSummary, getQuranRecitationSummary). Queries: the class ids of the scope three times (the asked gender; every gender for the level rows; the asked gender with closed classes for the recitation list), the level rows, the class rows, the recitation rows: 6.
 // Copied: the LEVEL rows are not narrowed to the asked gender in SQL (every gender of the caller's reach is counted, a level shows when any class of it is in reach, and the `gents_*` or `ladies_*` figures are picked); a level's recitation row exists
-// only when the level has an attendance mark in the range; the class lists inner join the teacher and the gender (the level rows do not); the MCQ day is a time: a quiz published after midnight of the `to` day is not in the range, and `lastConducted`
+// only when the level has an attendance mark in the range; the class lists inner join the teacher and the gender (the level rows do not); an MCQ is a live standard MCQ (issue 371: `mcq_code` set, not deactivated; PHP counted every quiz); the MCQ day is a time: a quiz published after midnight of the `to` day is not in the range, and `lastConducted`
 // of the MCQ list is the time of the latest publish; a class's attendance is present over marks of its held sessions (four decimals) and a level's is the average of those (marks of classes with none are not averaged); the recitation CLASS list has no
 // status condition in PHP, so a closed class with recitation appears there (for a caller whose reach is all or a gender; a class assigned by a rule is active only); it has no order in PHP, here by class id.
 // Deviation: ties in the other lists (PHP leaves them to the database) go by class code.
@@ -112,7 +112,7 @@ internal static class TsrReport
                 with pc as (
                     select c.id, c.class_level_id, c.gender,
                            exists (select 1 from classes.class_sessions s where s.class_id = c.id and s.conducted = 1 and s.conducted_on between {from} and {to}) as held,
-                           exists (select 1 from assessment.v_quizzes q where q.class_id = c.id and q.published_at between {fromTime} and {toTime}) as quiz,
+                           exists (select 1 from assessment.v_quizzes q where q.class_id = c.id and q.published_at between {fromTime} and {toTime} and q.mcq_code is not null and q.deactivated_at is null) as quiz,
                            a.marks, a.present, a.recitation
                     from classes.classes c
                     left join lateral (
@@ -161,7 +161,7 @@ internal static class TsrReport
             $"""
                 select cl.code::text as "Level", c.code::text as "Code", u.name::text as "Teacher",
                        (select to_char(max(s.conducted_on), 'YYYY-MM-DD') from classes.class_sessions s where s.class_id = c.id and s.conducted = 1 and s.conducted_on between {from} and {to}) as "LastConducted",
-                       (select max(q.published_at) from assessment.v_quizzes q where q.class_id = c.id and q.published_at between {fromTime} and {toTime}) as "LastPublished",
+                       (select max(q.published_at) from assessment.v_quizzes q where q.class_id = c.id and q.published_at between {fromTime} and {toTime} and q.mcq_code is not null and q.deactivated_at is null) as "LastPublished",
                        (a.marks > 0) as "HasPer", coalesce(round(a.present::numeric / nullif(a.marks, 0), 4), 0) as "Per"
                 from classes.classes c
                 join classes.class_levels cl on cl.id = c.class_level_id
