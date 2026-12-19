@@ -1,0 +1,6 @@
+[
+  {
+    "language": "en-US",
+    "text": "Bug fixes and improvements:\n- If your sign-in can no longer be renewed, the app now takes you back to the sign-in page instead of failing silently.\n- The Student Performance report now fits narrow phone screens.\n- Smaller fixes for teachers and class admins."
+  }
+]
