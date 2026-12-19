@@ -5,9 +5,10 @@
 #
 # Both release workflows are started by a tag app-v<version> on a commit of `main` (for example app-v2.0.0+27, the
 # version line of hosts/app/pubspec.yaml), or by hand on `main`; tools/store-build-ref-check.sh refuses anything
-# else. They never publish to production: iOS goes to TestFlight, Android to Play's internal track as a draft.
-# Submitting for review and the release itself are done in each console (App Store Connect: "Manually release this
-# version"; Play Console: managed publishing). The whole process: docs/release.md.
+# else. A finished build is submitted for review with no further step (the owner's decision, 19 Dec 2026): iOS to
+# App Review, released when approved; Android as a production release at full rollout, which goes live when
+# approved because managed publishing is off in Play Console. So the tag is the approval to release. The
+# "What's new" text of both stores is hosts/app/release_notes.json. The whole process: docs/release.md.
 #
 # Every workflow runs on mac_mini_m2: the free minutes apply to that instance type only.
 #
@@ -46,6 +47,11 @@ definitions:
         set -eu
         cd ../..
         flutter analyze hosts/app shared/app domains/platform/app
+    # Codemagic sends release_notes.json to the store with the build; a missing or over-long text fails here,
+    # before the build, not at the upload.
+    - &release_notes
+      name: Check the release notes sent to the stores
+      script: flutter test test/release_notes_test.dart
     # Flutter's plugin copy step failed on a clean build folder without this (seen locally, 9 Dec 2026).
     - &build_folder
       name: Create the build folder the plugin copy step needs
@@ -95,6 +101,7 @@ workflows:
       - *require_release_ref
       - *flutter_packages
       - *analyze
+      - *release_notes
       - *build_folder
       - name: Set up keychain
         script: keychain initialize
@@ -149,8 +156,11 @@ workflows:
           failure: true
       app_store_connect:
         auth: integration
-        # TestFlight only. The submission for review and the release are made in App Store Connect.
         submit_to_testflight: true
+        # Creates the App Store version from the pubspec's version, attaches this build, sets "What's New" from
+        # release_notes.json and submits it to App Review. AFTER_APPROVAL releases it with no further step.
+        submit_to_app_store: true
+        release_type: AFTER_APPROVAL
 
   # Version name and number come from hosts/app/pubspec.yaml; Codemagic's build counter is not used, because Play
   # rejects a repeated version code and iOS is built from the same line.
@@ -175,6 +185,7 @@ workflows:
       - *require_release_ref
       - *flutter_packages
       - *analyze
+      - *release_notes
       - *build_folder
       # build.gradle.kts signs with the debug key when android/key.properties is absent. This step cannot succeed
       # without the keystore, so that fallback is unreachable. It never prints a value.
@@ -227,7 +238,6 @@ workflows:
           failure: true
       google_play:
         credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal
-        # A draft is not visible to testers until someone publishes it in Play Console. This workflow never
-        # promotes to production.
-        submit_as_draft: true
+        # A production release at full rollout, with release_notes.json as its notes, sent for review. It goes
+        # live when approved while managed publishing is off in Play Console (turned off 19 Dec 2026).
+        track: production
