@@ -131,4 +131,23 @@ public sealed class TeacherEnrolTests
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(reply.Body, Does.Contain($"\"canChangeStudents\":{(expected ? "true" : "false")}"));
     }
+
+    // The limit is kept per member in memory for the life of the API, so this test has a teacher of its own.
+    [Test]
+    public async Task A_teacher_is_refused_the_31st_add_within_an_hour_and_a_coordinator_is_not_limited()
+    {
+        for (var call = 1; call <= 30; call++)
+        {
+            Assert.That((await AddAsync(OtherTeacher, OthersMiqdad)).Status, Is.EqualTo(HttpStatusCode.OK), $"call {call}");
+        }
+
+        var refused = await AddAsync(OtherTeacher, OthersMiqdad);
+        Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.TooManyRequests), refused.Body);
+        Assert.That(refused.Body, Does.Contain("Too many students added. Please wait a while and try again."));
+
+        for (var call = 1; call <= 31; call++)
+        {
+            Assert.That((await AddAsync(Admin, OthersMiqdad)).Status, Is.EqualTo(HttpStatusCode.OK), $"admin call {call}");
+        }
+    }
 }

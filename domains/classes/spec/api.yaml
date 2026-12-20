@@ -524,6 +524,7 @@ paths:
       summary: Enrol one member in a class
       description: |
         Body {token}. Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390, capabilities/teacher-enrol.md) (403), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
+        A teacher (not a holder of students:enrol) is limited to 30 adds an hour across their classes (429 "Too many students added. Please wait a while and try again.").
         Slice: features/class-student-add/ClassStudentAdd.cs. Event: classes.student_enrolled (source added).
       security:
         - memberToken: []
@@ -543,6 +544,7 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
   /classes/{class_id}/teachers:
     get:
       operationId: searchClassTeachers

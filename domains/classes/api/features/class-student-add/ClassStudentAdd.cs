@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Classes.Api.Features.ClassStudentAdd;
 
 // Slice: POST /classes/{class_id}/students {token} -> enrol one member; answers with the roster payload (domain/ClassRoster.cs). Contract: spec/api.yaml.
-// PHP: routes/class_manage.php route_class_student_add (:709), ClassStudentsModel::addStudent. Order: active complete class (404), students:enrol on the class, or its teacher's right on an open level (domain/StudentChangeGuard.cs, issue 390) (403), token a JSON integer above 0 (422 "token must be a member's token").
+// PHP: routes/class_manage.php route_class_student_add (:709), ClassStudentsModel::addStudent. Order: active complete class (404), students:enrol on the class, or its teacher's right on an open level (domain/StudentChangeGuard.cs, issue 390) (403), a teacher's 30 adds an hour (429, not PHP; a coordinator is not limited), token a JSON integer above 0 (422 "token must be a member's token").
 // A member already on the active roster is a no-op (200, nothing written, no event). Otherwise domain/Enrolment.AddAsync: not a member, or a known gender other than the class's, is one 422 ("Could not add <token>: not a
 // registered member, or their gender does not match this class."); a member without a gender may join. A removed member gets a NEW row (not a restore); membership's accepted-registration command runs when they have no
 // class request. No lock, as PHP. Event: classes.student_enrolled (outbox, same transaction). PHP's search touch is not sent.
@@ -22,7 +22,7 @@ internal static class ClassStudentAddSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(string class_id, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(string class_id, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, TimeProvider clock, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -36,9 +36,15 @@ internal static class ClassStudentAddSlice
             return Refusals.ClassNotFound();
         }
 
-        if (!await StudentChangeGuard.MayAsync(permissions, caller, head, ct))
+        var right = await StudentChangeGuard.RightAsync(permissions, caller, head, ct);
+        if (right == StudentChangeGuard.Right.None)
         {
             return Refusals.NotPermittedToChangeStudents();
+        }
+
+        if (!StudentChangeGuard.AllowsAdd(right, limit, caller))
+        {
+            return Problem.Detail(StatusCodes.Status429TooManyRequests, StudentChangeGuard.TooManyAdds);
         }
 
         var (body, refusal) = await RequestBodies.ReadAsync(context.Request, ct);
