@@ -46,9 +46,11 @@
       "version": "2.0.2",
       "date": "2026-12-19",
       "notes": [
+        "Teachers: \"My students' progress\" on your class page shows each student's attendance and MCQ scores",
+        "Teachers: see each student's MCQ answers",
+        "Home shows your own classes, pending class forms and pending MCQs",
         "If your sign-in can no longer be renewed, the app takes you back to the sign-in page",
-        "The Student Performance report fits narrow phone screens",
-        "Smaller fixes for teachers and class admins"
+        "The Student Performance report fits narrow phone screens"
       ],
       "builds": {
         "android": 29,

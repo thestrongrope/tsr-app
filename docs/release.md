@@ -71,6 +71,22 @@ not a release that changed the stack file, and it does not undo a migration (`do
 6. **Only after a build is live in its store**, raise `minimumBuild` or `recommendedBuild` and add the release entry in
    `domains/platform/app_versions.json`, then make a server release: the catalog is part of the API image. Raising it
    earlier shows reviewers and members an update that the store does not carry yet (the file's own comment says why).
+7. **The WhatsApp announcement**, sent by the owner only once the build is live in both stores and the catalog is on
+   production. It is the release's notes in a fixed frame: fill the version and copy the bullets word for word from the
+   newest entry of `releases` in `domains/platform/app_versions.json`, so the message, the startup prompt and the app's
+   release notes screen say the same thing. Name what teachers and members gain, not only the fixes.
+
+   ```text
+   *TSR app {version} is out* ✅
+
+   What's new:
+   •  {note 1}
+   •  {note 2}
+
+   Please update:
+   Android: https://play.google.com/store/apps/details?id=com.thestrongrope
+   iPhone: https://apps.apple.com/app/id6807232453
+   ```
 
 A build number that a store has already received cannot be sent again: a second tag for the same version fails at upload.
 
