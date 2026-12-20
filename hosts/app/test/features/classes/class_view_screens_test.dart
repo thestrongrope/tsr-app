@@ -41,20 +41,49 @@ class _DetailRepository extends ClassesRepository {
 }
 
 class _RosterRepository extends ClassManageRepository {
-  _RosterRepository({this.students = const [], this.failures = 0});
+  _RosterRepository({
+    this.students = const [],
+    this.failures = 0,
+    this.canChangeStudents = false,
+  });
 
   final List<ManagedStudent> students;
+  final bool canChangeStudents;
   int failures;
   int calls = 0;
+  final removed = <(int, String)>[];
+  final added = <int>[];
 
   @override
-  Future<List<ManagedStudent>> getTeacherRoster(int classId) async {
+  Future<TeacherRoster> getTeacherRoster(int classId) async {
     calls++;
     if (failures > 0) {
       failures--;
       throw const ApiException('Could not reach the server', 500);
     }
-    return students;
+    return TeacherRoster(
+      students: [
+        for (final s in students)
+          if (!removed.any((r) => r.$1 == s.token)) s,
+      ],
+      canChangeStudents: canChangeStudents,
+    );
+  }
+
+  @override
+  Future<ManageRoster> removeStudent(
+    int classId,
+    int token,
+    String reason,
+  ) async {
+    removed.add((token, reason));
+    return const ManageRoster();
+  }
+
+  @override
+  Future<ManageRoster> addStudent(int classId, int token) async {
+    added.add(token);
+    return const ManageRoster();
   }
 }
 
@@ -219,6 +248,81 @@ void main() {
 
       expect(repo.calls, 2);
       expect(find.text('Ann'), findsOneWidget);
+    });
+
+    testWidgets('no remove control unless the server says the caller may', (
+      tester,
+    ) async {
+      await openRoster(
+        tester,
+        _RosterRepository(
+          students: const [ManagedStudent(token: 1, name: 'Ann')],
+        ),
+      );
+
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.byKey(const Key('remove-student-1')), findsNothing);
+      expect(find.byKey(const Key('add-student')), findsNothing);
+    });
+
+    testWidgets('where the server allows it, a token number adds a student', (
+      tester,
+    ) async {
+      final repo = _RosterRepository(canChangeStudents: true);
+      await openRoster(tester, repo);
+
+      await tester.tap(find.byKey(const Key('add-student')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '900123');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(repo.added, [900123]);
+      expect(repo.calls, 2);
+    });
+
+    testWidgets('the add dialog takes a whole number above 0 only', (
+      tester,
+    ) async {
+      final repo = _RosterRepository(canChangeStudents: true);
+      await openRoster(tester, repo);
+
+      await tester.tap(find.byKey(const Key('add-student')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '0');
+      await tester.pump();
+
+      final add = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Add'),
+      );
+      expect(add.onPressed, isNull);
+      expect(repo.added, isEmpty);
+    });
+
+    testWidgets('where the server allows it, a reason removes the student', (
+      tester,
+    ) async {
+      final repo = _RosterRepository(
+        canChangeStudents: true,
+        students: const [
+          ManagedStudent(token: 1, name: 'Ann'),
+          ManagedStudent(token: 2, name: 'Bob'),
+        ],
+      );
+      await openRoster(tester, repo);
+
+      await tester.tap(find.byKey(const Key('remove-student-1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Moved away');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      expect(repo.removed, [(1, 'Moved away')]);
+      expect(find.text('Ann'), findsNothing);
+      expect(find.text('Bob'), findsOneWidget);
     });
 
     testWidgets('every filter label shows in full on a narrow phone', (

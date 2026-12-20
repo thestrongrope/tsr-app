@@ -248,6 +248,6 @@ final classManageProvider = StateNotifierProvider.autoDispose
 
 /// A teacher's read-only roster (class-students:read), outside conduction.
 final classRosterProvider = FutureProvider.autoDispose
-    .family<List<ManagedStudent>, int>((ref, classId) {
+    .family<TeacherRoster, int>((ref, classId) {
       return ref.watch(classManageRepositoryProvider).getTeacherRoster(classId);
     }, retry: (_, _) => null);

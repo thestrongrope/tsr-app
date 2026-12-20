@@ -22,7 +22,7 @@ Authorization: {{auth_wr_admin}}
 {"reason": "x"}
 HTTP 404
 
-# 3. A student, the class's own teacher, and an admin of the other gender: 403
+# 3. A student, the class's own teacher of a SALMAN class (class 9422; a teacher of an open level may remove, see class-student-remove-new-api.hurl), and an admin of the other gender: 403
 POST {{base_url}}/classes/9411/students/900522/remove
 Authorization: {{auth_en_student}}
 {"reason": "x"}
@@ -30,7 +30,7 @@ HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to change this class's students"
 
-POST {{base_url}}/classes/9411/students/900522/remove
+POST {{base_url}}/classes/9422/students/900581/remove
 Authorization: {{auth_en_teacher}}
 {"reason": "x"}
 HTTP 403
