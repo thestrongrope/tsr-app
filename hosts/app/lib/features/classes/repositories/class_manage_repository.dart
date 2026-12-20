@@ -69,12 +69,13 @@ class ClassManageRepository {
     return ClassScheduleData.fromJson(json);
   }
 
-  /// The active roster, for a teacher who may look but not edit.
-  Future<List<ManagedStudent>> getTeacherRoster(int classId) async {
+  /// The active roster, for a teacher who may look but not edit, and whether
+  /// the server lets them remove students.
+  Future<TeacherRoster> getTeacherRoster(int classId) async {
     final json = await _apiClient.get<Map<String, dynamic>>(
       AppConstants.classStudentsEndpoint(classId),
     );
-    return ManageRoster.fromJson(json).students;
+    return TeacherRoster.fromJson(json);
   }
 
   /// Each current student's attendance, MCQ results and recitation (#692), for

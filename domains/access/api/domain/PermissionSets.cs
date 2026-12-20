@@ -1,7 +1,7 @@
 namespace Tsr.Access.Api.Domain;
 
 /// <summary>
-/// The three permission sets PHP keeps in code, not in the tables (PermissionsModel::MEMBER, OWN, TAUGHT); <c>student-matrix:read:taught</c> in Taught is this side's own (issue 330).
+/// The three permission sets PHP keeps in code, not in the tables (PermissionsModel::MEMBER, OWN, TAUGHT); <c>student-matrix:read:taught</c> (issue 330) and <c>class-students:enrol:taught</c> (issue 390) in Taught are this side's own.
 /// Each is intersected with the catalog, so a name the catalog lacks is dropped.
 /// </summary>
 internal static class PermissionSets
@@ -27,5 +27,5 @@ internal static class PermissionSets
     ];
 
     /// <summary>Held while the user teaches an active class.</summary>
-    public static readonly IReadOnlyList<string> Taught = ["class-students:update:taught", "parents:add-direct:taught", "student-matrix:read:taught"];
+    public static readonly IReadOnlyList<string> Taught = ["class-students:update:taught", "parents:add-direct:taught", "student-matrix:read:taught", "class-students:enrol:taught"];
 }

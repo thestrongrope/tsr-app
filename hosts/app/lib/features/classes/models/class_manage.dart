@@ -341,6 +341,24 @@ sealed class ManageRoster with _$ManageRoster {
   );
 }
 
+/// GET /classes/{id}/students: a teacher's roster, and whether the server lets
+/// the caller remove (and add) students of this class. An older server sends no
+/// flag; then no control is offered, as before.
+class TeacherRoster {
+  const TeacherRoster({
+    this.students = const [],
+    this.canChangeStudents = false,
+  });
+
+  final List<ManagedStudent> students;
+  final bool canChangeStudents;
+
+  factory TeacherRoster.fromJson(Map<String, dynamic> json) => TeacherRoster(
+    students: ManageRoster.fromJson(json).students,
+    canChangeStudents: json['canChangeStudents'] == true,
+  );
+}
+
 /// GET /classes/{id}/manage.
 @Freezed(fromJson: false, toJson: false)
 sealed class ClassManagePayload with _$ClassManagePayload {

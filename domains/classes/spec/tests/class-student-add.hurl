@@ -22,7 +22,7 @@ Authorization: {{auth_wr_admin}}
 {"token": 900541}
 HTTP 404
 
-# 3. A student, the class's own teacher, and an admin of the other gender: 403
+# 3. A student, the class's own teacher of a SALMAN class (class 9422; a teacher of an open level may add, see class-student-add-new-api.hurl), and an admin of the other gender: 403
 POST {{base_url}}/classes/9413/students
 Authorization: {{auth_en_student}}
 {"token": 900541}
@@ -30,7 +30,7 @@ HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to change this class's students"
 
-POST {{base_url}}/classes/9413/students
+POST {{base_url}}/classes/9422/students
 Authorization: {{auth_en_teacher}}
 {"token": 900541}
 HTTP 403

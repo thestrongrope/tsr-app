@@ -266,7 +266,7 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
   Future<void> _remove(ManagedStudent s, ClassManageNotifier notifier) async {
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => _ReasonDialog(
+      builder: (_) => ManageReasonDialog(
         title: 'Remove ${s.name}?',
         confirm: 'Remove',
         hint: 'Reason (required)',
@@ -579,57 +579,6 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
             'notes': _notes.text.trim(),
           }),
           child: const Text('Save'),
-        ),
-      ],
-    );
-  }
-}
-
-class _ReasonDialog extends StatefulWidget {
-  final String title;
-  final String confirm;
-  final String hint;
-
-  const _ReasonDialog({
-    required this.title,
-    required this.confirm,
-    required this.hint,
-  });
-
-  @override
-  State<_ReasonDialog> createState() => _ReasonDialogState();
-}
-
-class _ReasonDialogState extends State<_ReasonDialog> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _reason,
-        autofocus: true,
-        maxLength: 500,
-        decoration: InputDecoration(labelText: widget.hint),
-        onChanged: (_) => setState(() {}),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _reason.text.trim().isEmpty
-              ? null
-              : () => Navigator.of(context).pop(_reason.text.trim()),
-          child: Text(widget.confirm),
         ),
       ],
     );

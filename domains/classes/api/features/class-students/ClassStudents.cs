@@ -12,6 +12,7 @@ namespace Tsr.Classes.Api.Features.ClassStudents;
 // PHP: api/mobile/routes/class_manage.php route_class_students_list (:279), ClassStudentsModel::getStudents. Guards: active complete class (404), class-students:read on the class (403).
 // A caller who may not update the class gets email, mobile and notes as null (PHP's `[null...] + $s`: those three keys come first). joinedOn is the day of the first enrolment row's created_at (UTC).
 // The query and the wire form are domain/ClassRoster.cs (the management slices answer with the same students).
+// Not PHP: canChangeStudents (issue 390, TADD-R4) is whether the caller may add one student and remove one here, from domain/StudentChangeGuard.cs; the app shows those controls from it.
 
 internal static class ClassStudentsSlice
 {
@@ -43,6 +44,11 @@ internal static class ClassStudentsSlice
 
         var rows = await ClassRoster.ActiveAsync(source, head.Id, ct);
         var withContacts = await permissions.CanAsync(caller, "classes:update", target, ct);
-        return Results.Json(new Dictionary<string, object?> { ["students"] = rows.Select(r => ClassRoster.StudentWire(r, withContacts)).ToList() }, ClassesJson.Answers.Answer);
+        var answer = new Dictionary<string, object?>
+        {
+            ["students"] = rows.Select(r => ClassRoster.StudentWire(r, withContacts)).ToList(),
+            ["canChangeStudents"] = await StudentChangeGuard.MayAsync(permissions, caller, head, ct),
+        };
+        return Results.Json(answer, ClassesJson.Answers.Answer);
     }
 }

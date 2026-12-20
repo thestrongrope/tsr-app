@@ -13,7 +13,7 @@ public sealed class AccessEngineTests
         "classes:read:all", "classes:read:assigned", "classes:read:enrolled", "classes:read:gender", "classes:read:own",
         "registrations:read:all", "registrations:read:assigned", "registrations:read:gender",
         "teachers:read:all", "teachers:read:assigned", "teachers:read:gender",
-        "profile:read:self", "sessions:create:own", "mcqs:manage:own", "class-students:update:taught", "student-matrix:read:taught",
+        "profile:read:self", "sessions:create:own", "mcqs:manage:own", "class-students:update:taught", "student-matrix:read:taught", "class-students:enrol:taught",
         "donors:read:all", "quiz:admin:all", "feedback:create:self",
     }.Order(StringComparer.Ordinal).ToArray();
 
@@ -88,6 +88,19 @@ public sealed class AccessEngineTests
         Assert.That(flagged.Permissions, Does.Not.Contain("student-matrix:read:taught"));
         Assert.That(AccessEngine.ReachOf(teaches, "student-matrix:read", 1).Search.ClassIds, Is.EqualTo(Expect.List(3, 9)));
         Assert.That(AccessEngine.HeldScopes(teaches, "reports:read"), Is.Empty);
+    }
+
+    [Test]
+    public void Enrolling_in_a_class_is_held_through_teaching_that_class_only()
+    {
+        var teaches = Resolve(memberships: new([3], [], []));
+        var flagged = Resolve(memberships: new([], [4], []));
+
+        Assert.That(teaches.Permissions, Does.Contain("class-students:enrol:taught"));
+        Assert.That(flagged.Permissions, Does.Not.Contain("class-students:enrol:taught"));
+        Assert.That(AccessEngine.Check(teaches, "class-students:enrol", AccessTarget.ForClass(3), Class(3, 1)), Is.True);
+        Assert.That(AccessEngine.Check(teaches, "class-students:enrol", AccessTarget.ForClass(9), Class(9, 1)), Is.False);
+        Assert.That(AccessEngine.Check(teaches, "students:enrol", AccessTarget.ForClass(3), Class(3, 1)), Is.False);
     }
 
     [Test]
