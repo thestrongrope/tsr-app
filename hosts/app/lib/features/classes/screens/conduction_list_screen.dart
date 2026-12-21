@@ -557,6 +557,16 @@ class _ConductionSessionCard extends StatelessWidget {
                           icon: Icons.people_outline_rounded,
                           label: '${session.attendance} present',
                         ),
+
+                      // In person or online
+                      if (session.sessionKindLabel != null) ...[
+                        const SizedBox(width: 16),
+                        _DetailItem(
+                          key: const ValueKey('session-kind-label'),
+                          icon: Icons.place_outlined,
+                          label: session.sessionKindLabel!,
+                        ),
+                      ],
                     ],
                   ),
 
@@ -807,6 +817,14 @@ class _ConductionDetailSheetState
                         icon: Icons.people_outline_rounded,
                         label: 'Attendance',
                         value: '${session.attendance} students',
+                      ),
+                    ),
+                  if (session.sessionKindLabel != null)
+                    Expanded(
+                      child: _DetailTile(
+                        icon: Icons.place_outlined,
+                        label: 'Session type',
+                        value: session.sessionKindLabel!,
                       ),
                     ),
                 ],
@@ -1385,7 +1403,7 @@ class _DetailItem extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _DetailItem({required this.icon, required this.label});
+  const _DetailItem({super.key, required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {

@@ -112,6 +112,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     'surahId': _quranSurahId,
     'verse': _quranVerse,
     'reason': _nonConductionReason,
+    'sessionKind': _sessionKind,
     'subjects': {
       for (final s in _subjects)
         s: {'on': _subjectOn(s), 'topic': _subjectTopic(s)},
@@ -144,6 +145,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     final surah = f['surahId'] as int?;
     final verse = f['verse'] as int?;
     final reason = f['reason'] as String;
+    final kind = f['sessionKind'] as String?;
     final subjects = Map<String, dynamic>.from(f['subjects'] as Map);
     final flags = <String, bool>{};
     final topics = <String, String>{};
@@ -182,6 +184,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _quranSurahId = _holyQuran.any((s) => s.id == surah) ? surah : null;
     _quranVerse = _quranSurahId == null ? null : verse;
     _nonConductionReason = reason;
+    _sessionKind = kind ?? _sessionKind;
     for (final s in _subjects) {
       _setSubject(s, flags[s]!, topics[s]!);
     }
@@ -214,6 +217,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _quranSurahId = null;
     _quranVerse = null;
     _nonConductionReason = '';
+    _sessionKind = _kindOfClass(null);
     for (final s in _subjects) {
       _setSubject(s, false, '');
     }
@@ -267,6 +271,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
   int? _quranSurahId;
   int? _quranVerse;
   String _nonConductionReason = '';
+
+  /// Whether a conducted session met in person ('Offline') or 'Online'. A new
+  /// form starts on the class's own format; a session recorded before the kind
+  /// existed is edited from the class's format too.
+  String _sessionKind = _kindOfClass(null);
+
+  static String _kindOfClass(String? format) =>
+      format?.toLowerCase() == 'online' ? 'Online' : 'Offline';
 
   /// `class_level_id` of Miqdad, the level whose Arabic, Aqaed, Ahkam and
   /// Akhlaq sessions are compulsory.
@@ -386,6 +398,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _conductedOn = formData.nextSessionDate ?? DateTime.now();
     _holyQuran = formData.holyQuran;
     _lastRecitation = formData.lastRecitation;
+    _sessionKind = _kindOfClass(formData.classInfo?.format);
     // The Surah starts on the class's last one. A Surah that is no longer in
     // the list starts empty (the dropdown cannot hold a value it has no item for).
     if (_holyQuran.any((surah) => surah.id == formData.latestSurah)) {
@@ -442,6 +455,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       _quranSurahId = session.quranRecitationSurah;
       _quranVerse = session.quranRecitationVerse;
       _nonConductionReason = session.nonConductionReason ?? '';
+      _sessionKind =
+          session.sessionKind ?? _kindOfClass(editData.classInfo?.format);
       _arabicConducted = session.arabicConducted;
       _aqaedConducted = session.aqaedConducted;
       _ahkamConducted = session.ahkamConducted;
@@ -578,6 +593,10 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
                 const SizedBox(height: 20),
 
                 if (_conducted) ...[
+                  // In person or online
+                  _buildSessionKindSection(context),
+                  const SizedBox(height: 20),
+
                   // Duration
                   _buildDurationSection(context),
                   const SizedBox(height: 20),
@@ -824,6 +843,27 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSessionKindSection(BuildContext context) {
+    return _FormSectionCard(
+      icon: Icons.place_rounded,
+      title: 'Session Type',
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<String>(
+          key: const ValueKey('session-kind'),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment<String>(value: 'Offline', label: Text('In person')),
+            ButtonSegment<String>(value: 'Online', label: Text('Online')),
+          ],
+          selected: {_sessionKind},
+          onSelectionChanged: (picked) =>
+              setState(() => _sessionKind = picked.first),
+        ),
       ),
     );
   }
@@ -1314,6 +1354,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       'akhlaqTopic': _conducted && _akhlaqConducted ? _akhlaqTopic : null,
       'otherTopic': _conducted && _otherConducted ? _otherTopic : null,
       'nonConductionReason': !_conducted ? _nonConductionReason : null,
+      'sessionKind': _conducted ? _sessionKind : null,
       'students': _students
           .map(
             (s) => {

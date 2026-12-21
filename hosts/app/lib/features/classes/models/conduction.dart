@@ -71,6 +71,9 @@ sealed class ConductionClass with _$ConductionClass {
     @Default(<ConductionStudent>[]) List<ConductionStudent> students,
     @Default(<ConductionStudent>[]) List<ConductionStudent> extraStudents,
     @Default(0) int totalStudents,
+
+    /// The class's own format, 'Online' or 'Offline'; presets a session's kind.
+    String? format,
   }) = _ConductionClass;
 
   factory ConductionClass.fromJson(Map<String, dynamic> json) {
@@ -99,6 +102,7 @@ sealed class ConductionClass with _$ConductionClass {
       totalStudents:
           json['totalStudents'] as int? ??
           (studentsList.length + extraList.length),
+      format: json['format'] as String?,
     );
   }
 
@@ -130,6 +134,10 @@ sealed class ConductionSession with _$ConductionSession {
     String? otherTopic,
     String? nonConductionReason,
     @Default(false) bool editable,
+
+    /// 'Online' or 'Offline'; null for a session not conducted and for those
+    /// recorded before the kind existed.
+    String? sessionKind,
   }) = _ConductionSession;
 
   factory ConductionSession.fromJson(Map<String, dynamic> json) {
@@ -167,6 +175,7 @@ sealed class ConductionSession with _$ConductionSession {
       otherTopic: json['otherTopic'] as String?,
       nonConductionReason: json['nonConductionReason'] as String?,
       editable: json['editable'] == 1 || json['editable'] == true,
+      sessionKind: json['sessionKind'] as String?,
     );
   }
 
@@ -210,6 +219,13 @@ sealed class ConductionSession with _$ConductionSession {
     add('Other', otherConducted, otherTopic, fromSyllabus: false);
     return list;
   }
+
+  /// How the session met, for display; null when it was not recorded.
+  String? get sessionKindLabel => switch (sessionKind) {
+    'Offline' => 'In person',
+    'Online' => 'Online',
+    _ => null,
+  };
 
   /// Formatted duration string (e.g. "1h 30m").
   String get durationFormatted {

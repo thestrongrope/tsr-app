@@ -146,6 +146,7 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
         {
             session.Property(s => s.Conducted).HasDefaultValue((short)1);
             session.Property(s => s.NonConductionReason).HasMaxLength(100);
+            session.Property(s => s.SessionKind).HasMaxLength(10);
             session.Property(s => s.ArabicConducted).HasMaxLength(1).HasDefaultValue("N");
             session.Property(s => s.ArabicTopic).HasMaxLength(1000);
             session.Property(s => s.AqaedConducted).HasMaxLength(1).HasDefaultValue("Y");
