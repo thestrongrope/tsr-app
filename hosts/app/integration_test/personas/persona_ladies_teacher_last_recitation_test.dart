@@ -11,7 +11,7 @@ import '../harness/persona_session.dart';
 /// surah 2, verse 5 (an older one records surah 1; a newer one was not
 /// conducted; db/synthetic/patrol-dec-21-pieces.sql). The line "Last recited:
 /// ..., verse 5" shows on the dashboard and on the Add Conduction form, whose
-/// verse field starts empty. It writes nothing: the form is never saved.
+/// verse dropdown starts on verse 5 (the surah is the class's last one). It writes nothing: the form is never saved.
 void main() {
   patrolAppTest(
     'a teacher sees the last recitation on the dashboard and form',
@@ -43,15 +43,13 @@ void main() {
         matches(RegExp(r'^Last recited: .+, verse 5$')),
       );
 
-      final verse = find.byWidgetPredicate(
-        (w) =>
-            w is TextField && w.decoration?.labelText == 'Verse / Ayah number',
-      );
+      final verse = find.byKey(const ValueKey('quran-verse'));
       await $(verse).scrollTo();
       expect(
-        (verse.evaluate().single.widget as TextField).controller?.text,
-        isEmpty,
-        reason: 'the verse field of a new class starts empty',
+        (verse.evaluate().single.widget as DropdownButtonFormField<int>)
+            .initialValue,
+        5,
+        reason: 'the verse of a new class starts on the last recited one',
       );
     },
   );

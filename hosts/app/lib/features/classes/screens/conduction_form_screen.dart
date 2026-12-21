@@ -403,6 +403,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     // the list starts empty (the dropdown cannot hold a value it has no item for).
     if (_holyQuran.any((surah) => surah.id == formData.latestSurah)) {
       _quranSurahId = formData.latestSurah;
+      _quranVerse = _lastVerseWithin(_quranSurahId);
     }
     // The default date is checked like a chosen one: the form can open on a date
     // that already has a record, for instance a second Add Record in one session.
@@ -994,6 +995,71 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     );
   }
 
+  /// The verse count of a surah, or 0 when unknown (an older server).
+  int _verseCount(int? surahId) {
+    for (final surah in _holyQuran) {
+      if (surah.id == surahId) return surah.verses;
+    }
+    return 0;
+  }
+
+  /// The last recited verse, when it is in [surahId] and within its range.
+  int? _lastVerseWithin(int? surahId) {
+    final last = _lastRecitation;
+    final verse = last?.verse;
+    if (last == null || verse == null || last.surah != surahId) return null;
+    return verse >= 1 && verse <= _verseCount(surahId) ? verse : null;
+  }
+
+  Widget _buildVerseField(int? surahId) {
+    final count = _verseCount(surahId);
+    // Rebuilt per surah so the old verse disappears when the surah changes.
+    return KeyedSubtree(
+      key: ValueKey('verse-of-$surahId'),
+      child: count > 0 ? _buildVerseDropdown(count) : _buildVerseNumberField(),
+    );
+  }
+
+  Widget _buildVerseDropdown(int count) {
+    // A stored verse beyond the surah (stale data) would crash the dropdown.
+    final verse = _quranVerse;
+    final valid = verse != null && verse >= 1 && verse <= count ? verse : null;
+    return DropdownButtonFormField<int>(
+      key: const ValueKey('quran-verse'),
+      initialValue: valid,
+      decoration: AppTheme.dropdownDecoration(
+        label: 'Verse / Ayah number',
+        prefixIcon: Icons.tag_rounded,
+      ),
+      isExpanded: true,
+      items: [
+        for (var n = 1; n <= count; n++)
+          DropdownMenuItem<int>(value: n, child: Text('$n')),
+      ],
+      onChanged: (value) => setState(() => _quranVerse = value),
+    );
+  }
+
+  Widget _buildVerseNumberField() {
+    return TextFormField(
+      initialValue: _quranVerse?.toString() ?? '',
+      decoration: InputDecoration(
+        labelText: 'Verse / Ayah number',
+        prefixIcon: const Icon(Icons.tag_rounded),
+        filled: true,
+        fillColor: AppTheme.lightGreen,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusLG),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      keyboardType: TextInputType.number,
+      onChanged: (value) {
+        _quranVerse = int.tryParse(value);
+      },
+    );
+  }
+
   Widget _buildQuranSection(BuildContext context) {
     // A stored surah missing from the list (stale data) would crash the
     // dropdown, so only offer it when it is actually present.
@@ -1008,6 +1074,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
           LastRecitationLine(recitation: _lastRecitation),
           // Surah dropdown
           DropdownButtonFormField<int>(
+            key: const ValueKey('quran-surah'),
             initialValue: validSurahId,
             decoration: AppTheme.dropdownDecoration(
               label: 'Surah',
@@ -1031,31 +1098,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
             ],
             onChanged: (value) => setState(() {
               _quranSurahId = value;
-              // A verse only means something within a surah.
-              if (value == null) _quranVerse = null;
+              // A verse only means something within its surah.
+              _quranVerse = null;
             }),
           ),
           const SizedBox(height: 12),
-          // Verse number
-          TextFormField(
-            // Rebuilt when the surah is cleared so the old verse disappears.
-            key: ValueKey(_quranSurahId == null),
-            initialValue: _quranVerse?.toString() ?? '',
-            decoration: InputDecoration(
-              labelText: 'Verse / Ayah number',
-              prefixIcon: const Icon(Icons.tag_rounded),
-              filled: true,
-              fillColor: AppTheme.lightGreen,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusLG),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            keyboardType: TextInputType.number,
-            onChanged: (value) {
-              _quranVerse = int.tryParse(value);
-            },
-          ),
+          // Verse: a dropdown of the surah's verses, or a number field
+          // when the server sent no verse count.
+          if (validSurahId != null) _buildVerseField(validSurahId),
         ],
       ),
     );

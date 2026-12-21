@@ -48,10 +48,8 @@ void main() {
     await $.pumpAndSettle();
     expect(_chosen(), {'Online'});
 
-    // The least a conducted session needs: everyone present, one subject.
-    await $('Select All').scrollTo();
-    await $('Select All').tap();
-    await $.pumpAndSettle();
+    // The least a conducted session needs: one topic per subject (the
+    // subjects sit above the roster, so they come first), then everyone present.
     for (final subject in const [
       'Arabic',
       'Aqaed (Beliefs)',
@@ -69,6 +67,9 @@ void main() {
     await $(
       find.widgetWithText(TextFormField, 'Topic covered (required)...'),
     ).enterText('Patrol online session');
+    await $.pumpAndSettle();
+    await $('Select All').scrollTo();
+    await $('Select All').tap();
     await $.pumpAndSettle();
 
     await $(AppBar).$('Save').tap();

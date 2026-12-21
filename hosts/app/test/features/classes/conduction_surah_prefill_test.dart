@@ -133,6 +133,7 @@ Widget _app(Widget form) {
 Widget _wrapEdit(
   _Repository repo, {
   int? surah = 1,
+  int? verse,
   bool conducted = true,
   List<HolyQuranSurah> surahs = _surahs,
 }) {
@@ -158,6 +159,7 @@ Widget _wrapEdit(
             conductedOn: DateTime(2026, 10, 12),
             conducted: conducted,
             quranRecitationSurah: surah,
+            quranRecitationVerse: verse,
             akhlaqConducted: conducted,
             akhlaqTopic: conducted ? 'Patience' : null,
             nonConductionReason: conducted ? null : 'Eid holiday',
@@ -175,7 +177,12 @@ Widget _wrapEdit(
   );
 }
 
-Finder get _surahField => find.byType(DropdownButtonFormField<int>);
+Finder get _surahField => find.byKey(const ValueKey('quran-surah'));
+Finder get _verseField => find.byKey(const ValueKey('quran-verse'));
+
+/// The verse dropdown's selected value, or null when it shows nothing.
+int? _selectedVerse(WidgetTester tester) =>
+    tester.widget<DropdownButtonFormField<int>>(_verseField).initialValue;
 
 /// The Surah dropdown's selected value, or null when it shows nothing.
 int? _selectedSurah(WidgetTester tester) =>
@@ -208,34 +215,31 @@ Future<void> _tickAkhlaq(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('a new form shows the last recited surah by name, with its verse, '
-      'and leaves the verse field empty', (tester) async {
-    await tester.pumpWidget(
-      _wrapNew(
-        _Repository(),
-        latestSurah: 18,
-        lastRecitation: const LastRecitation(
-          surah: 18,
-          surahName: 'Al-Kahf',
-          verse: 10,
+  testWidgets(
+    'a new form shows the last recited surah by name, with its verse, '
+    'and preselects that verse',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrapNew(
+          _Repository(),
+          latestSurah: 18,
+          lastRecitation: const LastRecitation(
+            surah: 18,
+            surahName: 'Al-Kahf',
+            verse: 10,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await _showSurah(tester);
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
 
-    final line = find.byKey(const ValueKey('last-recitation'));
-    expect(line, findsOneWidget);
-    expect(
-      tester.widget<Text>(line).data,
-      'Last recited: Al-Kahf, verse 10',
-    );
-    // For reference only: the verse field is not filled in.
-    final verseField = tester.widget<TextFormField>(
-      find.widgetWithText(TextFormField, 'Verse / Ayah number'),
-    );
-    expect(verseField.initialValue, '');
-  });
+      final line = find.byKey(const ValueKey('last-recitation'));
+      expect(line, findsOneWidget);
+      expect(tester.widget<Text>(line).data, 'Last recited: Al-Kahf, verse 10');
+      // VERSE-R6: the verse starts on the last recited one.
+      expect(_selectedVerse(tester), 10);
+    },
+  );
 
   testWidgets('a new form with no recorded surah shows no last-recited line', (
     tester,
@@ -309,9 +313,21 @@ void main() {
     expect(repo.payloads.single['quranRecitationSurah'], isNull);
   });
 
-  testWidgets('a not-conducted session saves no Surah', (tester) async {
+  testWidgets('a not-conducted session saves no Surah and no verse', (
+    tester,
+  ) async {
     final repo = _Repository();
-    await tester.pumpWidget(_wrapNew(repo, latestSurah: 18));
+    await tester.pumpWidget(
+      _wrapNew(
+        repo,
+        latestSurah: 18,
+        lastRecitation: const LastRecitation(
+          surah: 18,
+          surahName: 'Al-Kahf',
+          verse: 10,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Not Conducted'));
@@ -321,6 +337,7 @@ void main() {
 
     expect(repo.payloads.single['conducted'], false);
     expect(repo.payloads.single['quranRecitationSurah'], isNull);
+    expect(repo.payloads.single['quranRecitationVerse'], isNull);
   });
 
   testWidgets('editing shows the record\'s own Surah, not the class\'s last', (
@@ -383,5 +400,251 @@ void main() {
 
     await _save(tester, label: 'Update Conduction');
     expect(repo.payloads.single['quranRecitationSurah'], 99);
+  });
+
+  group('the verse dropdown', () {
+    testWidgets('a new form leaves the verse unselected when the surah differs '
+        'from the last recited one', (tester) async {
+      await tester.pumpWidget(
+        _wrapNew(
+          _Repository(),
+          latestSurah: 18,
+          lastRecitation: const LastRecitation(
+            surah: 36,
+            surahName: 'Ya-Sin',
+            verse: 10,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      expect(_selectedVerse(tester), isNull);
+    });
+
+    testWidgets('a new form with no last recitation leaves it unselected', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrapNew(_Repository(), latestSurah: 18));
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      expect(_selectedVerse(tester), isNull);
+    });
+
+    testWidgets('a last verse beyond the surah is not preselected', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrapNew(
+          _Repository(),
+          latestSurah: 1,
+          lastRecitation: const LastRecitation(
+            surah: 1,
+            surahName: 'Al-Fatiha',
+            verse: 8,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      expect(_selectedVerse(tester), isNull);
+    });
+
+    testWidgets('offers 1 to the verse count of the chosen surah', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrapNew(_Repository(), latestSurah: 1));
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      await tester.tap(_verseField);
+      await tester.pumpAndSettle();
+      expect(find.text('7'), findsWidgets);
+      expect(find.text('8'), findsNothing);
+    });
+
+    testWidgets('changing the surah clears the verse and saves the pick', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(
+        _wrapNew(
+          repo,
+          latestSurah: 18,
+          lastRecitation: const LastRecitation(
+            surah: 18,
+            surahName: 'Al-Kahf',
+            verse: 10,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      await tester.tap(_surahField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('36. Ya-Sin (ي)').last);
+      await tester.pumpAndSettle();
+      expect(_selectedVerse(tester), isNull);
+
+      await tester.tap(_verseField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3').last);
+      await tester.pumpAndSettle();
+      await _tickAkhlaq(tester);
+      await _save(tester);
+
+      expect(repo.payloads.single['quranRecitationSurah'], 36);
+      expect(repo.payloads.single['quranRecitationVerse'], 3);
+    });
+
+    testWidgets('saving a preselected verse sends it', (tester) async {
+      final repo = _Repository();
+      await tester.pumpWidget(
+        _wrapNew(
+          repo,
+          latestSurah: 18,
+          lastRecitation: const LastRecitation(
+            surah: 18,
+            surahName: 'Al-Kahf',
+            verse: 10,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _tickAkhlaq(tester);
+      await _save(tester);
+
+      expect(repo.payloads.single['quranRecitationVerse'], 10);
+    });
+
+    testWidgets('clearing the surah removes the verse field and verse', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(
+        _wrapNew(
+          repo,
+          latestSurah: 18,
+          lastRecitation: const LastRecitation(
+            surah: 18,
+            surahName: 'Al-Kahf',
+            verse: 10,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      await tester.tap(_surahField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('None / Not covered').last);
+      await tester.pumpAndSettle();
+      await _tickAkhlaq(tester);
+      await _save(tester);
+
+      expect(repo.payloads.single['quranRecitationVerse'], isNull);
+    });
+
+    testWidgets('editing shows the stored verse', (tester) async {
+      await tester.pumpWidget(_wrapEdit(_Repository(), surah: 18, verse: 12));
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      expect(_selectedVerse(tester), 12);
+    });
+
+    testWidgets('editing a stored verse beyond the surah shows it unselected', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrapEdit(_Repository(), surah: 1, verse: 99));
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      expect(_selectedVerse(tester), isNull);
+    });
+
+    testWidgets('editing a stored verse beyond the surah keeps it on save', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(_wrapEdit(repo, surah: 1, verse: 99));
+      await tester.pumpAndSettle();
+      await _save(tester, label: 'Update Conduction');
+
+      expect(repo.payloads.single['quranRecitationSurah'], 1);
+      expect(repo.payloads.single['quranRecitationVerse'], 99);
+    });
+
+    testWidgets('editing a valid surah and verse saves them unchanged', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(_wrapEdit(repo, surah: 18, verse: 12));
+      await tester.pumpAndSettle();
+      await _save(tester, label: 'Update Conduction');
+
+      expect(repo.payloads.single['quranRecitationSurah'], 18);
+      expect(repo.payloads.single['quranRecitationVerse'], 12);
+    });
+
+    testWidgets('clearing the surah and choosing it again leaves no verse', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(
+        _wrapNew(
+          repo,
+          latestSurah: 18,
+          lastRecitation: const LastRecitation(
+            surah: 18,
+            surahName: 'Al-Kahf',
+            verse: 10,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      await tester.tap(_surahField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('None / Not covered').last);
+      await tester.pumpAndSettle();
+      await tester.tap(_surahField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('18. Al-Kahf (ك)').last);
+      await tester.pumpAndSettle();
+      expect(_selectedVerse(tester), isNull);
+
+      await _tickAkhlaq(tester);
+      await _save(tester);
+      expect(repo.payloads.single['quranRecitationSurah'], 18);
+      expect(repo.payloads.single['quranRecitationVerse'], isNull);
+    });
+
+    testWidgets('a surah with no verse count falls back to the number field', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(
+        _wrapNew(
+          repo,
+          latestSurah: 1,
+          surahs: const [HolyQuranSurah(id: 1, surah: 'Al-Fatiha')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      final field = find.widgetWithText(TextFormField, 'Verse / Ayah number');
+      expect(field, findsOneWidget);
+      await tester.enterText(field, '5');
+      await _tickAkhlaq(tester);
+      await _save(tester);
+
+      expect(repo.payloads.single['quranRecitationVerse'], 5);
+    });
   });
 }
