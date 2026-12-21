@@ -42,7 +42,8 @@ internal static class ReportMissingConductionSlice
         [property: JsonPropertyName("teacher_mobile")] string TeacherMobile,
         [property: JsonPropertyName("total_classes")] int TotalClasses,
         [property: JsonPropertyName("total_missing")] int TotalMissing,
-        [property: JsonPropertyName("message")] string Message);
+        [property: JsonPropertyName("message")] string Message,
+        [property: JsonIgnore] int TeacherToken);
 
     internal sealed record Summary(
         [property: JsonPropertyName("total_classes")] int TotalClasses,
@@ -64,10 +65,12 @@ internal static class ReportMissingConductionSlice
 
     private sealed record SessionRow(int ClassId, DateOnly On, bool Conducted, string? Reason);
 
-    internal sealed record Query(int Gender, string GenderText, string Lang, string? Levels, string? City, string? Country);
+    internal sealed record Query(int Gender, string GenderText, string Lang, string? Levels, string? City, string? Country, int? Teacher = null);
 
-    private sealed class Teacher(string name, string mobile)
+    private sealed class Teacher(int token, string name, string mobile)
     {
+        public int Token { get; } = token;
+
         public string Name { get; } = name;
 
         public string Mobile { get; } = mobile;
@@ -118,7 +121,7 @@ internal static class ReportMissingConductionSlice
         QueryOf(Param(context, "gender"), Param(context, "lang"), Param(context, "levels"), Param(context, "city"), Param(context, "country"));
 
     /// <summary>The filters as PHP reads them from text: shared by the route and by the reminder runs (<see cref="ConductionReportSupply"/>), so the two cannot disagree.</summary>
-    internal static Query QueryOf(string? gender, string? lang, string? levels, string? city, string? country)
+    internal static Query QueryOf(string? gender, string? lang, string? levels, string? city, string? country, int? teacher = null)
     {
         string[] languages = ["english", "hinglish", "gujarati", "swahili"];
         return new Query(
@@ -127,7 +130,8 @@ internal static class ReportMissingConductionSlice
             lang is not null && languages.Contains(lang) ? lang : "hinglish",
             levels,
             NonEmpty(city),
-            NonEmpty(country));
+            NonEmpty(country),
+            teacher);
     }
 
     internal static async Task<Answer> BuildAsync(NpgsqlDataSource db, Query query, MissingConductionRules.DateWindow window, CancellationToken ct)
@@ -157,7 +161,7 @@ internal static class ReportMissingConductionSlice
             withMissing++;
             if (!teachers.TryGetValue(c.Teacher, out var teacher))
             {
-                teacher = new Teacher(c.TeacherName, DialableNumber.Of(c.Mobile, c.Country));
+                teacher = new Teacher(c.Teacher, c.TeacherName, DialableNumber.Of(c.Mobile, c.Country));
                 teachers[c.Teacher] = teacher;
             }
 
@@ -169,7 +173,7 @@ internal static class ReportMissingConductionSlice
     }
 
     private static Reminder ToReminder(Teacher teacher) =>
-        new(teacher.Name, teacher.Mobile, teacher.Classes.Count, teacher.Classes.Sum(c => c.Missing.Count), ConductionReminder.Message(teacher.Classes, PortalLink));
+        new(teacher.Name, teacher.Mobile, teacher.Classes.Count, teacher.Classes.Sum(c => c.Missing.Count), ConductionReminder.Message(teacher.Classes, PortalLink), teacher.Token);
 
     private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -192,6 +196,7 @@ internal static class ReportMissingConductionSlice
         var gender = query.Gender;
         var city = query.City;
         var country = query.Country;
+        var teacher = query.Teacher;
         return await db.ListAsync(
             $"""
             select c.id as "Id", c.code::text as "Code", c.teacher as "Teacher", coalesce(u.name::text, '') as "TeacherName", u.mobile::text as "Mobile", u.country::text as "Country",
@@ -201,6 +206,7 @@ internal static class ReportMissingConductionSlice
             join membership.v_members u on u.token = c.teacher
             where c.status = 'A' and c.gender = {gender} and c.class_level_id = any({levelIds})
               and ({city} is null or c.city = {city}) and ({country} is null or c.country = {country})
+              and ({teacher}::int is null or c.teacher = {teacher})
             order by c.class_level_id, c.code
             limit {MaxClasses}
             """,

@@ -22,6 +22,9 @@ internal sealed record RunOutcome(long RunId, string Status, int Sent, int Skipp
 internal static class WhatsAppRunner
 {
     public const string NotConnected = "WhatsApp is not connected: link it from the admin screen before running.";
+    public const string NothingPending = "nothing is pending any more: the forms were filled after the report was read";
+    public const string RereadFailed = "could not check what is still pending, so nothing was sent";
+    public const string NumberChanged = "the teacher's number changed after the report was read, so nothing was sent";
     public const string NoUsableNumber = "no usable number: check the number and country on the profile";
 
     public static async Task<RunOutcome> ExecuteAsync(ReminderDeps deps, long runId, int? reminderId, bool dryRun, CancellationToken ct)
@@ -56,36 +59,84 @@ internal static class WhatsAppRunner
             return await FinishAsync(deps, runId, RunStatus.NoWindow, counts, null, ct);
         }
 
-        var messages = await ReadReportAsync(deps, reminder, span, ct);
+        var query = QueryOf(reminder, span);
+        var messages = await ReadReportAsync(deps, reminder, query, ct);
         if (!dryRun && messages.Count > 0 && !NotifierGateway.IsConnected(await deps.Gateway.StatusAsync(ct)))
         {
             throw new RunProblem(NotConnected);
         }
 
+        var plan = new RunPlan(runId, dryRun, query);
         foreach (var message in messages)
         {
-            await HandleAsync(deps, runId, message, dryRun, counts, ct);
+            await HandleAsync(deps, plan, message, counts, ct);
         }
 
         return await FinishAsync(deps, runId, dryRun ? RunStatus.DryRun : RunStatus.Completed, counts, null, ct);
     }
 
-    // reminder-types.js: the only kind is cform_missing; an unset city or country is left out.
-    private static async Task<IReadOnlyList<ConductionMessage>> ReadReportAsync(ReminderDeps deps, ReminderRow reminder, SendWindow window, CancellationToken ct)
+    private sealed record RunPlan(long RunId, bool DryRun, ConductionQuery Query);
+
+    // An unset city or country is left out.
+    private static ConductionQuery QueryOf(ReminderRow reminder, SendWindow window)
+    {
+        var city = string.IsNullOrEmpty(reminder.City) ? null : reminder.City;
+        var country = string.IsNullOrEmpty(reminder.Country) ? null : reminder.Country;
+        return new ConductionQuery(reminder.Gender, reminder.Lang, reminder.Levels, reminder.LeewayDays, city, country, window.From, window.To);
+    }
+
+    // reminder-types.js: the only kind is cform_missing.
+    private static async Task<IReadOnlyList<ConductionMessage>> ReadReportAsync(ReminderDeps deps, ReminderRow reminder, ConductionQuery query, CancellationToken ct)
     {
         if (reminder.Type != "cform_missing")
         {
             throw new RunProblem($"unknown reminder type: {reminder.Type}");
         }
 
-        var city = string.IsNullOrEmpty(reminder.City) ? null : reminder.City;
-        var country = string.IsNullOrEmpty(reminder.Country) ? null : reminder.Country;
-        var report = await deps.Report.ReadAsync(new ConductionQuery(reminder.Gender, reminder.Lang, reminder.Levels, reminder.LeewayDays, city, country, window.From, window.To), ct);
+        var report = await deps.Report.ReadAsync(query, ct);
         return report.IsSuccess ? report.Value! : throw new RunProblem(report.Error!);
     }
 
-    private static async Task HandleAsync(ReminderDeps deps, long runId, ConductionMessage message, bool dryRun, RunCounts counts, CancellationToken ct)
+    /// <summary>What the re-read before a send found: the message to send, or nothing pending, or the reason nothing can be sent.</summary>
+    private sealed record Reread(ConductionMessage? Current, string? Problem)
     {
+        public static Reread NothingPending { get; } = new(null, null);
+    }
+
+    private static readonly TimeSpan RereadTimeout = TimeSpan.FromSeconds(60);
+
+    // PCF-R4: a run takes minutes, so what a teacher still owes is read again just before the send. Bound: one read of that teacher's classes per message about to go out, cut off after RereadTimeout by a linked
+    // CancelAfter token (as PushBatch does). A read that fails or times out costs only this teacher a `failed` message with a plain reason; the run's own cancellation still stops the run.
+    private static async Task<Reread> StillPendingAsync(ReminderDeps deps, RunPlan plan, ConductionMessage message, CancellationToken ct)
+    {
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        bounded.CancelAfter(RereadTimeout);
+        try
+        {
+            var report = await deps.Report.ReadAsync(plan.Query with { TeacherToken = message.TeacherToken }, bounded.Token);
+            return report.IsSuccess ? Judge(report.Value!, message) : new Reread(null, RereadFailed);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            NotifyLog.RereadFailed(deps.Log, plan.RunId, e.GetType().Name);
+            return new Reread(null, RereadFailed);
+        }
+    }
+
+    private static Reread Judge(IReadOnlyList<ConductionMessage> now, ConductionMessage planned)
+    {
+        if (now.Count == 0)
+        {
+            return Reread.NothingPending;
+        }
+
+        var current = now.FirstOrDefault(m => m.TeacherMobile == planned.TeacherMobile);
+        return current is null ? new Reread(null, NumberChanged) : new Reread(current, null);
+    }
+
+    private static async Task HandleAsync(ReminderDeps deps, RunPlan plan, ConductionMessage message, RunCounts counts, CancellationToken ct)
+    {
+        var (runId, dryRun) = (plan.RunId, plan.DryRun);
         var mobile = ReminderMobile.Format(message.TeacherMobile);
         if (mobile.Length == 0)
         {
@@ -108,6 +159,22 @@ internal static class WhatsAppRunner
             return;
         }
 
+        var reread = await StillPendingAsync(deps, plan, message, ct);
+        if (reread.Problem is not null)
+        {
+            counts.Failed++;
+            await RecordAsync(deps, runId, mobile, message, RunStatus.Failed, reread.Problem, ct);
+            return;
+        }
+
+        if (reread.Current is null)
+        {
+            counts.Skipped++;
+            await RecordAsync(deps, runId, mobile, message, "skipped", NothingPending, ct);
+            return;
+        }
+
+        message = reread.Current;
         var answer = await deps.Gateway.SendAsync(mobile, message.Message, ct);
         if (answer.Status != 200)
         {
