@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../utils/topic_codec.dart';
+import 'last_recitation.dart';
 
 part 'conduction.freezed.dart';
 
@@ -281,6 +282,10 @@ sealed class ConductionFormData with _$ConductionFormData {
     /// The Surah of the class's most recent earlier conduction that has one,
     /// or null when there is none (or the server predates the prefill).
     int? latestSurah,
+
+    /// Where the last conducted session stopped (surah, its name, verse), for
+    /// reference on the form; null when none records a surah.
+    LastRecitation? lastRecitation,
     @Default(<HolyQuranSurah>[]) List<HolyQuranSurah> holyQuran,
   }) = _ConductionFormData;
 
@@ -300,6 +305,7 @@ sealed class ConductionFormData with _$ConductionFormData {
           : null,
       latestTopics: _latestTopicsFromJson(json['latestTopics']),
       latestSurah: (json['latestSurah'] as num?)?.toInt(),
+      lastRecitation: LastRecitation.fromJson(json['lastRecitation']),
       holyQuran:
           (json['holyQuran'] as List<dynamic>?)
               ?.map((e) => HolyQuranSurah.fromJson(e as Map<String, dynamic>))

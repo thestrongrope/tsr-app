@@ -14,6 +14,7 @@ import '../../../core/widgets/form_draft_mixin.dart';
 import '../../../core/widgets/unfinished_draft_card.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
+import '../widgets/last_recitation_line.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../providers/providers.dart';
@@ -307,6 +308,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
 
   // Quran surahs cache
   List<HolyQuranSurah> _holyQuran = [];
+  // Where the last conducted session stopped, shown for reference on a new form.
+  LastRecitation? _lastRecitation;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +385,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _catalog = catalog;
     _conductedOn = formData.nextSessionDate ?? DateTime.now();
     _holyQuran = formData.holyQuran;
+    _lastRecitation = formData.lastRecitation;
     // The Surah starts on the class's last one. A Surah that is no longer in
     // the list starts empty (the dropdown cannot hold a value it has no item for).
     if (_holyQuran.any((surah) => surah.id == formData.latestSurah)) {
@@ -961,6 +965,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       title: 'Quran Recitation',
       child: Column(
         children: [
+          LastRecitationLine(recitation: _lastRecitation),
           // Surah dropdown
           DropdownButtonFormField<int>(
             initialValue: validSurahId,

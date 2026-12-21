@@ -1433,7 +1433,9 @@ mixin _$ConductionFormData {
 /// absent rather than empty.
  Map<String, String> get latestTopics;/// The Surah of the class's most recent earlier conduction that has one,
 /// or null when there is none (or the server predates the prefill).
- int? get latestSurah; List<HolyQuranSurah> get holyQuran;
+ int? get latestSurah;/// Where the last conducted session stopped (surah, its name, verse), for
+/// reference on the form; null when none records a surah.
+ LastRecitation? get lastRecitation; List<HolyQuranSurah> get holyQuran;
 /// Create a copy of ConductionFormData
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1444,16 +1446,16 @@ $ConductionFormDataCopyWith<ConductionFormData> get copyWith => _$ConductionForm
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionFormData&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&(identical(other.lastSessionDate, lastSessionDate) || other.lastSessionDate == lastSessionDate)&&(identical(other.nextSessionDate, nextSessionDate) || other.nextSessionDate == nextSessionDate)&&(identical(other.futureDate, futureDate) || other.futureDate == futureDate)&&const DeepCollectionEquality().equals(other.latestTopics, latestTopics)&&(identical(other.latestSurah, latestSurah) || other.latestSurah == latestSurah)&&const DeepCollectionEquality().equals(other.holyQuran, holyQuran));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionFormData&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&(identical(other.lastSessionDate, lastSessionDate) || other.lastSessionDate == lastSessionDate)&&(identical(other.nextSessionDate, nextSessionDate) || other.nextSessionDate == nextSessionDate)&&(identical(other.futureDate, futureDate) || other.futureDate == futureDate)&&const DeepCollectionEquality().equals(other.latestTopics, latestTopics)&&(identical(other.latestSurah, latestSurah) || other.latestSurah == latestSurah)&&(identical(other.lastRecitation, lastRecitation) || other.lastRecitation == lastRecitation)&&const DeepCollectionEquality().equals(other.holyQuran, holyQuran));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,classInfo,lastSessionDate,nextSessionDate,futureDate,const DeepCollectionEquality().hash(latestTopics),latestSurah,const DeepCollectionEquality().hash(holyQuran));
+int get hashCode => Object.hash(runtimeType,classInfo,lastSessionDate,nextSessionDate,futureDate,const DeepCollectionEquality().hash(latestTopics),latestSurah,lastRecitation,const DeepCollectionEquality().hash(holyQuran));
 
 @override
 String toString() {
-  return 'ConductionFormData(classInfo: $classInfo, lastSessionDate: $lastSessionDate, nextSessionDate: $nextSessionDate, futureDate: $futureDate, latestTopics: $latestTopics, latestSurah: $latestSurah, holyQuran: $holyQuran)';
+  return 'ConductionFormData(classInfo: $classInfo, lastSessionDate: $lastSessionDate, nextSessionDate: $nextSessionDate, futureDate: $futureDate, latestTopics: $latestTopics, latestSurah: $latestSurah, lastRecitation: $lastRecitation, holyQuran: $holyQuran)';
 }
 
 
@@ -1464,7 +1466,7 @@ abstract mixin class $ConductionFormDataCopyWith<$Res>  {
   factory $ConductionFormDataCopyWith(ConductionFormData value, $Res Function(ConductionFormData) _then) = _$ConductionFormDataCopyWithImpl;
 @useResult
 $Res call({
- ConductionClass? classInfo, DateTime? lastSessionDate, DateTime? nextSessionDate, DateTime? futureDate, Map<String, String> latestTopics, int? latestSurah, List<HolyQuranSurah> holyQuran
+ ConductionClass? classInfo, DateTime? lastSessionDate, DateTime? nextSessionDate, DateTime? futureDate, Map<String, String> latestTopics, int? latestSurah, LastRecitation? lastRecitation, List<HolyQuranSurah> holyQuran
 });
 
 
@@ -1481,7 +1483,7 @@ class _$ConductionFormDataCopyWithImpl<$Res>
 
 /// Create a copy of ConductionFormData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? classInfo = freezed,Object? lastSessionDate = freezed,Object? nextSessionDate = freezed,Object? futureDate = freezed,Object? latestTopics = null,Object? latestSurah = freezed,Object? holyQuran = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? classInfo = freezed,Object? lastSessionDate = freezed,Object? nextSessionDate = freezed,Object? futureDate = freezed,Object? latestTopics = null,Object? latestSurah = freezed,Object? lastRecitation = freezed,Object? holyQuran = null,}) {
   return _then(_self.copyWith(
 classInfo: freezed == classInfo ? _self.classInfo : classInfo // ignore: cast_nullable_to_non_nullable
 as ConductionClass?,lastSessionDate: freezed == lastSessionDate ? _self.lastSessionDate : lastSessionDate // ignore: cast_nullable_to_non_nullable
@@ -1489,7 +1491,8 @@ as DateTime?,nextSessionDate: freezed == nextSessionDate ? _self.nextSessionDate
 as DateTime?,futureDate: freezed == futureDate ? _self.futureDate : futureDate // ignore: cast_nullable_to_non_nullable
 as DateTime?,latestTopics: null == latestTopics ? _self.latestTopics : latestTopics // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,latestSurah: freezed == latestSurah ? _self.latestSurah : latestSurah // ignore: cast_nullable_to_non_nullable
-as int?,holyQuran: null == holyQuran ? _self.holyQuran : holyQuran // ignore: cast_nullable_to_non_nullable
+as int?,lastRecitation: freezed == lastRecitation ? _self.lastRecitation : lastRecitation // ignore: cast_nullable_to_non_nullable
+as LastRecitation?,holyQuran: null == holyQuran ? _self.holyQuran : holyQuran // ignore: cast_nullable_to_non_nullable
 as List<HolyQuranSurah>,
   ));
 }
@@ -1584,10 +1587,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  DateTime? lastSessionDate,  DateTime? nextSessionDate,  DateTime? futureDate,  Map<String, String> latestTopics,  int? latestSurah,  List<HolyQuranSurah> holyQuran)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  DateTime? lastSessionDate,  DateTime? nextSessionDate,  DateTime? futureDate,  Map<String, String> latestTopics,  int? latestSurah,  LastRecitation? lastRecitation,  List<HolyQuranSurah> holyQuran)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConductionFormData() when $default != null:
-return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_that.futureDate,_that.latestTopics,_that.latestSurah,_that.holyQuran);case _:
+return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_that.futureDate,_that.latestTopics,_that.latestSurah,_that.lastRecitation,_that.holyQuran);case _:
   return orElse();
 
 }
@@ -1605,10 +1608,10 @@ return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  DateTime? lastSessionDate,  DateTime? nextSessionDate,  DateTime? futureDate,  Map<String, String> latestTopics,  int? latestSurah,  List<HolyQuranSurah> holyQuran)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  DateTime? lastSessionDate,  DateTime? nextSessionDate,  DateTime? futureDate,  Map<String, String> latestTopics,  int? latestSurah,  LastRecitation? lastRecitation,  List<HolyQuranSurah> holyQuran)  $default,) {final _that = this;
 switch (_that) {
 case _ConductionFormData():
-return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_that.futureDate,_that.latestTopics,_that.latestSurah,_that.holyQuran);}
+return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_that.futureDate,_that.latestTopics,_that.latestSurah,_that.lastRecitation,_that.holyQuran);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1622,10 +1625,10 @@ return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ConductionClass? classInfo,  DateTime? lastSessionDate,  DateTime? nextSessionDate,  DateTime? futureDate,  Map<String, String> latestTopics,  int? latestSurah,  List<HolyQuranSurah> holyQuran)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ConductionClass? classInfo,  DateTime? lastSessionDate,  DateTime? nextSessionDate,  DateTime? futureDate,  Map<String, String> latestTopics,  int? latestSurah,  LastRecitation? lastRecitation,  List<HolyQuranSurah> holyQuran)?  $default,) {final _that = this;
 switch (_that) {
 case _ConductionFormData() when $default != null:
-return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_that.futureDate,_that.latestTopics,_that.latestSurah,_that.holyQuran);case _:
+return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_that.futureDate,_that.latestTopics,_that.latestSurah,_that.lastRecitation,_that.holyQuran);case _:
   return null;
 
 }
@@ -1637,7 +1640,7 @@ return $default(_that.classInfo,_that.lastSessionDate,_that.nextSessionDate,_tha
 
 
 class _ConductionFormData extends ConductionFormData {
-  const _ConductionFormData({this.classInfo, this.lastSessionDate, this.nextSessionDate, this.futureDate, final  Map<String, String> latestTopics = const <String, String>{}, this.latestSurah, final  List<HolyQuranSurah> holyQuran = const <HolyQuranSurah>[]}): _latestTopics = latestTopics,_holyQuran = holyQuran,super._();
+  const _ConductionFormData({this.classInfo, this.lastSessionDate, this.nextSessionDate, this.futureDate, final  Map<String, String> latestTopics = const <String, String>{}, this.latestSurah, this.lastRecitation, final  List<HolyQuranSurah> holyQuran = const <HolyQuranSurah>[]}): _latestTopics = latestTopics,_holyQuran = holyQuran,super._();
   
 
 @override final  ConductionClass? classInfo;
@@ -1660,6 +1663,9 @@ class _ConductionFormData extends ConductionFormData {
 /// The Surah of the class's most recent earlier conduction that has one,
 /// or null when there is none (or the server predates the prefill).
 @override final  int? latestSurah;
+/// Where the last conducted session stopped (surah, its name, verse), for
+/// reference on the form; null when none records a surah.
+@override final  LastRecitation? lastRecitation;
  final  List<HolyQuranSurah> _holyQuran;
 @override@JsonKey() List<HolyQuranSurah> get holyQuran {
   if (_holyQuran is EqualUnmodifiableListView) return _holyQuran;
@@ -1678,16 +1684,16 @@ _$ConductionFormDataCopyWith<_ConductionFormData> get copyWith => __$ConductionF
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionFormData&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&(identical(other.lastSessionDate, lastSessionDate) || other.lastSessionDate == lastSessionDate)&&(identical(other.nextSessionDate, nextSessionDate) || other.nextSessionDate == nextSessionDate)&&(identical(other.futureDate, futureDate) || other.futureDate == futureDate)&&const DeepCollectionEquality().equals(other._latestTopics, _latestTopics)&&(identical(other.latestSurah, latestSurah) || other.latestSurah == latestSurah)&&const DeepCollectionEquality().equals(other._holyQuran, _holyQuran));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionFormData&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&(identical(other.lastSessionDate, lastSessionDate) || other.lastSessionDate == lastSessionDate)&&(identical(other.nextSessionDate, nextSessionDate) || other.nextSessionDate == nextSessionDate)&&(identical(other.futureDate, futureDate) || other.futureDate == futureDate)&&const DeepCollectionEquality().equals(other._latestTopics, _latestTopics)&&(identical(other.latestSurah, latestSurah) || other.latestSurah == latestSurah)&&(identical(other.lastRecitation, lastRecitation) || other.lastRecitation == lastRecitation)&&const DeepCollectionEquality().equals(other._holyQuran, _holyQuran));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,classInfo,lastSessionDate,nextSessionDate,futureDate,const DeepCollectionEquality().hash(_latestTopics),latestSurah,const DeepCollectionEquality().hash(_holyQuran));
+int get hashCode => Object.hash(runtimeType,classInfo,lastSessionDate,nextSessionDate,futureDate,const DeepCollectionEquality().hash(_latestTopics),latestSurah,lastRecitation,const DeepCollectionEquality().hash(_holyQuran));
 
 @override
 String toString() {
-  return 'ConductionFormData(classInfo: $classInfo, lastSessionDate: $lastSessionDate, nextSessionDate: $nextSessionDate, futureDate: $futureDate, latestTopics: $latestTopics, latestSurah: $latestSurah, holyQuran: $holyQuran)';
+  return 'ConductionFormData(classInfo: $classInfo, lastSessionDate: $lastSessionDate, nextSessionDate: $nextSessionDate, futureDate: $futureDate, latestTopics: $latestTopics, latestSurah: $latestSurah, lastRecitation: $lastRecitation, holyQuran: $holyQuran)';
 }
 
 
@@ -1698,7 +1704,7 @@ abstract mixin class _$ConductionFormDataCopyWith<$Res> implements $ConductionFo
   factory _$ConductionFormDataCopyWith(_ConductionFormData value, $Res Function(_ConductionFormData) _then) = __$ConductionFormDataCopyWithImpl;
 @override @useResult
 $Res call({
- ConductionClass? classInfo, DateTime? lastSessionDate, DateTime? nextSessionDate, DateTime? futureDate, Map<String, String> latestTopics, int? latestSurah, List<HolyQuranSurah> holyQuran
+ ConductionClass? classInfo, DateTime? lastSessionDate, DateTime? nextSessionDate, DateTime? futureDate, Map<String, String> latestTopics, int? latestSurah, LastRecitation? lastRecitation, List<HolyQuranSurah> holyQuran
 });
 
 
@@ -1715,7 +1721,7 @@ class __$ConductionFormDataCopyWithImpl<$Res>
 
 /// Create a copy of ConductionFormData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? classInfo = freezed,Object? lastSessionDate = freezed,Object? nextSessionDate = freezed,Object? futureDate = freezed,Object? latestTopics = null,Object? latestSurah = freezed,Object? holyQuran = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? classInfo = freezed,Object? lastSessionDate = freezed,Object? nextSessionDate = freezed,Object? futureDate = freezed,Object? latestTopics = null,Object? latestSurah = freezed,Object? lastRecitation = freezed,Object? holyQuran = null,}) {
   return _then(_ConductionFormData(
 classInfo: freezed == classInfo ? _self.classInfo : classInfo // ignore: cast_nullable_to_non_nullable
 as ConductionClass?,lastSessionDate: freezed == lastSessionDate ? _self.lastSessionDate : lastSessionDate // ignore: cast_nullable_to_non_nullable
@@ -1723,7 +1729,8 @@ as DateTime?,nextSessionDate: freezed == nextSessionDate ? _self.nextSessionDate
 as DateTime?,futureDate: freezed == futureDate ? _self.futureDate : futureDate // ignore: cast_nullable_to_non_nullable
 as DateTime?,latestTopics: null == latestTopics ? _self._latestTopics : latestTopics // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,latestSurah: freezed == latestSurah ? _self.latestSurah : latestSurah // ignore: cast_nullable_to_non_nullable
-as int?,holyQuran: null == holyQuran ? _self._holyQuran : holyQuran // ignore: cast_nullable_to_non_nullable
+as int?,lastRecitation: freezed == lastRecitation ? _self.lastRecitation : lastRecitation // ignore: cast_nullable_to_non_nullable
+as LastRecitation?,holyQuran: null == holyQuran ? _self._holyQuran : holyQuran // ignore: cast_nullable_to_non_nullable
 as List<HolyQuranSurah>,
   ));
 }

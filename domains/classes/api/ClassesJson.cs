@@ -27,6 +27,7 @@ namespace Tsr.Classes.Api;
 [JsonSerializable(typeof(Features.AdminSyllabusUpdate.AdminSyllabusUpdateSlice.SyllabusItemUpdated), TypeInfoPropertyName = "SyllabusItemUpdated")]
 [JsonSerializable(typeof(Features.AdminSyllabusDelete.AdminSyllabusDeleteSlice.SyllabusItemDeleted), TypeInfoPropertyName = "SyllabusItemDeleted")]
 [JsonSerializable(typeof(Features.ConductionCheck.ConductionCheckSlice.Answer), TypeInfoPropertyName = "ConductionCheckAnswer")]
+[JsonSerializable(typeof(ConductionData.Recitation), TypeInfoPropertyName = "ConductionRecitation")]
 [JsonSerializable(typeof(ConductionData.SessionItem), TypeInfoPropertyName = "ConductionSessionItem")]
 [JsonSerializable(typeof(Features.ConductionGet.ConductionGetSlice.Detail), TypeInfoPropertyName = "ConductionDetail")]
 [JsonSerializable(typeof(Features.ConductionList.ConductionListSlice.Listing), TypeInfoPropertyName = "ConductionListing")]

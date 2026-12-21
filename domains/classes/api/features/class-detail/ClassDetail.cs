@@ -87,6 +87,9 @@ internal static class ClassDetailSlice
         var slots = await ClassCards.SlotsAsync(source, [id], ct);
         var body = ClassCards.ToCard(rows[0], configuration);
         body["schedules"] = slots[id].Select(ClassCards.ToSchedule).ToList();
+        // Added for the app: where the recitation stopped, for whoever may open the class's conduction form (the teacher); null for everyone else and for a class with no recorded surah.
+        var mayConduct = await permissions.CanAsync(caller, "sessions:create", AccessTarget.ForClass(id), ct);
+        body["lastRecitation"] = mayConduct ? await ConductionData.LastRecitationAsync(source, id, ct) : null;
         return Results.Json(body, ClassesJson.Answers.Answer);
     }
 

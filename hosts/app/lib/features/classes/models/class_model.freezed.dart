@@ -22,7 +22,9 @@ mixin _$ClassModel {
 // teacher only, null for everyone else.
  String? get joinUrl;// Where the class meets and how it is tagged, for search and the card.
  String? get city; String? get country; List<String> get tags;// Enrolled students; the server sends it for managed classes only.
- int? get studentCount; List<ClassSchedule> get schedules;
+ int? get studentCount; List<ClassSchedule> get schedules;// Where the recitation stopped; only the class detail sends it, and only
+// to whoever may conduct the class.
+ LastRecitation? get lastRecitation;
 /// Create a copy of ClassModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,16 +35,16 @@ $ClassModelCopyWith<ClassModel> get copyWith => _$ClassModelCopyWithImpl<ClassMo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClassModel&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.language, language) || other.language == language)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.teacherMobile, teacherMobile) || other.teacherMobile == teacherMobile)&&(identical(other.format, format) || other.format == format)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.role, role) || other.role == role)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&const DeepCollectionEquality().equals(other.tags, tags)&&(identical(other.studentCount, studentCount) || other.studentCount == studentCount)&&const DeepCollectionEquality().equals(other.schedules, schedules));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClassModel&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.language, language) || other.language == language)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.teacherMobile, teacherMobile) || other.teacherMobile == teacherMobile)&&(identical(other.format, format) || other.format == format)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.role, role) || other.role == role)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&const DeepCollectionEquality().equals(other.tags, tags)&&(identical(other.studentCount, studentCount) || other.studentCount == studentCount)&&const DeepCollectionEquality().equals(other.schedules, schedules)&&(identical(other.lastRecitation, lastRecitation) || other.lastRecitation == lastRecitation));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,code,name,level,levelName,language,gender,status,location,teacherName,teacherMobile,format,startedOn,role,mcqAdmin,joinUrl,city,country,const DeepCollectionEquality().hash(tags),studentCount,const DeepCollectionEquality().hash(schedules)]);
+int get hashCode => Object.hashAll([runtimeType,id,code,name,level,levelName,language,gender,status,location,teacherName,teacherMobile,format,startedOn,role,mcqAdmin,joinUrl,city,country,const DeepCollectionEquality().hash(tags),studentCount,const DeepCollectionEquality().hash(schedules),lastRecitation]);
 
 @override
 String toString() {
-  return 'ClassModel(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, language: $language, gender: $gender, status: $status, location: $location, teacherName: $teacherName, teacherMobile: $teacherMobile, format: $format, startedOn: $startedOn, role: $role, mcqAdmin: $mcqAdmin, joinUrl: $joinUrl, city: $city, country: $country, tags: $tags, studentCount: $studentCount, schedules: $schedules)';
+  return 'ClassModel(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, language: $language, gender: $gender, status: $status, location: $location, teacherName: $teacherName, teacherMobile: $teacherMobile, format: $format, startedOn: $startedOn, role: $role, mcqAdmin: $mcqAdmin, joinUrl: $joinUrl, city: $city, country: $country, tags: $tags, studentCount: $studentCount, schedules: $schedules, lastRecitation: $lastRecitation)';
 }
 
 
@@ -53,7 +55,7 @@ abstract mixin class $ClassModelCopyWith<$Res>  {
   factory $ClassModelCopyWith(ClassModel value, $Res Function(ClassModel) _then) = _$ClassModelCopyWithImpl;
 @useResult
 $Res call({
- int id, String code, String name, int level, String? levelName, int? language, int gender, String status, String? location, String? teacherName, String? teacherMobile, String? format, DateTime? startedOn, String? role, bool mcqAdmin, String? joinUrl, String? city, String? country, List<String> tags, int? studentCount, List<ClassSchedule> schedules
+ int id, String code, String name, int level, String? levelName, int? language, int gender, String status, String? location, String? teacherName, String? teacherMobile, String? format, DateTime? startedOn, String? role, bool mcqAdmin, String? joinUrl, String? city, String? country, List<String> tags, int? studentCount, List<ClassSchedule> schedules, LastRecitation? lastRecitation
 });
 
 
@@ -70,7 +72,7 @@ class _$ClassModelCopyWithImpl<$Res>
 
 /// Create a copy of ClassModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? language = freezed,Object? gender = null,Object? status = null,Object? location = freezed,Object? teacherName = freezed,Object? teacherMobile = freezed,Object? format = freezed,Object? startedOn = freezed,Object? role = freezed,Object? mcqAdmin = null,Object? joinUrl = freezed,Object? city = freezed,Object? country = freezed,Object? tags = null,Object? studentCount = freezed,Object? schedules = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? language = freezed,Object? gender = null,Object? status = null,Object? location = freezed,Object? teacherName = freezed,Object? teacherMobile = freezed,Object? format = freezed,Object? startedOn = freezed,Object? role = freezed,Object? mcqAdmin = null,Object? joinUrl = freezed,Object? city = freezed,Object? country = freezed,Object? tags = null,Object? studentCount = freezed,Object? schedules = null,Object? lastRecitation = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -93,7 +95,8 @@ as String?,country: freezed == country ? _self.country : country // ignore: cast
 as String?,tags: null == tags ? _self.tags : tags // ignore: cast_nullable_to_non_nullable
 as List<String>,studentCount: freezed == studentCount ? _self.studentCount : studentCount // ignore: cast_nullable_to_non_nullable
 as int?,schedules: null == schedules ? _self.schedules : schedules // ignore: cast_nullable_to_non_nullable
-as List<ClassSchedule>,
+as List<ClassSchedule>,lastRecitation: freezed == lastRecitation ? _self.lastRecitation : lastRecitation // ignore: cast_nullable_to_non_nullable
+as LastRecitation?,
   ));
 }
 
@@ -175,10 +178,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int? language,  int gender,  String status,  String? location,  String? teacherName,  String? teacherMobile,  String? format,  DateTime? startedOn,  String? role,  bool mcqAdmin,  String? joinUrl,  String? city,  String? country,  List<String> tags,  int? studentCount,  List<ClassSchedule> schedules)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int? language,  int gender,  String status,  String? location,  String? teacherName,  String? teacherMobile,  String? format,  DateTime? startedOn,  String? role,  bool mcqAdmin,  String? joinUrl,  String? city,  String? country,  List<String> tags,  int? studentCount,  List<ClassSchedule> schedules,  LastRecitation? lastRecitation)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ClassModel() when $default != null:
-return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.language,_that.gender,_that.status,_that.location,_that.teacherName,_that.teacherMobile,_that.format,_that.startedOn,_that.role,_that.mcqAdmin,_that.joinUrl,_that.city,_that.country,_that.tags,_that.studentCount,_that.schedules);case _:
+return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.language,_that.gender,_that.status,_that.location,_that.teacherName,_that.teacherMobile,_that.format,_that.startedOn,_that.role,_that.mcqAdmin,_that.joinUrl,_that.city,_that.country,_that.tags,_that.studentCount,_that.schedules,_that.lastRecitation);case _:
   return orElse();
 
 }
@@ -196,10 +199,10 @@ return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int? language,  int gender,  String status,  String? location,  String? teacherName,  String? teacherMobile,  String? format,  DateTime? startedOn,  String? role,  bool mcqAdmin,  String? joinUrl,  String? city,  String? country,  List<String> tags,  int? studentCount,  List<ClassSchedule> schedules)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int? language,  int gender,  String status,  String? location,  String? teacherName,  String? teacherMobile,  String? format,  DateTime? startedOn,  String? role,  bool mcqAdmin,  String? joinUrl,  String? city,  String? country,  List<String> tags,  int? studentCount,  List<ClassSchedule> schedules,  LastRecitation? lastRecitation)  $default,) {final _that = this;
 switch (_that) {
 case _ClassModel():
-return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.language,_that.gender,_that.status,_that.location,_that.teacherName,_that.teacherMobile,_that.format,_that.startedOn,_that.role,_that.mcqAdmin,_that.joinUrl,_that.city,_that.country,_that.tags,_that.studentCount,_that.schedules);}
+return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.language,_that.gender,_that.status,_that.location,_that.teacherName,_that.teacherMobile,_that.format,_that.startedOn,_that.role,_that.mcqAdmin,_that.joinUrl,_that.city,_that.country,_that.tags,_that.studentCount,_that.schedules,_that.lastRecitation);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -213,10 +216,10 @@ return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  String name,  int level,  String? levelName,  int? language,  int gender,  String status,  String? location,  String? teacherName,  String? teacherMobile,  String? format,  DateTime? startedOn,  String? role,  bool mcqAdmin,  String? joinUrl,  String? city,  String? country,  List<String> tags,  int? studentCount,  List<ClassSchedule> schedules)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  String name,  int level,  String? levelName,  int? language,  int gender,  String status,  String? location,  String? teacherName,  String? teacherMobile,  String? format,  DateTime? startedOn,  String? role,  bool mcqAdmin,  String? joinUrl,  String? city,  String? country,  List<String> tags,  int? studentCount,  List<ClassSchedule> schedules,  LastRecitation? lastRecitation)?  $default,) {final _that = this;
 switch (_that) {
 case _ClassModel() when $default != null:
-return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.language,_that.gender,_that.status,_that.location,_that.teacherName,_that.teacherMobile,_that.format,_that.startedOn,_that.role,_that.mcqAdmin,_that.joinUrl,_that.city,_that.country,_that.tags,_that.studentCount,_that.schedules);case _:
+return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.language,_that.gender,_that.status,_that.location,_that.teacherName,_that.teacherMobile,_that.format,_that.startedOn,_that.role,_that.mcqAdmin,_that.joinUrl,_that.city,_that.country,_that.tags,_that.studentCount,_that.schedules,_that.lastRecitation);case _:
   return null;
 
 }
@@ -228,7 +231,7 @@ return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that
 
 
 class _ClassModel extends ClassModel {
-  const _ClassModel({required this.id, required this.code, required this.name, required this.level, this.levelName, this.language, required this.gender, required this.status, this.location, this.teacherName, this.teacherMobile, this.format, this.startedOn, this.role, this.mcqAdmin = false, this.joinUrl, this.city, this.country, final  List<String> tags = const [], this.studentCount, final  List<ClassSchedule> schedules = const []}): _tags = tags,_schedules = schedules,super._();
+  const _ClassModel({required this.id, required this.code, required this.name, required this.level, this.levelName, this.language, required this.gender, required this.status, this.location, this.teacherName, this.teacherMobile, this.format, this.startedOn, this.role, this.mcqAdmin = false, this.joinUrl, this.city, this.country, final  List<String> tags = const [], this.studentCount, final  List<ClassSchedule> schedules = const [], this.lastRecitation}): _tags = tags,_schedules = schedules,super._();
   
 
 @override final  int id;
@@ -272,6 +275,9 @@ class _ClassModel extends ClassModel {
   return EqualUnmodifiableListView(_schedules);
 }
 
+// Where the recitation stopped; only the class detail sends it, and only
+// to whoever may conduct the class.
+@override final  LastRecitation? lastRecitation;
 
 /// Create a copy of ClassModel
 /// with the given fields replaced by the non-null parameter values.
@@ -283,16 +289,16 @@ _$ClassModelCopyWith<_ClassModel> get copyWith => __$ClassModelCopyWithImpl<_Cla
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ClassModel&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.language, language) || other.language == language)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.teacherMobile, teacherMobile) || other.teacherMobile == teacherMobile)&&(identical(other.format, format) || other.format == format)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.role, role) || other.role == role)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&const DeepCollectionEquality().equals(other._tags, _tags)&&(identical(other.studentCount, studentCount) || other.studentCount == studentCount)&&const DeepCollectionEquality().equals(other._schedules, _schedules));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ClassModel&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.language, language) || other.language == language)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.location, location) || other.location == location)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&(identical(other.teacherMobile, teacherMobile) || other.teacherMobile == teacherMobile)&&(identical(other.format, format) || other.format == format)&&(identical(other.startedOn, startedOn) || other.startedOn == startedOn)&&(identical(other.role, role) || other.role == role)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.city, city) || other.city == city)&&(identical(other.country, country) || other.country == country)&&const DeepCollectionEquality().equals(other._tags, _tags)&&(identical(other.studentCount, studentCount) || other.studentCount == studentCount)&&const DeepCollectionEquality().equals(other._schedules, _schedules)&&(identical(other.lastRecitation, lastRecitation) || other.lastRecitation == lastRecitation));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,code,name,level,levelName,language,gender,status,location,teacherName,teacherMobile,format,startedOn,role,mcqAdmin,joinUrl,city,country,const DeepCollectionEquality().hash(_tags),studentCount,const DeepCollectionEquality().hash(_schedules)]);
+int get hashCode => Object.hashAll([runtimeType,id,code,name,level,levelName,language,gender,status,location,teacherName,teacherMobile,format,startedOn,role,mcqAdmin,joinUrl,city,country,const DeepCollectionEquality().hash(_tags),studentCount,const DeepCollectionEquality().hash(_schedules),lastRecitation]);
 
 @override
 String toString() {
-  return 'ClassModel(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, language: $language, gender: $gender, status: $status, location: $location, teacherName: $teacherName, teacherMobile: $teacherMobile, format: $format, startedOn: $startedOn, role: $role, mcqAdmin: $mcqAdmin, joinUrl: $joinUrl, city: $city, country: $country, tags: $tags, studentCount: $studentCount, schedules: $schedules)';
+  return 'ClassModel(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, language: $language, gender: $gender, status: $status, location: $location, teacherName: $teacherName, teacherMobile: $teacherMobile, format: $format, startedOn: $startedOn, role: $role, mcqAdmin: $mcqAdmin, joinUrl: $joinUrl, city: $city, country: $country, tags: $tags, studentCount: $studentCount, schedules: $schedules, lastRecitation: $lastRecitation)';
 }
 
 
@@ -303,7 +309,7 @@ abstract mixin class _$ClassModelCopyWith<$Res> implements $ClassModelCopyWith<$
   factory _$ClassModelCopyWith(_ClassModel value, $Res Function(_ClassModel) _then) = __$ClassModelCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String code, String name, int level, String? levelName, int? language, int gender, String status, String? location, String? teacherName, String? teacherMobile, String? format, DateTime? startedOn, String? role, bool mcqAdmin, String? joinUrl, String? city, String? country, List<String> tags, int? studentCount, List<ClassSchedule> schedules
+ int id, String code, String name, int level, String? levelName, int? language, int gender, String status, String? location, String? teacherName, String? teacherMobile, String? format, DateTime? startedOn, String? role, bool mcqAdmin, String? joinUrl, String? city, String? country, List<String> tags, int? studentCount, List<ClassSchedule> schedules, LastRecitation? lastRecitation
 });
 
 
@@ -320,7 +326,7 @@ class __$ClassModelCopyWithImpl<$Res>
 
 /// Create a copy of ClassModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? language = freezed,Object? gender = null,Object? status = null,Object? location = freezed,Object? teacherName = freezed,Object? teacherMobile = freezed,Object? format = freezed,Object? startedOn = freezed,Object? role = freezed,Object? mcqAdmin = null,Object? joinUrl = freezed,Object? city = freezed,Object? country = freezed,Object? tags = null,Object? studentCount = freezed,Object? schedules = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? language = freezed,Object? gender = null,Object? status = null,Object? location = freezed,Object? teacherName = freezed,Object? teacherMobile = freezed,Object? format = freezed,Object? startedOn = freezed,Object? role = freezed,Object? mcqAdmin = null,Object? joinUrl = freezed,Object? city = freezed,Object? country = freezed,Object? tags = null,Object? studentCount = freezed,Object? schedules = null,Object? lastRecitation = freezed,}) {
   return _then(_ClassModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -343,7 +349,8 @@ as String?,country: freezed == country ? _self.country : country // ignore: cast
 as String?,tags: null == tags ? _self._tags : tags // ignore: cast_nullable_to_non_nullable
 as List<String>,studentCount: freezed == studentCount ? _self.studentCount : studentCount // ignore: cast_nullable_to_non_nullable
 as int?,schedules: null == schedules ? _self._schedules : schedules // ignore: cast_nullable_to_non_nullable
-as List<ClassSchedule>,
+as List<ClassSchedule>,lastRecitation: freezed == lastRecitation ? _self.lastRecitation : lastRecitation // ignore: cast_nullable_to_non_nullable
+as LastRecitation?,
   ));
 }
 

@@ -135,6 +135,25 @@ internal static class ConductionData
         return new ClassPayload(row.Id, row.Code, row.Name, row.Level, Text(row.LevelName), row.Gender, row.Status, Text(row.TeacherName), students, extras, students.Count + extras.Count);
     }
 
+    /// <summary>Where the recitation stopped: the surah (with its name) and verse of the class's latest conducted session that records a surah; the verse is null when none was recorded.</summary>
+    internal sealed record Recitation(int Surah, string? SurahName, int? Verse);
+
+    public static async Task<Recitation?> LastRecitationAsync(NpgsqlDataSource source, int classId, CancellationToken ct)
+    {
+        var rows = await source.ListAsync(
+            $"""
+                select s.quran_recitation_surah as "Surah", q.surah as "SurahName", nullif(s.quran_recitation_verse, 0) as "Verse"
+                from classes.class_sessions s
+                left join content.v_quran q on q.id = s.quran_recitation_surah
+                where s.class_id = {classId} and s.conducted = 1 and s.quran_recitation_surah > 0
+                order by s.conducted_on desc, s.id desc
+                limit 1
+                """,
+            row => new Recitation(row.Int("Surah"), row.TextOrNull("SurahName"), row.IntOrNull("Verse")),
+            ct);
+        return rows.Count == 0 ? null : rows[0];
+    }
+
     public static async Task<List<Surah>> HolyQuranAsync(NpgsqlDataSource source, CancellationToken ct) =>
         await source.ListAsync(
             $"""select id as "Id", coalesce(surah, '') as "Name", coalesce(arabic, '') as "Arabic", verses as "Verses" from content.v_quran order by id limit {MaxRows}""",
