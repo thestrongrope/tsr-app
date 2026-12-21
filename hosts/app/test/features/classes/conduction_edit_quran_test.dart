@@ -73,7 +73,7 @@ class _CapturingRepository implements ClassesRepository {
 }
 
 void main() {
-  testWidgets('a verse typed with no surah chosen is not submitted', (
+  testWidgets('with no surah chosen there is no verse field and none is sent', (
     tester,
   ) async {
     final repo = _CapturingRepository();
@@ -111,7 +111,8 @@ void main() {
     );
     await _showQuranSection(tester);
 
-    await tester.enterText(find.widgetWithText(TextFormField, ''), '7');
+    // The verse field only exists once a surah is chosen.
+    expect(find.byKey(const ValueKey('quran-verse')), findsNothing);
     final save = find.text('Update Conduction');
     await tester.ensureVisible(save);
     await tester.tap(save);
@@ -210,13 +211,14 @@ void main() {
       ),
     );
     await _showQuranSection(tester);
-    expect(find.widgetWithText(TextFormField, '5'), findsOneWidget);
+    final verse = find.byKey(const ValueKey('quran-verse'));
+    expect(tester.widget<DropdownButtonFormField<int>>(verse).initialValue, 5);
 
     await tester.tap(find.text('1. Al-Fatihah (الفاتحة)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('None / Not covered').last);
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(TextFormField, '5'), findsNothing);
+    expect(verse, findsNothing);
   });
 }
