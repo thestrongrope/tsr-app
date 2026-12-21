@@ -161,9 +161,7 @@ GET {{base_url}}/classes/9431/schedule
 Authorization: {{auth_wr_admin}}
 HTTP 404
 
-GET {{base_url}}/classes/9431
-Authorization: {{auth_wr_admin}}
-HTTP 404
+# (GET /classes/9431 as a super admin is not asserted here: the new API opens a deactivated class to a holder of deactivated-classes:manage, PHP answers 404; see class-detail-deactivated-new-api.hurl.)
 
 # 7. Repeating it: the class is no longer active
 POST {{base_url}}/classes/9431/deactivate

@@ -13,6 +13,7 @@ namespace Tsr.Classes.Api.Features.ClassDetail;
 // PHP: routes/classes.php route_class_detail (classes.php:223), ClassesModel::getForUser / getForManager. Guards: active class (404), classes:read on the class (403),
 // then three ways in: the teacher; a member the classes:read reach covers (a manager: role conducting, attending or managing); any other member needs a numeric gender (400)
 // and must attend the class of their gender (else 404). No gender gate for the teacher.
+// Issue 382: a deactivated class is answered only to a holder of deactivated-classes:manage (ClosedClassAsync); everyone else gets the 404.
 // Deviation: PHP throws (500) when a class lacks its gender, level or teacher row and the caller is not the teacher; here the manager check then simply does not apply.
 
 internal static class ClassDetailSlice
@@ -33,22 +34,27 @@ internal static class ClassDetailSlice
         }
 
         var classId = ClassGuards.IdOf(class_id);
-        var teachers = await source.ListAsync(
-            $"""select coalesce(teacher, 0) as "Value" from classes.classes where id = {classId} and status = 'A' limit 1""",
-            row => row.Int("Value"),
+        var found = await source.ListAsync(
+            $"""select coalesce(teacher, 0) as "Teacher", status = 'I' as "Closed", status = 'A' as "Active" from classes.classes where id = {classId} limit 1""",
+            row => (Teacher: row.Int("Teacher"), Closed: row.Bool("Closed"), Active: row.Bool("Active")),
             ct);
-        if (teachers.Count == 0)
+        if (found.Count == 0 || (!found[0].Active && !found[0].Closed))
         {
             return Refusals.ClassNotFound();
         }
 
         var id = (int)classId;
+        if (found[0].Closed)
+        {
+            return await ClosedClassAsync(source, permissions, caller, id, configuration, ct);
+        }
+
         if (!await permissions.CanAsync(caller, "classes:read", AccessTarget.ForClass(id), ct))
         {
             return Refusals.NotPermitted();
         }
 
-        var isTeacher = teachers[0] == caller.Token;
+        var isTeacher = found[0].Teacher == caller.Token;
         var manager = !isTeacher && await ReachesAsync(source, permissions, caller, id, ct);
         var gated = !isTeacher && !manager;
         var gender = gated ? await ClassGuards.NumericGenderAsync(source, caller, ct) : 0;
@@ -90,6 +96,41 @@ internal static class ClassDetailSlice
         // Added for the app: where the recitation stopped, for whoever may open the class's conduction form (the teacher); null for everyone else and for a class with no recorded surah.
         var mayConduct = await permissions.CanAsync(caller, "sessions:create", AccessTarget.ForClass(id), ct);
         body["lastRecitation"] = mayConduct ? await ConductionData.LastRecitationAsync(source, id, ct) : null;
+        return Results.Json(body, ClassesJson.Answers.Answer);
+    }
+
+    // Issue 382 (DEACT-R1 to R3): a deactivated class is read only by a holder of deactivated-classes:manage, as the Deactivated classes list is (no gender scope, no classes:read). Everyone else gets the
+    // 404 of a class that does not exist, so the route does not reveal it. The answer has the card's shape; no join code (it is for the class's own teacher and managers), no teacher phone (the list shows none) and no conduction form position.
+    private static async Task<IResult> ClosedClassAsync(
+        NpgsqlDataSource source, Permissions permissions, Caller caller, int id, IConfiguration configuration, CancellationToken ct)
+    {
+        if (!await permissions.CanAsync(caller, "deactivated-classes:manage", AccessTarget.None, ct))
+        {
+            return Refusals.ClassNotFound();
+        }
+
+        var rows = await source.ListAsync(
+            $"""
+                select c.id as "Id", c.code as "Code", c.name as "Name", c.class_level_id as "Level", cl.name as "LevelName", c.language_id as "Language",
+                       c.gender as "Gender", c.status as "Status", c.location as "Location", c.format as "Format", to_char(c.started_on, 'YYYY-MM-DD') as "StartedOn",
+                       t.name as "TeacherName", null::text as "TeacherMobile", 'managing' as "Role", null::text as "JoinCode"
+                from classes.classes c
+                left join classes.class_levels cl on cl.id = c.class_level_id
+                left join membership.v_members t on t.token = c.teacher
+                where c.id = {id} and c.status = 'I'
+                limit 1
+                """,
+            ReadCard,
+            ct);
+        if (rows.Count == 0)
+        {
+            return Refusals.ClassNotFound();
+        }
+
+        var slots = await ClassCards.SlotsAsync(source, [id], ct);
+        var body = ClassCards.ToCard(rows[0], configuration);
+        body["schedules"] = slots[id].Select(ClassCards.ToSchedule).ToList();
+        body["lastRecitation"] = null;
         return Results.Json(body, ClassesJson.Answers.Answer);
     }
 
