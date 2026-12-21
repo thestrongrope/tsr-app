@@ -60,6 +60,12 @@ class MeScreen extends ConsumerWidget {
               onTap: () => context.push(AppRoutes.profile),
             ),
             _MeTile(
+              key: const ValueKey('student-profile'),
+              icon: Icons.school_outlined,
+              label: 'Student profile',
+              onTap: () => context.push(AppRoutes.classRegistration),
+            ),
+            _MeTile(
               icon: Icons.family_restroom_outlined,
               label: 'My Children',
               onTap: () => context.push(AppRoutes.myChildren),
@@ -123,6 +129,7 @@ class MeScreen extends ConsumerWidget {
 
 class _MeTile extends StatelessWidget {
   const _MeTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,

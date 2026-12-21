@@ -14,6 +14,7 @@ namespace Tsr.Membership.Api.Features.RegistrationSave;
 // SubscribersModel::AddRegistration, UpdateRegistration, saveLanguageProficiencies, saveStudentInterests.
 // Quirks copied on purpose (capabilities/class-request.md): the three writes are separate and unguarded, an update changes every row of
 // the token and wipes for_classid, profession and interests, a non-empty languages map of invalid entries still erases the saved ones.
+// New API only (SPROF-R4): a first save by a member with a live enrolment in an active class is stored Accepted, not Pending, so it raises no request to join a class.
 
 internal static class RegistrationSaveEndpoint
 {
@@ -56,7 +57,7 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
         }
 
         var input = RegistrationForm.Build(body, await LabelsAsync(ct));
-        await SaveFormAsync(caller.Token, input, ct);
+        await SaveFormAsync(caller.Token, input, await IsInClassAsync(caller.Token, ct), ct);
         await SaveLanguagesAsync(caller.Token, body, ct);
         await SaveInterestsAsync(caller.Token, body, ct);
         return Results.Json(new JsonObject { ["success"] = true, ["message"] = "Class request submitted successfully" }, MembershipJson.Answers.JsonObject);
@@ -72,14 +73,27 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
         await lookups.LabelsAsync("years_experience", ct),
         await lookups.LabelsAsync("role_level", ct));
 
-    private async Task SaveFormAsync(int token, RegistrationInput input, CancellationToken ct)
+    // The same rule as the app's `enrolled` scope (classes/api/ClassScopes.cs): an enrolment of status A, not removed, in an active class.
+    private async Task<bool> IsInClassAsync(int token, CancellationToken ct)
+    {
+        var rows = await source.ListAsync(
+            $"""
+            select 1 as "Value" from classes.v_enrolments cs join classes.v_classes c on c.id = cs.class_id
+            where cs.token_no = {token} and cs.status = 'A' and cs.removed_at is null and c.status = 'A' limit 1
+            """,
+            row => row.Int("Value"),
+            ct);
+        return rows.Count > 0;
+    }
+
+    private async Task SaveFormAsync(int token, RegistrationInput input, bool inClass, CancellationToken ct)
     {
         var birthYear = checked((int)input.BirthYear);
         var studyYears = checked((int)input.IslamicStudyYears);
         var existing = await source.ListAsync($"select 1 as \"Value\" from membership.class_registrations where token = {token} limit 1", row => row.Int("Value"), ct);
         if (existing.Count > 0)
         {
-            await UpdateAllRowsAsync(token, input, birthYear, studyYears, ct);
+            await UpdateAllRowsAsync(token, input, birthYear, studyYears, inClass, ct);
             return;
         }
 
@@ -87,22 +101,24 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
             $"""
             insert into membership.class_registrations (
                 token, preferred_location, residence_location, work_location, birth_year, islamic_study_years, other_interests, education, field_of_study, field_of_study_other,
-                professional_courses, professional_courses_other, occupation_type, field_of_work, years_experience, role_level, linkedin_url)
-            values (
+                professional_courses, professional_courses_other, occupation_type, field_of_work, years_experience, role_level, linkedin_url, status)
+            select
                 {token}, {input.PreferredLocation}, {input.ResidenceLocation}, {input.WorkLocation}, {birthYear}, {studyYears}, {input.OtherInterests}, {input.Education}, {input.FieldOfStudy}::jsonb, {input.FieldOfStudyOther},
-                {input.ProfessionalCourses}::jsonb, {input.ProfessionalCoursesOther}, {input.OccupationType}, {input.FieldOfWork}, {input.YearsExperience}, {input.RoleLevel}, {input.LinkedinUrl})
+                {input.ProfessionalCourses}::jsonb, {input.ProfessionalCoursesOther}, {input.OccupationType}, {input.FieldOfWork}, {input.YearsExperience}, {input.RoleLevel}, {input.LinkedinUrl},
+                {(inClass ? "Accepted" : "Pending")}
             """,
             ct);
     }
 
     // PHP: UPDATE ... WHERE token = :token, every row of the token, and for_classid, profession and the legacy interests set are set to NULL.
-    private async Task UpdateAllRowsAsync(int token, RegistrationInput input, int birthYear, int studyYears, CancellationToken ct)
+    // New API only (SPROF-R4): a member in a class keeps for_classid (their placement) and every status.
+    private async Task UpdateAllRowsAsync(int token, RegistrationInput input, int birthYear, int studyYears, bool inClass, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         await source.ExecuteAsync(
             $"""
             update membership.class_registrations set
-                preferred_location = {input.PreferredLocation}, residence_location = {input.ResidenceLocation}, work_location = {input.WorkLocation}, for_classid = null,
+                preferred_location = {input.PreferredLocation}, residence_location = {input.ResidenceLocation}, work_location = {input.WorkLocation}, for_classid = case when {inClass} then for_classid else null end,
                 birth_year = {birthYear}, profession = null, islamic_study_years = {studyYears}, interests = null, other_interests = {input.OtherInterests},
                 education = {input.Education}, field_of_study = {input.FieldOfStudy}::jsonb, field_of_study_other = {input.FieldOfStudyOther},
                 professional_courses = {input.ProfessionalCourses}::jsonb, professional_courses_other = {input.ProfessionalCoursesOther},
