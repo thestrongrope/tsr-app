@@ -33,6 +33,7 @@ import '../../features/admin/screens/access_log_screen.dart';
 import '../../features/admin/screens/admin_screen.dart';
 import '../../features/reports/screens/active_teachers_screen.dart';
 import '../../features/reports/screens/quran_leaderboard_screen.dart';
+import '../../features/admin/screens/classes_missing_details_screen.dart';
 import '../../features/admin/screens/deactivated_classes_screen.dart';
 import '../../features/admin/screens/class_access_screen.dart';
 import '../../features/admin/screens/enrol_by_token_screen.dart';
@@ -396,6 +397,7 @@ String? _handleRedirect(
         final hasSyllabus = capabilities.canUpdateSyllabus;
         final hasReports = capabilities.canReadReports;
         final hasDeactivated = capabilities.canManageDeactivatedClasses;
+        final hasMissingDetails = capabilities.canListClassesMissingDetails;
         final hasTransfers = capabilities.canTransferStudents;
         final hasPermissions = capabilities.canManagePermissions;
         final hasClassAccess = capabilities.canManageClassAccess;
@@ -475,6 +477,11 @@ String? _handleRedirect(
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
           if (!hasDeactivated) {
             debugPrint('🚫 No deactivated-classes permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminClassesMissingDetails) {
+          if (!hasMissingDetails) {
+            debugPrint('🚫 No classes:update permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
         } else if (currentLocation == AppRoutes.adminTransfers) {
@@ -1219,6 +1226,12 @@ List<RouteBase> _buildRoutes(
                   path: 'deactivated-classes',
                   name: RouteNames.adminDeactivatedClasses,
                   builder: (context, state) => const DeactivatedClassesScreen(),
+                ),
+                GoRoute(
+                  path: 'classes-missing-details',
+                  name: RouteNames.adminClassesMissingDetails,
+                  builder: (context, state) =>
+                      const ClassesMissingDetailsScreen(),
                 ),
                 GoRoute(
                   path: 'transfers',
