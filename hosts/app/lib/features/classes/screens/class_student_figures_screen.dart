@@ -143,7 +143,17 @@ class _FiguresTable extends StatelessWidget {
   final List<String> headers;
   final List<List<String>> rows;
 
-  const _FiguresTable({required this.headers, required this.rows});
+  /// Each row's student token, shown under the name so same-named students
+  /// can be told apart (NAMES-R2).
+  final List<int> tokens;
+
+  const _FiguresTable({
+    required this.headers,
+    required this.rows,
+    required this.tokens,
+  });
+
+  static const double _rowHeight = 56;
 
   static const double _nameWidth = 120;
 
@@ -157,9 +167,11 @@ class _FiguresTable extends StatelessWidget {
           DataTable(
             key: const Key('figuresNameColumn'),
             columnSpacing: AppTheme.spacingMD,
+            dataRowMinHeight: _rowHeight,
+            dataRowMaxHeight: _rowHeight,
             columns: [DataColumn(label: Text(headers.first))],
             rows: [
-              for (final row in rows)
+              for (var i = 0; i < rows.length; i++)
                 DataRow(
                   cells: [
                     DataCell(
@@ -167,10 +179,21 @@ class _FiguresTable extends StatelessWidget {
                         width: MediaQuery.textScalerOf(
                           context,
                         ).scale(_nameWidth),
-                        child: Text(
-                          row.first,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              rows[i].first,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              'Token ${tokens[i]}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: Colors.grey.shade600),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -183,6 +206,8 @@ class _FiguresTable extends StatelessWidget {
               scrollKey: const Key('figuresScrollingColumns'),
               child: DataTable(
                 columnSpacing: 20,
+                dataRowMinHeight: _rowHeight,
+                dataRowMaxHeight: _rowHeight,
                 columns: [
                   for (final header in headers.skip(1))
                     DataColumn(label: Text(header), numeric: true),
@@ -217,6 +242,7 @@ class _AttendanceTable extends StatelessWidget {
         for (final s in figures.students)
           [s.name, '${s.expected}', '${s.present}', '${s.attendance}%'],
       ],
+      tokens: [for (final s in figures.students) s.token],
     );
   }
 }
@@ -233,6 +259,7 @@ class _RecitationTable extends StatelessWidget {
       rows: [
         for (final s in figures.students) [s.name, '${s.recitation}'],
       ],
+      tokens: [for (final s in figures.students) s.token],
     );
   }
 }
@@ -287,6 +314,7 @@ class _McqTableState extends State<_McqTable> {
                     _cell(s.topicCorrect[t.name] ?? 0, t.max),
                 ],
             ],
+            tokens: [for (final s in f.students) s.token],
           ),
         ),
       ],
