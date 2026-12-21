@@ -61,6 +61,7 @@ PATROL_QUIZ_WINNERS="db/synthetic/patrol-quiz-winners.sql"
 PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 PATROL_TEACHER_CLASS="db/synthetic/patrol-teacher-class.sql"
+PATROL_DEC21_PIECES="db/synthetic/patrol-dec-21-pieces.sql"
 PATROL_MCQ_ANSWERS="db/synthetic/patrol-mcq-answers.sql"
 PATROL_TEACHER_REMINDERS="db/synthetic/patrol-teacher-reminders.sql"
 FEED_WAIT_SECONDS=90
@@ -179,6 +180,11 @@ load_patrol_mcq_answers() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_ANSWERS" > /dev/null
 }
 
+# Three gents classes (RTM1, RTS1, RDC1) taught by the persona ladies teacher, for the journeys of the app pieces of 19 to 21 Dec 2026.
+load_patrol_dec21_pieces() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_DEC21_PIECES" > /dev/null
+}
+
 # One dedicated gents class (code HTC1) taught by the persona gents admin, for the Home classes journey.
 load_patrol_teacher_class() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACHER_CLASS" > /dev/null
@@ -249,6 +255,7 @@ YML
     # Home lists taught classes newest id first, and the Home classes journey expects HTC1 first: load HTC1 last.
     load_patrol_teacher_reminders
     load_patrol_mcq_answers
+    load_patrol_dec21_pieces
     load_patrol_teacher_class
     refresh_search_index
     ensure_persona_accounts
