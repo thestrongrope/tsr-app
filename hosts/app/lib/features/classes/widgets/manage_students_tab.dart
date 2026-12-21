@@ -8,6 +8,7 @@ import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
 import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
+import '../utils/student_copy_text.dart';
 import 'bulk_add_students_dialog.dart';
 import 'claim_link_section.dart';
 import 'legacy_extra_students_panel.dart';
@@ -87,19 +88,28 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
             ],
           ),
         ),
-        if (can.enrol && _view == _StudentView.active)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.spacingMD,
-              ),
-              child: OutlinedButton.icon(
-                key: const Key('bulk-add-students'),
-                onPressed: () => _bulkAdd(notifier),
-                icon: const Icon(Icons.group_add),
-                label: const Text('Add several'),
-              ),
+        if (_view == _StudentView.active)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingMD),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppTheme.spacingSM,
+              children: [
+                if (roster.students.isNotEmpty)
+                  OutlinedButton.icon(
+                    key: const Key('copy-all-students'),
+                    onPressed: () => copyStudents(context, roster.students),
+                    icon: const Icon(Icons.copy_all_outlined),
+                    label: const Text('Copy all'),
+                  ),
+                if (can.enrol)
+                  OutlinedButton.icon(
+                    key: const Key('bulk-add-students'),
+                    onPressed: () => _bulkAdd(notifier),
+                    icon: const Icon(Icons.group_add),
+                    label: const Text('Add several'),
+                  ),
+              ],
             ),
           ),
         Expanded(
@@ -350,40 +360,57 @@ class _ActiveList extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.person_outline),
-          trailing: PopupMenuButton<String>(
-            onSelected: (action) {
-              switch (action) {
-                case 'edit':
-                  onEdit(s);
-                case 'admin':
-                  onClassAdmin(s, !s.mcqAdmin);
-                case 'transfer':
-                  onTransfer(s);
-                case 'remove':
-                  onRemove(s);
-                case 'add_parent':
-                  onAddParent(s);
-              }
-            },
-            itemBuilder: (_) => [
-              if (can.update)
-                const PopupMenuItem(value: 'edit', child: Text('Edit details')),
-              if (can.setClassAdmin)
-                PopupMenuItem(
-                  value: 'admin',
-                  child: Text(
-                    s.mcqAdmin ? 'Remove class admin' : 'Make class admin',
-                  ),
-                ),
-              if (can.transfer)
-                const PopupMenuItem(value: 'transfer', child: Text('Transfer')),
-              if (can.enrol)
-                const PopupMenuItem(value: 'remove', child: Text('Remove')),
-              if (canAddParent)
-                const PopupMenuItem(
-                  value: 'add_parent',
-                  child: Text('Add parent'),
-                ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: Key('copy-student-${s.token}'),
+                tooltip: 'Copy ${s.name}',
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () => copyStudents(context, [s]),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (action) {
+                  switch (action) {
+                    case 'edit':
+                      onEdit(s);
+                    case 'admin':
+                      onClassAdmin(s, !s.mcqAdmin);
+                    case 'transfer':
+                      onTransfer(s);
+                    case 'remove':
+                      onRemove(s);
+                    case 'add_parent':
+                      onAddParent(s);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (can.update)
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Edit details'),
+                    ),
+                  if (can.setClassAdmin)
+                    PopupMenuItem(
+                      value: 'admin',
+                      child: Text(
+                        s.mcqAdmin ? 'Remove class admin' : 'Make class admin',
+                      ),
+                    ),
+                  if (can.transfer)
+                    const PopupMenuItem(
+                      value: 'transfer',
+                      child: Text('Transfer'),
+                    ),
+                  if (can.enrol)
+                    const PopupMenuItem(value: 'remove', child: Text('Remove')),
+                  if (canAddParent)
+                    const PopupMenuItem(
+                      value: 'add_parent',
+                      child: Text('Add parent'),
+                    ),
+                ],
+              ),
             ],
           ),
         );

@@ -8,6 +8,7 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
+import '../utils/student_copy_text.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../widgets/manage_common.dart';
 import '../widgets/manage_details_tab.dart';
@@ -204,6 +205,17 @@ class ClassRosterScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Class students'),
         actions: [
+          if (roster.value?.students.isNotEmpty ?? false)
+            IconButton(
+              key: const Key('copy-all-students'),
+              tooltip: 'Copy all students',
+              icon: const Icon(Icons.copy_all_outlined),
+              onPressed: () => copyStudents(
+                context,
+                roster.value!.students,
+                withContacts: false,
+              ),
+            ),
           if (canChange)
             IconButton(
               key: const Key('add-student'),
@@ -233,14 +245,26 @@ class ClassRosterScreen extends ConsumerWidget {
                   : const Icon(Icons.person_outline),
               title: Text(students[i].name),
               subtitle: Text('Token ${students[i].token}'),
-              trailing: roster.canChangeStudents
-                  ? IconButton(
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: Key('copy-student-${students[i].token}'),
+                    tooltip: 'Copy ${students[i].name}',
+                    icon: const Icon(Icons.copy_rounded),
+                    onPressed: () => copyStudents(context, [
+                      students[i],
+                    ], withContacts: false),
+                  ),
+                  if (roster.canChangeStudents)
+                    IconButton(
                       key: Key('remove-student-${students[i].token}'),
                       tooltip: 'Remove ${students[i].name}',
                       icon: const Icon(Icons.person_remove_outlined),
                       onPressed: () => _remove(context, ref, students[i]),
-                    )
-                  : null,
+                    ),
+                ],
+              ),
             ),
           );
         },
