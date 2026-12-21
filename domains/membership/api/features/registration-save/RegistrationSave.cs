@@ -14,6 +14,7 @@ namespace Tsr.Membership.Api.Features.RegistrationSave;
 // SubscribersModel::AddRegistration, UpdateRegistration, saveLanguageProficiencies, saveStudentInterests.
 // Quirks copied on purpose (capabilities/class-request.md): the three writes are separate and unguarded, an update changes every row of
 // the token and wipes for_classid, profession and interests, a non-empty languages map of invalid entries still erases the saved ones.
+// New API only (SPROF-R4): a first save by a member with a live enrolment in an active class is stored Accepted, not Pending, so it raises no request to join a class.
 
 internal static class RegistrationSaveEndpoint
 {
@@ -87,10 +88,13 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
             $"""
             insert into membership.class_registrations (
                 token, preferred_location, residence_location, work_location, birth_year, islamic_study_years, other_interests, education, field_of_study, field_of_study_other,
-                professional_courses, professional_courses_other, occupation_type, field_of_work, years_experience, role_level, linkedin_url)
-            values (
+                professional_courses, professional_courses_other, occupation_type, field_of_work, years_experience, role_level, linkedin_url, status)
+            select
                 {token}, {input.PreferredLocation}, {input.ResidenceLocation}, {input.WorkLocation}, {birthYear}, {studyYears}, {input.OtherInterests}, {input.Education}, {input.FieldOfStudy}::jsonb, {input.FieldOfStudyOther},
-                {input.ProfessionalCourses}::jsonb, {input.ProfessionalCoursesOther}, {input.OccupationType}, {input.FieldOfWork}, {input.YearsExperience}, {input.RoleLevel}, {input.LinkedinUrl})
+                {input.ProfessionalCourses}::jsonb, {input.ProfessionalCoursesOther}, {input.OccupationType}, {input.FieldOfWork}, {input.YearsExperience}, {input.RoleLevel}, {input.LinkedinUrl},
+                case when exists (select 1 from classes.v_enrolments cs join classes.v_classes c on c.id = cs.class_id
+                                  where cs.token_no = {token} and c.status = 'A' and cs.removed_at is null)
+                     then 'Accepted' else 'Pending' end
             """,
             ct);
     }

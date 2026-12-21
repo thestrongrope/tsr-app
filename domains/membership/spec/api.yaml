@@ -85,7 +85,8 @@ paths:
       description: |
         Signed in only (no permission). Creates a row, or updates every row of the token (and clears for_classid, profession and the
         legacy interests). A non-empty `languages` replaces the saved languages; an array `interestIds` replaces the choices.
-        The three writes are separate and unguarded.
+        The three writes are separate and unguarded. A first save by a member with a live enrolment in an active class is stored
+        Accepted, not Pending, so it raises no request to join a class (SPROF-R4); the answer is the same.
       security:
         - memberToken: []
       requestBody:

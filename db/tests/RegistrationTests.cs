@@ -112,6 +112,46 @@ public sealed class RegistrationTests
         Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", $"token = {Token}"), Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task A_first_save_by_a_member_in_a_live_class_raises_no_request_but_keeps_the_form()
+    {
+        await EnrolAsync(Token, "A", removed: false);
+
+        var reply = await _kit.SendAsync(Token, HttpMethod.Post, "/registration", "{" + Required + ",\"education\":\"Doctorate (PhD / DPhil)\"}");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK));
+        var row = (await TestDatabase.RowAsync($"select preferred_location, education, status from membership.class_registrations where token = {Token}"))!;
+        Assert.That(row["preferred_location"], Is.EqualTo("Zurich"));
+        Assert.That(row["education"], Is.EqualTo("Doctorate (PhD / DPhil)"));
+        Assert.That(row["status"], Is.EqualTo("Accepted"), "not Pending: nothing waits for a class");
+        Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", $"token = {Token} and status = 'Pending'"), Is.Zero);
+        var waiting = await _kit.SendAsync(Token, HttpMethod.Get, "/registration");
+        Assert.That(waiting.Json!["registration"]!["status"]!.GetValue<string>(), Is.EqualTo("Accepted"));
+    }
+
+    [TestCase("A", true)]
+    [TestCase("I", false)]
+    public async Task A_first_save_by_a_member_with_no_live_enrolment_is_still_a_pending_request(string classStatus, bool removed)
+    {
+        await EnrolAsync(Token, classStatus, removed);
+
+        await _kit.SendAsync(Token, HttpMethod.Post, "/registration", "{" + Required + "}");
+
+        Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", $"token = {Token} and status = 'Pending'"), Is.EqualTo(1));
+    }
+
+    private static Task EnrolAsync(int token, string classStatus, bool removed) => TestDatabase.ExecuteAsync(
+        $"""
+        delete from classes.class_students where class_id = 98301;
+        delete from classes.classes where id = 98301;
+        insert into platform.genders (id, name) values (1, 'Male') on conflict do nothing;
+        insert into classes.class_levels (id, code, name, sort_order) values (3, 'MK', 'MIQDAD', 3) on conflict do nothing;
+        insert into classes.classes (id, code, language_id, link, name, class_level_id, teacher, gender, format, status, created_by)
+          values (98301, 'RG-1', 1, 'rglink1', 'Registration test', 3, {token}, 1, 'Offline', '{classStatus}', {token});
+        insert into classes.class_students (class_id, token_no, joined_on, removed_at)
+          values (98301, {token}, current_date, {(removed ? "now()" : "null")});
+        """);
+
     [TestCase("{}")]
     [TestCase("{\"preferredLocation\":\"Z\",\"birthYear\":1990}")]
     [TestCase("{\"preferredLocation\":\"Z\",\"birthYear\":1990,\"islamicStudyYears\":\"\"}")]
