@@ -13,6 +13,7 @@ import '../../../core/permissions/capabilities_manage.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../widgets/class_notification_settings_sheet.dart';
+import '../widgets/last_recitation_line.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
 /// Main class dashboard screen with multi-class tab support
@@ -666,6 +667,17 @@ class ClassDashboardContent extends ConsumerWidget {
             ),
           );
 
+    // Where the recitation stopped: only the class detail carries it, and only
+    // for whoever may open the class's conduction form (the same check as the
+    // Conduction action), so the dashboard reads it from there.
+    final mayConduct = ref
+        .watch(capabilitiesProvider)
+        .canRecordConduction(classModel.id, classGender: classModel.gender);
+    final lastRecitation = mayConduct
+        ? (ref.watch(classDetailProvider(classModel.id)).value?.lastRecitation ??
+              classModel.lastRecitation)
+        : null;
+
     return SingleChildScrollView(
       padding: withTabBarInset(context, const EdgeInsets.all(16)),
       child: Column(
@@ -681,6 +693,8 @@ class ClassDashboardContent extends ConsumerWidget {
           ),
 
           const SizedBox(height: 24),
+
+          LastRecitationLine(recitation: lastRecitation),
 
           // Quick Actions Section
           _SectionHeader(title: 'Quick Actions'),

@@ -93,6 +93,7 @@ List<Override> _common(_Repository repo) => [
 Widget _wrapNew(
   _Repository repo, {
   int? latestSurah,
+  LastRecitation? lastRecitation,
   List<HolyQuranSurah> surahs = _surahs,
 }) {
   return ProviderScope(
@@ -105,6 +106,7 @@ Widget _wrapNew(
           // A topic is prefilled so ticking Akhlaq is enough to save.
           latestTopics: const {'akhlaq': 'Patience'},
           latestSurah: latestSurah,
+          lastRecitation: lastRecitation,
           holyQuran: surahs,
         ),
       ),
@@ -206,6 +208,45 @@ Future<void> _tickAkhlaq(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('a new form shows the last recited surah by name, with its verse, '
+      'and leaves the verse field empty', (tester) async {
+    await tester.pumpWidget(
+      _wrapNew(
+        _Repository(),
+        latestSurah: 18,
+        lastRecitation: const LastRecitation(
+          surah: 18,
+          surahName: 'Al-Kahf',
+          verse: 10,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _showSurah(tester);
+
+    final line = find.byKey(const ValueKey('last-recitation'));
+    expect(line, findsOneWidget);
+    expect(
+      tester.widget<Text>(line).data,
+      'Last recited: Al-Kahf, verse 10',
+    );
+    // For reference only: the verse field is not filled in.
+    final verseField = tester.widget<TextFormField>(
+      find.widgetWithText(TextFormField, 'Verse / Ayah number'),
+    );
+    expect(verseField.initialValue, '');
+  });
+
+  testWidgets('a new form with no recorded surah shows no last-recited line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrapNew(_Repository()));
+    await tester.pumpAndSettle();
+    await _showSurah(tester);
+
+    expect(find.byKey(const ValueKey('last-recitation')), findsNothing);
+  });
+
   testWidgets('a new conduction opens on the last Surah', (tester) async {
     await tester.pumpWidget(_wrapNew(_Repository(), latestSurah: 18));
     await tester.pumpAndSettle();

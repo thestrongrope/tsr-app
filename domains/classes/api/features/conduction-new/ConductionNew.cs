@@ -8,7 +8,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ConductionNew;
 
-// Slice: GET /classes/{class_id}/conduction/new -> the data of the new-record form: the class and roster, the last and next session days, the latest topics and surah, the surah list. Contract: spec/api.yaml.
+// Slice: GET /classes/{class_id}/conduction/new -> the data of the new-record form: the class and roster, the last and next session days, the latest topics and surah, the last recitation (surah, its name, verse; added for the app), the surah list. Contract: spec/api.yaml.
 // PHP: routes/conduction.php route_conduction_new (:331), SessionsModel getLastSessionDate, getNextSessionDate, getLatestTopicsForClass, getLatestSurahForClass. Guards: active class (404), sessions:create (403).
 // Copied quirks: lastSessionDate is the newest session of any kind, else the class's start day, else null (raw, never today); nextSessionDate counts schedule rows of every state and a class with no schedule gets 7 minus the weekday
 // (PHP reads an undefined index); futureDate is the next day only when it is after today; the latest topics are the newest non-blank trimmed topic of each subject among HELD sessions (day, then id, descending).
@@ -26,6 +26,7 @@ internal static class ConductionNewSlice
         string? FutureDate,
         Topics LatestTopics,
         int? LatestSurah,
+        ConductionData.Recitation? LastRecitation,
         IReadOnlyList<ConductionData.Surah> HolyQuran);
 
     private sealed record TopicRow(string? Arabic, string? Aqaed, string? Ahkam, string? Akhlaq, string? Other);
@@ -58,22 +59,15 @@ internal static class ConductionNewSlice
             row => row.Int("Value"),
             ct);
         var next = ConductionRules.NextSessionDate(last, today, days);
-        var latestSurah = await source.ListAsync(
-            $"""
-                select quran_recitation_surah as "Value" from classes.class_sessions
-                where class_id = {classId} and conducted = 1 and quran_recitation_surah > 0
-                order by conducted_on desc, id desc
-                limit 1
-                """,
-            row => row.Int("Value"),
-            ct);
+        var recitation = await ConductionData.LastRecitationAsync(source, classId, ct);
         return Results.Json(new FormData(
             await ConductionData.HeaderAsync(source, classId, ct),
             last is null ? null : ConductionData.DayText(last.Value),
             ConductionData.DayText(next),
             next > today ? ConductionData.DayText(next) : null,
             await LatestTopicsAsync(source, classId, ct),
-            latestSurah.Count == 0 ? null : latestSurah[0],
+            recitation?.Surah,
+            recitation,
             await ConductionData.HolyQuranAsync(source, ct)), ClassesJson.Answers.ConductionFormData);
     }
 

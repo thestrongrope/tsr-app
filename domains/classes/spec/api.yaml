@@ -259,6 +259,7 @@ paths:
       summary: One class with its schedule
       description: |
         404 unknown or inactive class; 403 without classes:read on it; a member who is neither the teacher nor covered by their reach needs a numeric gender (400) and must attend the class of their gender.
+        Added for the app: lastRecitation, {surah, surahName, verse} of the latest conducted session that records a surah, for a caller with sessions:create on the class (its teacher); null for anyone else and for a class with no recorded surah.
         Slice: features/class-detail/ClassDetail.cs.
       security:
         - memberToken: []
@@ -377,7 +378,7 @@ paths:
       summary: The data of the new-record form
       description: |
         Active class (404), then sessions:create on it (403 "You do not have permission to manage this class"); no gender check.
-        lastSessionDate (the newest session, else the class start day), nextSessionDate (schedule rows of every state), futureDate (the next day when after today), latestTopics (newest non-blank per subject among held sessions), latestSurah, holyQuran.
+        lastSessionDate (the newest session, else the class start day), nextSessionDate (schedule rows of every state), futureDate (the next day when after today), latestTopics (newest non-blank per subject among held sessions), latestSurah, lastRecitation ({surah, surahName, verse} of the latest conducted session that records a surah, verse null when none; null when no session records a surah; added for the app), holyQuran.
         Slice: features/conduction-new/ConductionNew.cs.
       security:
         - memberToken: []
@@ -385,7 +386,7 @@ paths:
         - {name: class_id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{class, lastSessionDate, nextSessionDate, futureDate, latestTopics, latestSurah, holyQuran}"
+          description: "{class, lastSessionDate, nextSessionDate, futureDate, latestTopics, latestSurah, lastRecitation, holyQuran}"
           content:
             application/json:
               schema: {type: object}
@@ -2536,6 +2537,13 @@ components:
         startedOn: {type: [string, "null"], format: date}
         role: {type: [string, "null"], enum: [conducting, attending, managing, null]}
         joinUrl: {type: [string, "null"]}
+        lastRecitation:
+          type: [object, "null"]
+          description: "GET /classes/{class_id} only: where the recitation stopped; null unless the caller may conduct the class, or when no conducted session records a surah"
+          properties:
+            surah: {type: integer}
+            surahName: {type: [string, "null"]}
+            verse: {type: [integer, "null"]}
         mcqAdmin: {type: boolean, description: "GET /classes only, the last key: the caller attends the class and their own enrolment row has the MCQ-admin flag"}
         schedules:
           type: array
