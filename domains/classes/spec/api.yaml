@@ -258,7 +258,7 @@ paths:
       operationId: getClass
       summary: One class with its schedule
       description: |
-        404 unknown or inactive class; 403 without classes:read on it; a member who is neither the teacher nor covered by their reach needs a numeric gender (400) and must attend the class of their gender.
+        404 unknown class, or a deactivated one unless the caller holds deactivated-classes:manage (then the card, status I only (any other status is 404), role managing, no join code, teacherMobile null, no lastRecitation; no gender scope, as the Deactivated classes list has none; every other route stays closed for it); 403 without classes:read on an active class; a member who is neither the teacher nor covered by their reach needs a numeric gender (400) and must attend the class of their gender.
         Added for the app: lastRecitation, {surah, surahName, verse} of the latest conducted session that records a surah, for a caller with sessions:create on the class (its teacher); null for anyone else and for a class with no recorded surah.
         Slice: features/class-detail/ClassDetail.cs.
       security:
