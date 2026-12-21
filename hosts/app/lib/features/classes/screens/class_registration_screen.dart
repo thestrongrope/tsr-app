@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/reading_width.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/custom_back_button.dart';
@@ -12,7 +14,9 @@ import '../providers/class_registration_provider.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 import '../../../core/services/app_analytics.dart';
 
-/// Native class request form.
+/// Native class request form, and the member's student profile once they are
+/// in a class: the same form, saved to the same place. The server raises no
+/// request to join a class for a member who already has one (SPROF-R4).
 ///
 /// Replaces the old screen that opened the (non-existent)
 /// `class-registration.php` URL in a browser. Submits to the PHP API layer's
@@ -288,6 +292,8 @@ class _ClassRegistrationScreenState
     }
   }
 
+  bool get _enrolled => ref.read(capabilitiesProvider).isEnrolled;
+
   Future<void> _showSuccessDialog() async {
     await showDialog<void>(
       context: context,
@@ -312,8 +318,8 @@ class _ClassRegistrationScreenState
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Thank You!',
+            Text(
+              _enrolled ? 'Saved' : 'Thank You!',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 22,
@@ -322,9 +328,11 @@ class _ClassRegistrationScreenState
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Thanks for showing your interest. '
-              'You will be contacted soon.',
+            Text(
+              _enrolled
+                  ? 'Your student profile is up to date.'
+                  : 'Thanks for showing your interest. '
+                        'You will be contacted soon.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,
@@ -365,13 +373,14 @@ class _ClassRegistrationScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(capabilitiesProvider);
     final formData = ref.watch(classRegistrationFormProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.softCream,
       appBar: AppBar(
-        title: const Text(
-          'Class Registration',
+        title: Text(
+          _enrolled ? 'Student profile' : 'Class Registration',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -669,6 +678,7 @@ class _ClassRegistrationScreenState
   }
 
   Widget _buildHeaderCard() {
+    final enrolled = _enrolled;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -700,9 +710,9 @@ class _ClassRegistrationScreenState
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Request Enrollment',
+                  enrolled ? 'Your student profile' : 'Request Enrollment',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 20,
@@ -713,8 +723,10 @@ class _ClassRegistrationScreenState
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'You are currently not enrolled in any class. Submit your details and our team will review your request.',
+          Text(
+            enrolled
+                ? 'Keep your details up to date. Saving them does not change your class.'
+                : 'You are currently not enrolled in any class. Submit your details and our team will review your request.',
             style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
           ),
         ],
@@ -723,6 +735,7 @@ class _ClassRegistrationScreenState
   }
 
   Widget _buildSubmitButton() {
+    final enrolled = _enrolled;
     return SizedBox(
       height: 52,
       child: ElevatedButton.icon(
@@ -747,7 +760,9 @@ class _ClassRegistrationScreenState
               )
             : const Icon(Icons.send_rounded, size: 20),
         label: Text(
-          _submitting ? 'Submitting…' : 'Submit Registration',
+          _submitting
+              ? (enrolled ? 'Saving…' : 'Submitting…')
+              : (enrolled ? 'Save changes' : 'Submit Registration'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
