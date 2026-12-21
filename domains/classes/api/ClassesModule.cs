@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Access.Api;
 using Tsr.Notifications.Api.Domain;
+using Tsr.Classes.Api.Features.AdminClassesMissingDetails;
 using Tsr.Classes.Api.Features.AdminDeactivatedCandidates;
 using Tsr.Classes.Api.Features.AdminDeactivatedClasses;
 using Tsr.Classes.Api.Features.AdminExtraStudentClaimShare;
@@ -202,6 +203,7 @@ public static class ClassesModule
         routes.MapAdminTransferStudents();
         routes.MapAdminTransferHistory();
         routes.MapAdminDeactivatedCandidates();
+        routes.MapAdminClassesMissingDetails();
         routes.MapAdminDeactivatedClasses();
         routes.MapAdminTeachers();
         routes.MapAdminTeachersTraining();

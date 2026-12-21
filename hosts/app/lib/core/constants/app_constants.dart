@@ -314,6 +314,10 @@ class AppConstants {
   static String adminTransferStudentsEndpoint(int classId) =>
       '/admin/transfers/classes/$classId/students';
 
+  // Classes with a missing start date, language or city (issue 389)
+  static const String adminClassesMissingDetailsEndpoint =
+      '/admin/classes/missing-details';
+
   // Deactivated classes (#618)
   static const String adminDeactivatedClassesEndpoint =
       '/admin/deactivated-classes';

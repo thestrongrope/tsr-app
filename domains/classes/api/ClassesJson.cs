@@ -35,6 +35,7 @@ namespace Tsr.Classes.Api;
 [JsonSerializable(typeof(ConductionWriter.Recorded), TypeInfoPropertyName = "ConductionRecorded")]
 [JsonSerializable(typeof(ConductionWriter.Updated), TypeInfoPropertyName = "ConductionUpdated")]
 [JsonSerializable(typeof(Features.AdminDeactivatedCandidates.AdminDeactivatedCandidatesSlice.Body), TypeInfoPropertyName = "DeactivatedCandidatesBody")]
+[JsonSerializable(typeof(Features.AdminClassesMissingDetails.AdminClassesMissingDetailsSlice.Body), TypeInfoPropertyName = "MissingDetailsBody")]
 [JsonSerializable(typeof(Features.AdminTransferClasses.AdminTransferClassesSlice.Body), TypeInfoPropertyName = "TransferClassesBody")]
 [JsonSerializable(typeof(Features.AdminTransferStudents.AdminTransferStudentsSlice.Body), TypeInfoPropertyName = "TransferStudentsBody")]
 [JsonSerializable(typeof(Features.AdminDeactivatedClasses.AdminDeactivatedClassesSlice.Body), TypeInfoPropertyName = "DeactivatedClassesBody")]
