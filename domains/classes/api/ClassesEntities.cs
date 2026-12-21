@@ -219,6 +219,9 @@ internal sealed class ClassSession
 
     public int? QuranRecitationVerse { get; set; }
 
+    /// <summary>"Online" or "Offline" (the spelling of a class's format) for a conducted session; NULL for a session not conducted and for those recorded before issue 385.</summary>
+    public string? SessionKind { get; set; }
+
     public string ArabicConducted { get; set; } = "N";
 
     public string? ArabicTopic { get; set; }

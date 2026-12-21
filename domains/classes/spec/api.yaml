@@ -338,7 +338,7 @@ paths:
         - {name: pageSize, in: query, schema: {type: integer}}
       responses:
         "200":
-          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents}, sessions: [session], totalRecords, totalPages, page}"
+          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page}"
           content:
             application/json:
               schema: {type: object}
@@ -350,7 +350,8 @@ paths:
       summary: Record a class session (201; a repeat of the same request answers 200 with the record it made)
       description: |
         Active class (404), then sessions:create on it (403 "You do not have permission to manage this class"); no gender check. Then the body (422), the payload rules in PHP order, the replay (same class, day, caller and recordedAt), a session already on the day (409).
-        Body: conductedOn, conducted (default true), nonConductionReason, duration, quranRecitationSurah, quranRecitationVerse, students [{token, present, recitation}], extraStudents [{name, token, present}], <five>Conducted, <five>Topic, recordedAt. Students who never were in the class are dropped.
+        Body: conductedOn, conducted (default true), nonConductionReason, duration, quranRecitationSurah, quranRecitationVerse, students [{token, present, recitation}], extraStudents [{name, token, present}], <five>Conducted, <five>Topic, recordedAt, sessionKind. Students who never were in the class are dropped.
+        sessionKind ("Online" or "Offline", added for the app, issue 385): read for a conducted session only; absent or null records the class's own format; any other value is 422 "sessionKind must be Online or Offline"; a session not conducted stores none and ignores it. On PUT with no kind: a session saved as not conducted stores none; one conducted before and still conducted keeps what is stored (none stays none); one turning from not conducted to conducted takes the class's format. The class format is compared without regard to case ("online" in any case is Online, anything else Offline). The saved session answers sessionKind (null for a session not conducted and for those recorded before the field existed).
         Slice: features/conduction-create/ConductionCreate.cs; the rules in domain/ConductionRules.cs, the write in domain/ConductionWriter.cs. Event classes.session_recorded.
       security:
         - memberToken: []
@@ -378,7 +379,7 @@ paths:
       summary: The data of the new-record form
       description: |
         Active class (404), then sessions:create on it (403 "You do not have permission to manage this class"); no gender check.
-        lastSessionDate (the newest session, else the class start day), nextSessionDate (schedule rows of every state), futureDate (the next day when after today), latestTopics (newest non-blank per subject among held sessions), latestSurah, lastRecitation ({surah, surahName, verse} of the latest conducted session that records a surah, verse null when none; null when no session records a surah; added for the app), holyQuran.
+        lastSessionDate (the newest session, else the class start day), nextSessionDate (schedule rows of every state), futureDate (the next day when after today), latestTopics (newest non-blank per subject among held sessions), latestSurah, lastRecitation ({surah, surahName, verse} of the latest conducted session that records a surah, verse null when none; null when no session records a surah; added for the app), holyQuran. The class header carries format ("Online" or "Offline"; added for the app, it presets the session kind).
         Slice: features/conduction-new/ConductionNew.cs.
       security:
         - memberToken: []
@@ -440,7 +441,7 @@ paths:
       operationId: updateClassConduction
       summary: Replace a record and its attendance (within ten days of its making)
       description: |
-        Active class (404), then sessions:update on it (403 "You do not have permission to manage this class"). The session must belong to the class (404), still be editable (403 "Session is not editable"); then the body as for the POST (422); another session on the new day is 409.
+        Active class (404), then sessions:update on it (403 "You do not have permission to manage this class"). The session must belong to the class (404), still be editable (403 "Session is not editable"); then the body as for the POST, sessionKind included (422); another session on the new day is 409.
         Slice: features/conduction-update/ConductionUpdate.cs. Event classes.session_updated. Teacher, author and creation time stay.
       security:
         - memberToken: []

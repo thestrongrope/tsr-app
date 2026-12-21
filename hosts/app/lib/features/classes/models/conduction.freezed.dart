@@ -537,7 +537,8 @@ as bool,
 /// @nodoc
 mixin _$ConductionClass {
 
- int get id; String get code; String get name; int get level; String? get levelName; int get gender; String? get status; String? get teacherName; List<ConductionStudent> get students; List<ConductionStudent> get extraStudents; int get totalStudents;
+ int get id; String get code; String get name; int get level; String? get levelName; int get gender; String? get status; String? get teacherName; List<ConductionStudent> get students; List<ConductionStudent> get extraStudents; int get totalStudents;/// The class's own format, 'Online' or 'Offline'; presets a session's kind.
+ String? get format;
 /// Create a copy of ConductionClass
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -548,16 +549,16 @@ $ConductionClassCopyWith<ConductionClass> get copyWith => _$ConductionClassCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&const DeepCollectionEquality().equals(other.students, students)&&const DeepCollectionEquality().equals(other.extraStudents, extraStudents)&&(identical(other.totalStudents, totalStudents) || other.totalStudents == totalStudents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&const DeepCollectionEquality().equals(other.students, students)&&const DeepCollectionEquality().equals(other.extraStudents, extraStudents)&&(identical(other.totalStudents, totalStudents) || other.totalStudents == totalStudents)&&(identical(other.format, format) || other.format == format));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,code,name,level,levelName,gender,status,teacherName,const DeepCollectionEquality().hash(students),const DeepCollectionEquality().hash(extraStudents),totalStudents);
+int get hashCode => Object.hash(runtimeType,id,code,name,level,levelName,gender,status,teacherName,const DeepCollectionEquality().hash(students),const DeepCollectionEquality().hash(extraStudents),totalStudents,format);
 
 @override
 String toString() {
-  return 'ConductionClass(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, gender: $gender, status: $status, teacherName: $teacherName, students: $students, extraStudents: $extraStudents, totalStudents: $totalStudents)';
+  return 'ConductionClass(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, gender: $gender, status: $status, teacherName: $teacherName, students: $students, extraStudents: $extraStudents, totalStudents: $totalStudents, format: $format)';
 }
 
 
@@ -568,7 +569,7 @@ abstract mixin class $ConductionClassCopyWith<$Res>  {
   factory $ConductionClassCopyWith(ConductionClass value, $Res Function(ConductionClass) _then) = _$ConductionClassCopyWithImpl;
 @useResult
 $Res call({
- int id, String code, String name, int level, String? levelName, int gender, String? status, String? teacherName, List<ConductionStudent> students, List<ConductionStudent> extraStudents, int totalStudents
+ int id, String code, String name, int level, String? levelName, int gender, String? status, String? teacherName, List<ConductionStudent> students, List<ConductionStudent> extraStudents, int totalStudents, String? format
 });
 
 
@@ -585,7 +586,7 @@ class _$ConductionClassCopyWithImpl<$Res>
 
 /// Create a copy of ConductionClass
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? gender = null,Object? status = freezed,Object? teacherName = freezed,Object? students = null,Object? extraStudents = null,Object? totalStudents = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? gender = null,Object? status = freezed,Object? teacherName = freezed,Object? students = null,Object? extraStudents = null,Object? totalStudents = null,Object? format = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -598,7 +599,8 @@ as String?,teacherName: freezed == teacherName ? _self.teacherName : teacherName
 as String?,students: null == students ? _self.students : students // ignore: cast_nullable_to_non_nullable
 as List<ConductionStudent>,extraStudents: null == extraStudents ? _self.extraStudents : extraStudents // ignore: cast_nullable_to_non_nullable
 as List<ConductionStudent>,totalStudents: null == totalStudents ? _self.totalStudents : totalStudents // ignore: cast_nullable_to_non_nullable
-as int,
+as int,format: freezed == format ? _self.format : format // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -680,10 +682,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int gender,  String? status,  String? teacherName,  List<ConductionStudent> students,  List<ConductionStudent> extraStudents,  int totalStudents)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int gender,  String? status,  String? teacherName,  List<ConductionStudent> students,  List<ConductionStudent> extraStudents,  int totalStudents,  String? format)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConductionClass() when $default != null:
-return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.gender,_that.status,_that.teacherName,_that.students,_that.extraStudents,_that.totalStudents);case _:
+return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.gender,_that.status,_that.teacherName,_that.students,_that.extraStudents,_that.totalStudents,_that.format);case _:
   return orElse();
 
 }
@@ -701,10 +703,10 @@ return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int gender,  String? status,  String? teacherName,  List<ConductionStudent> students,  List<ConductionStudent> extraStudents,  int totalStudents)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  String name,  int level,  String? levelName,  int gender,  String? status,  String? teacherName,  List<ConductionStudent> students,  List<ConductionStudent> extraStudents,  int totalStudents,  String? format)  $default,) {final _that = this;
 switch (_that) {
 case _ConductionClass():
-return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.gender,_that.status,_that.teacherName,_that.students,_that.extraStudents,_that.totalStudents);}
+return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.gender,_that.status,_that.teacherName,_that.students,_that.extraStudents,_that.totalStudents,_that.format);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -718,10 +720,10 @@ return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  String name,  int level,  String? levelName,  int gender,  String? status,  String? teacherName,  List<ConductionStudent> students,  List<ConductionStudent> extraStudents,  int totalStudents)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  String name,  int level,  String? levelName,  int gender,  String? status,  String? teacherName,  List<ConductionStudent> students,  List<ConductionStudent> extraStudents,  int totalStudents,  String? format)?  $default,) {final _that = this;
 switch (_that) {
 case _ConductionClass() when $default != null:
-return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.gender,_that.status,_that.teacherName,_that.students,_that.extraStudents,_that.totalStudents);case _:
+return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that.gender,_that.status,_that.teacherName,_that.students,_that.extraStudents,_that.totalStudents,_that.format);case _:
   return null;
 
 }
@@ -733,7 +735,7 @@ return $default(_that.id,_that.code,_that.name,_that.level,_that.levelName,_that
 
 
 class _ConductionClass extends ConductionClass {
-  const _ConductionClass({required this.id, required this.code, required this.name, this.level = 0, this.levelName, this.gender = 0, this.status, this.teacherName, final  List<ConductionStudent> students = const <ConductionStudent>[], final  List<ConductionStudent> extraStudents = const <ConductionStudent>[], this.totalStudents = 0}): _students = students,_extraStudents = extraStudents,super._();
+  const _ConductionClass({required this.id, required this.code, required this.name, this.level = 0, this.levelName, this.gender = 0, this.status, this.teacherName, final  List<ConductionStudent> students = const <ConductionStudent>[], final  List<ConductionStudent> extraStudents = const <ConductionStudent>[], this.totalStudents = 0, this.format}): _students = students,_extraStudents = extraStudents,super._();
   
 
 @override final  int id;
@@ -759,6 +761,8 @@ class _ConductionClass extends ConductionClass {
 }
 
 @override@JsonKey() final  int totalStudents;
+/// The class's own format, 'Online' or 'Offline'; presets a session's kind.
+@override final  String? format;
 
 /// Create a copy of ConductionClass
 /// with the given fields replaced by the non-null parameter values.
@@ -770,16 +774,16 @@ _$ConductionClassCopyWith<_ConductionClass> get copyWith => __$ConductionClassCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&const DeepCollectionEquality().equals(other._students, _students)&&const DeepCollectionEquality().equals(other._extraStudents, _extraStudents)&&(identical(other.totalStudents, totalStudents) || other.totalStudents == totalStudents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionClass&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.level, level) || other.level == level)&&(identical(other.levelName, levelName) || other.levelName == levelName)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.status, status) || other.status == status)&&(identical(other.teacherName, teacherName) || other.teacherName == teacherName)&&const DeepCollectionEquality().equals(other._students, _students)&&const DeepCollectionEquality().equals(other._extraStudents, _extraStudents)&&(identical(other.totalStudents, totalStudents) || other.totalStudents == totalStudents)&&(identical(other.format, format) || other.format == format));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,code,name,level,levelName,gender,status,teacherName,const DeepCollectionEquality().hash(_students),const DeepCollectionEquality().hash(_extraStudents),totalStudents);
+int get hashCode => Object.hash(runtimeType,id,code,name,level,levelName,gender,status,teacherName,const DeepCollectionEquality().hash(_students),const DeepCollectionEquality().hash(_extraStudents),totalStudents,format);
 
 @override
 String toString() {
-  return 'ConductionClass(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, gender: $gender, status: $status, teacherName: $teacherName, students: $students, extraStudents: $extraStudents, totalStudents: $totalStudents)';
+  return 'ConductionClass(id: $id, code: $code, name: $name, level: $level, levelName: $levelName, gender: $gender, status: $status, teacherName: $teacherName, students: $students, extraStudents: $extraStudents, totalStudents: $totalStudents, format: $format)';
 }
 
 
@@ -790,7 +794,7 @@ abstract mixin class _$ConductionClassCopyWith<$Res> implements $ConductionClass
   factory _$ConductionClassCopyWith(_ConductionClass value, $Res Function(_ConductionClass) _then) = __$ConductionClassCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String code, String name, int level, String? levelName, int gender, String? status, String? teacherName, List<ConductionStudent> students, List<ConductionStudent> extraStudents, int totalStudents
+ int id, String code, String name, int level, String? levelName, int gender, String? status, String? teacherName, List<ConductionStudent> students, List<ConductionStudent> extraStudents, int totalStudents, String? format
 });
 
 
@@ -807,7 +811,7 @@ class __$ConductionClassCopyWithImpl<$Res>
 
 /// Create a copy of ConductionClass
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? gender = null,Object? status = freezed,Object? teacherName = freezed,Object? students = null,Object? extraStudents = null,Object? totalStudents = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? name = null,Object? level = null,Object? levelName = freezed,Object? gender = null,Object? status = freezed,Object? teacherName = freezed,Object? students = null,Object? extraStudents = null,Object? totalStudents = null,Object? format = freezed,}) {
   return _then(_ConductionClass(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -820,7 +824,8 @@ as String?,teacherName: freezed == teacherName ? _self.teacherName : teacherName
 as String?,students: null == students ? _self._students : students // ignore: cast_nullable_to_non_nullable
 as List<ConductionStudent>,extraStudents: null == extraStudents ? _self._extraStudents : extraStudents // ignore: cast_nullable_to_non_nullable
 as List<ConductionStudent>,totalStudents: null == totalStudents ? _self.totalStudents : totalStudents // ignore: cast_nullable_to_non_nullable
-as int,
+as int,format: freezed == format ? _self.format : format // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -830,7 +835,9 @@ as int,
 /// @nodoc
 mixin _$ConductionSession {
 
- int get id; DateTime get conductedOn; bool get conducted; int? get duration; int? get attendance; int? get quranRecitationSurah; int? get quranRecitationVerse; bool get arabicConducted; bool get aqaedConducted; bool get ahkamConducted; bool get akhlaqConducted; bool get otherConducted; String? get arabicTopic; String? get aqaedTopic; String? get ahkamTopic; String? get akhlaqTopic; String? get otherTopic; String? get nonConductionReason; bool get editable;
+ int get id; DateTime get conductedOn; bool get conducted; int? get duration; int? get attendance; int? get quranRecitationSurah; int? get quranRecitationVerse; bool get arabicConducted; bool get aqaedConducted; bool get ahkamConducted; bool get akhlaqConducted; bool get otherConducted; String? get arabicTopic; String? get aqaedTopic; String? get ahkamTopic; String? get akhlaqTopic; String? get otherTopic; String? get nonConductionReason; bool get editable;/// 'Online' or 'Offline'; null for a session not conducted and for those
+/// recorded before the kind existed.
+ String? get sessionKind;
 /// Create a copy of ConductionSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -841,16 +848,16 @@ $ConductionSessionCopyWith<ConductionSession> get copyWith => _$ConductionSessio
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionSession&&(identical(other.id, id) || other.id == id)&&(identical(other.conductedOn, conductedOn) || other.conductedOn == conductedOn)&&(identical(other.conducted, conducted) || other.conducted == conducted)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.quranRecitationSurah, quranRecitationSurah) || other.quranRecitationSurah == quranRecitationSurah)&&(identical(other.quranRecitationVerse, quranRecitationVerse) || other.quranRecitationVerse == quranRecitationVerse)&&(identical(other.arabicConducted, arabicConducted) || other.arabicConducted == arabicConducted)&&(identical(other.aqaedConducted, aqaedConducted) || other.aqaedConducted == aqaedConducted)&&(identical(other.ahkamConducted, ahkamConducted) || other.ahkamConducted == ahkamConducted)&&(identical(other.akhlaqConducted, akhlaqConducted) || other.akhlaqConducted == akhlaqConducted)&&(identical(other.otherConducted, otherConducted) || other.otherConducted == otherConducted)&&(identical(other.arabicTopic, arabicTopic) || other.arabicTopic == arabicTopic)&&(identical(other.aqaedTopic, aqaedTopic) || other.aqaedTopic == aqaedTopic)&&(identical(other.ahkamTopic, ahkamTopic) || other.ahkamTopic == ahkamTopic)&&(identical(other.akhlaqTopic, akhlaqTopic) || other.akhlaqTopic == akhlaqTopic)&&(identical(other.otherTopic, otherTopic) || other.otherTopic == otherTopic)&&(identical(other.nonConductionReason, nonConductionReason) || other.nonConductionReason == nonConductionReason)&&(identical(other.editable, editable) || other.editable == editable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionSession&&(identical(other.id, id) || other.id == id)&&(identical(other.conductedOn, conductedOn) || other.conductedOn == conductedOn)&&(identical(other.conducted, conducted) || other.conducted == conducted)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.quranRecitationSurah, quranRecitationSurah) || other.quranRecitationSurah == quranRecitationSurah)&&(identical(other.quranRecitationVerse, quranRecitationVerse) || other.quranRecitationVerse == quranRecitationVerse)&&(identical(other.arabicConducted, arabicConducted) || other.arabicConducted == arabicConducted)&&(identical(other.aqaedConducted, aqaedConducted) || other.aqaedConducted == aqaedConducted)&&(identical(other.ahkamConducted, ahkamConducted) || other.ahkamConducted == ahkamConducted)&&(identical(other.akhlaqConducted, akhlaqConducted) || other.akhlaqConducted == akhlaqConducted)&&(identical(other.otherConducted, otherConducted) || other.otherConducted == otherConducted)&&(identical(other.arabicTopic, arabicTopic) || other.arabicTopic == arabicTopic)&&(identical(other.aqaedTopic, aqaedTopic) || other.aqaedTopic == aqaedTopic)&&(identical(other.ahkamTopic, ahkamTopic) || other.ahkamTopic == ahkamTopic)&&(identical(other.akhlaqTopic, akhlaqTopic) || other.akhlaqTopic == akhlaqTopic)&&(identical(other.otherTopic, otherTopic) || other.otherTopic == otherTopic)&&(identical(other.nonConductionReason, nonConductionReason) || other.nonConductionReason == nonConductionReason)&&(identical(other.editable, editable) || other.editable == editable)&&(identical(other.sessionKind, sessionKind) || other.sessionKind == sessionKind));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,conductedOn,conducted,duration,attendance,quranRecitationSurah,quranRecitationVerse,arabicConducted,aqaedConducted,ahkamConducted,akhlaqConducted,otherConducted,arabicTopic,aqaedTopic,ahkamTopic,akhlaqTopic,otherTopic,nonConductionReason,editable]);
+int get hashCode => Object.hashAll([runtimeType,id,conductedOn,conducted,duration,attendance,quranRecitationSurah,quranRecitationVerse,arabicConducted,aqaedConducted,ahkamConducted,akhlaqConducted,otherConducted,arabicTopic,aqaedTopic,ahkamTopic,akhlaqTopic,otherTopic,nonConductionReason,editable,sessionKind]);
 
 @override
 String toString() {
-  return 'ConductionSession(id: $id, conductedOn: $conductedOn, conducted: $conducted, duration: $duration, attendance: $attendance, quranRecitationSurah: $quranRecitationSurah, quranRecitationVerse: $quranRecitationVerse, arabicConducted: $arabicConducted, aqaedConducted: $aqaedConducted, ahkamConducted: $ahkamConducted, akhlaqConducted: $akhlaqConducted, otherConducted: $otherConducted, arabicTopic: $arabicTopic, aqaedTopic: $aqaedTopic, ahkamTopic: $ahkamTopic, akhlaqTopic: $akhlaqTopic, otherTopic: $otherTopic, nonConductionReason: $nonConductionReason, editable: $editable)';
+  return 'ConductionSession(id: $id, conductedOn: $conductedOn, conducted: $conducted, duration: $duration, attendance: $attendance, quranRecitationSurah: $quranRecitationSurah, quranRecitationVerse: $quranRecitationVerse, arabicConducted: $arabicConducted, aqaedConducted: $aqaedConducted, ahkamConducted: $ahkamConducted, akhlaqConducted: $akhlaqConducted, otherConducted: $otherConducted, arabicTopic: $arabicTopic, aqaedTopic: $aqaedTopic, ahkamTopic: $ahkamTopic, akhlaqTopic: $akhlaqTopic, otherTopic: $otherTopic, nonConductionReason: $nonConductionReason, editable: $editable, sessionKind: $sessionKind)';
 }
 
 
@@ -861,7 +868,7 @@ abstract mixin class $ConductionSessionCopyWith<$Res>  {
   factory $ConductionSessionCopyWith(ConductionSession value, $Res Function(ConductionSession) _then) = _$ConductionSessionCopyWithImpl;
 @useResult
 $Res call({
- int id, DateTime conductedOn, bool conducted, int? duration, int? attendance, int? quranRecitationSurah, int? quranRecitationVerse, bool arabicConducted, bool aqaedConducted, bool ahkamConducted, bool akhlaqConducted, bool otherConducted, String? arabicTopic, String? aqaedTopic, String? ahkamTopic, String? akhlaqTopic, String? otherTopic, String? nonConductionReason, bool editable
+ int id, DateTime conductedOn, bool conducted, int? duration, int? attendance, int? quranRecitationSurah, int? quranRecitationVerse, bool arabicConducted, bool aqaedConducted, bool ahkamConducted, bool akhlaqConducted, bool otherConducted, String? arabicTopic, String? aqaedTopic, String? ahkamTopic, String? akhlaqTopic, String? otherTopic, String? nonConductionReason, bool editable, String? sessionKind
 });
 
 
@@ -878,7 +885,7 @@ class _$ConductionSessionCopyWithImpl<$Res>
 
 /// Create a copy of ConductionSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? conductedOn = null,Object? conducted = null,Object? duration = freezed,Object? attendance = freezed,Object? quranRecitationSurah = freezed,Object? quranRecitationVerse = freezed,Object? arabicConducted = null,Object? aqaedConducted = null,Object? ahkamConducted = null,Object? akhlaqConducted = null,Object? otherConducted = null,Object? arabicTopic = freezed,Object? aqaedTopic = freezed,Object? ahkamTopic = freezed,Object? akhlaqTopic = freezed,Object? otherTopic = freezed,Object? nonConductionReason = freezed,Object? editable = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? conductedOn = null,Object? conducted = null,Object? duration = freezed,Object? attendance = freezed,Object? quranRecitationSurah = freezed,Object? quranRecitationVerse = freezed,Object? arabicConducted = null,Object? aqaedConducted = null,Object? ahkamConducted = null,Object? akhlaqConducted = null,Object? otherConducted = null,Object? arabicTopic = freezed,Object? aqaedTopic = freezed,Object? ahkamTopic = freezed,Object? akhlaqTopic = freezed,Object? otherTopic = freezed,Object? nonConductionReason = freezed,Object? editable = null,Object? sessionKind = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,conductedOn: null == conductedOn ? _self.conductedOn : conductedOn // ignore: cast_nullable_to_non_nullable
@@ -899,7 +906,8 @@ as String?,akhlaqTopic: freezed == akhlaqTopic ? _self.akhlaqTopic : akhlaqTopic
 as String?,otherTopic: freezed == otherTopic ? _self.otherTopic : otherTopic // ignore: cast_nullable_to_non_nullable
 as String?,nonConductionReason: freezed == nonConductionReason ? _self.nonConductionReason : nonConductionReason // ignore: cast_nullable_to_non_nullable
 as String?,editable: null == editable ? _self.editable : editable // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,sessionKind: freezed == sessionKind ? _self.sessionKind : sessionKind // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -981,10 +989,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  DateTime conductedOn,  bool conducted,  int? duration,  int? attendance,  int? quranRecitationSurah,  int? quranRecitationVerse,  bool arabicConducted,  bool aqaedConducted,  bool ahkamConducted,  bool akhlaqConducted,  bool otherConducted,  String? arabicTopic,  String? aqaedTopic,  String? ahkamTopic,  String? akhlaqTopic,  String? otherTopic,  String? nonConductionReason,  bool editable)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  DateTime conductedOn,  bool conducted,  int? duration,  int? attendance,  int? quranRecitationSurah,  int? quranRecitationVerse,  bool arabicConducted,  bool aqaedConducted,  bool ahkamConducted,  bool akhlaqConducted,  bool otherConducted,  String? arabicTopic,  String? aqaedTopic,  String? ahkamTopic,  String? akhlaqTopic,  String? otherTopic,  String? nonConductionReason,  bool editable,  String? sessionKind)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConductionSession() when $default != null:
-return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.attendance,_that.quranRecitationSurah,_that.quranRecitationVerse,_that.arabicConducted,_that.aqaedConducted,_that.ahkamConducted,_that.akhlaqConducted,_that.otherConducted,_that.arabicTopic,_that.aqaedTopic,_that.ahkamTopic,_that.akhlaqTopic,_that.otherTopic,_that.nonConductionReason,_that.editable);case _:
+return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.attendance,_that.quranRecitationSurah,_that.quranRecitationVerse,_that.arabicConducted,_that.aqaedConducted,_that.ahkamConducted,_that.akhlaqConducted,_that.otherConducted,_that.arabicTopic,_that.aqaedTopic,_that.ahkamTopic,_that.akhlaqTopic,_that.otherTopic,_that.nonConductionReason,_that.editable,_that.sessionKind);case _:
   return orElse();
 
 }
@@ -1002,10 +1010,10 @@ return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  DateTime conductedOn,  bool conducted,  int? duration,  int? attendance,  int? quranRecitationSurah,  int? quranRecitationVerse,  bool arabicConducted,  bool aqaedConducted,  bool ahkamConducted,  bool akhlaqConducted,  bool otherConducted,  String? arabicTopic,  String? aqaedTopic,  String? ahkamTopic,  String? akhlaqTopic,  String? otherTopic,  String? nonConductionReason,  bool editable)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  DateTime conductedOn,  bool conducted,  int? duration,  int? attendance,  int? quranRecitationSurah,  int? quranRecitationVerse,  bool arabicConducted,  bool aqaedConducted,  bool ahkamConducted,  bool akhlaqConducted,  bool otherConducted,  String? arabicTopic,  String? aqaedTopic,  String? ahkamTopic,  String? akhlaqTopic,  String? otherTopic,  String? nonConductionReason,  bool editable,  String? sessionKind)  $default,) {final _that = this;
 switch (_that) {
 case _ConductionSession():
-return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.attendance,_that.quranRecitationSurah,_that.quranRecitationVerse,_that.arabicConducted,_that.aqaedConducted,_that.ahkamConducted,_that.akhlaqConducted,_that.otherConducted,_that.arabicTopic,_that.aqaedTopic,_that.ahkamTopic,_that.akhlaqTopic,_that.otherTopic,_that.nonConductionReason,_that.editable);}
+return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.attendance,_that.quranRecitationSurah,_that.quranRecitationVerse,_that.arabicConducted,_that.aqaedConducted,_that.ahkamConducted,_that.akhlaqConducted,_that.otherConducted,_that.arabicTopic,_that.aqaedTopic,_that.ahkamTopic,_that.akhlaqTopic,_that.otherTopic,_that.nonConductionReason,_that.editable,_that.sessionKind);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1019,10 +1027,10 @@ return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  DateTime conductedOn,  bool conducted,  int? duration,  int? attendance,  int? quranRecitationSurah,  int? quranRecitationVerse,  bool arabicConducted,  bool aqaedConducted,  bool ahkamConducted,  bool akhlaqConducted,  bool otherConducted,  String? arabicTopic,  String? aqaedTopic,  String? ahkamTopic,  String? akhlaqTopic,  String? otherTopic,  String? nonConductionReason,  bool editable)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  DateTime conductedOn,  bool conducted,  int? duration,  int? attendance,  int? quranRecitationSurah,  int? quranRecitationVerse,  bool arabicConducted,  bool aqaedConducted,  bool ahkamConducted,  bool akhlaqConducted,  bool otherConducted,  String? arabicTopic,  String? aqaedTopic,  String? ahkamTopic,  String? akhlaqTopic,  String? otherTopic,  String? nonConductionReason,  bool editable,  String? sessionKind)?  $default,) {final _that = this;
 switch (_that) {
 case _ConductionSession() when $default != null:
-return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.attendance,_that.quranRecitationSurah,_that.quranRecitationVerse,_that.arabicConducted,_that.aqaedConducted,_that.ahkamConducted,_that.akhlaqConducted,_that.otherConducted,_that.arabicTopic,_that.aqaedTopic,_that.ahkamTopic,_that.akhlaqTopic,_that.otherTopic,_that.nonConductionReason,_that.editable);case _:
+return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.attendance,_that.quranRecitationSurah,_that.quranRecitationVerse,_that.arabicConducted,_that.aqaedConducted,_that.ahkamConducted,_that.akhlaqConducted,_that.otherConducted,_that.arabicTopic,_that.aqaedTopic,_that.ahkamTopic,_that.akhlaqTopic,_that.otherTopic,_that.nonConductionReason,_that.editable,_that.sessionKind);case _:
   return null;
 
 }
@@ -1034,7 +1042,7 @@ return $default(_that.id,_that.conductedOn,_that.conducted,_that.duration,_that.
 
 
 class _ConductionSession extends ConductionSession {
-  const _ConductionSession({required this.id, required this.conductedOn, required this.conducted, this.duration, this.attendance, this.quranRecitationSurah, this.quranRecitationVerse, this.arabicConducted = false, this.aqaedConducted = false, this.ahkamConducted = false, this.akhlaqConducted = false, this.otherConducted = false, this.arabicTopic, this.aqaedTopic, this.ahkamTopic, this.akhlaqTopic, this.otherTopic, this.nonConductionReason, this.editable = false}): super._();
+  const _ConductionSession({required this.id, required this.conductedOn, required this.conducted, this.duration, this.attendance, this.quranRecitationSurah, this.quranRecitationVerse, this.arabicConducted = false, this.aqaedConducted = false, this.ahkamConducted = false, this.akhlaqConducted = false, this.otherConducted = false, this.arabicTopic, this.aqaedTopic, this.ahkamTopic, this.akhlaqTopic, this.otherTopic, this.nonConductionReason, this.editable = false, this.sessionKind}): super._();
   
 
 @override final  int id;
@@ -1056,6 +1064,9 @@ class _ConductionSession extends ConductionSession {
 @override final  String? otherTopic;
 @override final  String? nonConductionReason;
 @override@JsonKey() final  bool editable;
+/// 'Online' or 'Offline'; null for a session not conducted and for those
+/// recorded before the kind existed.
+@override final  String? sessionKind;
 
 /// Create a copy of ConductionSession
 /// with the given fields replaced by the non-null parameter values.
@@ -1067,16 +1078,16 @@ _$ConductionSessionCopyWith<_ConductionSession> get copyWith => __$ConductionSes
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionSession&&(identical(other.id, id) || other.id == id)&&(identical(other.conductedOn, conductedOn) || other.conductedOn == conductedOn)&&(identical(other.conducted, conducted) || other.conducted == conducted)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.quranRecitationSurah, quranRecitationSurah) || other.quranRecitationSurah == quranRecitationSurah)&&(identical(other.quranRecitationVerse, quranRecitationVerse) || other.quranRecitationVerse == quranRecitationVerse)&&(identical(other.arabicConducted, arabicConducted) || other.arabicConducted == arabicConducted)&&(identical(other.aqaedConducted, aqaedConducted) || other.aqaedConducted == aqaedConducted)&&(identical(other.ahkamConducted, ahkamConducted) || other.ahkamConducted == ahkamConducted)&&(identical(other.akhlaqConducted, akhlaqConducted) || other.akhlaqConducted == akhlaqConducted)&&(identical(other.otherConducted, otherConducted) || other.otherConducted == otherConducted)&&(identical(other.arabicTopic, arabicTopic) || other.arabicTopic == arabicTopic)&&(identical(other.aqaedTopic, aqaedTopic) || other.aqaedTopic == aqaedTopic)&&(identical(other.ahkamTopic, ahkamTopic) || other.ahkamTopic == ahkamTopic)&&(identical(other.akhlaqTopic, akhlaqTopic) || other.akhlaqTopic == akhlaqTopic)&&(identical(other.otherTopic, otherTopic) || other.otherTopic == otherTopic)&&(identical(other.nonConductionReason, nonConductionReason) || other.nonConductionReason == nonConductionReason)&&(identical(other.editable, editable) || other.editable == editable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionSession&&(identical(other.id, id) || other.id == id)&&(identical(other.conductedOn, conductedOn) || other.conductedOn == conductedOn)&&(identical(other.conducted, conducted) || other.conducted == conducted)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.attendance, attendance) || other.attendance == attendance)&&(identical(other.quranRecitationSurah, quranRecitationSurah) || other.quranRecitationSurah == quranRecitationSurah)&&(identical(other.quranRecitationVerse, quranRecitationVerse) || other.quranRecitationVerse == quranRecitationVerse)&&(identical(other.arabicConducted, arabicConducted) || other.arabicConducted == arabicConducted)&&(identical(other.aqaedConducted, aqaedConducted) || other.aqaedConducted == aqaedConducted)&&(identical(other.ahkamConducted, ahkamConducted) || other.ahkamConducted == ahkamConducted)&&(identical(other.akhlaqConducted, akhlaqConducted) || other.akhlaqConducted == akhlaqConducted)&&(identical(other.otherConducted, otherConducted) || other.otherConducted == otherConducted)&&(identical(other.arabicTopic, arabicTopic) || other.arabicTopic == arabicTopic)&&(identical(other.aqaedTopic, aqaedTopic) || other.aqaedTopic == aqaedTopic)&&(identical(other.ahkamTopic, ahkamTopic) || other.ahkamTopic == ahkamTopic)&&(identical(other.akhlaqTopic, akhlaqTopic) || other.akhlaqTopic == akhlaqTopic)&&(identical(other.otherTopic, otherTopic) || other.otherTopic == otherTopic)&&(identical(other.nonConductionReason, nonConductionReason) || other.nonConductionReason == nonConductionReason)&&(identical(other.editable, editable) || other.editable == editable)&&(identical(other.sessionKind, sessionKind) || other.sessionKind == sessionKind));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,conductedOn,conducted,duration,attendance,quranRecitationSurah,quranRecitationVerse,arabicConducted,aqaedConducted,ahkamConducted,akhlaqConducted,otherConducted,arabicTopic,aqaedTopic,ahkamTopic,akhlaqTopic,otherTopic,nonConductionReason,editable]);
+int get hashCode => Object.hashAll([runtimeType,id,conductedOn,conducted,duration,attendance,quranRecitationSurah,quranRecitationVerse,arabicConducted,aqaedConducted,ahkamConducted,akhlaqConducted,otherConducted,arabicTopic,aqaedTopic,ahkamTopic,akhlaqTopic,otherTopic,nonConductionReason,editable,sessionKind]);
 
 @override
 String toString() {
-  return 'ConductionSession(id: $id, conductedOn: $conductedOn, conducted: $conducted, duration: $duration, attendance: $attendance, quranRecitationSurah: $quranRecitationSurah, quranRecitationVerse: $quranRecitationVerse, arabicConducted: $arabicConducted, aqaedConducted: $aqaedConducted, ahkamConducted: $ahkamConducted, akhlaqConducted: $akhlaqConducted, otherConducted: $otherConducted, arabicTopic: $arabicTopic, aqaedTopic: $aqaedTopic, ahkamTopic: $ahkamTopic, akhlaqTopic: $akhlaqTopic, otherTopic: $otherTopic, nonConductionReason: $nonConductionReason, editable: $editable)';
+  return 'ConductionSession(id: $id, conductedOn: $conductedOn, conducted: $conducted, duration: $duration, attendance: $attendance, quranRecitationSurah: $quranRecitationSurah, quranRecitationVerse: $quranRecitationVerse, arabicConducted: $arabicConducted, aqaedConducted: $aqaedConducted, ahkamConducted: $ahkamConducted, akhlaqConducted: $akhlaqConducted, otherConducted: $otherConducted, arabicTopic: $arabicTopic, aqaedTopic: $aqaedTopic, ahkamTopic: $ahkamTopic, akhlaqTopic: $akhlaqTopic, otherTopic: $otherTopic, nonConductionReason: $nonConductionReason, editable: $editable, sessionKind: $sessionKind)';
 }
 
 
@@ -1087,7 +1098,7 @@ abstract mixin class _$ConductionSessionCopyWith<$Res> implements $ConductionSes
   factory _$ConductionSessionCopyWith(_ConductionSession value, $Res Function(_ConductionSession) _then) = __$ConductionSessionCopyWithImpl;
 @override @useResult
 $Res call({
- int id, DateTime conductedOn, bool conducted, int? duration, int? attendance, int? quranRecitationSurah, int? quranRecitationVerse, bool arabicConducted, bool aqaedConducted, bool ahkamConducted, bool akhlaqConducted, bool otherConducted, String? arabicTopic, String? aqaedTopic, String? ahkamTopic, String? akhlaqTopic, String? otherTopic, String? nonConductionReason, bool editable
+ int id, DateTime conductedOn, bool conducted, int? duration, int? attendance, int? quranRecitationSurah, int? quranRecitationVerse, bool arabicConducted, bool aqaedConducted, bool ahkamConducted, bool akhlaqConducted, bool otherConducted, String? arabicTopic, String? aqaedTopic, String? ahkamTopic, String? akhlaqTopic, String? otherTopic, String? nonConductionReason, bool editable, String? sessionKind
 });
 
 
@@ -1104,7 +1115,7 @@ class __$ConductionSessionCopyWithImpl<$Res>
 
 /// Create a copy of ConductionSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? conductedOn = null,Object? conducted = null,Object? duration = freezed,Object? attendance = freezed,Object? quranRecitationSurah = freezed,Object? quranRecitationVerse = freezed,Object? arabicConducted = null,Object? aqaedConducted = null,Object? ahkamConducted = null,Object? akhlaqConducted = null,Object? otherConducted = null,Object? arabicTopic = freezed,Object? aqaedTopic = freezed,Object? ahkamTopic = freezed,Object? akhlaqTopic = freezed,Object? otherTopic = freezed,Object? nonConductionReason = freezed,Object? editable = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? conductedOn = null,Object? conducted = null,Object? duration = freezed,Object? attendance = freezed,Object? quranRecitationSurah = freezed,Object? quranRecitationVerse = freezed,Object? arabicConducted = null,Object? aqaedConducted = null,Object? ahkamConducted = null,Object? akhlaqConducted = null,Object? otherConducted = null,Object? arabicTopic = freezed,Object? aqaedTopic = freezed,Object? ahkamTopic = freezed,Object? akhlaqTopic = freezed,Object? otherTopic = freezed,Object? nonConductionReason = freezed,Object? editable = null,Object? sessionKind = freezed,}) {
   return _then(_ConductionSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,conductedOn: null == conductedOn ? _self.conductedOn : conductedOn // ignore: cast_nullable_to_non_nullable
@@ -1125,7 +1136,8 @@ as String?,akhlaqTopic: freezed == akhlaqTopic ? _self.akhlaqTopic : akhlaqTopic
 as String?,otherTopic: freezed == otherTopic ? _self.otherTopic : otherTopic // ignore: cast_nullable_to_non_nullable
 as String?,nonConductionReason: freezed == nonConductionReason ? _self.nonConductionReason : nonConductionReason // ignore: cast_nullable_to_non_nullable
 as String?,editable: null == editable ? _self.editable : editable // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,sessionKind: freezed == sessionKind ? _self.sessionKind : sessionKind // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

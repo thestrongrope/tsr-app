@@ -137,6 +137,45 @@ internal sealed class ConductionRulesTests
         Assert.That(parsed.Reason, Is.Null);
     }
 
+    [TestCase("Online")]
+    [TestCase("Offline")]
+    public void A_held_class_keeps_the_session_kind_it_was_sent(string kind) =>
+        Assert.That(ConductionRules.Parse(Body(Held.Replace("\"duration\"", $"\"sessionKind\":\"{kind}\",\"duration\"")), Today).Value!.Kind, Is.EqualTo(kind));
+
+    [Test]
+    public void A_held_class_sent_without_a_session_kind_leaves_it_for_the_writer_to_default()
+    {
+        Assert.That(ConductionRules.Parse(Body(Held), Today).Value!.Kind, Is.Null);
+        Assert.That(ConductionRules.Parse(Body(Held.Replace("\"duration\"", "\"sessionKind\":null,\"duration\"")), Today).Value!.Kind, Is.Null);
+    }
+
+    [TestCase("\"Hybrid\"")]
+    [TestCase("\"online\"")]
+    [TestCase("\"\"")]
+    [TestCase("1")]
+    [TestCase("true")]
+    [TestCase("[]")]
+    public void A_held_class_with_another_session_kind_is_refused(string value) =>
+        Assert.That(Error(Held.Replace("\"duration\"", $"\"sessionKind\":{value},\"duration\"")), Is.EqualTo("sessionKind must be Online or Offline"));
+
+    [TestCase("Online", "Online")]
+    [TestCase("ONLINE", "Online")]
+    [TestCase("online", "Online")]
+    [TestCase("Offline", "Offline")]
+    [TestCase("anything else", "Offline")]
+    [TestCase("", "Offline")]
+    public void A_class_format_gives_the_session_kind_without_regard_to_case(string format, string expected) =>
+        Assert.That(ConductionRules.KindOfFormat(format), Is.EqualTo(expected));
+
+    [Test]
+    public void A_class_not_held_stores_no_session_kind_and_ignores_what_was_sent()
+    {
+        var parsed = ConductionRules.Parse(Body("""{"conductedOn":"2026-11-10","conducted":false,"nonConductionReason":"Rain","sessionKind":"Hybrid"}"""), Today);
+        Assert.That(parsed.IsSuccess, Is.True);
+        Assert.That(parsed.Value!.Kind, Is.Null);
+        Assert.That(ConductionRules.Parse(Body("""{"conductedOn":"2026-11-10","conducted":false,"nonConductionReason":"Rain","sessionKind":"Online"}"""), Today).Value!.Kind, Is.Null);
+    }
+
     [Test]
     public void Limits_and_NUL_are_checked_after_PHP_s_rules_and_only_on_what_is_stored()
     {

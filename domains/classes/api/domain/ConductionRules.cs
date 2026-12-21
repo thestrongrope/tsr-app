@@ -42,7 +42,8 @@ internal static partial class ConductionRules
         IReadOnlyList<bool> Held,
         IReadOnlyList<string?> Topics,
         IReadOnlyList<Student> Students,
-        IReadOnlyList<Extra> Extras);
+        IReadOnlyList<Extra> Extras,
+        string? Kind);
 
     [GeneratedRegex(@"^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[T ]+([0-9]{1,2}):([0-9]{2})(?::([0-9]{2})(?:[.,][0-9]+)?)?[ ]*(Z|UTC|[+-][0-9]{2}(?::?[0-9]{2})?)?)?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.NonBacktracking)]
     private static partial Regex IsoText();
@@ -193,6 +194,12 @@ internal static partial class ConductionRules
             }
         }
 
+        var (kind, kindError) = ReadKind(body.Get("sessionKind"), conducted);
+        if (kindError is not null)
+        {
+            return Result.Fail<Payload>(kindError);
+        }
+
         var stored = topics.Select((topic, i) => conducted && flags[i] ? topic : null).ToArray();
         var storedReason = conducted ? null : reason;
         var duration = Optional(body.Get("duration"), "duration");
@@ -214,7 +221,26 @@ internal static partial class ConductionRules
             flags.Select(flag => conducted && flag).ToArray(),
             stored,
             students.Select(s => s.Student).ToArray(),
-            extras.Select(e => e.Extra).ToArray()));
+            extras.Select(e => e.Extra).ToArray(),
+            kind));
+    }
+
+    /// <summary>The kind a class's own format gives: "Online" in any case, else "Offline" (the format is free text).</summary>
+    public static string KindOfFormat(string format) => string.Equals(format, "Online", StringComparison.OrdinalIgnoreCase) ? "Online" : "Offline";
+
+    /// <summary>
+    /// The session's kind (issue 385): "Online" or "Offline", the spelling of a class's own format. A class not held has none and ignores what was sent; a held class that sends none (store apps up to 2.0.2)
+    /// gets null here and the writer records the class's format.
+    /// </summary>
+    private static (string? Kind, string? Error) ReadKind(JsonElement value, bool conducted)
+    {
+        if (!conducted || value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        {
+            return (null, null);
+        }
+
+        var text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        return text is "Online" or "Offline" ? (text, null) : (null, "sessionKind must be Online or Offline");
     }
 
     private sealed record StudentRead(Student Student, bool OutOfRange);

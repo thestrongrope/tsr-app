@@ -28,7 +28,8 @@ internal static class ConductionData
         string? TeacherName,
         IReadOnlyList<Student> Students,
         IReadOnlyList<Student> ExtraStudents,
-        int TotalStudents);
+        int TotalStudents,
+        string Format);
 
     internal sealed record SessionRow(
         int Id,
@@ -50,7 +51,8 @@ internal static class ConductionData
         string? AkhlaqTopic,
         string? OtherTopic,
         string? Reason,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        string? SessionKind);
 
     /// <summary>PHP's api_conduction_session_spec.</summary>
     internal sealed record SessionItem(
@@ -72,7 +74,8 @@ internal static class ConductionData
         string? AkhlaqTopic,
         string? OtherTopic,
         string? NonConductionReason,
-        bool Editable);
+        bool Editable,
+        string? SessionKind);
 
     internal sealed record AttendanceItem(int Token, string Name, bool Present, int Recitation, bool Extra);
 
@@ -83,7 +86,7 @@ internal static class ConductionData
 
     private sealed record DayCounts(long Exact, long Week, long Slots);
 
-    private sealed record HeaderRow(int Id, string Code, string Name, int Level, string? LevelName, int Gender, string Status, string? TeacherName, string? ExtraStudents);
+    private sealed record HeaderRow(int Id, string Code, string Name, int Level, string? LevelName, int Gender, string Status, string? TeacherName, string? ExtraStudents, string Format);
 
     /// <summary>PHP's chain on every conduction route: the active class (404), then the permission on it (403, "manage this class"). <paramref name="action"/> is sessions:create or sessions:update.</summary>
     public static async Task<(ClassGuards.ClassHead? Head, IResult? Refusal)> OpenAsync(
@@ -111,7 +114,7 @@ internal static class ConductionData
         var rows = await source.ListAsync(
             $"""
                 select c.id as "Id", c.code as "Code", c.name as "Name", coalesce(c.class_level_id, 0) as "Level", cl.name as "LevelName", c.gender as "Gender",
-                       c.status as "Status", t.name as "TeacherName", c.extra_students as "ExtraStudents"
+                       c.status as "Status", t.name as "TeacherName", c.extra_students as "ExtraStudents", c.format as "Format"
                 from classes.classes c
                 join classes.class_levels cl on cl.id = c.class_level_id
                 left join membership.v_members t on t.token = c.teacher
@@ -126,13 +129,14 @@ internal static class ConductionData
                 row.Int("Gender"),
                 row.Text("Status"),
                 row.TextOrNull("TeacherName"),
-                row.TextOrNull("ExtraStudents")),
+                row.TextOrNull("ExtraStudents"),
+                row.Text("Format")),
             ct);
         var row = rows.Single();
         var roster = await ClassRoster.ActiveAsync(source, classId, ct);
         var students = roster.Select(s => new Student(s.Token, s.Name ?? string.Empty, false, 0, false)).ToList();
         var extras = ConductionRules.ExtraStudentsOf(row.ExtraStudents).Select(e => new Student(e.Token, e.Name, false, 0, true)).ToList();
-        return new ClassPayload(row.Id, row.Code, row.Name, row.Level, Text(row.LevelName), row.Gender, row.Status, Text(row.TeacherName), students, extras, students.Count + extras.Count);
+        return new ClassPayload(row.Id, row.Code, row.Name, row.Level, Text(row.LevelName), row.Gender, row.Status, Text(row.TeacherName), students, extras, students.Count + extras.Count, row.Format);
     }
 
     /// <summary>Where the recitation stopped: the surah (with its name) and verse of the class's latest conducted session that records a surah; the verse is null when none was recorded.</summary>
@@ -179,7 +183,8 @@ internal static class ConductionData
         Text(s.AkhlaqTopic),
         Text(s.OtherTopic),
         Text(s.Reason),
-        ConductionRules.IsEditable(s.CreatedAt, now));
+        ConductionRules.IsEditable(s.CreatedAt, now),
+        s.SessionKind);
 
     /// <summary>PHP getById's row (no deleted_at filter), or null.</summary>
     public static async Task<SessionRow?> GetSessionAsync(NpgsqlDataSource source, long sessionId, CancellationToken ct)
@@ -199,7 +204,7 @@ internal static class ConductionData
                        arabic_conducted in ('1', 'Y') as "ArabicConducted", aqaed_conducted in ('1', 'Y') as "AqaedConducted", ahkam_conducted in ('1', 'Y') as "AhkamConducted",
                        akhlaq_conducted in ('1', 'Y') as "AkhlaqConducted", other_conducted in ('1', 'Y') as "OtherConducted",
                        arabic_topic as "ArabicTopic", aqaed_topic as "AqaedTopic", ahkam_topic as "AhkamTopic", akhlaq_topic as "AkhlaqTopic", other_topic as "OtherTopic",
-                       non_conduction_reason as "Reason", created_at as "CreatedAt"
+                       non_conduction_reason as "Reason", created_at as "CreatedAt", session_kind as "SessionKind"
                 from classes.class_sessions
                 where id = any({ids})
                 limit {MaxRows}
@@ -224,7 +229,8 @@ internal static class ConductionData
                 row.TextOrNull("AkhlaqTopic"),
                 row.TextOrNull("OtherTopic"),
                 row.TextOrNull("Reason"),
-                row.Instant("CreatedAt")),
+                row.Instant("CreatedAt"),
+                row.TextOrNull("SessionKind")),
             ct);
         return rows.OrderBy(r => Array.IndexOf(sessionIds, (long)r.Id)).ToList();
     }

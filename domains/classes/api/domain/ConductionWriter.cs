@@ -47,14 +47,15 @@ internal static class ConductionWriter
 
         var attendance = await KeepMembersAsync(tx, classId, payload, ct);
         var teacher = (await tx.ListAsync($"""select coalesce(teacher, 0) as "Value" from classes.classes where id = {classId}""", row => row.Int("Value"), ct)).Single();
+        var kind = await KindOfAsync(tx, classId, payload, 0, ct);
         var created = recordedAt ?? clock.GetUtcNow();
         var held = payload.Held;
         var topics = payload.Topics;
         var ids = await tx.ListAsync(
             $"""
-                insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, non_conduction_reason, duration, attendance, quran_recitation_surah, quran_recitation_verse,
+                insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, non_conduction_reason, duration, attendance, quran_recitation_surah, quran_recitation_verse, session_kind,
                     arabic_conducted, aqaed_conducted, ahkam_conducted, akhlaq_conducted, other_conducted, arabic_topic, aqaed_topic, ahkam_topic, akhlaq_topic, other_topic, created_by, created_at)
-                values ({classId}, {teacher}, {payload.ConductedOn}, {(payload.Conducted ? 1 : 0)}, {payload.Reason}, {payload.Duration}, {attendance.Count}, {payload.Surah}, {payload.Verse},
+                values ({classId}, {teacher}, {payload.ConductedOn}, {(payload.Conducted ? 1 : 0)}, {payload.Reason}, {payload.Duration}, {attendance.Count}, {payload.Surah}, {payload.Verse}, {kind},
                     {Flag(held[0])}, {Flag(held[1])}, {Flag(held[2])}, {Flag(held[3])}, {Flag(held[4])}, {topics[0]}, {topics[1]}, {topics[2]}, {topics[3]}, {topics[4]}, {by}, {created})
                 returning id as "Value"
                 """,
@@ -78,13 +79,14 @@ internal static class ConductionWriter
         }
 
         var attendance = await KeepMembersAsync(tx, classId, payload, ct);
+        var kind = await KindOfAsync(tx, classId, payload, sessionId, ct);
         var held = payload.Held;
         var topics = payload.Topics;
         await tx.ExecuteAsync(
             $"""
             update classes.class_sessions set
                 conducted_on = {payload.ConductedOn}, conducted = {(payload.Conducted ? 1 : 0)}, non_conduction_reason = {payload.Reason}, duration = {payload.Duration}, attendance = {attendance.Count},
-                quran_recitation_surah = {payload.Surah}, quran_recitation_verse = {payload.Verse},
+                quran_recitation_surah = {payload.Surah}, quran_recitation_verse = {payload.Verse}, session_kind = {kind},
                 arabic_conducted = {Flag(held[0])}, aqaed_conducted = {Flag(held[1])}, ahkam_conducted = {Flag(held[2])}, akhlaq_conducted = {Flag(held[3])}, other_conducted = {Flag(held[4])},
                 arabic_topic = {topics[0]}, aqaed_topic = {topics[1]}, ahkam_topic = {topics[2]}, akhlaq_topic = {topics[3]}, other_topic = {topics[4]},
                 updated_at = now(), updated_by = {by}
@@ -96,6 +98,38 @@ internal static class ConductionWriter
         await Outbox.WriteAsync(tx, "classes.session_updated", new Updated(classId, sessionId, by), ClassesJson.Default.ConductionUpdated, clock, ct);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// The kind to store (issue 385): none for a session not conducted, what was sent, else (nothing sent) a session that was conducted before and stays so keeps what it has, including none
+    /// (<paramref name="sessionId"/> 0 is a new record), else the class's own format.
+    /// </summary>
+    private static async Task<string?> KindOfAsync(DbTx tx, int classId, ConductionRules.Payload payload, int sessionId, CancellationToken ct)
+    {
+        if (!payload.Conducted)
+        {
+            return null;
+        }
+
+        if (payload.Kind is not null)
+        {
+            return payload.Kind;
+        }
+
+        if (sessionId != 0)
+        {
+            var stored = await tx.ListAsync(
+                $"""select session_kind as "Kind", conducted = 1 as "Held" from classes.class_sessions where id = {sessionId}""",
+                row => (Kind: row.TextOrNull("Kind"), Held: row.Bool("Held")),
+                ct);
+            if (stored.Count > 0 && stored[0].Held)
+            {
+                return stored[0].Kind;
+            }
+        }
+
+        var format = (await tx.ListAsync($"""select format as "Value" from classes.classes where id = {classId}""", row => row.Text("Value"), ct)).Single();
+        return ConductionRules.KindOfFormat(format);
     }
 
     private static string Flag(bool held) => held ? "1" : "0";
