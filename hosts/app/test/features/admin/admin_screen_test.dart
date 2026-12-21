@@ -213,6 +213,30 @@ void main() {
     expect(find.text('Deactivated Classes'), findsNothing);
   });
 
+  testWidgets('only whoever may update classes sees the missing details card', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions([...superAdmin, 'classes:update:gender']),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('classes-missing-details')),
+      findsOneWidget,
+    );
+    expect(find.text('Classes with missing details'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, const AdminScreen(), _FixedPermissions(superAdmin));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('classes-missing-details')), findsNothing);
+  });
+
   testWidgets('only whoever may admin the quiz sees that card', (tester) async {
     await _pump(
       tester,

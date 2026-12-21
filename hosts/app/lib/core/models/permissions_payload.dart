@@ -235,6 +235,12 @@ class PermissionsPayload {
   bool get canManageDeactivatedClasses =>
       _heldScopes('deactivated-classes:manage').isNotEmpty;
 
+  /// Holds `classes:update` in any scope (the super admin, a gender admin, a
+  /// coordinator for the classes assigned to them): may list the classes with a
+  /// missing detail. The server narrows which classes.
+  bool get canListClassesMissingDetails =>
+      _heldScopes('classes:update').isNotEmpty;
+
   /// Holds `donors:read` (Finance and the super admin, at scope `all`): may see
   /// the donors list and download it.
   bool get canReadDonors => _heldScopes('donors:read').isNotEmpty;

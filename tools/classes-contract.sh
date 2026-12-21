@@ -20,6 +20,7 @@
 # per member (the accept allows 20 an hour, the open 60, the share 30 per user: lk_op1 shares 4 times and reads the state 12 times): restart the API between two runs in an hour.
 # The PENDING-FORMS fixtures (classes-pending-forms-fixtures.sql, tokens 903601 to 903605, classes 9841 to 9843, dates relative to today; the new API only) are loaded last and reset the same way.
 # The EXTRA-MIGRATE fixtures (classes-extra-migrate-fixtures.sql, tokens 902701 to 902703, classes 9831 to 9833, sessions 983101 and 983102; the new API only, PHP has no route) are loaded last and reset the same way; classes-extra-migrate-cleanup.sql first deletes the members a migration created.
+# The MISSING-DETAILS fixtures (classes-missing-details-fixtures.sql, classes 9851 to 9856, no members; the new API only) are loaded last and reset the same way.
 # After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
@@ -155,6 +156,7 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-link-fixtures.sql
     test_sql < db/synthetic/classes-extra-migrate-fixtures.sql
     test_sql < db/synthetic/classes-pending-forms-fixtures.sql
+    test_sql < db/synthetic/classes-missing-details-fixtures.sql
     HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
     holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"

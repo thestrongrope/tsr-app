@@ -186,6 +186,7 @@ GET,/claims/{code},classes,create,built
 POST,/claims/{code}/accept,classes,create,built
 GET,/admin/deactivated-classes,classes,create,built
 GET,/admin/deactivated-classes/candidates,classes,create,built
+GET,/admin/classes/missing-details,classes,create,built
 POST,/classes/{class_id}/deactivate,classes,create,built
 GET,/admin/whatsapp/reminders,notifications,create,built
 PUT,/admin/whatsapp/reminders/{reminder_id},notifications,create,built

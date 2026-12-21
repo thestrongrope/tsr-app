@@ -84,8 +84,11 @@ class _AdminTool {
     required this.icon,
     required this.color,
     required this.route,
+    this.keyName,
   });
 
+  /// Names the tool's card for tests that find it by key.
+  final String? keyName;
   final String title;
   final String description;
   final IconData icon;
@@ -289,6 +292,15 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminEnrolByToken,
           ),
+        if (capabilities.canListClassesMissingDetails)
+          const _AdminTool(
+            keyName: 'classes-missing-details',
+            title: 'Classes with missing details',
+            description: 'Classes with no start date, language or city',
+            icon: Icons.rule_outlined,
+            color: AppTheme.warningOrange,
+            route: AppRoutes.adminClassesMissingDetails,
+          ),
         if (capabilities.canManageDeactivatedClasses)
           const _AdminTool(
             title: 'Deactivated Classes',
@@ -356,7 +368,10 @@ class _AdminToolRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final keyName = tool.keyName;
+
     return AppSurfaceCard(
+      key: keyName == null ? null : ValueKey<String>(keyName),
       onTap: () => context.push(tool.route),
       child: Row(
         children: [

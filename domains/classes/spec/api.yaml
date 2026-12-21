@@ -1571,6 +1571,24 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+  /admin/classes/missing-details:
+    get:
+      operationId: listClassesMissingDetails
+      summary: The active classes with a missing start date, language or city
+      description: |
+        The reach of classes:update (403 for a caller with none): every class, one gender's, or the assigned ones; a coordinator with no assigned class gets an empty list.
+        Answers {classes}: per active class that lacks a detail, {id, code, name, level, teacher, missing}; missing lists what is empty, in the order startDate, language, city (a city of spaces is empty); teacher is "" when none.
+        Ordered by code, at most 5000. New in this API (issue 389); PHP has no such route. Slice: features/admin-classes-missing-details/AdminClassesMissingDetails.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
   /admin/teachers:
     get:
       operationId: listAdminTeachers

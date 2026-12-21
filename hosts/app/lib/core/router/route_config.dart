@@ -140,6 +140,7 @@ abstract class AppRoutes {
   static const adminSyllabus = '/admin/syllabus';
   static const adminReports = '/admin/reports';
   static const adminDeactivatedClasses = '/admin/deactivated-classes';
+  static const adminClassesMissingDetails = '/admin/classes-missing-details';
   static const adminTransfers = '/admin/transfers';
   static const adminPermissions = '/admin/permissions';
   static const adminPermissionMember = '/admin/permissions/:token';
@@ -220,6 +221,7 @@ abstract class AppRoutes {
     adminSyllabus,
     adminReports,
     adminDeactivatedClasses,
+    adminClassesMissingDetails,
     adminTransfers,
     adminPermissions,
     adminClassAccess,
@@ -505,6 +507,7 @@ abstract class RouteNames {
   static const adminSyllabus = 'adminSyllabus';
   static const adminReports = 'adminReports';
   static const adminDeactivatedClasses = 'adminDeactivatedClasses';
+  static const adminClassesMissingDetails = 'adminClassesMissingDetails';
   static const adminTransfers = 'adminTransfers';
   static const adminPermissions = 'adminPermissions';
   static const adminPermissionMember = 'adminPermissionMember';
