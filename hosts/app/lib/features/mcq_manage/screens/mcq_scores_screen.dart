@@ -262,6 +262,14 @@ class _ScoreCard extends StatelessWidget {
                         color: AppTheme.darkText,
                       ),
                     ),
+                    if (entry.token != null)
+                      Text(
+                        'Token ${entry.token}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.mediumText,
+                          fontSize: 12,
+                        ),
+                      ),
                     const SizedBox(height: 2),
                     Text(
                       'Submitted ${DateFormat('d MMM yyyy, h:mm a').format(entry.submitted)}',

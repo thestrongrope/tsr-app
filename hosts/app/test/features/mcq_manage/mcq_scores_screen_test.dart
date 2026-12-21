@@ -42,6 +42,8 @@ Future<void> _open(WidgetTester tester, {required bool widePlatform}) async {
 }
 
 void main() {
+  namesTests();
+
   // LAYOUT-R10
   testWidgets('a wide window shows the score cards side by side', (
     tester,
@@ -56,5 +58,45 @@ void main() {
     await _open(tester, widePlatform: false);
 
     expectStacked(tester, find.text('Alpha'), find.text('Bravo'));
+  });
+}
+
+// NAMES-R1, NAMES-R3
+void namesTests() {
+  testWidgets('two students of one name are two rows, each with its token', (
+    tester,
+  ) async {
+    final scores = McqScoresResponse(
+      quizId: 3,
+      quizName: 'Wudu',
+      items: [
+        McqScoreEntry(
+          token: 900001,
+          name: 'Same Name',
+          submitted: DateTime(2026, 10, 1, 10),
+          correct: 4,
+          outOf: 5,
+        ),
+        McqScoreEntry(
+          token: 900002,
+          name: 'Same Name',
+          submitted: DateTime(2026, 10, 1, 11),
+          correct: 2,
+          outOf: 5,
+        ),
+      ],
+    );
+    useDesktopWindow(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [mcqScoresProvider(3).overrideWith((ref) async => scores)],
+        child: const MaterialApp(home: McqScoresScreen(classId: 1, quizId: 3)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Same Name'), findsNWidgets(2));
+    expect(find.text('Token 900001'), findsOneWidget);
+    expect(find.text('Token 900002'), findsOneWidget);
   });
 }

@@ -1,11 +1,11 @@
-# Class request form (registration)
+# Class request form and student profile (registration)
 
 Owner domain: `membership` · Status: live (parity with PHP)
 
 <!-- Living document: describes TODAY. Rewrite in every PR that changes behaviour. Template: docs/templates/capability.md -->
 
 ## 1. Purpose
-A member who wants to join classes fills in one form: where they live and work, birth year, years of Islamic study, education, field of study, courses, occupation, LinkedIn, languages and what they could help with. The form is saved so the member can return to it; coordinators read it to place the member (those operations are built with `classes`).
+A member who wants to join classes fills in one form: where they live and work, birth year, years of Islamic study, education, field of study, courses, occupation, LinkedIn, languages and what they could help with. The form is saved so the member can return to it; coordinators read it to place the member (those operations are built with `classes`). The same form is the member's **student profile**: a member in a class opens it from the Me tab, reads what they last saved and changes it.
 
 ## 2. Actors and scope
 - **Actors:** a signed-in member (token above 0); no permission is checked (PHP checks none), and each member only reads and writes their own rows.
@@ -29,6 +29,10 @@ A member who wants to join classes fills in one form: where they live and work, 
 | REG-R10 | WHEN `languages` is a non-empty array or object THEN the system SHALL delete the member's saved languages and insert the entries whose language, skill and proficiency are in PHP's lists (case-sensitive; "Don't Know" is skipped); an empty, null or non-array value SHALL leave them | PHP's guard | Must | Test: U `RegistrationPartsTests`; D `A_non_empty_languages_map_...`, `An_empty_or_missing_languages_value_leaves_the_saved_ones`; H registration-save 4 to 6 |
 | REG-R11 | WHEN `interestIds` is an array (even empty) THEN the system SHALL delete the member's choices and insert, one at a time, the (int) of each element that is an active option; a missing or non-array value SHALL leave them | PHP's guard | Must | Test: U `RegistrationPartsTests`; D `Interest_ids_replace_the_choices_...`, `An_empty_interest_list_erases_...`; H registration-save 4 to 6 |
 | REG-R12 | WHEN the form is saved THEN the system SHALL answer 200 `{"success": true, "message": "Class request submitted successfully"}` | the app reads it | Must | Test: D `A_first_save_inserts_...`; H registration-save 4 |
+| SPROF-R1 | The Me tab of the app SHALL offer the member's student profile (key `student-profile`, label "Student profile"), whether or not they are in a class | a member in a class had no way in | Must | Test: widget `me_screen_test.dart` "the Me tab offers the student profile" |
+| SPROF-R2 | WHEN a member opens their student profile THEN the app SHALL show what they last saved (REG-R2), titled "Student profile" with a "Save changes" button once they are in a class, and "Class Registration" with "Submit Registration" while they are not | the form must not say "request" to a member in a class | Must | Test: widget `class_registration_screen_test.dart` (both states) |
+| SPROF-R3 | WHEN a member saves their student profile THEN the system SHALL keep the changes (REG-R9) | it must be correctable | Must | Test: D `A_save_updates_every_row_...`; H registration-save 5, registration-save-in-class-new-api 3 |
+| SPROF-R4 | IF a member who is in a class (SPROF-D1) saves THEN the system SHALL NOT raise a request to join a class: a first save stores the row Accepted, not Pending, and an update keeps `for_classid` (their placement) and every status, changing only the form; a member with no class SHALL still get Pending on a first save and `for_classid` set to null on an update (PHP, REG-R9) | the form is also the class request | Must | Test: D `A_first_save_by_a_member_in_a_live_class_raises_no_request_but_keeps_the_form`, `A_first_save_by_a_member_with_no_live_enrolment_is_still_a_pending_request`, `An_update_by_a_placed_member_keeps_the_class_and_the_status_and_changes_the_form`, `An_update_by_a_member_with_no_class_still_nulls_for_classid`, `A_removed_status_enrolment_is_not_a_class_...`; H registration-save-in-class-new-api |
 | REG-R13 | WHEN a caller allowed to read and reject registrations for the registrant's gender rejects a waiting registrant (the member's latest registration, not Rejected, in no live class) with a reason of 1 to 500 characters THEN the system SHALL set EVERY registration row of the member to Rejected with the reason, the time and the caller, and answer 200 `{"rejected": true, "registrationId"}`; otherwise 403 (neither gender readable, then the registrant's gender not readable or not rejectable), 409 (nobody waiting under that id), 422 (the reason; a NUL byte too, a deviation); the system SHALL write one `membership.registration_rejected` event | PHP `route_registrations_reject` | Must | Test: H registration-reject, registration-reject-new-api; D `A_rejection_marks_every_row_...`, `A_refused_rejection_changes_nothing_...`; U `RejectReasonTests` |
 
 **Quirks copied on purpose** (also in `php-parity-feedback.md`, "Membership batch 3b-2"):
@@ -65,6 +69,8 @@ Tables `membership.class_registrations` (duplicates per token allowed, index on 
 | ID | Decision | Reason |
 |---|---|---|
 | REG-D1 | Duplicates per token are kept; the read takes the lowest id, an update changes every row | PHP's table has no key; a unique key is a later, separate change |
+| SPROF-D1 | "In a class" is the app's `enrolled` scope (`classes/api/ClassScopes.cs`): an enrolment of status `A`, not removed, in a class of status `A`, read through `classes.v_enrolments` and `v_classes`. The app reads it from the permissions payload. (The waiting registrant of REG-R13 uses a looser rule: it ignores the enrolment's own status.) | one rule for the form and the app |
+| SPROF-D2 | No schema change: the row is written `Accepted` (as `RecordAcceptedRegistrationAsync` does when a member is placed). PHP still answers Pending, so the case is a `-new-api` Hurl file | the API stays forward compatible |
 | REG-D2 | `selectedInterestIds` is ordered by interest id (PHP has no ORDER BY) | a stable answer; the app treats it as a set |
 
 ## 9. Known limitations, gaps and open questions

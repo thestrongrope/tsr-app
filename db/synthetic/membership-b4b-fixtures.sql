@@ -19,7 +19,7 @@
 INSERT INTO identity.users (token, email)
 SELECT v.token, 'b4b.' || v.token || '@example.invalid' FROM generate_series(901101, 901199) AS v (token)
 WHERE v.token IN (
-  901101, 901102, 901103, 901104, 901105, 901106, 901107, 901108, 901109, 901110, 901111, 901112, 901113, 901114, 901115,
+  901101, 901102, 901103, 901104, 901105, 901106, 901107, 901108, 901109, 901110, 901111, 901112, 901113, 901114, 901115, 901116,
   901121, 901122, 901131, 901132, 901133, 901134, 901141, 901142, 901143, 901144, 901145, 901146, 901151, 901152, 901153, 901154, 901155,
   901161, 901162, 901163, 901164, 901165, 901166, 901171, 901172, 901173, 901174, 901175, 901176, 901181, 901182, 901183, 901184, 901191, 901192, 901193, 901194, 901195)
   AND NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.token = v.token);
@@ -65,7 +65,8 @@ INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin
   (951408, 9562, 901181, DATE '2025-09-02', 0, NULL, NULL, NULL, 'A'),
   (951409, 9563, 901182, DATE '2025-09-02', 0, NULL, NULL, NULL, 'A'),
   (951410, 9561, 901183, DATE '2025-09-02', 0, TIMESTAMPTZ '2025-10-01 00:00:00+00', 'B4B left', 901101, 'I'),
-  (951411, 9561, 901184, DATE '2025-09-02', 0, NULL, NULL, NULL, 'A');
+  (951411, 9561, 901184, DATE '2025-09-02', 0, NULL, NULL, NULL, 'A'),
+  (951412, 9561, 901116, DATE '2025-09-02', 0, NULL, NULL, NULL, 'A');
 UPDATE classes.class_students SET created_at = joined_on + TIME '08:00' AT TIME ZONE 'UTC' WHERE class_id BETWEEN 9561 AND 9569;
 
 INSERT INTO membership.user_guardians (id, parent_token, child_token, relationship, status, source, code, expires_at, created_by, created_at, activated_at, revoked_by, revoked_at)

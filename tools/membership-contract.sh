@@ -67,6 +67,7 @@ MEMBERS=(
   "b4b_reject_admin=b4b.901108@example.invalid"
   "b4b_gents_admin=b4b.901109@example.invalid"
   "b4b_plain=b4b.901110@example.invalid"
+  "b4b_enrolled=b4b.901116@example.invalid"
   "b4b_self_child=b4b.901114@example.invalid"
   "b4b_cancel_child=b4b.901115@example.invalid"
   "b4b_parent_kids=b4b.901121@example.invalid"
