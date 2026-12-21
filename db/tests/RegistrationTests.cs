@@ -140,6 +140,45 @@ public sealed class RegistrationTests
         Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", $"token = {Token} and status = 'Pending'"), Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task An_update_by_a_placed_member_keeps_the_class_and_the_status_and_changes_the_form()
+    {
+        await EnrolAsync(Token, "A", removed: false);
+        await TestDatabase.ExecuteAsync(
+            $"insert into membership.class_registrations (token, preferred_location, birth_year, islamic_study_years, for_classid, status) values ({Token}, 'Old', 1990, 5, 98301, 'Accepted')");
+
+        var reply = await _kit.SendAsync(Token, HttpMethod.Post, "/registration", "{\"preferredLocation\":\"Basel\",\"birthYear\":1985,\"islamicStudyYears\":3}");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK));
+        var row = (await TestDatabase.RowAsync($"select preferred_location, birth_year, for_classid, status from membership.class_registrations where token = {Token}"))!;
+        Assert.That(row["preferred_location"], Is.EqualTo("Basel"));
+        Assert.That(row["birth_year"], Is.EqualTo("1985"));
+        Assert.That(row["for_classid"], Is.EqualTo("98301"));
+        Assert.That(row["status"], Is.EqualTo("Accepted"));
+    }
+
+    [Test]
+    public async Task An_update_by_a_member_with_no_class_still_nulls_for_classid()
+    {
+        await TestDatabase.ExecuteAsync(
+            $"insert into membership.class_registrations (token, preferred_location, birth_year, islamic_study_years, for_classid, status) values ({Token}, 'Old', 1990, 5, 98301, 'Pending')");
+
+        await _kit.SendAsync(Token, HttpMethod.Post, "/registration", "{" + Required + "}");
+
+        Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", $"token = {Token} and for_classid is null and status = 'Pending'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task A_removed_status_enrolment_is_not_a_class_the_same_rule_as_the_enrolled_scope()
+    {
+        await EnrolAsync(Token, "A", removed: false);
+        await TestDatabase.ExecuteAsync($"update classes.class_students set status = 'I' where token_no = {Token}");
+
+        await _kit.SendAsync(Token, HttpMethod.Post, "/registration", "{" + Required + "}");
+
+        Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", $"token = {Token} and status = 'Pending'"), Is.EqualTo(1));
+    }
+
     private static Task EnrolAsync(int token, string classStatus, bool removed) => TestDatabase.ExecuteAsync(
         $"""
         delete from classes.class_students where class_id = 98301;

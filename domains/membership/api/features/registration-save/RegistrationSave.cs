@@ -57,7 +57,7 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
         }
 
         var input = RegistrationForm.Build(body, await LabelsAsync(ct));
-        await SaveFormAsync(caller.Token, input, ct);
+        await SaveFormAsync(caller.Token, input, await IsInClassAsync(caller.Token, ct), ct);
         await SaveLanguagesAsync(caller.Token, body, ct);
         await SaveInterestsAsync(caller.Token, body, ct);
         return Results.Json(new JsonObject { ["success"] = true, ["message"] = "Class request submitted successfully" }, MembershipJson.Answers.JsonObject);
@@ -73,14 +73,27 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
         await lookups.LabelsAsync("years_experience", ct),
         await lookups.LabelsAsync("role_level", ct));
 
-    private async Task SaveFormAsync(int token, RegistrationInput input, CancellationToken ct)
+    // The same rule as the app's `enrolled` scope (classes/api/ClassScopes.cs): an enrolment of status A, not removed, in an active class.
+    private async Task<bool> IsInClassAsync(int token, CancellationToken ct)
+    {
+        var rows = await source.ListAsync(
+            $"""
+            select 1 as "Value" from classes.v_enrolments cs join classes.v_classes c on c.id = cs.class_id
+            where cs.token_no = {token} and cs.status = 'A' and cs.removed_at is null and c.status = 'A' limit 1
+            """,
+            row => row.Int("Value"),
+            ct);
+        return rows.Count > 0;
+    }
+
+    private async Task SaveFormAsync(int token, RegistrationInput input, bool inClass, CancellationToken ct)
     {
         var birthYear = checked((int)input.BirthYear);
         var studyYears = checked((int)input.IslamicStudyYears);
         var existing = await source.ListAsync($"select 1 as \"Value\" from membership.class_registrations where token = {token} limit 1", row => row.Int("Value"), ct);
         if (existing.Count > 0)
         {
-            await UpdateAllRowsAsync(token, input, birthYear, studyYears, ct);
+            await UpdateAllRowsAsync(token, input, birthYear, studyYears, inClass, ct);
             return;
         }
 
@@ -92,21 +105,20 @@ internal sealed class RegistrationSaveHandler(NpgsqlDataSource source, Lookups l
             select
                 {token}, {input.PreferredLocation}, {input.ResidenceLocation}, {input.WorkLocation}, {birthYear}, {studyYears}, {input.OtherInterests}, {input.Education}, {input.FieldOfStudy}::jsonb, {input.FieldOfStudyOther},
                 {input.ProfessionalCourses}::jsonb, {input.ProfessionalCoursesOther}, {input.OccupationType}, {input.FieldOfWork}, {input.YearsExperience}, {input.RoleLevel}, {input.LinkedinUrl},
-                case when exists (select 1 from classes.v_enrolments cs join classes.v_classes c on c.id = cs.class_id
-                                  where cs.token_no = {token} and c.status = 'A' and cs.removed_at is null)
-                     then 'Accepted' else 'Pending' end
+                {(inClass ? "Accepted" : "Pending")}
             """,
             ct);
     }
 
     // PHP: UPDATE ... WHERE token = :token, every row of the token, and for_classid, profession and the legacy interests set are set to NULL.
-    private async Task UpdateAllRowsAsync(int token, RegistrationInput input, int birthYear, int studyYears, CancellationToken ct)
+    // New API only (SPROF-R4): a member in a class keeps for_classid (their placement) and every status.
+    private async Task UpdateAllRowsAsync(int token, RegistrationInput input, int birthYear, int studyYears, bool inClass, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         await source.ExecuteAsync(
             $"""
             update membership.class_registrations set
-                preferred_location = {input.PreferredLocation}, residence_location = {input.ResidenceLocation}, work_location = {input.WorkLocation}, for_classid = null,
+                preferred_location = {input.PreferredLocation}, residence_location = {input.ResidenceLocation}, work_location = {input.WorkLocation}, for_classid = case when {inClass} then for_classid else null end,
                 birth_year = {birthYear}, profession = null, islamic_study_years = {studyYears}, interests = null, other_interests = {input.OtherInterests},
                 education = {input.Education}, field_of_study = {input.FieldOfStudy}::jsonb, field_of_study_other = {input.FieldOfStudyOther},
                 professional_courses = {input.ProfessionalCourses}::jsonb, professional_courses_other = {input.ProfessionalCoursesOther},
