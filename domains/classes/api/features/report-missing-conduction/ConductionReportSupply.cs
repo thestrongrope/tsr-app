@@ -21,9 +21,9 @@ internal sealed class ConductionReportSupply(NpgsqlDataSource db) : IConductionR
             return Result.Fail<IReadOnlyList<ConductionMessage>>(refusal);
         }
 
-        var asked = ReportMissingConductionSlice.QueryOf(query.Gender, query.Lang, query.Levels, query.City, query.Country);
+        var asked = ReportMissingConductionSlice.QueryOf(query.Gender, query.Lang, query.Levels, query.City, query.Country, query.TeacherToken);
         var answer = await ReportMissingConductionSlice.BuildAsync(db, asked, window!, ct);
-        IReadOnlyList<ConductionMessage> messages = [.. answer.Messages.Select(m => new ConductionMessage(m.TeacherName, m.TeacherMobile, m.TotalMissing, m.Message))];
+        IReadOnlyList<ConductionMessage> messages = [.. answer.Messages.Select(m => new ConductionMessage(m.TeacherName, m.TeacherMobile, m.TotalMissing, m.Message, m.TeacherToken))];
         return Result.Ok(messages);
     }
 

@@ -19,6 +19,9 @@ internal static partial class NotifyLog
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp reminders: another process holds the run lock, nothing done this tick")]
     public static partial void ReminderTickBusy(ILogger logger);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp reminders: run {RunId} could not re-read what a teacher still has pending ({Kind}); that message was not sent")]
+    public static partial void RereadFailed(ILogger logger, long runId, string kind);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp reminders: {Count} run(s) left running by a stopped process were marked failed")]
     public static partial void RemindersRecovered(ILogger logger, int count);
 

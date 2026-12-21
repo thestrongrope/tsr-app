@@ -2,11 +2,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api.Domain;
 
-/// <summary>What the missing-conduction report is asked for: the reminder's filters (an unset city or country is null, never "null": Node <c>reminder-types.js</c> cformMissing :10) and the window of the run.</summary>
-public sealed record ConductionQuery(string Gender, string Lang, string Levels, int LeewayDays, string? City, string? Country, DateOnly From, DateOnly To);
+/// <summary>What the missing-conduction report is asked for (<c>TeacherToken</c>: only that teacher's classes, for the re-read just before a send): the reminder's filters (an unset city or country is null, never "null": Node <c>reminder-types.js</c> cformMissing :10) and the window of the run.</summary>
+public sealed record ConductionQuery(string Gender, string Lang, string Levels, int LeewayDays, string? City, string? Country, DateOnly From, DateOnly To, int? TeacherToken = null);
 
 /// <summary>One teacher's message of the report: <c>teacher_name, teacher_mobile (with the country code), total_missing, message</c> (the route's answer, classes' <c>GET /reports/missing-conduction</c>).</summary>
-public sealed record ConductionMessage(string TeacherName, string TeacherMobile, int TotalMissing, string Message);
+public sealed record ConductionMessage(string TeacherName, string TeacherMobile, int TotalMissing, string Message, int TeacherToken = 0);
 
 /// <summary>
 /// The seam to the missing-conduction report, which the classes domain owns (<c>domains/classes/api/features/report-missing-conduction</c>). Notifications cannot reference classes (classes already lists notifications:

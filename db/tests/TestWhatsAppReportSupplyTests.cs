@@ -117,6 +117,22 @@ public sealed class TestWhatsAppReportSupplyTests
             NullLogger.Instance);
 
     [Test]
+    public async Task A_read_for_one_teacher_answers_only_that_teacher_with_the_token_the_run_asks_by()
+    {
+        using var scope = factory.Services.CreateScope();
+        var report = scope.ServiceProvider.GetRequiredService<IConductionReport>();
+        var window = new ConductionQuery("gents", "english", "MIQDAD", 3, "Rmcity", null, new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 14));
+
+        var everyone = (await report.ReadAsync(window, CancellationToken.None)).Value!;
+        var one = (await report.ReadAsync(window with { TeacherToken = T2 }, CancellationToken.None)).Value!;
+        var nobody = (await report.ReadAsync(window with { TeacherToken = Admin }, CancellationToken.None)).Value!;
+
+        Assert.That(everyone.Select(m => m.TeacherToken), Is.EquivalentTo(new[] { T1, T2, T4 }));
+        Assert.That(one.Select(m => m.TeacherToken), Is.EqualTo(new[] { T2 }));
+        Assert.That(nobody, Is.Empty);
+    }
+
+    [Test]
     public async Task A_due_reminder_sends_through_the_gateway_the_messages_the_http_route_lists_for_the_same_settings()
     {
         var reminder = await AddDueReminderAsync();

@@ -36,7 +36,7 @@ Key only; no `access` check, no gender lock, no reach (PHP's key path is a syste
 ## 6. Interfaces
 - **API:** `GET /reports/missing-conduction?gender&lang&levels&from_date&to_date&leeway&city&country`, header `X-API-Key`. `lang` is accepted and echoed (`english`, `hinglish`, `gujarati`, `swahili`; else `hinglish`) and changes nothing. Catalog kind `public` (no member token). Gateway block in `hosts/gateway/default.conf`.
 - **Setting:** `TSR_REPORT_API_KEY` (`docs/deployment.md`). The notifier's `REPORT_API_KEY` must hold the same value, and its path setting must point at this route.
-- **In process:** `ConductionReportSupply` (`features/report-missing-conduction`) answers notifications' port `IConductionReport` with the same window rule and the same build as the route; a window the rule refuses is a failed reminder run with the rule's text (`db/tests/TestWhatsAppReportSupplyTests.cs`).
+- **In process:** `ConductionReportSupply`, which also reads one teacher's classes when the query carries `TeacherToken` (the run's re-read before each send; the token is not in the route's answer), (`features/report-missing-conduction`) answers notifications' port `IConductionReport` with the same window rule and the same build as the route; a window the rule refuses is a failed reminder run with the rule's text (`db/tests/TestWhatsAppReportSupplyTests.cs`).
 - **Events:** none.
 
 ## 7. Data
