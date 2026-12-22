@@ -76,7 +76,7 @@ void main() {
 
       // The extra student: record the year, see it in the list.
       await openEdit(_extraName);
-      await $(_yearField).scrollTo();
+      await $(_yearField).scrollTo(view: $(AlertDialog).$(Scrollable));
       await $(_yearField).enterText(_year);
       await $('Save').tap();
       await $.pumpAndSettle(timeout: const Duration(seconds: 30));
@@ -86,7 +86,7 @@ void main() {
 
       // It is there on the next edit.
       await openEdit(_extraName);
-      await $(_yearField).scrollTo();
+      await $(_yearField).scrollTo(view: $(AlertDialog).$(Scrollable));
       if (!$(TextField).containing(_year).exists) {
         throw StateError('the saved year of birth is not in the edit form');
       }
@@ -95,7 +95,7 @@ void main() {
 
       // No claim yet, then share one.
       await openEdit(_extraName);
-      await $(_shareButton).scrollTo();
+      await $(_shareButton).scrollTo(view: $(AlertDialog).$(Scrollable));
       await $(
         _shareButton,
       ).waitUntilVisible(timeout: const Duration(seconds: 30));

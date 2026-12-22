@@ -159,11 +159,14 @@ public sealed class StudentBirthYearTests
 
         var asAdmin = await RosterAsync(Admin);
         var asTeacher = await RosterAsync(Teacher);
+        var form = await kit.SendAsync(Teacher, HttpMethod.Get, $"/classes/{Gents}/conduction/new");
         var write = await EditAsync(Extra, """{"birthYear": 2000}""", Teacher);
 
         Assert.That(asAdmin.Body, Does.Contain("\"birthYear\":2014"));
         Assert.That(asTeacher.Status, Is.EqualTo(HttpStatusCode.OK), asTeacher.Body);
         Assert.That(asTeacher.Body, Does.Contain("\"birthYear\":null").And.Not.Contain("2014"));
+        Assert.That(form.Status, Is.EqualTo(HttpStatusCode.OK), form.Body);
+        Assert.That(form.Body, Does.Contain("Extra Student").And.Not.Contain("birthYear").And.Not.Contain("2014"));
         Assert.That(write.Status, Is.EqualTo(HttpStatusCode.Forbidden), write.Body);
         Assert.That(await YearIsAsync(Extra, "= 2014"), Is.EqualTo(1));
     }
