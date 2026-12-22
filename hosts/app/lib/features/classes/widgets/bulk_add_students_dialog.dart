@@ -11,8 +11,8 @@ typedef BulkAddSubmit =
       Map<int, String> resolutions,
     );
 
-/// Add several students at once: one per line, a name and an optional mobile
-/// number. Three steps in one dialog: the list, a confirm step for lines the
+/// Add several students at once: one per line, a name, an optional mobile
+/// number and an optional year of birth. Three steps in one dialog: the list, a confirm step for lines the
 /// server flagged (a name already in the class, a mobile that belongs to an
 /// existing member), then the per-line result. Pops with the number added.
 class BulkAddStudentsDialog extends StatefulWidget {
@@ -116,8 +116,8 @@ class _BulkAddStudentsDialogState extends State<BulkAddStudentsDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'One student per line: a name, then an optional mobile number '
-          'after a comma.',
+          'One student per line: a name, then an optional mobile number and '
+          'an optional year of birth, separated by commas.',
         ),
         const SizedBox(height: AppTheme.spacingSM),
         TextField(
@@ -128,7 +128,7 @@ class _BulkAddStudentsDialogState extends State<BulkAddStudentsDialog> {
           keyboardType: TextInputType.multiline,
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
-            hintText: 'Ali Khan, 9800000000\nBilal Hasan',
+            hintText: 'Ali Khan, 9800000000, 2012\nBilal Hasan,, 2014',
             border: OutlineInputBorder(),
           ),
         ),

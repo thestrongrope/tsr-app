@@ -67,6 +67,7 @@ void main() {
 
     // The extra student: the button, then the dialog.
     await openEdit(_extraName);
+    await $(_linkButton).scrollTo();
     await $(_linkButton).waitUntilVisible();
     await $(_linkButton).tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 10));

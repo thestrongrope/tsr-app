@@ -157,6 +157,8 @@ class ClassManageRepository {
     return ExtraStudentsMigration.fromJson(json);
   }
 
+  /// [birthYear] null leaves the key out, so the stored year stays; a null year
+  /// inside it clears the stored one.
   Future<ManageRoster> updateStudent(
     int classId,
     int token, {
@@ -164,10 +166,17 @@ class ClassManageRepository {
     required String email,
     required String mobile,
     required String notes,
+    ({int? year})? birthYear,
   }) async {
     final json = await _apiClient.put<Map<String, dynamic>>(
       AppConstants.classStudentEndpoint(classId, token),
-      data: {'name': name, 'email': email, 'mobile': mobile, 'notes': notes},
+      data: {
+        'name': name,
+        'email': email,
+        'mobile': mobile,
+        'notes': notes,
+        if (birthYear != null) 'birthYear': birthYear.year,
+      },
     );
     return ManageRoster.fromJson(json);
   }
