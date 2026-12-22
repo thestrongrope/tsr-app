@@ -12,6 +12,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/models/user.dart' as app_user;
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/local_data_cleaner.dart';
+import '../../../core/services/saved_copy.dart';
+import '../../event_calendar/calendar_choices_store.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/providers/permissions_provider.dart';
 import '../../classes/providers/classes_provider.dart';
@@ -309,6 +311,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// the account that was just removed.
   Future<void> _wipeAfterDeletion() async {
     debugPrint('🔵 Account deletion completed — clearing local state');
+    // Read while the profile is still stored.
+    final token = state.user?.token ?? signedInToken();
     // Marked before the await, not after: the API refuses every route once a
     // deletion completes, so several in-flight requests announce this at the
     // same moment. Without this the guard in applyDeletionStatus lets each of
@@ -316,6 +320,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(deletionStatus: DeletionStatus.completed);
     // A removal that fails never stops the sign-out; the member is told.
     final failed = await clearPerUserLocalData();
+    // A sign-out keeps the calendar choices; a deleted account does not.
+    if (token != null) {
+      try {
+        await CalendarChoicesStore(token).delete();
+      } catch (e) {
+        debugPrint('🟡 Failed to clear calendar choices: $e');
+        failed.add('calendar choices');
+      }
+    }
     // Each sign-out step is guarded on its own: a failed Google sign-out
     // (offline) must not leave the tokens or the profile on the device.
     failed.addAll(await _authService.clearSession());

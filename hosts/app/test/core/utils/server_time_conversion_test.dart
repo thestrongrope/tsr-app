@@ -37,6 +37,8 @@ const _allowed = <String, String>{
       'fallback after the helper',
   'features/calendar/calendar_repository.dart':
       'the Undo hold stamp this phone wrote itself, in UTC with a Z',
+  'features/event_calendar/event_calendar_models.dart':
+      'calendar dates, and the fetch stamp this phone wrote itself, with a Z',
   'features/classes/screens/scheduled_notifications_screen.dart':
       'send_at is a wall clock in the notification\'s own zone, shown as written; '
       'next_run is sent with an offset',
