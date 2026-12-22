@@ -14,6 +14,14 @@ internal static class EventCalendarRules
 
     private const int MaxKindLength = 20;
 
+    // Ten years of months: the app works through every start of a followed calendar.
+    private const int MaxMonthStarts = 120;
+
+    private const int MaxDatesPerEvent = 40;
+
+    // Longer than a calendar's id: the source's event ids are.
+    private const int MaxEventIdLength = 200;
+
     private const string PrintedKind = "printed";
 
     /// <summary>The first fault of the list, or null when there is none.</summary>
@@ -70,12 +78,17 @@ internal static class EventCalendarRules
 
     // Blank ids and names have their own phrase, with the repeated ones.
     private static bool IsValid(OfferedCalendar one) =>
-        one.Id.Length <= MaxIdLength && !HasNul(one.Id)
-        && one.Name.Length <= MaxTitleLength && !HasNul(one.Name)
+        one.Id.Length <= MaxIdLength && !HasUnsafeCharacter(one.Id)
+        && one.Name.Length <= MaxTitleLength && !HasUnsafeCharacter(one.Name)
         && IsText(one.Kind, MaxKindLength);
 
     private static string? MonthStartsFault(List<MonthStart> starts)
     {
+        if (starts.Count > MaxMonthStarts)
+        {
+            return "over 120 month starts in a calendar";
+        }
+
         if (starts.Any(start => start is null || !IsMonth(start.Month)))
         {
             return "a month start is not valid";
@@ -90,11 +103,11 @@ internal static class EventCalendarRules
                 return "a month start is repeated";
             }
 
-            // Only neighbouring months say how long a month was: a month with no published start leaves a gap.
+            // A month has 29 or 30 days, also each month between two starts that has none published. Neighbours in order are enough: their bounds add up.
             var days = ordered[i].StartsOn.DayNumber - ordered[i - 1].StartsOn.DayNumber;
-            if (months == 1 && days is not (29 or 30))
+            if (days < 29 * months || days > 30 * months)
             {
-                return "a month is not 29 or 30 days";
+                return "month starts are not 29 or 30 days a month";
             }
         }
 
@@ -112,7 +125,7 @@ internal static class EventCalendarRules
                 return "an event is not valid";
             }
 
-            if (string.IsNullOrWhiteSpace(one.Id) || HasNul(one.Id) || !ids.Add(one.Id))
+            if (string.IsNullOrWhiteSpace(one.Id) || !ids.Add(one.Id))
             {
                 return "a blank or repeated event id";
             }
@@ -121,14 +134,16 @@ internal static class EventCalendarRules
         return null;
     }
 
+    // A blank id has its own phrase, with the repeated ones.
     private static bool IsValid(CalendarEvent one, Dictionary<string, string> kinds) =>
-        IsText(one.Title, MaxTitleLength)
+        one.Id.Length <= MaxEventIdLength && !HasUnsafeCharacter(one.Id)
+        && IsText(one.Title, MaxTitleLength)
         && IsText(one.Kind, MaxKindLength)
         && AreDates(one.Dates, kinds)
         && IsHijri(one, kinds);
 
     private static bool AreDates(List<EventDate> dates, Dictionary<string, string> kinds) =>
-        dates.Count > 0
+        dates.Count is > 0 and <= MaxDatesPerEvent
         && dates.All(date => date is not null && kinds.ContainsKey(date.Calendar))
         && dates.Distinct().Count() == dates.Count;
 
@@ -141,21 +156,23 @@ internal static class EventCalendarRules
     private static string? PrintedFault(EventCalendarList list)
     {
         var printed = list.Calendars.Where(calendar => calendar.Kind == PrintedKind).ToList();
-        if (!printed.Any(calendar => calendar.FollowedByDefault && calendar.MonthStarts.Count > 0))
+        var defaults = printed.Where(calendar => calendar.FollowedByDefault).ToList();
+        if (defaults.Count > 1)
         {
-            return "no default printed calendar with a month start";
+            return "more than one default printed calendar";
         }
 
-        var dated = list.Events.SelectMany(one => one.Dates).Select(date => date.Calendar).ToHashSet(StringComparer.Ordinal);
-        return printed.All(calendar => dated.Contains(calendar.Id)) ? null : "a printed calendar has no event date";
+        return defaults.Any(calendar => calendar.MonthStarts.Count > 0) ? null : "no default printed calendar with a month start";
     }
 
     private static long MonthNumber(MonthStart start) => (start.Year * 12L) + start.Month;
 
     private static bool IsMonth(int month) => month is >= 1 and <= 12;
 
-    private static bool IsText(string text, int maxLength) => !string.IsNullOrWhiteSpace(text) && text.Length <= maxLength && !HasNul(text);
+    private static bool IsText(string text, int maxLength) => !string.IsNullOrWhiteSpace(text) && text.Length <= maxLength && !HasUnsafeCharacter(text);
 
-    // PostgreSQL's jsonb refuses a NUL character, so it is a fault of the list and not of the write.
-    private static bool HasNul(string text) => text.Contains('\0', StringComparison.Ordinal);
+    // Control characters (NUL among them, which PostgreSQL's jsonb refuses), line separators and the characters that turn
+    // the direction of text. The zero-width joiners of Urdu and Persian are not among them.
+    private static bool HasUnsafeCharacter(string text) =>
+        text.Any(c => char.IsControl(c) || c is (>= '\u2028' and <= '\u202E') or (>= '\u2066' and <= '\u2069'));
 }

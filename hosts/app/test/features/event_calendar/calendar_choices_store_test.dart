@@ -16,6 +16,13 @@ const _choices = CalendarChoices(
   shifts: [MonthShift('example-one', 1449, 1, 1)],
 );
 
+class _Member extends Notifier<int> {
+  @override
+  int build() => 7;
+
+  void become(int token) => state = token;
+}
+
 void main() {
   late Directory dir;
 
@@ -114,6 +121,29 @@ void main() {
         throwsA(isA<HiveError>()),
       );
       expect(container.read(calendarChoicesProvider), isNull);
+    });
+
+    test('a member switch while the app runs shows the new member\'s '
+        'choices', () async {
+      await CalendarChoicesStore(7).save(_choices);
+      final member = NotifierProvider<_Member, int>(_Member.new);
+      final container = ProviderContainer(
+        overrides: [
+          recentActionsMemberProvider.overrideWith((ref) => ref.watch(member)),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(calendarChoicesProvider, (_, _) {});
+      List<MonthShift>? shifts() =>
+          container.read(calendarChoicesProvider)?.shifts;
+
+      expect(shifts(), _choices.shifts);
+      container.read(member.notifier).become(8);
+      await pumpEventQueue();
+      expect(shifts(), isNull);
+      container.read(member.notifier).become(7);
+      await pumpEventQueue();
+      expect(shifts(), _choices.shifts);
     });
 
     test('a guest has no choices and saves none', () async {

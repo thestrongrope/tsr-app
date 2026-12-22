@@ -46,10 +46,11 @@ The import is failing when `last_failure_at > accepted_at`. One row makes the sw
 - The whole list is checked; one fault refuses all of it:
   - not `version` 1; no calendars or no events; over 2,000 events or over 20 calendars;
   - a calendar `id` or name blank or repeated, an `id` over 50 characters, a name over 300, a `kind` blank or over 20;
-  - no `printed` calendar with both `followedByDefault` and a month start; a `printed` calendar with no event date;
-  - (a `printed` calendar with few or no month starts is accepted: Imamia Jantri has almost none);
-  - within one calendar: a month outside 1-12, a repeated month start, or two consecutive published months not 29 or 30 days apart;
-  - an event `id` blank or repeated, a title blank or over 300, a `kind` blank or over 20, `dates` empty, a date naming a calendar not in the list, a repeated calendar and date pair;
+  - more than one `printed` calendar with `followedByDefault`, or that one without a month start (the TSR calendar is a default beside it);
+  - (a `printed` calendar with few or no month starts, or no event date at all, is accepted: Imamia Jantri has almost none, and its dates pass);
+  - within one calendar: over 120 month starts, a month outside 1-12, a repeated month start, or two month starts n Hijri months apart not 29n to 30n days apart (which also refuses a wrong order);
+  - an event `id` blank, repeated or over 200 characters, a title blank or over 300, a `kind` blank or over 20, `dates` empty or over 40, a date naming a calendar not in the list, a repeated calendar and date pair;
+  - in any id, name, title or kind: a control character, U+2028, U+2029, U+202A to U+202E or U+2066 to U+2069 (the zero-width joiners are allowed);
   - an event with a date in a `printed` calendar but `hijri` null; a Hijri month outside 1-12 or day outside 1-30.
   - An unknown event or calendar `kind` is accepted.
 - CAL-R8: refused when `events * 2 < last` or, summed over all calendars, `monthStarts * 2 < last` (after 99 events, 49 is refused and 50 accepted). A refusal keeps the document, writes time and cause, and logs one warning.

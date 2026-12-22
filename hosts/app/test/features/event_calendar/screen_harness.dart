@@ -19,19 +19,21 @@ import 'sample.dart';
 /// Tuesday.
 final today = DateTime(2027, 6, 15, 12);
 
+/// 15:30 in India is the same day from Los Angeles to Auckland.
 const exampleClass = ShownClass(
   id: 7,
   name: 'Example class',
   schedules: [
-    ClassSchedule(day: 2, hour: 12, minute: 0, timezone: 'Asia/Kolkata'),
+    ClassSchedule(day: 2, hour: 15, minute: 30, timezone: 'Asia/Kolkata'),
   ],
 );
 
 EventCalendar screenCalendar({
   List<ShownClass> classes = const [exampleClass],
+  Map<String, Object?>? answer,
 }) => EventCalendar.fromAnswer(
-  sampleAnswer(),
-  fetchedAt: DateTime.utc(2027, 6, 14, 6),
+  answer ?? sampleAnswer(),
+  fetchedAt: DateTime.utc(2027, 6, 14, 10),
   classes: classes,
 );
 

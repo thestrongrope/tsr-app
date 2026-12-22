@@ -114,17 +114,17 @@ CalendarChoices withFollowed(
 }) {
   final offered = {for (final calendar in calendars) calendar.id};
   if (!offered.contains(id)) throw ArgumentError.value(id, 'id', 'Not offered');
-  final current = resolveChoices(calendars, saved);
-  final wanted = {...current.followed};
+  final base = _toChange(calendars, saved);
+  final wanted = {...base.followed.where(offered.contains)};
   on ? wanted.add(id) : wanted.remove(id);
   if (wanted.isEmpty) throw StateError('One calendar must stay followed');
   return CalendarChoices(
     followed: [
       ...offered.where(wanted.contains),
-      ...?saved?.followed.where((old) => !offered.contains(old)),
+      ...base.followed.where((old) => !offered.contains(old)),
     ],
-    main: saved == null ? current.main : saved.main,
-    shifts: current.shifts,
+    main: base.main,
+    shifts: base.shifts,
   );
 }
 
@@ -135,11 +135,11 @@ CalendarChoices withMain(
   String id,
 ) {
   _requireFollowedPrinted(calendars, saved, id);
-  final current = resolveChoices(calendars, saved);
+  final base = _toChange(calendars, saved);
   return CalendarChoices(
-    followed: saved?.followed ?? current.followed,
+    followed: base.followed,
     main: id,
-    shifts: current.shifts,
+    shifts: base.shifts,
   );
 }
 
@@ -153,15 +153,34 @@ CalendarChoices withShift(
   if (shift.days < -1 || shift.days > 1) {
     throw ArgumentError.value(shift.days, 'days', 'One day at most');
   }
-  final current = resolveChoices(calendars, saved);
+  final base = _toChange(calendars, saved);
   return CalendarChoices(
-    followed: saved?.followed ?? current.followed,
-    main: saved == null ? current.main : saved.main,
+    followed: base.followed,
+    main: base.main,
     shifts: [
-      for (final old in current.shifts)
+      for (final old in base.shifts)
         if (!old.isFor(shift.calendar, shift.year, shift.month)) old,
       if (shift.days != 0) shift,
     ],
+  );
+}
+
+/// The document a change starts from: [saved] as it is while the member follows
+/// a calendar that is still offered. Otherwise the default applies, and the
+/// change saves its `followed` and `main`, so that a later change of the default
+/// does not reach this member. Ids no longer offered stay.
+CalendarChoices _toChange(
+  List<OfferedCalendar> calendars,
+  CalendarChoices? saved,
+) {
+  final chose =
+      saved != null && calendars.any((c) => saved.followed.contains(c.id));
+  if (chose) return saved;
+  final current = resolveChoices(calendars, saved);
+  return CalendarChoices(
+    followed: [...current.followed, ...?saved?.followed],
+    main: current.main,
+    shifts: current.shifts,
   );
 }
 

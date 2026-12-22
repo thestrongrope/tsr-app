@@ -116,7 +116,7 @@ The stack builds nothing. Each of the nine services that run our images names `g
 
 **What is not closed:** a workflow on any branch of the repository can still be changed to publish an image as `latest` (the packages follow the repository's write access). The next release overwrites it before it deploys, but a deploy started by hand in between would run it. Pinning `TSR_IMAGE_TAG` to a sha closes it for as long as the pin stays.
 
-**Roll back or pin:** set `TSR_IMAGE_TAG=sha-<commit>` in Dokploy and deploy. The stack file of the deployed branch is still the newest one, so this suits a fault in the code, not a release that changed the stack file itself.
+**Roll back or pin:** set `TSR_IMAGE_TAG=sha-<commit>` in Dokploy and deploy. The stack file of the deployed branch is still the newest one, so this suits a fault in the code, not a release that changed the stack file itself. Before going back to an image that does not know `event-calendar-import`, remove that name from `TSR_WORKERS` (on the owner's word): an unknown name stops every worker, push included.
 
 **Set once in Dokploy and on GitHub (not done by the repository):**
 

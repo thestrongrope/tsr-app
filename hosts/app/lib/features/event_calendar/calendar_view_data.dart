@@ -88,13 +88,18 @@ class CalendarSnapshot {
   bool differsOn(DateTime day, HijriDate? own) =>
       hijriDiffers(day, own, starts);
 
-  /// Why a day has no Hijri date; null when there is nothing to say.
-  String? noHijriReason() {
+  /// Why [day] has no Hijri date; null when there is nothing to say.
+  String? noHijriReason(DateTime day) {
     if (calendar.calendars.isEmpty) return null;
-    final name = main?.name;
-    return name == null
-        ? 'Follow a printed calendar to see the Hijri date'
-        : '$name gives no Hijri date for this day';
+    final from = main;
+    if (from == null) return 'Follow a printed calendar to see the Hijri date';
+    // A day the calendar as printed does date was lost to the member's shift,
+    // and it is that date's month they moved.
+    final printed = hijriDateOf(day, from.monthStarts);
+    return printed == null || hijriOf(day) != null
+        ? '${from.name} gives no Hijri date for this day'
+        : 'You moved ${hijriMonthName(printed.month)} ${printed.year} in '
+              '${from.name}, so this day has no Hijri date';
   }
 
   /// The followed printed calendars with no date in [month].

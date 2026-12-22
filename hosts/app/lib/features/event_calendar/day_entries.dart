@@ -44,7 +44,7 @@ class DayEntries extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final hijri = data.hijriOf(day);
     final hijriLine = hijri == null
-        ? data.noHijriReason()
+        ? data.noHijriReason(day)
         : hijriText(hijri.year, hijri.month, hijri.day);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

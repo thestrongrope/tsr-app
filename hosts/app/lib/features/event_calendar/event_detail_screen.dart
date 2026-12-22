@@ -53,7 +53,7 @@ class EventDetailScreen extends ConsumerWidget {
     final kind = kindOf(event.kind);
     final textTheme = Theme.of(context).textTheme;
     final hijri = event.hijri ?? data.hijriOf(shown.first.date);
-    final noHijri = data.noHijriReason();
+    final noHijri = data.noHijriReason(shown.first.date);
     return [
       Text(event.title, style: textTheme.headlineSmall),
       const SizedBox(height: AppTheme.spacingSM),

@@ -597,6 +597,7 @@ components:
         followedByDefault: {type: boolean, description: "Followed by a member who has never chosen."}
         monthStarts:
           type: array
+          maxItems: 120
           description: |
             This calendar's first days of Hijri months. A month that is not listed has no known Hijri dates in this
             calendar. Empty for the TSR calendar; a printed calendar may have few or none.
@@ -613,7 +614,7 @@ components:
       type: object
       required: [id, title, kind, hijri, dates]
       properties:
-        id: {type: string, description: "Stable: stays the same when a date or title is corrected."}
+        id: {type: string, maxLength: 200, description: "Stable: stays the same when a date or title is corrected."}
         title: {type: string, maxLength: 300}
         kind: {type: string, maxLength: 20, description: '"occasion" or "quiz" today; more may be added. Treat any other value as a plain event.'}
         hijri:
@@ -629,6 +630,7 @@ components:
             The date each calendar gives. A calendar may appear more than once, on different days (an occasion
             printed on two days).
           minItems: 1
+          maxItems: 40
           items:
             $ref: "#/components/schemas/EventDate"
     HijriDate:

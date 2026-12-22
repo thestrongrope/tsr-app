@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:table_calendar/table_calendar.dart';
 import 'package:the_strong_rope/core/widgets/sign_in_invite.dart';
 import 'package:the_strong_rope/features/event_calendar/calendar_choices_store.dart';
 import 'package:the_strong_rope/features/event_calendar/event_calendar_models.dart';
 
+import 'sample.dart';
 import 'screen_harness.dart';
 
 const _panel = 'event_calendar_day_panel';
@@ -137,6 +139,110 @@ void main() {
     expect(inside(_panel, 'Example occasion A'), findsOneWidget);
     expect(inside(_panel, sentence), findsNothing);
   });
+
+  testWidgets('a day of the grid shows the Hijri number and one icon per '
+      'kind', (tester) async {
+    await pumpCalendar(tester);
+
+    Finder inCell(Finder what) => find.descendant(
+      of: byKey('event_calendar_day_2027-06-15'),
+      matching: what,
+    );
+    expect(inCell(find.text('15')), findsOneWidget);
+    expect(inCell(find.text('10')), findsOneWidget);
+    expect(inCell(find.byIcon(Icons.mosque_outlined)), findsOneWidget);
+    expect(inCell(find.byIcon(Icons.school_outlined)), findsOneWidget);
+    expect(inCell(find.byType(Icon)), findsNWidgets(2));
+  });
+
+  testWidgets('the detail of an occasion printed a day early says calendars '
+      'differ', (tester) async {
+    await pumpCalendar(tester);
+    await _goToMonth(tester, -1);
+    await _selectDay(tester, '2027-05-16');
+    await tapKey(tester, 'event_calendar_event_example-occasion-b_2027-05-16');
+
+    expect(
+      inside('event_calendar_detail', 'Calendars can differ by a day'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a grid row grows with the text size', (tester) async {
+    Future<double> gridHeight(double textScale) async {
+      await pumpCalendar(tester, textScale: textScale);
+      return tester.getSize(find.byType(TableCalendar<void>)).height;
+    }
+
+    final normal = await gridHeight(1);
+    await tester.pumpWidget(const SizedBox());
+    expect(await gridHeight(2), normal * 2);
+  });
+
+  testWidgets('a day that lost its Hijri date to the member\'s shift says '
+      'they moved the month', (tester) async {
+    final choices = FakeChoices()
+      ..saved = const CalendarChoices(
+        followed: ['example-one'],
+        main: 'example-one',
+        shifts: [MonthShift('example-one', 1448, 12, 1)],
+      );
+    await pumpCalendar(tester, choices: choices);
+    await _goToMonth(tester, -1);
+    await _selectDay(tester, '2027-05-08');
+
+    expect(
+      inside(
+        _panel,
+        'You moved Dhu al-Hijjah 1448 in Example calendar one, so this day '
+        'has no Hijri date',
+      ),
+      findsOneWidget,
+    );
+    expect(inside(_panel, 'gives no Hijri date'), findsNothing);
+  });
+
+  for (final followed in [
+    ['tsr', 'example-one', 'example-three'],
+    ['example-three'],
+  ]) {
+    testWidgets('a followed printed calendar with no date at all is named, '
+        'following $followed', (tester) async {
+      final answer = sampleAnswer();
+      (answer['events']! as List).removeWhere(
+        (event) => (event as Map)['id'] == 'example-occasion-f',
+      );
+      final choices = FakeChoices()
+        ..saved = CalendarChoices(
+          followed: followed,
+          main: followed.length == 1 ? followed.single : 'example-one',
+          shifts: const [],
+        );
+      await pumpCalendar(
+        tester,
+        choices: choices,
+        repository: FakeRepository(screenCalendar(answer: answer)),
+      );
+
+      expect(
+        find.text('Example calendar three has no dates for June 2027'),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'event_calendar_view_agenda');
+      expect(tester.takeException(), isNull);
+
+      await tapKey(tester, 'event_calendar_my_calendars');
+      expect(
+        inside('my_calendars_follow_example-three', 'No dates yet'),
+        findsOneWidget,
+      );
+      expect(
+        inside('my_calendars_sheet', 'No months to adjust'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a greyed day of the next month selects that day', (
     tester,

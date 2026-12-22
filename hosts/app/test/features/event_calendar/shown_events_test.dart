@@ -170,6 +170,50 @@ void main() {
     expect(of('occasion-f', later), ['10/9 example-three']);
   });
 
+  test('a shift of a month in one year leaves the same month of the next', () {
+    final twoYears = [
+      OfferedCalendar(
+        id: _one,
+        name: 'One',
+        kind: CalendarKind.printed,
+        followedByDefault: true,
+        monthStarts: [
+          HijriMonthStart(1449, 1, DateTime.utc(2027, 6, 6)),
+          HijriMonthStart(1450, 1, DateTime.utc(2028, 5, 26)),
+        ],
+      ),
+    ];
+    final events = [
+      for (final (year, date) in [
+        (1449, DateTime.utc(2027, 6, 15)),
+        (1450, DateTime.utc(2028, 6, 4)),
+      ])
+        ListedEvent(
+          id: '$year',
+          title: 'Example',
+          kind: EventKind.occasion,
+          hijri: HijriDate(year, 1, 10),
+          dates: [EventDate(_one, date)],
+        ),
+    ];
+    const next = MonthShift(_one, 1450, 1, -1);
+
+    var saved = withShift(twoYears, null, muharramLater);
+    final resolved = resolveChoices(twoYears, saved);
+    expect(shownEvents(events, twoYears, resolved).map((s) => s.date), [
+      DateTime.utc(2027, 6, 16),
+      DateTime.utc(2028, 6, 4),
+    ]);
+    expect(mainStarts(twoYears, resolved).map((s) => s.startsOn), [
+      DateTime.utc(2027, 6, 7),
+      DateTime.utc(2028, 5, 26),
+    ]);
+
+    saved = withShift(twoYears, saved, next);
+    saved = withShift(twoYears, saved, MonthShift(_one, 1449, 1, 0));
+    expect(saved.shifts, [next]);
+  });
+
   group('changing choices', () {
     CalendarChoices follow(CalendarChoices? saved, String id, bool on) =>
         withFollowed(calendars, saved, id, on: on);
@@ -198,9 +242,32 @@ void main() {
       );
       final added = follow(old, _two, true);
       expect(added.followed, ['tsr', _one, _two, 'gone']);
-      expect(added.main, 'gone');
       expect(added.shifts, old.shifts);
-      expect(withShift(calendars, old, muharramLater).followed, ['gone']);
+    });
+
+    test('a first choice after every followed calendar was withdrawn saves '
+        'the default followed and main', () {
+      const old = CalendarChoices(followed: ['gone'], main: 'gone', shifts: []);
+      for (final saved in [
+        withShift(calendars, old, muharramLater),
+        withMain(calendars, old, _one),
+      ]) {
+        expect(saved.followed, ['tsr', _one, 'gone']);
+        expect(saved.main, _one);
+      }
+      expect(follow(old, _two, true).main, _one);
+    });
+
+    test('a main calendar that is gone is kept while a followed one is still '
+        'offered', () {
+      const old = CalendarChoices(
+        followed: [_one, 'gone'],
+        main: 'gone',
+        shifts: [],
+      );
+      final saved = withShift(calendars, old, muharramLater);
+      expect(saved.followed, [_one, 'gone']);
+      expect(saved.main, 'gone');
     });
 
     test('TC-CAL-R32-02 the last offered calendar cannot be turned off', () {

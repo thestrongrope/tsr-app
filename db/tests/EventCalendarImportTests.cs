@@ -137,6 +137,44 @@ public sealed class EventCalendarImportTests
         }
     });
 
+    /// <summary>The sample with <paramref name="count"/> month starts in the third calendar, from month 1 of 1449, 29 and 30 days apart by turns.</summary>
+    private static string WithMonthStarts(int count) => Changed(list =>
+    {
+        var starts = Starts(list, 2);
+        starts.Clear();
+        var startsOn = new DateOnly(2027, 6, 6);
+        for (var n = 0; n < count; n++)
+        {
+            starts.Add((JsonNode)Start(1449 + (n / 12), (n % 12) + 1, startsOn));
+            startsOn = startsOn.AddDays(n % 2 == 0 ? 30 : 29);
+        }
+    });
+
+    private static JsonObject Start(int year, int month, DateOnly startsOn) =>
+        new() { ["year"] = year, ["month"] = month, ["startsOn"] = startsOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+
+    /// <summary>The sample with <paramref name="count"/> dates, one day after another, for its first event.</summary>
+    private static string WithDates(int count) => Changed(list =>
+    {
+        var dates = Dates(list, 0);
+        dates.Clear();
+        for (var n = 0; n < count; n++)
+        {
+            var date = new DateOnly(2027, 4, 1).AddDays(n).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dates.Add((JsonNode)new JsonObject { ["calendar"] = "example-one", ["date"] = date });
+        }
+    });
+
+    /// <summary>The sample's third calendar with months 1 and <paramref name="second"/> of 1449 only, that many days apart.</summary>
+    private static string WithTwoStarts(int second, int days) => Changed(list =>
+    {
+        var starts = Starts(list, 2);
+        starts.Clear();
+        var first = new DateOnly(2027, 6, 6);
+        starts.Add((JsonNode)Start(1449, 1, first));
+        starts.Add((JsonNode)Start(1449, second, first.AddDays(days)));
+    });
+
     private static HttpResponseMessage Json(string text, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
 
@@ -274,13 +312,21 @@ public sealed class EventCalendarImportTests
         yield return Change("a repeated calendar name", l => Calendar(l, 0)["name"] = "Example calendar one", repeatedCalendar);
         yield return Change("no default printed calendar", l => Calendar(l, 1)["followedByDefault"] = false, "no default printed calendar with a month start");
         yield return Change("a default printed calendar with no month start", l => Starts(l, 1).Clear(), "no default printed calendar with a month start");
-        yield return Change("a printed calendar with no event date", l => l["events"]!.AsArray().RemoveAt(7), "a printed calendar has no event date");
+        yield return Change("two default printed calendars", l => Calendar(l, 2)["followedByDefault"] = true, "more than one default printed calendar");
 
         yield return Change("a null month start", l => Starts(l, 1)[0] = null, "a month start is not valid");
         yield return Change("a month start in month 0", l => Starts(l, 2)[0]!["month"] = 0, "a month start is not valid");
         yield return Change("a repeated month start", l => Starts(l, 1)[1]!["month"] = 11, "a month start is repeated");
-        yield return Change("a bad month gap", l => Starts(l, 2)[1]!["startsOn"] = "2027-05-09", "a month is not 29 or 30 days");
-        yield return Change("a bad gap over a new year", l => Starts(l, 1)[2]!["startsOn"] = "2027-06-04", "a month is not 29 or 30 days");
+        const string apart = "month starts are not 29 or 30 days a month";
+        yield return Change("a bad month gap", l => Starts(l, 2)[1]!["startsOn"] = "2027-05-09", apart);
+        yield return Change("a bad gap over a new year", l => Starts(l, 1)[2]!["startsOn"] = "2027-06-04", apart);
+        yield return List("two months in 57 days", () => WithTwoStarts(3, 57), apart);
+        yield return List("two months in 61 days", () => WithTwoStarts(3, 61), apart);
+        yield return List("five months in 144 days", () => WithTwoStarts(6, 144), apart);
+        yield return List("a later month that starts first", () => WithTwoStarts(3, -29), apart);
+        yield return List("121 month starts", () => WithMonthStarts(121), "over 120 month starts in a calendar");
+        yield return List("41 dates for an event", () => WithDates(41), "an event is not valid");
+        yield return Change("a long event id", l => l["events"]![1]!["id"] = new string('i', 201), "an event is not valid");
 
         const string invalid = "an event is not valid";
         const string repeatedId = "a blank or repeated event id";
@@ -292,6 +338,17 @@ public sealed class EventCalendarImportTests
         yield return Change("a blank event kind", l => l["events"]![0]!["kind"] = " ", invalid);
         yield return Change("a long event kind", l => l["events"]![0]!["kind"] = new string('k', 21), invalid);
         yield return Change("a NUL in a title", l => l["events"]![0]!["title"] = "a\0b", invalid);
+        foreach (var code in UnsafeCharacters)
+        {
+            var text = $"a{(char)code}b";
+            var at = string.Create(CultureInfo.InvariantCulture, $"U+{code:X4} in");
+            yield return Change($"{at} a calendar id", l => Calendar(l, 0)["id"] = text, calendar);
+            yield return Change($"{at} a calendar name", l => Calendar(l, 0)["name"] = text, calendar);
+            yield return Change($"{at} a calendar kind", l => Calendar(l, 0)["kind"] = text, calendar);
+            yield return Change($"{at} an event id", l => l["events"]![1]!["id"] = text, invalid);
+            yield return Change($"{at} a title", l => l["events"]![0]!["title"] = text, invalid);
+            yield return Change($"{at} an event kind", l => l["events"]![0]!["kind"] = text, invalid);
+        }
         yield return Change("no hijri member", l => l["events"]![0]!.AsObject().Remove("hijri"), "not a readable list");
         yield return Change("no hijri date for a printed date", l => l["events"]![0]!["hijri"] = null, invalid);
         yield return Change("a Hijri day 31", l => l["events"]![0]!["hijri"]!["day"] = 31, invalid);
@@ -312,6 +369,61 @@ public sealed class EventCalendarImportTests
 
         var (_, body) = await GetAsync();
         AssertSameJson(body, Answer(list.ToJsonString()));
+    }
+
+    // Control characters, the two line separators and the characters that turn the direction of text (CAL-R8).
+    private static readonly int[] UnsafeCharacters =
+        [0x09, 0x0A, 0x7F, 0x85, 0x2028, 0x2029, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069];
+
+    private static IEnumerable<TestCaseData> Accepted()
+    {
+        TestCaseData List(string name, Func<string> list) => new TestCaseData(list()).SetArgDisplayNames(name);
+        TestCaseData Change(string name, Action<JsonObject> change) => List(name, () => Changed(change));
+
+        // Only example-three's one event goes: a printed calendar may have no date at all.
+        yield return Change("a printed calendar with no event date", l => l["events"]!.AsArray().RemoveAt(7));
+        yield return List("two months in 58 days", () => WithTwoStarts(3, 58));
+        yield return List("two months in 60 days", () => WithTwoStarts(3, 60));
+        yield return List("five months in 145 days", () => WithTwoStarts(6, 145));
+        yield return List("120 month starts", () => WithMonthStarts(120));
+        yield return List("40 dates for an event", () => WithDates(40));
+        yield return Change("an event id of 200 characters", l => l["events"]![1]!["id"] = new string('i', 200));
+
+        // The zero-width non-joiner and joiner, which Urdu and Persian use.
+        yield return Change("zero-width joiners", l =>
+        {
+            Calendar(l, 1)["name"] = "a\u200Cb\u200Dc";
+            l["events"]![0]!["title"] = "a\u200Cb\u200Dc";
+        });
+    }
+
+    [TestCaseSource(nameof(Accepted))]
+    public async Task A_list_at_a_limit_of_the_rules_is_accepted(string list)
+    {
+        await TickAsync(list);
+
+        var row = await RowAsync();
+        Assert.That((row!["cause"], row["accepted_at"] is null), Is.EqualTo(((string?)null, false)));
+        var (_, body) = await GetAsync();
+        AssertSameJson(body, Answer(list));
+    }
+
+    // The half rule compares with the last accepted list, so an inflated one refuses the normal one until it is set aside (docs/operations.md).
+    [Test]
+    public async Task After_a_wrongly_accepted_list_setting_the_document_to_null_lets_the_normal_one_in()
+    {
+        await TickAsync(WithEvents(99));
+        await TickAsync(Sample());
+        Assert.That((await RowAsync())!["cause"], Is.EqualTo("under half the events of the last list"));
+
+        await TestDatabase.ExecuteAsync("update content.event_calendar set document = null where id = 1;");
+        var (status, emptied) = await GetAsync();
+        await TickAsync(Sample());
+
+        var (_, restored) = await GetAsync();
+        Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+        AssertSameJson(emptied, Empty());
+        AssertSameJson(restored, Answer(Sample()));
     }
 
     [TestCaseSource(nameof(Refused))]

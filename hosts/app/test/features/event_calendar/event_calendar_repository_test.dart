@@ -21,7 +21,8 @@ const _class = ClassModel(
   gender: 1,
   status: 'active',
   role: 'attending',
-  schedules: [ClassSchedule(day: 2, hour: 20, minute: 0)],
+  // 15:30 in India is the same day from Los Angeles to Auckland.
+  schedules: [ClassSchedule(day: 2, hour: 15, minute: 30)],
 );
 
 Map<String, Object?> _answer(List<(String, String)> events) => {

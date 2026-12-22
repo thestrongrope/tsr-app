@@ -48,6 +48,7 @@ class EventCalendarRepository {
   SavedCopies get _copies => SavedCopies(
     _box,
     owner: () => _isCurrentOwner() ? owner : null,
+    clock: _clock,
     maxAge: null,
   );
 

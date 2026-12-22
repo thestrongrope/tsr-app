@@ -29,6 +29,27 @@ class _Offline extends OfflineNotifier {
   void change(bool offline) => state = offline;
 }
 
+class _Member extends Notifier<int> {
+  @override
+  int build() => 7;
+
+  void become(int token) => state = token;
+}
+
+/// Answers a calendar of its own member's, told apart by the day.
+class _OfMember implements EventCalendarRepository {
+  _OfMember(this.owner);
+
+  @override
+  final int owner;
+
+  @override
+  EventCalendar? read() => null;
+
+  @override
+  Future<EventCalendar> refresh() async => _calendar(owner);
+}
+
 class _Repository implements EventCalendarRepository {
   EventCalendar? saved;
   Object? failure;
@@ -196,6 +217,27 @@ void main() {
         );
     expect(occasion(), [DateTime.utc(2027, 6, 15)]);
     expect(repository.fetched, 1);
+  });
+
+  test('a member switch while the calendar is open shows the new member\'s '
+      'calendar', () async {
+    final member = NotifierProvider<_Member, int>(_Member.new);
+    container = ProviderContainer(
+      overrides: [
+        recentActionsMemberProvider.overrideWith((ref) => ref.watch(member)),
+        isOfflineProvider.overrideWith(() => offline),
+        eventCalendarRepositoryFactoryProvider.overrideWithValue(_OfMember.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(eventCalendarProvider, (_, _) {});
+    await pumpEventQueue();
+
+    for (final token in [7, 8, 7]) {
+      container.read(member.notifier).become(token);
+      await pumpEventQueue();
+      expect(shown()!.fetchedAt, DateTime.utc(2027, 1, token));
+    }
   });
 
   test('a guest has no calendar and nothing is fetched', () async {
