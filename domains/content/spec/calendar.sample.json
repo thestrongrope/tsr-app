@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "monthStarts": [
+    {"year": 1448, "month": 11, "startsOn": "2027-04-08"},
+    {"year": 1448, "month": 12, "startsOn": "2027-05-08"},
+    {"year": 1449, "month": 1, "startsOn": "2027-06-06"},
+    {"year": 1449, "month": 2, "startsOn": "2027-07-06"},
+    {"year": 1449, "month": 4, "startsOn": "2027-09-02"}
+  ],
+  "events": [
+    {
+      "id": "example-occasion-a",
+      "title": "Example occasion A",
+      "kind": "occasion",
+      "date": "2027-04-20",
+      "hijri": {"year": 1448, "month": 11, "day": 13},
+      "sources": [{"name": "Example calendar one", "dates": ["2027-04-20"]}]
+    },
+    {
+      "id": "example-quiz-a",
+      "title": "Example quiz A",
+      "kind": "quiz",
+      "date": "2027-04-20",
+      "hijri": {"year": 1448, "month": 11, "day": 13},
+      "sources": []
+    },
+    {
+      "id": "example-occasion-b",
+      "title": "Example occasion B",
+      "kind": "occasion",
+      "date": "2027-05-17",
+      "hijri": {"year": 1448, "month": 12, "day": 9},
+      "sources": [{"name": "Example calendar one", "dates": ["2027-05-17"]}]
+    },
+    {
+      "id": "example-occasion-c",
+      "title": "Example occasion C",
+      "kind": "occasion",
+      "date": "2027-06-15",
+      "hijri": {"year": 1449, "month": 1, "day": 10},
+      "sources": [
+        {"name": "Example calendar one", "dates": ["2027-06-15"]},
+        {"name": "Example calendar two", "dates": ["2027-06-16"]}
+      ]
+    },
+    {
+      "id": "example-gathering-a",
+      "title": "Example gathering A",
+      "kind": "example-unknown",
+      "date": "2027-07-10",
+      "hijri": {"year": 1449, "month": 2, "day": 5},
+      "sources": []
+    },
+    {
+      "id": "example-occasion-d",
+      "title": "Example occasion D",
+      "kind": "occasion",
+      "date": "2027-08-16",
+      "hijri": {"year": 1449, "month": 3, "day": 13},
+      "sources": [{"name": "Example calendar two", "dates": ["2027-08-16"]}]
+    }
+  ]
+}

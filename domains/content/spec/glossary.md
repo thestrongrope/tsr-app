@@ -34,6 +34,17 @@ The six rows above are the stub's (`GET /articles`, table `articles`). The Libra
 | **Last complete set** | What the last successful refresh copied; kept when a refresh fails. | `refresh_state` |
 | **Kept list** | The last list of videos a read of the feed gave, served when a later read fails. | `LatestVideos` |
 
+The event calendar (`GET /calendar`) uses the words below. It is not "My class alerts" (`GET /me/calendar`, `notifications`).
+
+| Term | Meaning | In code |
+|---|---|---|
+| **Event calendar** | The published list of TSR events and Hijri month starts that members see. | `GET /calendar` |
+| **TSR event** | One all-day entry of the event calendar, with an id that survives a correction of its date or title. | `events`; `id`, `kind` |
+| **Occasion** | A TSR event that marks an Islamic day. | `kind` `occasion` |
+| **Month start** | The English date TSR publishes for the first day of a Hijri month. | `monthStarts`; `startsOn` |
+| **Hijri date** | A year, month and day of the Islamic calendar. Counted from the month starts; an event also carries its own. | `hijri` |
+| **Source** | A named published calendar, with the date or dates it gives for an occasion. | `sources`; `name`, `dates` |
+
 ## Words we do not use
 
 - "Post" or "blog": it is an **article**.
