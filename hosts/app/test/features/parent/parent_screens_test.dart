@@ -260,6 +260,12 @@ void main() {
           present: false,
           recitation: 0,
         ),
+        ChildAttendanceHistory(
+          date: '2026-10-01',
+          duration: 60,
+          present: true,
+          recitation: 1,
+        ),
       ];
 
       await tester.pumpWidget(
@@ -275,11 +281,12 @@ void main() {
       expect(find.text('Attendance Overview'), findsOneWidget);
       expect(find.text('85.0%'), findsOneWidget);
       expect(find.text('17 / 20'), findsOneWidget);
-      expect(find.text('45 min'), findsOneWidget);
+      expect(find.text('45 paras'), findsOneWidget);
 
       expect(find.text('2026-10-15'), findsOneWidget);
-      expect(find.text('Present'), findsOneWidget);
-      expect(find.text('Recitation: 10 min'), findsOneWidget);
+      expect(find.text('Present'), findsNWidgets(2));
+      expect(find.text('Recitation: 10 paras'), findsOneWidget);
+      expect(find.text('Recitation: 1 para'), findsOneWidget);
 
       expect(find.text('2026-10-08'), findsOneWidget);
       expect(find.text('Absent'), findsOneWidget);
