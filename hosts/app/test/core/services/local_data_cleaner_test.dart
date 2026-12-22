@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/services/local_data_cleaner.dart';
+import 'package:the_strong_rope/features/event_calendar/calendar_choices_store.dart';
 
 /// Sign-out must leave nothing of member A on the device for member B.
 void main() {
@@ -72,6 +73,32 @@ void main() {
     expect(failed, isEmpty);
     expect(settings.keys.where((k) => '$k'.startsWith('form_draft:')), isEmpty);
     expect(settings.get('theme'), 'dark');
+  });
+
+  test('TC-CAL-R10-03 the saved event calendar is gone for every member, and '
+      'TC-CAL-R39-01 the calendar choices stay', () async {
+    final cache = Hive.box(AppConstants.cacheBoxKey);
+    await cache.put('event_calendar:7', 'saved copy');
+    await cache.put('event_calendar:8', 'saved copy');
+    await CalendarChoicesStore(7).save(
+      const CalendarChoices(
+        followed: ['tsr', 'one'],
+        main: 'one',
+        shifts: [MonthShift('one', 1449, 1, 1)],
+      ),
+    );
+
+    final failed = await clearPerUserLocalData();
+
+    expect(failed, isEmpty);
+    expect(
+      cache.keys.where((k) => '$k'.startsWith('event_calendar:')),
+      isEmpty,
+    );
+    final kept = CalendarChoicesStore(7).read()!;
+    expect(kept.followed, ['tsr', 'one']);
+    expect(kept.main, 'one');
+    expect(kept.shifts, const [MonthShift('one', 1449, 1, 1)]);
   });
 
   test('does not throw when a box is not open', () async {
