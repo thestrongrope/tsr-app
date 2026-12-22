@@ -59,6 +59,9 @@ library-search-feed,search-feed,push-drain,class-schedules,whatsapp-reminders
 | `class-schedules` | queues the scheduled class notifications and reminders | no class reminder |
 | `whatsapp-reminders` | sends the weekly WhatsApp reminders to teachers through the gateway | no WhatsApp reminder |
 
+Not on that list yet: `event-calendar-import` (hourly read of the event calendar's source). It is added only after the
+release that knows the name is deployed, on the owner's word (`docs/deployment.md`, "Settings").
+
 A change of the line takes effect only after **Deploy** on the `app` stack. An unknown name stops the container.
 
 ## After every deploy of the `app` stack
@@ -81,6 +84,7 @@ The API is replaced in about a minute. Then:
 | Search in the app finds no class, person or guide | the `workers` log line | `search-feed` missing from `TSR_WORKERS`: "The workers" above |
 | No push notifications | the `workers` log for `PushDrain` warnings | A warning that the sender is not configured means the Firebase service account setting is missing: the owner's to set |
 | WhatsApp reminders stopped | the `notifier` log; the WhatsApp admin screen of the app | Disconnected: the owner or a super admin links the device again by QR code in the app (`docs/deployment.md`, "The WhatsApp device") |
+| The event calendar is empty or out of date | the `workers` log for `Event calendar import: kept the last list: <cause>`; the row of `content.event_calendar` | The import is failing when `last_failure_at` is later than `accepted_at` (or `accepted_at` is empty); `last_failure_cause` says why. No row at all: the worker has not run; check the `Worker mode: running ...` line. The last good list stays on screen. The fix is in the calendar's source. Nothing alerts anyone |
 | The MCQ video answers "not found" | was there a deploy? | step 2 of "After every deploy" |
 | The website or a Library screen is empty | `https://thestrongrope.com/api/v1/articles` | Not JSON: the `site` or `api` container; Deploy on the `app` stack |
 | Data looks wrong or lost | do not change anything | Call the owner. The backups are in the volume `db-backups` on the server, one a day, 14 days; restoring is `docs/deployment.md`, "Backups", and is done only on the owner's word |

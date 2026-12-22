@@ -8,6 +8,7 @@ import '../../../core/permissions/capabilities_home.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../core/providers/permissions_provider.dart';
+import '../../../core/router/route_config.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../classes/providers/classes_provider.dart';
@@ -166,23 +167,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                               const GrandQuizBanner(),
                             ],
                             const ThisWeekCard(),
+                            if (_hasRegisteredMember())
+                              _HomeLink(
+                                key: const ValueKey('home_calendar'),
+                                icon: Icons.calendar_month,
+                                title: 'Calendar',
+                                path: AppRoutes.eventCalendar,
+                              ),
                             if (showMyClasses)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppTheme.screenPadding,
-                                  right: AppTheme.screenPadding,
-                                  top: AppTheme.spacingMD,
-                                ),
-                                // The card is the Material the ListTile paints on.
-                                child: AppSurfaceCard(
-                                  padding: EdgeInsets.zero,
-                                  child: ListTile(
-                                    leading: const Icon(Icons.event_note),
-                                    title: const Text('My class alerts'),
-                                    onTap: () =>
-                                        context.push('/my-class-alerts'),
-                                  ),
-                                ),
+                              const _HomeLink(
+                                icon: Icons.event_note,
+                                title: 'My class alerts',
+                                path: AppRoutes.myClassAlerts,
                               ),
                             const JumpBackInCard(),
                             const TeachingShortcuts(),
@@ -210,4 +206,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
       ),
     );
   }
+}
+
+/// One row on Home that opens a screen.
+class _HomeLink extends StatelessWidget {
+  const _HomeLink({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.path,
+  });
+
+  final IconData icon;
+  final String title;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: AppTheme.screenPadding,
+      right: AppTheme.screenPadding,
+      top: AppTheme.spacingMD,
+    ),
+    // The card is the Material the ListTile paints on.
+    child: AppSurfaceCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        onTap: () => context.push(path),
+      ),
+    ),
+  );
 }
