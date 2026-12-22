@@ -8,6 +8,7 @@ Use these words in code, tests, screens and messages. If a word is missing, add 
 | **Token** | The member's number the whole system keys on (PHP's `users.token`). Not unique: every guest has 0 and a few members share one. | `Caller.Token`; `*_token` columns |
 | **Profile** | What a member says about themselves: name, gender, age range, mobile, country, state, city, language, postal code, picture. One row per member, created on the first write. | table `member_profiles`; `MemberProfile` |
 | **Gender** | PHP's raw text: '1' (male), '2' (female), 'Male', 'Female', empty or null. Kept as it is so every PHP reading of it stays the same. | `MemberProfile.Gender` |
+| **Year of birth (extra student)** | A year recorded for an extra student by whoever manages their class. Not the birth year of a class request, which the member gives. | `MemberProfile.BirthYear` |
 | **Gender lock** | A member in a class may not change gender, so they cannot switch, join the other gender's class and switch back. | `GenderLock`; port `IClassEnrolments` |
 | **Place** | A member's country, state, city and postal code. A new postal code we hold replaces state and city. | `PlaceCheck`, `PlaceRules` |
 | **Class request** | The form a member fills in to ask for classes: where they live and work, birth year, study years, education, field, courses, occupation, LinkedIn, languages, interests. Also called a registration. | `class_registrations`; `GET` and `POST /registration` |

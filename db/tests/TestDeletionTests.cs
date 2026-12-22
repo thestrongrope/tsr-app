@@ -606,7 +606,7 @@ public sealed class TestDeletionTests
             ["identity.users"] = ["email", "firebase_uid", "lastdevice", "device", "platform", "version", "lastloginip", "id", "token", "provider", "createdon", "lastlogin"],
             ["membership.member_profiles"] =
             [
-                "name", "first_name", "last_name", "picture", "gender", "age_range", "mobile", "country", "state", "city", "zip", "language", "sendupdates", "unsubscribe",
+                "name", "first_name", "last_name", "picture", "gender", "age_range", "mobile", "country", "state", "city", "zip", "language", "sendupdates", "unsubscribe", "birth_year",
                 "user_id",
             ],
             ["membership.class_registrations"] =

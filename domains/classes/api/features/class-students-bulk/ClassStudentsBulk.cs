@@ -12,14 +12,15 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ClassStudentsBulk;
 
-// Slice: POST /classes/{class_id}/students/bulk {lines: [text], resolutions: {lineNo: add|enrol|skip}} -> enrol a pasted list, each line "name" or "name, mobile". Contract: spec/api.yaml.
+// Slice: POST /classes/{class_id}/students/bulk {lines: [text], resolutions: {lineNo: add|enrol|skip}} -> enrol a pasted list, each line "name", "name, mobile" or "name, mobile, year". Contract: spec/api.yaml.
 // PHP: routes/class_manage.php route_class_students_bulk_add (:740), ClassStudentsModel::bulkEnrol, createClassStudent. Order: active complete class (404), students:enrol on the class (403), the admin audit row for a
 // privileged caller (platform's command), 10 calls a minute per member (429 "Too many bulk adds. Please wait a minute and try again."; counted here, after the 403, 422s included; MemberRateLimit), then lines a list of at
 // most 200 texts of at most 300 characters with one non-blank (422), resolutions each add, enrol or skip (422). domain/BulkLines.cs decides every line (rejected with a reason, duplicate_name, mobile_match with the masked
 // name only, ready); a flagged line without a usable answer holds the WHOLE batch back (status "confirm", nothing written). Otherwise one transaction writes every wanted line: an existing member through
 // Enrolment.AddAsync (gender checked again), a new one through identity's CreateMemberAsync (token = highest + 1 under the advisory lock), membership's CreateProfileAsync (name, the class's gender, mobile) and
 // Enrolment.AddAsync. Any failure rolls everything back: 500 "Nothing was added. Please try again." Answer {status, added, lines[], roster when added > 0}.
-// Only members of the class's gender (or none recorded) are matched by mobile; a line carries no email, role or token. PHP has no cap besides the 200 lines. Events: classes.student_enrolled (source "bulk"), one per
+// Only members of the class's gender (or none recorded) are matched by mobile; a line carries no email, role or token.
+// Not PHP: the year of birth (issue 410, capability extra-student-birth-year) is stored on a member the line creates; a line that enrols an existing member never changes theirs. PHP has no cap besides the 200 lines. Events: classes.student_enrolled (source "bulk"), one per
 // enrolled member as the single add writes it, plus identity.member_created and membership.member_created per created member. PHP's search touch is not sent.
 // Deviations: a NUL in a line is 422 (PostgreSQL cannot store it); the 10 a minute count is in memory per API process (PHP: a file per member).
 
