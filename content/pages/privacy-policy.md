@@ -6,7 +6,7 @@ metaDescription: "How The Strong Rope website, member site and mobile app collec
 language: "en"
 ---
 
-**Last updated: 10 October 2026**
+**Last updated: 23 December 2026**
 
 This policy explains what the The Strong Rope website (thestrongrope.com), the
 member site (account.thestrongrope.com) and the The Strong Rope mobile app for
@@ -103,6 +103,13 @@ To create and use an account we collect and store:
 
 Your role within the organisation (for example student, teacher or
 administrator) is also stored so the app can show the right features.
+
+**Students added by a class.** A class coordinator or administrator may add a
+student who has no account of their own. We then store the student's name and,
+if given, a mobile number, year of birth and notes. Only staff who have been
+given access, such as the class's coordinators and our administrators, can see
+the mobile number, year of birth and notes. To see, correct or remove these
+details, write to thestrongrope@gmail.com.
 
 ### B2. Authentication
 
