@@ -191,6 +191,9 @@ sealed class ManagedStudent with _$ManagedStudent {
     /// Recorded for extra students only (#410). Null when none is stored, the
     /// caller may not see it, or the server is too old to send it.
     int? birthYear,
+
+    /// The row carried the `birthYear` key: the server knows the field.
+    @Default(false) bool birthYearSupported,
   }) = _ManagedStudent;
 
   factory ManagedStudent.fromJson(Map<String, dynamic> json) => ManagedStudent(
@@ -203,6 +206,7 @@ sealed class ManagedStudent with _$ManagedStudent {
     mcqAdmin: json['mcqAdmin'] == true,
     extraStudent: json['extraStudent'] == true,
     birthYear: json['birthYear'] as int?,
+    birthYearSupported: json.containsKey('birthYear'),
   );
 }
 

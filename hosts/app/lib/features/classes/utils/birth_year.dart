@@ -3,6 +3,9 @@
 /// same rule again.
 const _earliestYear = 1900;
 
+/// In UTC, as the server counts the current year.
+int latestBirthYear(DateTime now) => now.toUtc().year;
+
 String bornText(int birthYear, int currentYear) =>
     'Born $birthYear (about ${currentYear - birthYear})';
 

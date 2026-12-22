@@ -1,6 +1,6 @@
 /*
  * The classes bulk-add fixtures for the new API's database: what domains/classes/spec/tests/class-students-bulk*.hurl change. tools/parity-php/classes-bulk-fixtures.sql holds the same rows for the PHP
- * parity stack. Loaded by tools/classes-contract.sh after the other classes fixtures, before every run. Synthetic only: tokens 900701 to 900799, emails bk.<token>@example.invalid, mobiles +91000007xxxx, class ids
+ * parity stack, except class 9454 (only a new-API file uses it). Loaded by tools/classes-contract.sh after the other classes fixtures, before every run. Synthetic only: tokens 900701 to 900799, emails bk.<token>@example.invalid, mobiles +91000007xxxx, class ids
  * 9451 to 9469 (inside the write fixtures' reset range).
  *
  * A bulk add CREATES members (email <token>@thestrongrope.com); classes-bulk-cleanup.sql (loaded first) deletes them. It deletes a member whose address is its own token placeholder, whose token is 900000 or above, and

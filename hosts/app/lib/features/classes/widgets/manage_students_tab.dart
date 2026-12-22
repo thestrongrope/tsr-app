@@ -18,8 +18,8 @@ import 'manage_common.dart';
 
 enum _StudentView { active, removed, quizTakers, transfers }
 
-/// What the edit dialog answers with. [birthYear] is null for a student who is
-/// not an extra student: nothing is said about the year then.
+/// What the edit dialog answers with. [birthYear] is null unless the year was
+/// changed in the dialog: nothing is said about it then.
 typedef _StudentEdit = ({
   String name,
   String email,
@@ -576,8 +576,11 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
 
   void _save() {
     final born = _birthYear.text.trim();
-    final extra = widget.student.extraStudent;
-    final error = extra ? birthYearError(born, DateTime.now().year) : null;
+    // Sent only when changed here: an untouched field may be out of date.
+    final changed = born != (widget.student.birthYear?.toString() ?? '');
+    final error = changed
+        ? birthYearError(born, latestBirthYear(DateTime.now()))
+        : null;
     if (error != null) {
       setState(() => _birthYearError = error);
       return;
@@ -587,7 +590,7 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
       email: _email.text.trim(),
       mobile: _mobile.text.trim(),
       notes: _notes.text.trim(),
-      birthYear: extra ? (year: int.tryParse(born)) : null,
+      birthYear: changed ? (year: int.tryParse(born)) : null,
     ));
   }
 
@@ -603,47 +606,48 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
           ),
         );
     return AlertDialog(
+      // The title scrolls with the form: on a small phone with the keyboard up
+      // a fixed one leaves the form no room.
+      scrollable: true,
       title: const Text('Edit student'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            field('Name', _name),
-            field('Email', _email),
-            field('Mobile', _mobile),
-            field('Notes', _notes, lines: 3),
-            if (widget.student.extraStudent)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppTheme.spacingSM),
-                child: TextField(
-                  key: const Key('student-birth-year'),
-                  controller: _birthYear,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Year of birth (optional)',
-                    errorText: _birthYearError,
-                  ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          field('Name', _name),
+          field('Email', _email),
+          field('Mobile', _mobile),
+          field('Notes', _notes, lines: 3),
+          if (widget.student.extraStudent && widget.student.birthYearSupported)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.spacingSM),
+              child: TextField(
+                key: const Key('student-birth-year'),
+                controller: _birthYear,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Year of birth (optional)',
+                  errorText: _birthYearError,
                 ),
               ),
-            if (widget.onLink != null) ...[
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  widget.onLink!(null);
-                },
-                child: const Text('Link to an existing member'),
-              ),
-              const SizedBox(height: AppTheme.spacingSM),
-              ClaimLinkSection(
-                extraToken: widget.student.token,
-                onLinkMember: (memberToken) {
-                  Navigator.of(context).pop();
-                  widget.onLink!(memberToken);
-                },
-              ),
-            ],
+            ),
+          if (widget.onLink != null) ...[
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                widget.onLink!(null);
+              },
+              child: const Text('Link to an existing member'),
+            ),
+            const SizedBox(height: AppTheme.spacingSM),
+            ClaimLinkSection(
+              extraToken: widget.student.token,
+              onLinkMember: (memberToken) {
+                Navigator.of(context).pop();
+                widget.onLink!(memberToken);
+              },
+            ),
           ],
-        ),
+        ],
       ),
       actions: [
         TextButton(

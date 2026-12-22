@@ -75,8 +75,11 @@ Map<String, dynamic> _extra({int? birthYear}) => {
   'name': 'Extra Eve',
   'mobile': '+910000000001',
   'extraStudent': true,
-  'birthYear': ?birthYear,
+  'birthYear': birthYear,
 };
+
+/// The row as a server from before #410 sends it: no `birthYear` key at all.
+Map<String, dynamic> _fromOlderServer() => _extra()..remove('birthYear');
 
 Future<_FakeRepository> _openTab(
   WidgetTester tester,
@@ -122,6 +125,21 @@ void main() {
   test('the roster reads the year, and an older server without it', () {
     expect(ManagedStudent.fromJson(_extra(birthYear: 2014)).birthYear, 2014);
     expect(ManagedStudent.fromJson(_extra()).birthYear, isNull);
+    expect(ManagedStudent.fromJson(_extra()).birthYearSupported, isTrue);
+    expect(
+      ManagedStudent.fromJson(_fromOlderServer()).birthYearSupported,
+      isFalse,
+    );
+  });
+
+  test('the latest year is the one in UTC, as the server counts it', () {
+    final newYearsEve = DateTime.utc(2026, 12, 31, 23, 30);
+    final newYearsDay = DateTime.utc(2027, 1, 1, 0, 30);
+
+    // Local time: east of UTC the first is already 2027, west of it the second
+    // is still 2026.
+    expect(latestBirthYear(newYearsEve.toLocal()), 2026);
+    expect(latestBirthYear(newYearsDay.toLocal()), 2027);
   });
 
   test('the age is approximate and counted from the year', () {
@@ -188,6 +206,60 @@ void main() {
     expect(repository.saved, [(year: 2015)]);
   });
 
+  testWidgets('an untouched year is not sent, so a stale screen cannot wipe '
+      'one saved since', (tester) async {
+    for (final stored in [null, 2014]) {
+      final repository = await _openTab(tester, _extra(birthYear: stored));
+      await _openEdit(tester);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Notes'), 'hello');
+      await _save(tester);
+
+      expect(repository.saved, [null], reason: 'stored=$stored');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a server that does not know the year is offered no field', (
+    tester,
+  ) async {
+    final repository = await _openTab(tester, _fromOlderServer());
+    await _openEdit(tester);
+
+    expect(find.byKey(_fieldKey), findsNothing);
+    await _save(tester);
+
+    expect(repository.saved, [null]);
+  });
+
+  testWidgets('on a small phone with the keyboard up, the year, its error and '
+      'the buttons can be reached', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _openTab(tester, _extra());
+    await _openEdit(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(_fieldKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_fieldKey).hitTestable(), findsOneWidget);
+    await tester.enterText(find.byKey(_fieldKey), '1899');
+    await tester.tap(find.text('Save').hitTestable());
+    await tester.pumpAndSettle();
+
+    final error = find.textContaining('Enter a year from 1900');
+    await tester.ensureVisible(error);
+    await tester.pumpAndSettle();
+    expect(error.hitTestable(), findsOneWidget);
+    expect(find.text('Cancel').hitTestable(), findsOneWidget);
+    expect(find.text('Save').hitTestable(), findsOneWidget);
+    for (final shown in [error, find.text('Save'), find.text('Cancel')]) {
+      expect(tester.getRect(shown).bottom, lessThanOrEqualTo(568 - 260));
+    }
+  });
+
   testWidgets('an emptied field clears the year', (tester) async {
     final repository = await _openTab(tester, _extra(birthYear: 2014));
     await _openEdit(tester);
@@ -201,6 +273,7 @@ void main() {
   testWidgets('a bad year keeps the dialog open and says why', (tester) async {
     final repository = await _openTab(tester, _extra());
     await _openEdit(tester);
+    final thisYear = DateTime.now().toUtc().year;
 
     await tester.enterText(find.byKey(_fieldKey), '1899');
     await _save(tester);

@@ -1359,7 +1359,7 @@ mixin _$ManagedStudent {
 /// member (#1135).
  bool get extraStudent;/// Recorded for extra students only (#410). Null when none is stored, the
 /// caller may not see it, or the server is too old to send it.
- int? get birthYear;
+ int? get birthYear; bool get birthYearSupported;
 /// Create a copy of ManagedStudent
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1370,16 +1370,16 @@ $ManagedStudentCopyWith<ManagedStudent> get copyWith => _$ManagedStudentCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ManagedStudent&&(identical(other.token, token) || other.token == token)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.mobile, mobile) || other.mobile == mobile)&&(identical(other.joinedOn, joinedOn) || other.joinedOn == joinedOn)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.extraStudent, extraStudent) || other.extraStudent == extraStudent)&&(identical(other.birthYear, birthYear) || other.birthYear == birthYear));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ManagedStudent&&(identical(other.token, token) || other.token == token)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.mobile, mobile) || other.mobile == mobile)&&(identical(other.joinedOn, joinedOn) || other.joinedOn == joinedOn)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.extraStudent, extraStudent) || other.extraStudent == extraStudent)&&(identical(other.birthYear, birthYear) || other.birthYear == birthYear)&&(identical(other.birthYearSupported, birthYearSupported) || other.birthYearSupported == birthYearSupported));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,name,email,mobile,joinedOn,notes,mcqAdmin,extraStudent,birthYear);
+int get hashCode => Object.hash(runtimeType,token,name,email,mobile,joinedOn,notes,mcqAdmin,extraStudent,birthYear,birthYearSupported);
 
 @override
 String toString() {
-  return 'ManagedStudent(token: $token, name: $name, email: $email, mobile: $mobile, joinedOn: $joinedOn, notes: $notes, mcqAdmin: $mcqAdmin, extraStudent: $extraStudent, birthYear: $birthYear)';
+  return 'ManagedStudent(token: $token, name: $name, email: $email, mobile: $mobile, joinedOn: $joinedOn, notes: $notes, mcqAdmin: $mcqAdmin, extraStudent: $extraStudent, birthYear: $birthYear, birthYearSupported: $birthYearSupported)';
 }
 
 
@@ -1390,7 +1390,7 @@ abstract mixin class $ManagedStudentCopyWith<$Res>  {
   factory $ManagedStudentCopyWith(ManagedStudent value, $Res Function(ManagedStudent) _then) = _$ManagedStudentCopyWithImpl;
 @useResult
 $Res call({
- int token, String name, String? email, String? mobile, String? joinedOn, String? notes, bool mcqAdmin, bool extraStudent, int? birthYear
+ int token, String name, String? email, String? mobile, String? joinedOn, String? notes, bool mcqAdmin, bool extraStudent, int? birthYear, bool birthYearSupported
 });
 
 
@@ -1407,7 +1407,7 @@ class _$ManagedStudentCopyWithImpl<$Res>
 
 /// Create a copy of ManagedStudent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? token = null,Object? name = null,Object? email = freezed,Object? mobile = freezed,Object? joinedOn = freezed,Object? notes = freezed,Object? mcqAdmin = null,Object? extraStudent = null,Object? birthYear = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? token = null,Object? name = null,Object? email = freezed,Object? mobile = freezed,Object? joinedOn = freezed,Object? notes = freezed,Object? mcqAdmin = null,Object? extraStudent = null,Object? birthYear = freezed,Object? birthYearSupported = null,}) {
   return _then(_self.copyWith(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1418,7 +1418,8 @@ as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullabl
 as String?,mcqAdmin: null == mcqAdmin ? _self.mcqAdmin : mcqAdmin // ignore: cast_nullable_to_non_nullable
 as bool,extraStudent: null == extraStudent ? _self.extraStudent : extraStudent // ignore: cast_nullable_to_non_nullable
 as bool,birthYear: freezed == birthYear ? _self.birthYear : birthYear // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,birthYearSupported: null == birthYearSupported ? _self.birthYearSupported : birthYearSupported // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -1500,10 +1501,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int token,  String name,  String? email,  String? mobile,  String? joinedOn,  String? notes,  bool mcqAdmin,  bool extraStudent,  int? birthYear)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int token,  String name,  String? email,  String? mobile,  String? joinedOn,  String? notes,  bool mcqAdmin,  bool extraStudent,  int? birthYear,  bool birthYearSupported)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ManagedStudent() when $default != null:
-return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_that.notes,_that.mcqAdmin,_that.extraStudent,_that.birthYear);case _:
+return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_that.notes,_that.mcqAdmin,_that.extraStudent,_that.birthYear,_that.birthYearSupported);case _:
   return orElse();
 
 }
@@ -1521,10 +1522,10 @@ return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int token,  String name,  String? email,  String? mobile,  String? joinedOn,  String? notes,  bool mcqAdmin,  bool extraStudent,  int? birthYear)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int token,  String name,  String? email,  String? mobile,  String? joinedOn,  String? notes,  bool mcqAdmin,  bool extraStudent,  int? birthYear,  bool birthYearSupported)  $default,) {final _that = this;
 switch (_that) {
 case _ManagedStudent():
-return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_that.notes,_that.mcqAdmin,_that.extraStudent,_that.birthYear);}
+return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_that.notes,_that.mcqAdmin,_that.extraStudent,_that.birthYear,_that.birthYearSupported);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1538,10 +1539,10 @@ return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int token,  String name,  String? email,  String? mobile,  String? joinedOn,  String? notes,  bool mcqAdmin,  bool extraStudent,  int? birthYear)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int token,  String name,  String? email,  String? mobile,  String? joinedOn,  String? notes,  bool mcqAdmin,  bool extraStudent,  int? birthYear,  bool birthYearSupported)?  $default,) {final _that = this;
 switch (_that) {
 case _ManagedStudent() when $default != null:
-return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_that.notes,_that.mcqAdmin,_that.extraStudent,_that.birthYear);case _:
+return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_that.notes,_that.mcqAdmin,_that.extraStudent,_that.birthYear,_that.birthYearSupported);case _:
   return null;
 
 }
@@ -1553,7 +1554,7 @@ return $default(_that.token,_that.name,_that.email,_that.mobile,_that.joinedOn,_
 
 
 class _ManagedStudent implements ManagedStudent {
-  const _ManagedStudent({required this.token, required this.name, this.email, this.mobile, this.joinedOn, this.notes, this.mcqAdmin = false, this.extraStudent = false, this.birthYear});
+  const _ManagedStudent({required this.token, required this.name, this.email, this.mobile, this.joinedOn, this.notes, this.mcqAdmin = false, this.extraStudent = false, this.birthYear, this.birthYearSupported = false});
   
 
 @override final  int token;
@@ -1569,6 +1570,7 @@ class _ManagedStudent implements ManagedStudent {
 /// Recorded for extra students only (#410). Null when none is stored, the
 /// caller may not see it, or the server is too old to send it.
 @override final  int? birthYear;
+@override@JsonKey() final  bool birthYearSupported;
 
 /// Create a copy of ManagedStudent
 /// with the given fields replaced by the non-null parameter values.
@@ -1580,16 +1582,16 @@ _$ManagedStudentCopyWith<_ManagedStudent> get copyWith => __$ManagedStudentCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ManagedStudent&&(identical(other.token, token) || other.token == token)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.mobile, mobile) || other.mobile == mobile)&&(identical(other.joinedOn, joinedOn) || other.joinedOn == joinedOn)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.extraStudent, extraStudent) || other.extraStudent == extraStudent)&&(identical(other.birthYear, birthYear) || other.birthYear == birthYear));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ManagedStudent&&(identical(other.token, token) || other.token == token)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.mobile, mobile) || other.mobile == mobile)&&(identical(other.joinedOn, joinedOn) || other.joinedOn == joinedOn)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.mcqAdmin, mcqAdmin) || other.mcqAdmin == mcqAdmin)&&(identical(other.extraStudent, extraStudent) || other.extraStudent == extraStudent)&&(identical(other.birthYear, birthYear) || other.birthYear == birthYear)&&(identical(other.birthYearSupported, birthYearSupported) || other.birthYearSupported == birthYearSupported));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,name,email,mobile,joinedOn,notes,mcqAdmin,extraStudent,birthYear);
+int get hashCode => Object.hash(runtimeType,token,name,email,mobile,joinedOn,notes,mcqAdmin,extraStudent,birthYear,birthYearSupported);
 
 @override
 String toString() {
-  return 'ManagedStudent(token: $token, name: $name, email: $email, mobile: $mobile, joinedOn: $joinedOn, notes: $notes, mcqAdmin: $mcqAdmin, extraStudent: $extraStudent, birthYear: $birthYear)';
+  return 'ManagedStudent(token: $token, name: $name, email: $email, mobile: $mobile, joinedOn: $joinedOn, notes: $notes, mcqAdmin: $mcqAdmin, extraStudent: $extraStudent, birthYear: $birthYear, birthYearSupported: $birthYearSupported)';
 }
 
 
@@ -1600,7 +1602,7 @@ abstract mixin class _$ManagedStudentCopyWith<$Res> implements $ManagedStudentCo
   factory _$ManagedStudentCopyWith(_ManagedStudent value, $Res Function(_ManagedStudent) _then) = __$ManagedStudentCopyWithImpl;
 @override @useResult
 $Res call({
- int token, String name, String? email, String? mobile, String? joinedOn, String? notes, bool mcqAdmin, bool extraStudent, int? birthYear
+ int token, String name, String? email, String? mobile, String? joinedOn, String? notes, bool mcqAdmin, bool extraStudent, int? birthYear, bool birthYearSupported
 });
 
 
@@ -1617,7 +1619,7 @@ class __$ManagedStudentCopyWithImpl<$Res>
 
 /// Create a copy of ManagedStudent
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? token = null,Object? name = null,Object? email = freezed,Object? mobile = freezed,Object? joinedOn = freezed,Object? notes = freezed,Object? mcqAdmin = null,Object? extraStudent = null,Object? birthYear = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? token = null,Object? name = null,Object? email = freezed,Object? mobile = freezed,Object? joinedOn = freezed,Object? notes = freezed,Object? mcqAdmin = null,Object? extraStudent = null,Object? birthYear = freezed,Object? birthYearSupported = null,}) {
   return _then(_ManagedStudent(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1628,7 +1630,8 @@ as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullabl
 as String?,mcqAdmin: null == mcqAdmin ? _self.mcqAdmin : mcqAdmin // ignore: cast_nullable_to_non_nullable
 as bool,extraStudent: null == extraStudent ? _self.extraStudent : extraStudent // ignore: cast_nullable_to_non_nullable
 as bool,birthYear: freezed == birthYear ? _self.birthYear : birthYear // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,birthYearSupported: null == birthYearSupported ? _self.birthYearSupported : birthYearSupported // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
