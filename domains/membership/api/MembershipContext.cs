@@ -59,6 +59,7 @@ internal sealed class MembershipContext(DbContextOptions<MembershipContext> opti
             profile.Property(p => p.Language).HasDefaultValue(0);
             profile.Property(p => p.SendUpdates).HasColumnName("sendupdates").HasMaxLength(1).HasDefaultValue("N");
             profile.Property(p => p.Unsubscribe).HasMaxLength(1).HasDefaultValue("N");
+            profile.ToTable(t => t.HasCheckConstraint("ck_member_profiles_birth_year", "birth_year between 1900 and 2100"));
         });
     }
 
@@ -209,6 +210,9 @@ internal sealed class MemberProfile
     public string SendUpdates { get; set; } = "N";
 
     public string Unsubscribe { get; set; } = "N";
+
+    /// <summary>An extra student's year of birth, recorded by whoever manages the class (issue 410). Not the registration form's year, which is on <see cref="ClassRegistration"/>.</summary>
+    public int? BirthYear { get; set; }
 }
 
 /// <summary>One row of PHP's <c>class_registrations</c>. A token may have several (duplicates exist).</summary>

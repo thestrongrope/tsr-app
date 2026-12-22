@@ -5,6 +5,7 @@ namespace Tsr.Classes.Api.Domain;
 [TestFixture]
 internal sealed class BulkLinesTests
 {
+    private const int ThisYear = 2026;
     private static readonly IReadOnlyDictionary<int, string> NoResolutions = new Dictionary<int, string>();
     private static readonly IReadOnlyDictionary<string, BulkLines.Member> NoMatches = new Dictionary<string, BulkLines.Member>();
 
@@ -14,7 +15,7 @@ internal sealed class BulkLinesTests
         IReadOnlyDictionary<string, BulkLines.Member>? matches = null,
         int[]? enrolled = null,
         string[]? names = null) =>
-        BulkLines.Classify(lines, resolutions ?? NoResolutions, matches ?? NoMatches, (enrolled ?? []).ToHashSet(), (names ?? []).Select(BulkLines.NameKey).ToHashSet());
+        BulkLines.Classify(lines, ThisYear, resolutions ?? NoResolutions, matches ?? NoMatches, (enrolled ?? []).ToHashSet(), (names ?? []).Select(BulkLines.NameKey).ToHashSet());
 
     [TestCase("Aslam Khan", "Aslam Khan", "", null)]
     [TestCase("  Aslam Khan  ,  +91 000-0001 234 ", "Aslam Khan", "+910000001234", null)]
@@ -28,7 +29,7 @@ internal sealed class BulkLinesTests
     [TestCase("Aslam, 91+0000001234", "Aslam", "", "The mobile number is not valid.")]
     public void A_line_is_a_name_then_an_optional_mobile_split_at_the_first_comma(string line, string name, string mobile, string? error)
     {
-        var parsed = BulkLines.Parse(line);
+        var parsed = BulkLines.Parse(line, ThisYear);
 
         Assert.That(parsed.Name, Is.EqualTo(name));
         Assert.That(parsed.Mobile, Is.EqualTo(mobile));
@@ -38,14 +39,14 @@ internal sealed class BulkLinesTests
     [Test]
     public void A_name_of_a_hundred_characters_is_kept_and_a_hundred_and_one_is_refused()
     {
-        Assert.That(BulkLines.Parse(new string('a', 100)).Error, Is.Null);
-        Assert.That(BulkLines.Parse(new string('a', 101)).Error, Is.EqualTo("The name is longer than 100 characters."));
+        Assert.That(BulkLines.Parse(new string('a', 100), ThisYear).Error, Is.Null);
+        Assert.That(BulkLines.Parse(new string('a', 101), ThisYear).Error, Is.EqualTo("The name is longer than 100 characters."));
     }
 
     [Test]
     public void The_name_length_counts_characters_not_bytes()
     {
-        Assert.That(BulkLines.Parse(new string('é', 100)).Error, Is.Null);
+        Assert.That(BulkLines.Parse(new string('é', 100), ThisYear).Error, Is.Null);
     }
 
     [TestCase("  Aslam   KHAN ", "aslam khan")]
@@ -198,5 +199,51 @@ internal sealed class BulkLinesTests
         Assert.That(result.Status, Is.EqualTo("confirm"));
         Assert.That(result.Plan, Is.Empty);
         Assert.That(result.Lines.Select(l => l.Status), Is.EqualTo(new List<string> { "ready", "mobile_match" }));
+    }
+
+    [TestCase("Aslam, +91 000-0001 234, 2014", "Aslam", "+910000001234", 2014)]
+    [TestCase("Aslam,, 2014", "Aslam", "", 2014)]
+    [TestCase("Aslam ,  , 1900 ", "Aslam", "", 1900)]
+    [TestCase("Aslam, 1234567, 2026", "Aslam", "1234567", 2026)]
+    public void A_third_item_is_the_year_of_birth_with_or_without_a_mobile(string line, string name, string mobile, int year)
+    {
+        var parsed = BulkLines.Parse(line, ThisYear);
+
+        Assert.That(parsed, Is.EqualTo(new BulkLines.Parsed(name, mobile, year, null)));
+    }
+
+    [TestCase("Aslam, 1234567, 1899")]
+    [TestCase("Aslam, 1234567, 2027")]
+    [TestCase("Aslam,, 14")]
+    [TestCase("Aslam, 1234567, 2014, x")]
+    public void A_bad_year_rejects_the_line_with_a_reason(string line)
+    {
+        var parsed = BulkLines.Parse(line, ThisYear);
+
+        Assert.That(parsed.Error, Is.EqualTo("The year of birth is not valid."));
+    }
+
+    [TestCase("Aslam, 2014")]
+    [TestCase("Aslam, 1234567,")]
+    [TestCase("Aslam,,")]
+    public void A_line_without_a_third_item_is_read_as_before(string line)
+    {
+        var parsed = BulkLines.Parse(line, ThisYear);
+
+        Assert.That(parsed.BirthYear, Is.Null);
+        Assert.That(parsed.Error, Is.EqualTo("The mobile number is not valid."));
+    }
+
+    [Test]
+    public void A_new_member_carries_the_year_and_an_enrolled_existing_member_never_does()
+    {
+        var enrol = Run(["Somebody, +910000001234, 2014"], new Dictionary<int, string> { [1] = "enrol" }, Match);
+        Assert.That(enrol.Plan.Single().BirthYear, Is.Null);
+
+        var add = Run(["Somebody, +910000001234, 2014"], new Dictionary<int, string> { [1] = "add" }, Match);
+        Assert.That(add.Plan.Single().BirthYear, Is.EqualTo(2014));
+
+        var fresh = Run(["Fresh Name,, 2015"]);
+        Assert.That(fresh.Plan.Single().BirthYear, Is.EqualTo(2015));
     }
 }

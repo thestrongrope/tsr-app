@@ -8,13 +8,14 @@ namespace Tsr.Classes.Api.Domain;
 /// <summary>
 /// The roster payload PHP's class management answers with (class_manage.php api_manage_roster_for): <c>{students, removedStudents, mcqStudents, transferHistory}</c>. It is the
 /// body of the roster reads and of the student actions (class-admin, edit a student), so they share this one file. A caller who may not update the class gets email, mobile and
-/// notes as null, placed first (PHP's <c>[null...] + $row</c>); the transfer history is null unless the caller may transfer.
+/// notes as null, placed first (PHP's <c>[null...] + $row</c>); the transfer history is null unless the caller may transfer. <c>birthYear</c> (not PHP) is last on a
+/// student, and null unless the caller may update the class and the student is an extra student.
 /// </summary>
 internal static class ClassRoster
 {
     private const int MaxRows = 5000;
 
-    internal sealed record Student(int Token, string? Name, string? Email, string? Mobile, DateOnly? JoinedOn, string? Notes, bool McqAdmin, bool ExtraStudent);
+    internal sealed record Student(int Token, string? Name, string? Email, string? Mobile, DateOnly? JoinedOn, string? Notes, bool McqAdmin, bool ExtraStudent, int? BirthYear);
 
     internal sealed record Removed(int Token, string? Name, string? Email, string? Mobile, DateTimeOffset? RemovedAt, string? RemovedReason, string? RemovedByName);
 
@@ -62,10 +63,12 @@ internal static class ClassRoster
             $"""
             select m.token as "Token", m.name as "Name", u.email as "Email", m.mobile as "Mobile",
                    (min(cs.created_at) at time zone 'UTC')::date as "JoinedOn", max(cs.notes::text) as "Notes",
-                   max(coalesce(cs.mcq_admin, 0)) > 0 as "McqAdmin", u.has_firebase_link as "HasFirebaseLink", u.has_signed_in as "HasSignedIn"
+                   max(coalesce(cs.mcq_admin, 0)) > 0 as "McqAdmin", u.has_firebase_link as "HasFirebaseLink", u.has_signed_in as "HasSignedIn",
+                   max(b.birth_year) as "BirthYear"
             from classes.class_students cs
             join membership.v_members m on m.token = cs.token_no
             join identity.v_users u on u.id = m.user_id
+            left join membership.v_member_birth_years b on b.token = m.token
             where cs.removed_at is null and cs.status = 'A' and cs.class_id = {classId}
             group by m.user_id, m.name, m.token, u.email, m.mobile, u.has_firebase_link, u.has_signed_in
             order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
@@ -87,7 +90,8 @@ internal static class ClassRoster
             row.Date("JoinedOn"),
             row.TextOrNull("Notes"),
             row.Bool("McqAdmin"),
-            ExtraStudent.Is(token, email, row.Bool("HasFirebaseLink"), row.Bool("HasSignedIn")));
+            ExtraStudent.Is(token, email, row.Bool("HasFirebaseLink"), row.Bool("HasSignedIn")),
+            row.IntOrNull("BirthYear"));
     }
 
     public static Task<bool> IsActiveAsync(NpgsqlDataSource source, int classId, int token, CancellationToken ct) =>
@@ -216,6 +220,7 @@ internal static class ClassRoster
         wire["notes"] = withContacts ? Text(Empty(s.Notes)) : null;
         wire["mcqAdmin"] = s.McqAdmin;
         wire["extraStudent"] = s.ExtraStudent;
+        wire["birthYear"] = withContacts && s.ExtraStudent ? s.BirthYear : null;
         return wire;
     }
 

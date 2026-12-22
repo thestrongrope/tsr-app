@@ -86,7 +86,8 @@ internal static class ClassStudentsBulkSlice
             return Problem.Detail(StatusCodes.Status422UnprocessableEntity, resolutionError);
         }
 
-        var result = BulkLines.Classify(lines!, resolutions!, await MatchesAsync(source, lines!, head.Gender, ct), await EnrolledTokensAsync(source, head.Id, ct), await EnrolledNamesAsync(source, head.Id, ct));
+        var year = clock.GetUtcNow().Year;
+        var result = BulkLines.Classify(lines!, year, resolutions!, await MatchesAsync(source, lines!, year, head.Gender, ct), await EnrolledTokensAsync(source, head.Id, ct), await EnrolledNamesAsync(source, head.Id, ct));
         if (result.Plan.Count == 0)
         {
             return Results.Json(Answer(result, new Dictionary<int, string>()), ClassesJson.Answers.Answer);
@@ -171,11 +172,11 @@ internal static class ClassStudentsBulkSlice
     }
 
     // PHP memberByMobile: the stored number without spaces, dashes and plus signs, its last ten characters (MariaDB substr(x, -10) is empty for a shorter one), the first member by id whose gender fits.
-    private static async Task<Dictionary<string, BulkLines.Member>> MatchesAsync(NpgsqlDataSource source, List<string> lines, int classGender, CancellationToken ct)
+    private static async Task<Dictionary<string, BulkLines.Member>> MatchesAsync(NpgsqlDataSource source, List<string> lines, int currentYear, int classGender, CancellationToken ct)
     {
         var keys = lines
             .Where(l => PhpText.Trim(l).Length > 0)
-            .Select(BulkLines.Parse)
+            .Select(l => BulkLines.Parse(l, currentYear))
             .Where(p => p.Error is null && p.Mobile.Length > 0)
             .Select(p => BulkLines.MobileKey(p.Mobile))
             .Distinct()
@@ -256,7 +257,7 @@ internal static class ClassStudentsBulkSlice
     private static async Task<int> CreateMemberAsync(DbTx tx, TimeProvider clock, int classGender, BulkLines.Step step, CancellationToken ct)
     {
         var token = await IdentityCommands.CreateMemberAsync(tx, clock, ct);
-        await MembershipCommands.CreateProfileAsync(tx, token, step.Name, classGender.ToString(System.Globalization.CultureInfo.InvariantCulture), step.Mobile, clock, ct);
+        await MembershipCommands.CreateProfileAsync(tx, token, step.Name, classGender.ToString(System.Globalization.CultureInfo.InvariantCulture), step.Mobile, step.BirthYear, clock, ct);
         return token;
     }
 
