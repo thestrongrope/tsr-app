@@ -352,7 +352,7 @@ public sealed class PublishedCommandsTests
             {
                 var tx = EfTransaction.Join(context);
                 token = await IdentityCommands.CreateMemberAsync(tx, TimeProvider.System, CancellationToken.None);
-                await MembershipCommands.CreateProfileAsync(tx, token, "R98 Member", "1", "0300", TimeProvider.System, CancellationToken.None);
+                await MembershipCommands.CreateProfileAsync(tx, token, "R98 Member", "1", "0300", null, TimeProvider.System, CancellationToken.None);
                 await MembershipCommands.ChangeContactAsync(tx, token, "R98 Renamed", "0311", TimeProvider.System, CancellationToken.None);
                 await MembershipCommands.RecordAcceptedRegistrationAsync(tx, token, 98001, CancellationToken.None);
                 Assert.That(
@@ -391,7 +391,7 @@ public sealed class PublishedCommandsTests
             {
                 var tx = EfTransaction.Join(context);
                 token = await IdentityCommands.CreateMemberAsync(tx, TimeProvider.System, CancellationToken.None);
-                await MembershipCommands.CreateProfileAsync(tx, token, "R98 Member", "1", "0300", TimeProvider.System, CancellationToken.None);
+                await MembershipCommands.CreateProfileAsync(tx, token, "R98 Member", "1", "0300", null, TimeProvider.System, CancellationToken.None);
                 await MembershipCommands.ChangeContactAsync(tx, token, "R98 Renamed é", "0311", TimeProvider.System, CancellationToken.None);
                 await MembershipCommands.ChangeContactAsync(tx, token, null, "0322", TimeProvider.System, CancellationToken.None);
                 await MembershipCommands.RecordAcceptedRegistrationAsync(tx, token, 98001, CancellationToken.None);
@@ -455,7 +455,7 @@ public sealed class PublishedCommandsTests
     private static async Task<int> RunFourDomainCommandsAsync(DbTx tx)
     {
         var token = await IdentityCommands.CreateMemberAsync(tx, TimeProvider.System, CancellationToken.None);
-        await MembershipCommands.CreateProfileAsync(tx, token, "R98 Member", "1", "0300", TimeProvider.System, CancellationToken.None);
+        await MembershipCommands.CreateProfileAsync(tx, token, "R98 Member", "1", "0300", null, TimeProvider.System, CancellationToken.None);
         await MembershipCommands.RecordAcceptedRegistrationAsync(tx, token, 98001, CancellationToken.None);
         await tx.ExecuteAsync($"insert into notifications.user_devices (token, device_id) values ({token}, {"dev-98-" + token})", CancellationToken.None);
         var announcement = new Announcement("R98 title", "R98 body", "/r98", "r98_type", "k98-four", [token]);

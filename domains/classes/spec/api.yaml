@@ -506,7 +506,7 @@ paths:
       operationId: listClassStudents
       summary: A class's active roster
       description: |
-        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL; the app shows its remove control from it.
+        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. birthYear (not in PHP, issue 410) is the extra student's year of birth, null unless the caller holds classes:update and the student is an extra student; the same key is on each student of every roster answer. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL; the app shows its remove control from it.
         Slice: features/class-students/ClassStudents.cs.
       security:
         - memberToken: []
@@ -514,7 +514,7 @@ paths:
         - {name: class_id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{students: [{token, name, email, mobile, joinedOn, notes, mcqAdmin, extraStudent}], canChangeStudents}; extraStudent is true for a person who never signed in and has no real email (an extra student), shown even to a caller who may not see the email"
+          description: "{students: [{token, name, email, mobile, joinedOn, notes, mcqAdmin, extraStudent, birthYear}], canChangeStudents}; extraStudent is true for a person who never signed in and has no real email (an extra student), shown even to a caller who may not see the email"
           content:
             application/json:
               schema: {type: object}
@@ -784,10 +784,10 @@ paths:
   /classes/{class_id}/students/bulk:
     post:
       operationId: bulkAddClassStudents
-      summary: Enrol a pasted list of names, each with an optional mobile
+      summary: Enrol a pasted list of names, each with an optional mobile and year of birth
       description: |
         Body {lines: [text], resolutions: {lineNumber: add|enrol|skip}}; no other field is read. Active complete class (404), students:enrol on the class (403), then the admin audit row for a privileged caller and a limit of 10 calls a minute per member (429 "Too many bulk adds. Please wait a minute and try again.", counted before the body is checked, so 422s count), then 422: lines a list of at most 200 texts of at most 300 characters (a NUL is refused) with one not blank; each resolution add, enrol or skip.
-        A line is "name" or "name, mobile" (name at most 100 characters; mobile digits, spaces, dashes, a leading plus, 7 to 15 digits). Each answered line has line (its position from 1, blank lines are skipped), name, status and, where it applies, reason or member {name} (first name and last initial only, never a token or number). Status: rejected (reason), duplicate_name, mobile_match (an existing member of the class's gender, or with none recorded, has that mobile on its last ten digits), ready, then added or enrolled once written. A flagged line without a usable answer (duplicate_name takes add or skip; mobile_match takes enrol, add or skip) holds the whole batch back: status "confirm", nothing written. Otherwise one transaction writes every wanted line (a new member, or an existing one enrolled with the gender checked again): status "added" with roster, "none" when nothing was left to write. A failure rolls everything back: 500 "Nothing was added. Please try again."
+        A line is "name", "name, mobile" or "name, mobile, year" (name at most 100 characters; mobile digits, spaces, dashes, a leading plus, 7 to 15 digits, and empty when only a year follows; the year of birth four digits from 1900 to the current year, stored only on a member the line creates). Each answered line has line (its position from 1, blank lines are skipped), name, status and, where it applies, reason or member {name} (first name and last initial only, never a token or number). Status: rejected (reason), duplicate_name, mobile_match (an existing member of the class's gender, or with none recorded, has that mobile on its last ten digits), ready, then added or enrolled once written. A flagged line without a usable answer (duplicate_name takes add or skip; mobile_match takes enrol, add or skip) holds the whole batch back: status "confirm", nothing written. Otherwise one transaction writes every wanted line (a new member, or an existing one enrolled with the gender checked again): status "added" with roster, "none" when nothing was left to write. A failure rolls everything back: 500 "Nothing was added. Please try again."
         Slice: features/class-students-bulk/ClassStudentsBulk.cs. Events: classes.student_enrolled (source bulk) per enrolled member, identity.member_created and membership.member_created per created member.
       security:
         - memberToken: []
@@ -812,9 +812,9 @@ paths:
   /classes/{class_id}/students/{token}:
     put:
       operationId: editClassStudent
-      summary: Edit a student's name, email, mobile and class note
+      summary: Edit a student's name, email, mobile, class note and, for an extra student, year of birth
       description: |
-        Body {name, email, mobile, notes}, each absent (empty) or text of at most 500 characters, trimmed; no other field is read. Active complete class (404), classes:update on the class (403), the member is on the active roster (404); an email that is another member's token address or malformed (422); a different email only for a member whose address is blank or their token address and who has no Firebase link (422). The name is written only when not "" or "0"; the mobile and the note are always written (an omitted one blanks it). A database refusal (a value too long) rolls everything back: 422 "Failed to update student". Answers with the roster payload.
+        Body {name, email, mobile, notes, birthYear}; the first four each absent (empty) or text of at most 500 characters, trimmed; no other field is read. birthYear (not in PHP, issue 410): absent keeps the stored year, null or "" clears it, a whole number from 1900 to the current year is stored, anything else is 422; a non-empty year for a student who is not an extra student is 422, and a refusal saves nothing. Active complete class (404), classes:update on the class (403), the member is on the active roster (404); an email that is another member's token address or malformed (422); a different email only for a member whose address is blank or their token address and who has no Firebase link (422). The name is written only when not "" or "0"; the mobile and the note are always written (an omitted one blanks it). A database refusal (a value too long) rolls everything back: 422 "Failed to update student". Answers with the roster payload.
         Slice: features/class-student-edit/ClassStudentEdit.cs. Events: identity.member_email_changed, membership.member_contact_changed, classes.student_edited.
       security:
         - memberToken: []

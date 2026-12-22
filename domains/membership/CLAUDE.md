@@ -20,7 +20,7 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
 ## Owns
 
 - Schema `membership`: `member_profiles`, `class_registrations`, `class_registrations_languages`, `interest_options` (19 seeded), `student_interests`, `user_guardians` (migrations `Initial`, `SeedInterestOptions`). `member_profiles` holds the profile columns PHP kept on `users`, keyed by identity's user id (plain integer, no
-  foreign key). `gender` stays PHP's raw text (`'1'`, `'2'`, `'Male'`, `'Female'`, empty, NULL) so every PHP reading of it stays identical.
+  foreign key). One column is not PHP's: `birth_year`, an extra student's year of birth (classes' `capabilities/extra-student-birth-year.md`); it is in no profile answer and no event. `gender` stays PHP's raw text (`'1'`, `'2'`, `'Male'`, `'Female'`, empty, NULL) so every PHP reading of it stays identical.
 - Keys by member are plain integers; the one foreign key (`student_interests` to `interest_options`) stays inside the schema, as in PHP. Registrations
   have no unique token (duplicates exist; an update changes every row of a token). Guardian rules ("one active link per pair", "5 invites") have no key, only
   the lock the handlers take.
@@ -52,7 +52,8 @@ Each takes the caller's `DbTx` and runs on its transaction; one that is already 
 |---|---|---|
 | `RecordAcceptedRegistrationAsync(tx, token, classId, ct)`: PHP `writeEnrolment`'s first step | `classes` (add, join, place) | `db/tests/EnrolmentWritesTests.cs` |
 | `ChangeContactAsync(tx, token, name, mobile, clock, ct)`: PHP `updateStudentInClass`'s write of name and mobile | `classes` (edit a student) | `db/tests/StudentEditTests.cs` |
-| `CreateProfileAsync(tx, token, name, gender, mobile, clock, ct)`: the profile of a member just created by identity's `CreateMemberAsync` | `classes` (bulk add) | `db/tests/BulkAddTests.cs` |
+| `CreateProfileAsync(tx, token, name, gender, mobile, birthYear, clock, ct)`: the profile of a member just created by identity's `CreateMemberAsync` | `classes` (bulk add, the extra students' migration) | `db/tests/BulkAddTests.cs` |
+| `ChangeBirthYearAsync(tx, token, birthYear, ct)`: sets or clears the year of birth; writes no event | `classes` (edit a student) | `db/tests/StudentBirthYearTests.cs` |
 | `MoveRegistrationsAsync(tx, fromToken, toToken, dropFromClassIds, dropToClassIds, ct)`: deletes the losing side's class requests, moves the rest | `classes` (the extra-student link) | `db/tests/LinkCommandsTests.cs` |
 | `RemoveProfileAsync(tx, userId, ct)`: deletes a user's profile | `classes` (the extra-student link) | `db/tests/LinkCommandsTests.cs` |
 | `LockGuardianLinksAsync(tx, userId, ct)`: takes the guardian lock (class 3001) of a user as the child, until the transaction ends; lowest id first | `classes` (the extra-student link) | `db/tests/LinkRaceTests.cs` |
@@ -113,6 +114,7 @@ PHP sends no notification for any of them.
 | View | Columns | Known readers |
 |---|---|---|
 | `v_members` | token, user_id, name, mobile, gender (raw text), city, state, country, zip, age_range (raw text), language (id; last two: migration `PublishMemberAgeRangeLanguage`) | classes (teacher and student names, contact, gender), assessment (the caller's gender: api_require_identity), assessment reports and the quiz city statistics, platform (access log: names) |
+| `v_member_birth_years` | token, birth_year (only members who have one; migration `PublishMemberBirthYears`) | classes (the roster, issue 410) |
 | `v_registrations` | id, token, for_classid, class_level, class_number, preferred_location, status, created_at | classes (waiting list, placement); columns to re-check in B4 |
 | `v_guardian_links` | id, parent_token, child_token, status | classes (children routes: active link), assessment (the child scores route) |
 | `v_link_blockers` | token, user_id (null), source: one row per `user_guardians.child_token`, `user_guardians.parent_token`, `student_interests.token`, `class_registrations_languages.token` and `students.token_no` (a link in any state, invited included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169) |

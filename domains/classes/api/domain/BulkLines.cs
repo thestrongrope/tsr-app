@@ -13,7 +13,7 @@ internal static partial class BulkLines
     public const int MaxLineLength = 300;
     private const int MaxNameLength = 100;
 
-    internal sealed record Parsed(string Name, string Mobile, string? Error);
+    internal sealed record Parsed(string Name, string Mobile, int? BirthYear, string? Error);
 
     /// <summary>An existing member a mobile number matched (already limited to the class's gender or unknown).</summary>
     internal sealed record Member(int Token, string Name);
@@ -22,7 +22,7 @@ internal static partial class BulkLines
     internal sealed record Line(int Number, string Name, string Status, string? Reason, string? MemberName);
 
     /// <summary>One write: enrol an existing member (EnrolToken) or create a member from Name and Mobile.</summary>
-    internal sealed record Step(int Line, int? EnrolToken, string Name, string Mobile);
+    internal sealed record Step(int Line, int? EnrolToken, string Name, string Mobile, int? BirthYear);
 
     /// <summary>Status: confirm (a line needs an answer, nothing is written), none (nothing to write), added (write the plan).</summary>
     internal sealed record Result(string Status, IReadOnlyList<Line> Lines, IReadOnlyList<Step> Plan);
@@ -33,34 +33,56 @@ internal static partial class BulkLines
     [GeneratedRegex(@"^\+?[0-9 \-]+$")]
     private static partial Regex MobileShape();
 
-    public static Parsed Parse(string line)
+    /// <summary>"name", "name, mobile" or "name, mobile, year" (the mobile may then be empty). A trailing comma with nothing after it is not a third item: it stays part of the mobile.</summary>
+    public static Parsed Parse(string line, int currentYear)
     {
-        var comma = line.IndexOf(',', StringComparison.Ordinal);
-        var name = PhpText.Trim(comma < 0 ? line : line[..comma]);
-        var mobile = comma < 0 ? string.Empty : PhpText.Trim(line[(comma + 1)..]);
+        var (name, mobile, year) = Split(line);
         if (name.Length == 0)
         {
-            return new Parsed(name, string.Empty, "The name is missing.");
+            return Refused(name, "The name is missing.");
         }
 
         if (PhpText.CodePointCount(name) > MaxNameLength)
         {
-            return new Parsed(name, string.Empty, "The name is longer than 100 characters.");
+            return Refused(name, "The name is longer than 100 characters.");
         }
 
-        if (mobile.Length == 0)
+        if (mobile.Length > 0 && !IsMobile(mobile))
         {
-            return new Parsed(name, string.Empty, null);
+            return Refused(name, "The mobile number is not valid.");
         }
 
-        var digits = mobile.Count(c => c is >= '0' and <= '9');
-        if (!MobileShape().IsMatch(mobile) || digits < 7 || digits > 15)
+        var digits = mobile.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        if (year.Length == 0)
         {
-            return new Parsed(name, string.Empty, "The mobile number is not valid.");
+            return new Parsed(name, digits, null, null);
         }
 
-        return new Parsed(name, mobile.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal), null);
+        return BirthYear.TryParse(year, currentYear, out var born) ? new Parsed(name, digits, born, null) : Refused(name, "The year of birth is not valid.");
     }
+
+    private static (string Name, string Mobile, string Year) Split(string line)
+    {
+        var comma = line.IndexOf(',', StringComparison.Ordinal);
+        if (comma < 0)
+        {
+            return (PhpText.Trim(line), string.Empty, string.Empty);
+        }
+
+        var name = PhpText.Trim(line[..comma]);
+        var rest = line[(comma + 1)..];
+        var second = rest.IndexOf(',', StringComparison.Ordinal);
+        var year = second < 0 ? string.Empty : PhpText.Trim(rest[(second + 1)..]);
+        return (name, PhpText.Trim(year.Length == 0 ? rest : rest[..second]), year);
+    }
+
+    private static bool IsMobile(string mobile)
+    {
+        var digits = mobile.Count(c => c is >= '0' and <= '9');
+        return MobileShape().IsMatch(mobile) && digits is >= 7 and <= 15;
+    }
+
+    private static Parsed Refused(string name, string reason) => new(name, string.Empty, null, reason);
 
     public static string NameKey(string name) => WhiteSpace().Replace(PhpText.Trim(name), " ").ToLowerInvariant();
 
@@ -88,6 +110,7 @@ internal static partial class BulkLines
     /// <param name="enrolledNames">Name keys of the active students; the set is updated as lines add members.</param>
     public static Result Classify(
         IReadOnlyList<string> lines,
+        int currentYear,
         IReadOnlyDictionary<int, string> resolutions,
         IReadOnlyDictionary<string, Member> matches,
         HashSet<int> enrolledTokens,
@@ -104,7 +127,7 @@ internal static partial class BulkLines
                 continue;
             }
 
-            var parsed = Parse(lines[i]);
+            var parsed = Parse(lines[i], currentYear);
             if (parsed.Error is not null)
             {
                 answered.Add(new Line(number, parsed.Name, "rejected", parsed.Error, null));
@@ -151,12 +174,12 @@ internal static partial class BulkLines
         if (action == "enrol")
         {
             enrolledTokens.Add(member!.Token);
-            plan.Add(new Step(number, member.Token, string.Empty, string.Empty));
+            plan.Add(new Step(number, member.Token, string.Empty, string.Empty, null));
             return new Line(number, parsed.Name, "ready", null, MaskedName(member.Name));
         }
 
         enrolledNames.Add(key);
-        plan.Add(new Step(number, null, parsed.Name, parsed.Mobile));
+        plan.Add(new Step(number, null, parsed.Name, parsed.Mobile, parsed.BirthYear));
         return new Line(number, parsed.Name, "ready", null, null);
     }
 }

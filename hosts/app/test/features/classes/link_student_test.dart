@@ -195,6 +195,9 @@ Future<void> _openEditDialog(WidgetTester tester) async {
 }
 
 Future<void> _findMember(WidgetTester tester, {String token = '7001'}) async {
+  // The edit dialog scrolls; in the test window the button is below the fold.
+  await tester.ensureVisible(find.text(_linkLabel));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(_linkLabel));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(const Key('link-token-field')), token);
