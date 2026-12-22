@@ -66,12 +66,14 @@ YML
     environment:
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_YOUTUBE_CHANNEL_ID: "$LANE_CHANNEL_ID"
+      TSR_EVENT_CALENDAR_URL: ""
   workers:
     profiles: !reset []
     environment:
       TSR_WORKERS: "$TSR_LANE_WORKERS"
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_YOUTUBE_CHANNEL_ID: "$LANE_CHANNEL_ID"
+      TSR_EVENT_CALENDAR_URL: ""
       TSR_ELASTICSEARCH_URL: ""
     depends_on: !override
       seed:
@@ -84,12 +86,14 @@ YML
   api:
     environment:
       TSR_ELASTICSEARCH_URL: http://elasticsearch:9200
+      TSR_EVENT_CALENDAR_URL: ""
   elasticsearch:
     profiles: !reset []
   workers:
     profiles: !reset []
     environment:
       TSR_WORKERS: "search-feed"
+      TSR_EVENT_CALENDAR_URL: ""
 YML
       ;;
     library-search-feed)
@@ -104,6 +108,7 @@ YML
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_YOUTUBE_CHANNEL_ID: ""
       TSR_LECTURES_SEMANTIC_WEIGHT: "0.25"
+      TSR_EVENT_CALENDAR_URL: ""
 ${EMBEDDINGS_API_ENV}
   elasticsearch:
     profiles: !reset []
@@ -114,6 +119,7 @@ ${EMBEDDINGS_API_ENV}
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_LECTURES_FILE: /var/tsr/lectures/lectures.ndjson
       TSR_YOUTUBE_CHANNEL_ID: ""
+      TSR_EVENT_CALENDAR_URL: ""
 YML
       ;;
     *) echo "TSR_LANE_WORKERS must be unset, content-refresh, search-feed or library-search-feed (never a sending worker)" >&2; exit 1 ;;
