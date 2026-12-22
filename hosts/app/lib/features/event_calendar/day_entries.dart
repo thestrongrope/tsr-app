@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_surface_card.dart';
+import 'calendar_view_data.dart';
+import 'class_times.dart';
+import 'shown_events.dart';
+
+const calendarsDiffer = 'Calendars can differ by a day';
+
+/// "Printed 15 Jun, moved by you" for each calendar whose printed date the
+/// member's shift moved.
+List<String> movedNotes(ShownEvent shown) => [
+  for (final source in shown.sources)
+    if (source.printed != shown.date)
+      shown.sources.length == 1
+          ? 'Printed ${DateFormat('d MMM').format(source.printed)}, '
+                'moved by you'
+          : '${source.calendar.name}: printed '
+                '${DateFormat('d MMM').format(source.printed)}, moved by you',
+];
+
+/// One day's Hijri date (or why there is none), events and class times, as
+/// text.
+class DayEntries extends StatelessWidget {
+  const DayEntries({
+    super.key,
+    required this.data,
+    required this.day,
+    required this.events,
+    required this.classes,
+    required this.onEventTap,
+  });
+
+  final CalendarSnapshot data;
+  final DateTime day;
+  final List<ShownEvent> events;
+  final List<ClassTime> classes;
+  final void Function(ShownEvent shown) onEventTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final hijri = data.hijriOf(day);
+    final hijriLine = hijri == null
+        ? data.noHijriReason()
+        : hijriText(hijri.year, hijri.month, hijri.day);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(dayHeading(day), style: textTheme.titleLarge),
+        ),
+        if (hijriLine != null) Text(hijriLine, style: textTheme.bodyMedium),
+        const SizedBox(height: AppTheme.spacingSM),
+        if (events.isEmpty && classes.isEmpty)
+          const Text('Nothing on this day'),
+        for (final shown in events)
+          _Entry(
+            key: ValueKey(
+              'event_calendar_event_${shown.event.id}_${isoDate(shown.date)}',
+            ),
+            icon: kindOf(shown.event.kind).icon,
+            kind: kindOf(shown.event.kind).label,
+            title: shown.event.title,
+            details: _details(shown),
+            onTap: () => onEventTap(shown),
+          ),
+        for (final time in classes)
+          _Entry(
+            key: ValueKey(
+              'event_calendar_class_${time.classId}_${isoDate(day)}_'
+              '${DateFormat('HHmm').format(time.at)}',
+            ),
+            icon: classKind.icon,
+            kind: classKind.label,
+            title: time.name,
+            details: [DateFormat('h:mm a').format(time.at)],
+          ),
+      ],
+    );
+  }
+
+  List<String> _details(ShownEvent shown) {
+    final own = shown.event.hijri;
+    return [
+      shown.sources.map((s) => s.calendar.name).join(', '),
+      if (own != null) hijriText(own.year, own.month, own.day),
+      if (data.differsOn(shown.date, own)) calendarsDiffer,
+      ...movedNotes(shown),
+    ];
+  }
+}
+
+class _Entry extends StatelessWidget {
+  const _Entry({
+    super.key,
+    required this.icon,
+    required this.kind,
+    required this.title,
+    required this.details,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String kind;
+  final String title;
+  final List<String> details;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.spacingSM),
+      child: AppSurfaceCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppTheme.spacingMD),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppTheme.primaryGreen),
+            const SizedBox(width: AppTheme.spacingMD),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(kind, style: textTheme.labelMedium),
+                  Text(title, style: textTheme.titleLarge),
+                  for (final line in details)
+                    Text(line, style: textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
