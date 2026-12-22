@@ -7,13 +7,15 @@ using Tsr.Content.Api.Features.ListPublishedArticles;
 namespace Tsr.Content.Api.Domain;
 
 /// <summary>
-/// The two answers of content that are written from a value, without reflection (web defaults, as the host's <c>Results.Json</c> uses).
+/// The answers of content that are written from a value, and the event calendar's list as it is read and stored, without reflection (web defaults, as the host's <c>Results.Json</c> uses).
 /// The six <c>/api/v1/</c> answers and the copy's hash are written by hand with <c>Utf8JsonWriter</c> and need nothing here. Content writes no event.
 /// <c>ContentJson.Tests.cs</c> writes each with reflection off.
 /// </summary>
-[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(List<HolyQuranSlice.SurahItem>), TypeInfoPropertyName = "SurahList")]
 [JsonSerializable(typeof(ListPublishedArticlesResponse))]
+[JsonSerializable(typeof(EventCalendarList))]
+[JsonSerializable(typeof(EventCalendar))]
 internal sealed partial class ContentJson : JsonSerializerContext
 {
     /// <summary>

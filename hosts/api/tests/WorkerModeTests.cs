@@ -74,6 +74,18 @@ public sealed class WorkerModeTests
     }
 
     [Test]
+    public void The_event_calendar_import_is_a_known_worker_and_is_registered_by_its_name()
+    {
+        var services = new ServiceCollection();
+
+        var enabled = WorkerMode.Register(services, workersMode: true, "event-calendar-import");
+
+        Assert.That(WorkerMode.KnownNames, Does.Contain("event-calendar-import"));
+        Assert.That(Workers(services), Is.EqualTo(1));
+        Assert.That(enabled, Is.EqualTo(["event-calendar-import"]));
+    }
+
+    [Test]
     public void A_name_is_trimmed_and_a_repeated_one_is_registered_once()
     {
         var services = new ServiceCollection();
@@ -152,11 +164,11 @@ public sealed class WorkerModeTests
         var environment = new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = Environments.Development };
 
         HostServices.AddDomains(services, environment, configuration, RunMode.Workers);
-        var enabled = WorkerMode.Register(services, workersMode: true, "push-drain,class-schedules,whatsapp-reminders,search-feed,content-refresh,library-search-feed");
+        var enabled = WorkerMode.Register(services, workersMode: true, "push-drain,class-schedules,whatsapp-reminders,search-feed,content-refresh,library-search-feed,event-calendar-import");
 
-        Assert.That(enabled, Has.Count.EqualTo(6));
+        Assert.That(enabled, Has.Count.EqualTo(7));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-        Assert.That(provider.GetServices<IHostedService>().OfType<PeriodicWorker>().Select(w => w.Name), Is.EquivalentTo((string[])["push-drain", "class-schedules", "whatsapp-reminders", "search-feed", "content-refresh", "library-search-feed"]));
+        Assert.That(provider.GetServices<IHostedService>().OfType<PeriodicWorker>().Select(w => w.Name), Is.EquivalentTo((string[])["push-drain", "class-schedules", "whatsapp-reminders", "search-feed", "content-refresh", "library-search-feed", "event-calendar-import"]));
     }
 
     [Test]
