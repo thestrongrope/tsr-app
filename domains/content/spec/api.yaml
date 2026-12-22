@@ -380,11 +380,13 @@ paths:
   /calendar:
     get:
       operationId: getEventCalendar
-      summary: The event calendar, TSR events and the published Hijri month starts
+      summary: The event calendar, the offered calendars with their month starts and the events
       description: |
         Any signed-in member; no permission is checked. A first sign-in creates the member's row. The whole list is
-        sent, no paging and no ETag or cache headers. Before the first list is accepted both lists are empty.
-        Clients must ignore unknown fields and treat an unknown kind as a plain event.
+        sent, the same for every member, no paging and no ETag or cache headers. Before the first list is accepted
+        both lists are empty. What a member follows and shifts stays on the device and is never sent.
+        Clients must ignore unknown fields, treat an unknown event kind as a plain event and treat an unknown
+        calendar kind like "tsr".
         Slice: features/calendar/Calendar.cs. Behaviour: tests/calendar.hurl.
       security:
         - memberToken: []
@@ -570,18 +572,36 @@ components:
           description: UTC, written with the offset +00:00 (2026-01-15T09:00:00+00:00), never Z.
     EventCalendarResponse:
       type: object
-      required: [monthStarts, events]
+      required: [calendars, events]
       properties:
-        monthStarts:
+        calendars:
           type: array
-          description: The published first days of Hijri months. A month that is not listed has no known Hijri dates.
+          description: |
+            The calendars a member may follow. The order is the order shown, and decides which followed printed
+            calendar is the main one when the member's choice does not.
+          maxItems: 20
           items:
-            $ref: "#/components/schemas/MonthStart"
+            $ref: "#/components/schemas/Calendar"
         events:
           type: array
           maxItems: 2000
           items:
             $ref: "#/components/schemas/CalendarEvent"
+    Calendar:
+      type: object
+      required: [id, name, kind, followedByDefault, monthStarts]
+      properties:
+        id: {type: string, maxLength: 50, description: "Stable: stays the same when the name is corrected."}
+        name: {type: string, maxLength: 300}
+        kind: {type: string, maxLength: 20, description: '"printed" or "tsr" today; more may be added. Treat any other value like "tsr".'}
+        followedByDefault: {type: boolean, description: "Followed by a member who has never chosen."}
+        monthStarts:
+          type: array
+          description: |
+            This calendar's first days of Hijri months. A month that is not listed has no known Hijri dates in this
+            calendar. Empty for the TSR calendar; a printed calendar may have few or none.
+          items:
+            $ref: "#/components/schemas/MonthStart"
     MonthStart:
       type: object
       required: [year, month, startsOn]
@@ -591,32 +611,37 @@ components:
         startsOn: {type: string, format: date, description: "The English date of the month's first day."}
     CalendarEvent:
       type: object
-      required: [id, title, kind, date, hijri, sources]
+      required: [id, title, kind, hijri, dates]
       properties:
-        id: {type: string, description: "Stable: stays the same when the date or title is corrected."}
+        id: {type: string, description: "Stable: stays the same when a date or title is corrected."}
         title: {type: string, maxLength: 300}
         kind: {type: string, maxLength: 20, description: '"occasion" or "quiz" today; more may be added. Treat any other value as a plain event.'}
-        date: {type: string, format: date, description: "All day, on this English date in every time zone."}
         hijri:
-          $ref: "#/components/schemas/HijriDate"
-        sources:
+          description: |
+            Always present. Null for an event with a fixed English date; never null for an event with a date in a
+            printed calendar.
+          oneOf:
+            - $ref: "#/components/schemas/HijriDate"
+            - type: "null"
+        dates:
           type: array
-          description: The date each named published calendar gives. Empty for a quiz.
+          description: |
+            The date each calendar gives. A calendar may appear more than once, on different days (an occasion
+            printed on two days).
+          minItems: 1
           items:
-            $ref: "#/components/schemas/CalendarSource"
+            $ref: "#/components/schemas/EventDate"
     HijriDate:
-      description: The event's own Hijri date. It may differ by a day from the date counted from the month starts.
+      description: The event's own Hijri date. It may differ by a day from the date counted from a calendar's month starts.
       type: object
       required: [year, month, day]
       properties:
         year: {type: integer}
         month: {type: integer, minimum: 1, maximum: 12}
         day: {type: integer, minimum: 1, maximum: 30}
-    CalendarSource:
+    EventDate:
       type: object
-      required: [name, dates]
+      required: [calendar, date]
       properties:
-        name: {type: string, description: "The source's full name."}
-        dates:
-          type: array
-          items: {type: string, format: date}
+        calendar: {type: string, maxLength: 50, description: "The id of one of the calendars."}
+        date: {type: string, format: date, description: "All day, on this English date in every time zone."}

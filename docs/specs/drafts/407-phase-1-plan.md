@@ -153,7 +153,7 @@ Standard gates: .NET build with zero warnings, unit and db tests, Hurl on a lane
 ## 4. Tasks
 
 - [x] **T1 Freeze the first contract.** Superseded in part by T1b; the route, its access rule and the glossary's event terms stand.
-- [ ] **T1b Change the contract.** `domains/content/spec/api.yaml` (`EventCalendarResponse`, new `Calendar` and `EventDate`; `CalendarSource` goes), `glossary.md` (printed calendar, TSR calendar, main calendar, shift), and `calendar.sample.json` rewritten: two printed calendars a day apart on one occasion and equal on another, a third with one occasion and no month start, a month with no start, an occasion printed a day early, a quiz with `hijri` null, an unknown kind. Done: valid JSON that agrees with `api.yaml` and passes every rule of D5.
+- [x] **T1b Change the contract.** `domains/content/spec/api.yaml` (`EventCalendarResponse`, new `Calendar` and `EventDate`; `CalendarSource` goes), `glossary.md` (printed calendar, TSR calendar, main calendar, shift), and `calendar.sample.json` rewritten: two printed calendars a day apart on one occasion and equal on another, a third with one occasion and no month start, a month with no start, an occasion printed a day early, a quiz with `hijri` null, an unknown kind. Done: valid JSON that agrees with `api.yaml` and passes every rule of D5.
 
 After T1b, **T2, T3 and S run in parallel**; they share no files.
 

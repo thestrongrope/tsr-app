@@ -38,12 +38,16 @@ The event calendar (`GET /calendar`) uses the words below. It is not "My class a
 
 | Term | Meaning | In code |
 |---|---|---|
-| **Event calendar** | The published list of TSR events and Hijri month starts that members see. | `GET /calendar` |
-| **TSR event** | One all-day entry of the event calendar, with an id that survives a correction of its date or title. | `events`; `id`, `kind` |
+| **Event calendar** | The published list members see: the calendars they may follow, each with its month starts, and the events with each calendar's dates. | `GET /calendar` |
+| **Calendar** | One named entry of the event calendar that a member may follow: a printed calendar or the TSR calendar. | `calendars`; `id`, `name`, `kind`, `followedByDefault` |
+| **Printed calendar** | A published Islamic calendar offered as its own calendar, with the dates it prints. They do not change; only a copying mistake is fixed. | `kind` `printed` |
+| **TSR calendar** | TSR's own calendar: quizzes and programmes. It has no month starts and is never shifted. | `kind` `tsr` |
+| **Main calendar** | The one followed printed calendar whose month starts give the member's Hijri date. Chosen on the device. | not sent to the server |
+| **Shift** | A member's move of one Hijri month of one printed calendar by a day, earlier or later, for the sighting in their region: that month's start and occasions move, nothing else. The printed date stays shown. Kept on the device only. | not sent to the server |
+| **TSR event** | One all-day entry of the event calendar, of any offered calendar, with an id that survives a correction of its date or title. "An event of the TSR calendar" is one of TSR's own. | `events`; `id`, `kind`, `dates` |
 | **Occasion** | A TSR event that marks an Islamic day. | `kind` `occasion` |
-| **Month start** | The English date TSR publishes for the first day of a Hijri month. | `monthStarts`; `startsOn` |
-| **Hijri date** | A year, month and day of the Islamic calendar. Counted from the month starts; an event also carries its own. | `hijri` |
-| **Source** | A named published calendar, with the date or dates it gives for an occasion. | `sources`; `name`, `dates` |
+| **Month start** | The English date of the first day of a Hijri month in one printed calendar. | `calendars[].monthStarts`; `startsOn` |
+| **Hijri date** | A year, month and day of the Islamic calendar. A day's is counted from the main calendar's month starts; an event also carries its own. | `hijri` |
 
 ## Words we do not use
 
