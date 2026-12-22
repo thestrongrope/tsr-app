@@ -61,7 +61,7 @@ internal static partial class EventCalendarImport
             return;
         }
 
-        await AcceptAsync(source, new EventCalendar(list.MonthStarts, list.Events), clock, ct);
+        await AcceptAsync(source, new EventCalendar(list.Calendars, list.Events), clock, ct);
     }
 
     private static async Task<Result<EventCalendarList>> ReadAsync(IHttpClientFactory clients, string url, CancellationToken ct)
@@ -110,7 +110,8 @@ internal static partial class EventCalendarImport
     {
         var last = await source.ListAsync(
             $"""
-                select jsonb_array_length(document->'events') as "Events", jsonb_array_length(document->'monthStarts') as "MonthStarts"
+                select jsonb_array_length(document->'events') as "Events",
+                    (select coalesce(sum(jsonb_array_length(calendar->'monthStarts')), 0)::int from jsonb_array_elements(document->'calendars') as calendar) as "MonthStarts"
                 from content.event_calendar
                 where id = {RowId} and document is not null
                 """,
@@ -126,7 +127,7 @@ internal static partial class EventCalendarImport
             return "under half the events of the last list";
         }
 
-        return list.MonthStarts.Count * 2 < last[0].MonthStarts ? "under half the month starts of the last list" : null;
+        return list.Calendars.Sum(calendar => calendar.MonthStarts.Count) * 2 < last[0].MonthStarts ? "under half the month starts of the last list" : null;
     }
 
     private static async Task AcceptAsync(NpgsqlDataSource source, EventCalendar calendar, TimeProvider clock, CancellationToken ct)

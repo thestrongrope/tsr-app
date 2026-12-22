@@ -4,11 +4,16 @@
  */
 INSERT INTO content.event_calendar (id, document, accepted_at, last_failure_at, last_failure_cause)
 VALUES (1, '{
-  "monthStarts": [{"year": 1448, "month": 11, "startsOn": "2027-04-08"}, {"year": 1448, "month": 12, "startsOn": "2027-05-08"}],
+  "calendars": [
+    {"id": "tsr", "name": "TSR", "kind": "tsr", "followedByDefault": true, "monthStarts": []},
+    {"id": "example-one", "name": "Example calendar one", "kind": "printed", "followedByDefault": true,
+     "monthStarts": [{"year": 1448, "month": 11, "startsOn": "2027-04-08"}, {"year": 1448, "month": 12, "startsOn": "2027-05-08"}]},
+    {"id": "example-two", "name": "Example calendar two", "kind": "printed", "followedByDefault": false, "monthStarts": []}
+  ],
   "events": [
-    {"id": "example-occasion-a", "title": "Example occasion A", "kind": "occasion", "date": "2027-04-20", "hijri": {"year": 1448, "month": 11, "day": 13},
-     "sources": [{"name": "Example calendar one", "dates": ["2027-04-20"]}, {"name": "Example calendar two", "dates": ["2027-04-21"]}]},
-    {"id": "example-quiz-a", "title": "Example quiz A", "kind": "quiz", "date": "2027-04-20", "hijri": {"year": 1448, "month": 11, "day": 13}, "sources": []}
+    {"id": "example-occasion-a", "title": "Example occasion A", "kind": "occasion", "hijri": {"year": 1448, "month": 11, "day": 13},
+     "dates": [{"calendar": "example-one", "date": "2027-04-20"}, {"calendar": "example-two", "date": "2027-04-21"}]},
+    {"id": "example-quiz-a", "title": "Example quiz A", "kind": "quiz", "hijri": null, "dates": [{"calendar": "tsr", "date": "2027-04-20"}]}
   ]
 }'::jsonb, now(), NULL, NULL)
 ON CONFLICT (id) DO UPDATE SET document = excluded.document, accepted_at = excluded.accepted_at, last_failure_at = NULL, last_failure_cause = NULL;

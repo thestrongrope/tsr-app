@@ -7,7 +7,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Content.Api.Features.Calendar;
 
-// Slice: GET /calendar -> the last accepted list of TSR events and Hijri month starts, as stored; two empty lists before the first one.
+// Slice: GET /calendar -> the last accepted list of calendars with their month starts and events, as stored; two empty lists before the first one.
 // Any signed-in member (no permission); a first sign-in creates the member's row. No paging, ETag or cache headers. Contract: spec/api.yaml.
 
 internal static class CalendarSlice

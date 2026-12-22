@@ -1,16 +1,18 @@
 namespace Tsr.Content.Api.Domain;
 
 // The event calendar as GET /calendar answers it and as content.event_calendar keeps it (spec/api.yaml, EventCalendarResponse).
-// The source publishes the same with a version number (EventCalendarList). Every member is required: a missing or null one is not read.
+// The source publishes the same with a version number (EventCalendarList). Every member is required: a missing one is not read, nor a null one but Hijri.
 
-internal sealed record EventCalendarList(int Version, List<MonthStart> MonthStarts, List<CalendarEvent> Events);
+internal sealed record EventCalendarList(int Version, List<OfferedCalendar> Calendars, List<CalendarEvent> Events);
 
-internal sealed record EventCalendar(List<MonthStart> MonthStarts, List<CalendarEvent> Events);
+internal sealed record EventCalendar(List<OfferedCalendar> Calendars, List<CalendarEvent> Events);
+
+internal sealed record OfferedCalendar(string Id, string Name, string Kind, bool FollowedByDefault, List<MonthStart> MonthStarts);
 
 internal sealed record MonthStart(int Year, int Month, DateOnly StartsOn);
 
-internal sealed record CalendarEvent(string Id, string Title, string Kind, DateOnly Date, HijriDate Hijri, List<CalendarSource> Sources);
+internal sealed record CalendarEvent(string Id, string Title, string Kind, HijriDate? Hijri, List<EventDate> Dates);
 
 internal sealed record HijriDate(int Year, int Month, int Day);
 
-internal sealed record CalendarSource(string Name, List<DateOnly> Dates);
+internal sealed record EventDate(string Calendar, DateOnly Date);

@@ -89,7 +89,8 @@ public sealed class EventCalendarImportTests
     private static string WithEvents(int count)
     {
         var list = SampleObject();
-        var template = list["events"]!.AsArray()[0]!;
+        var template = list["events"]!.AsArray()[0]!.DeepClone();
+        template["dates"]!.AsArray().Add(JsonNode.Parse("""{"calendar": "example-three", "date": "2027-04-20"}"""));
         var events = new JsonArray();
         for (var n = 1; n <= count; n++)
         {
@@ -108,6 +109,33 @@ public sealed class EventCalendarImportTests
         change(list);
         return list.ToJsonString();
     }
+
+    private static JsonNode Calendar(JsonObject list, int index) => list["calendars"]![index]!;
+
+    private static JsonArray Starts(JsonObject list, int calendar) => Calendar(list, calendar)["monthStarts"]!.AsArray();
+
+    private static JsonArray Dates(JsonObject list, int index) => list["events"]![index]!["dates"]!.AsArray();
+
+    private static void KeepFirst(JsonArray array, int count)
+    {
+        while (array.Count > count)
+        {
+            array.RemoveAt(array.Count - 1);
+        }
+    }
+
+    /// <summary>The sample with <paramref name="count"/> calendars: the extra ones are TSR kind, with no dates.</summary>
+    private static string WithCalendars(int count) => Changed(list =>
+    {
+        var calendars = list["calendars"]!.AsArray();
+        for (var n = calendars.Count + 1; n <= count; n++)
+        {
+            var one = calendars[0]!.DeepClone();
+            one["id"] = string.Create(CultureInfo.InvariantCulture, $"extra-{n}");
+            one["name"] = string.Create(CultureInfo.InvariantCulture, $"Extra {n}");
+            calendars.Add(one);
+        }
+    });
 
     private static HttpResponseMessage Json(string text, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
@@ -156,7 +184,7 @@ public sealed class EventCalendarImportTests
         return answer;
     }
 
-    private static JsonObject Empty() => new() { ["monthStarts"] = new JsonArray(), ["events"] = new JsonArray() };
+    private static JsonObject Empty() => new() { ["calendars"] = new JsonArray(), ["events"] = new JsonArray() };
 
     [Test]
     public async Task The_first_list_is_accepted_and_the_route_answers_it_without_the_version()
@@ -184,7 +212,7 @@ public sealed class EventCalendarImportTests
         var second = Changed(list =>
         {
             var events = list["events"]!.AsArray();
-            events[0]!["date"] = "2027-04-21";
+            events[0]!["dates"]![0]!["date"] = "2027-04-21";
             var added = events[1]!.DeepClone().AsObject();
             added["id"] = "example-quiz-b";
             events.RemoveAt(2);
@@ -223,26 +251,67 @@ public sealed class EventCalendarImportTests
         yield return Case("a timeout", () => throw new TaskCanceledException("timed out"), "source not read: TaskCanceledException");
         yield return Case("over 1 MB", () => Json(new string(' ', EventCalendarImport.MaxBytes) + WithEvents(99)), "source not read: HttpRequestException");
         yield return List("broken JSON", () => "{\"version\": 1, \"events\": [", "not a readable list");
-        yield return Change("an invalid date", l => l["events"]![0]!["date"] = "2027-02-30", "not a readable list");
+        yield return Change("an invalid date", l => Dates(l, 0)[0]!["date"] = "2027-02-30", "not a readable list");
         yield return Change("a missing title", l => l["events"]![0]!.AsObject().Remove("title"), "not a readable list");
         yield return Change("version 2", l => l["version"] = 2, "version is not 1");
-        yield return Change("no list of month starts", l => l.Remove("monthStarts"), "not a readable list");
-        yield return Change("no month starts", l => l["monthStarts"] = new JsonArray(), "a list is empty");
+        yield return Change("no list of calendars", l => l.Remove("calendars"), "not a readable list");
+        yield return Change("no calendars", l => l["calendars"] = new JsonArray(), "a list is empty");
         yield return List("2001 events", () => WithEvents(2001), "over 2000 events");
-        yield return Change("a repeated id", l => l["events"]![1]!["id"] = "example-occasion-a", "a blank or repeated event id");
-        yield return Change("a blank id", l => l["events"]![1]!["id"] = " ", "a blank or repeated event id");
-        yield return Change("a null event", l => l["events"]![1] = null, "an event is not valid");
-        yield return Change("a blank title", l => l["events"]![0]!["title"] = " ", "an event is not valid");
-        yield return Change("a long title", l => l["events"]![0]!["title"] = new string('t', 301), "an event is not valid");
-        yield return Change("a long kind", l => l["events"]![0]!["kind"] = new string('k', 21), "an event is not valid");
-        yield return Change("a NUL in a title", l => l["events"]![0]!["title"] = "a\0b", "an event is not valid");
-        yield return Change("a Hijri day 31", l => l["events"]![0]!["hijri"]!["day"] = 31, "an event is not valid");
-        yield return Change("a Hijri month 13", l => l["events"]![0]!["hijri"]!["month"] = 13, "an event is not valid");
-        yield return Change("a null source", l => l["events"]![0]!["sources"]![0] = null, "an event is not valid");
-        yield return Change("a month start in month 0", l => l["monthStarts"]![0]!["month"] = 0, "a month start is not valid");
-        yield return Change("a repeated month start", l => l["monthStarts"]![1]!["month"] = 11, "a month start is repeated");
-        yield return Change("a bad month gap", l => l["monthStarts"]![1]!["startsOn"] = "2027-05-09", "a month is not 29 or 30 days");
-        yield return Change("a bad gap over a new year", l => l["monthStarts"]![2]!["startsOn"] = "2027-06-04", "a month is not 29 or 30 days");
+        yield return List("21 calendars", () => WithCalendars(21), "over 20 calendars");
+
+        const string calendar = "a calendar is not valid";
+        const string repeatedCalendar = "a blank or repeated calendar id or name";
+        yield return Change("a null calendar", l => l["calendars"]![0] = null, calendar);
+        yield return Change("a long calendar id", l => Calendar(l, 0)["id"] = new string('i', 51), calendar);
+        yield return Change("a long calendar name", l => Calendar(l, 0)["name"] = new string('n', 301), calendar);
+        yield return Change("a blank calendar kind", l => Calendar(l, 0)["kind"] = " ", calendar);
+        yield return Change("a long calendar kind", l => Calendar(l, 0)["kind"] = new string('k', 21), calendar);
+        yield return Change("a NUL in a calendar name", l => Calendar(l, 0)["name"] = "a\0b", calendar);
+        yield return Change("no followedByDefault", l => Calendar(l, 0).AsObject().Remove("followedByDefault"), "not a readable list");
+        yield return Change("a blank calendar id", l => Calendar(l, 0)["id"] = " ", repeatedCalendar);
+        yield return Change("a blank calendar name", l => Calendar(l, 0)["name"] = " ", repeatedCalendar);
+        yield return Change("a repeated calendar id", l => Calendar(l, 0)["id"] = "example-one", repeatedCalendar);
+        yield return Change("a repeated calendar name", l => Calendar(l, 0)["name"] = "Example calendar one", repeatedCalendar);
+        yield return Change("no default printed calendar", l => Calendar(l, 1)["followedByDefault"] = false, "no default printed calendar with a month start");
+        yield return Change("a default printed calendar with no month start", l => Starts(l, 1).Clear(), "no default printed calendar with a month start");
+        yield return Change("a printed calendar with no event date", l => l["events"]!.AsArray().RemoveAt(7), "a printed calendar has no event date");
+
+        yield return Change("a null month start", l => Starts(l, 1)[0] = null, "a month start is not valid");
+        yield return Change("a month start in month 0", l => Starts(l, 2)[0]!["month"] = 0, "a month start is not valid");
+        yield return Change("a repeated month start", l => Starts(l, 1)[1]!["month"] = 11, "a month start is repeated");
+        yield return Change("a bad month gap", l => Starts(l, 2)[1]!["startsOn"] = "2027-05-09", "a month is not 29 or 30 days");
+        yield return Change("a bad gap over a new year", l => Starts(l, 1)[2]!["startsOn"] = "2027-06-04", "a month is not 29 or 30 days");
+
+        const string invalid = "an event is not valid";
+        const string repeatedId = "a blank or repeated event id";
+        yield return Change("a repeated id", l => l["events"]![1]!["id"] = "example-occasion-a", repeatedId);
+        yield return Change("a blank id", l => l["events"]![1]!["id"] = " ", repeatedId);
+        yield return Change("a null event", l => l["events"]![1] = null, invalid);
+        yield return Change("a blank title", l => l["events"]![0]!["title"] = " ", invalid);
+        yield return Change("a long title", l => l["events"]![0]!["title"] = new string('t', 301), invalid);
+        yield return Change("a blank event kind", l => l["events"]![0]!["kind"] = " ", invalid);
+        yield return Change("a long event kind", l => l["events"]![0]!["kind"] = new string('k', 21), invalid);
+        yield return Change("a NUL in a title", l => l["events"]![0]!["title"] = "a\0b", invalid);
+        yield return Change("no hijri member", l => l["events"]![0]!.AsObject().Remove("hijri"), "not a readable list");
+        yield return Change("no hijri date for a printed date", l => l["events"]![0]!["hijri"] = null, invalid);
+        yield return Change("a Hijri day 31", l => l["events"]![0]!["hijri"]!["day"] = 31, invalid);
+        yield return Change("a Hijri month 13", l => l["events"]![0]!["hijri"]!["month"] = 13, invalid);
+        yield return Change("no dates", l => Dates(l, 0).Clear(), invalid);
+        yield return Change("a null date", l => Dates(l, 0)[0] = null, invalid);
+        yield return Change("a date of an unknown calendar", l => Dates(l, 0)[0]!["calendar"] = "example-none", invalid);
+        yield return Change("a repeated calendar and date", l => Dates(l, 0)[1]!["calendar"] = "example-one", invalid);
+    }
+
+    [Test]
+    public async Task Twenty_calendars_and_an_unknown_calendar_kind_are_accepted()
+    {
+        var list = JsonNode.Parse(WithCalendars(20))!.AsObject();
+        Calendar(list, 0)["kind"] = "example-unknown";
+
+        await TickAsync(list.ToJsonString());
+
+        var (_, body) = await GetAsync();
+        AssertSameJson(body, Answer(list.ToJsonString()));
     }
 
     [TestCaseSource(nameof(Refused))]
@@ -278,21 +347,25 @@ public sealed class EventCalendarImportTests
         Assert.That((row!["events"], row["last_failure_at"]), Is.EqualTo(("50", (string?)null)));
     }
 
+    // The sample has 5 and 6 month starts in two calendars: 11 in all, so 5 are under half and 6 are not.
     [Test]
-    public async Task Under_half_the_month_starts_of_the_last_list_is_refused()
+    public async Task Under_half_the_month_starts_of_all_calendars_of_the_last_list_is_refused()
     {
         await TickAsync(Sample());
 
-        await TickAsync(Changed(list =>
-        {
-            var starts = list["monthStarts"]!.AsArray();
-            while (starts.Count > 2)
-            {
-                starts.RemoveAt(starts.Count - 1);
-            }
-        }));
+        await TickAsync(Changed(list => Starts(list, 2).Clear()));
 
         Assert.That((await RowAsync())!["cause"], Is.EqualTo("under half the month starts of the last list"));
+    }
+
+    [Test]
+    public async Task Half_the_month_starts_counted_over_all_calendars_is_accepted()
+    {
+        await TickAsync(Sample());
+
+        await TickAsync(Changed(list => KeepFirst(Starts(list, 2), 1)));
+
+        Assert.That((await RowAsync())!["cause"], Is.Null);
     }
 
     [Test]

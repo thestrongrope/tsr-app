@@ -157,7 +157,7 @@ Standard gates: .NET build with zero warnings, unit and db tests, Hurl on a lane
 
 After T1b, **T2, T3 and S run in parallel**; they share no files.
 
-- [ ] **T2 Server: the list** (started on the old shape).
+- [x] **T2 Server: the list.**
   - **Changes:** the records in `domain/EventCalendar.cs`, `domain/ContentJson.cs` and its test; the rules in `domain/EventCalendarRules.cs` (D5); in `domain/EventCalendarImport.cs` the count query of `ShrunkAsync` (month starts now sit inside each calendar) and the document built in `TickAsync`; the empty answer in `features/calendar/Calendar.cs`; `EC`, `calendar.hurl` and its SQL fixture.
   - **Stays:** the table and migration, worker, fetch and its limits, failure handling, route and access rule, gateway line, `WorkerModeTests.cs`, `ContentPoolTests.cs`, `TestApi.cs`, the empty URL in `docker-compose.test.yml` and `tools/test-stack.sh`.
   - Done: the R7, R8, R31 and route rows pass, Hurl passes on a lane.

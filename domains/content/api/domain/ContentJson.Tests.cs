@@ -58,10 +58,10 @@ public sealed class ContentJsonTests
     [Test]
     public async Task The_event_calendar_is_read_stored_and_answered_with_reflection_off()
     {
-        const string list = """{"version":1,"monthStarts":[{"year":1448,"month":7,"startsOn":"2026-12-11"}],"events":[{"id":"a","title":"A","kind":"quiz","date":"2026-12-23","hijri":{"year":1448,"month":7,"day":13},"sources":[{"name":"N","dates":["2026-12-23"]}]}]}""";
+        const string list = """{"version":1,"calendars":[{"id":"c","name":"C","kind":"printed","followedByDefault":true,"monthStarts":[{"year":1448,"month":7,"startsOn":"2026-12-11"}]}],"events":[{"id":"a","title":"A","kind":"occasion","hijri":{"year":1448,"month":7,"day":13},"dates":[{"calendar":"c","date":"2026-12-23"}]},{"id":"b","title":"B","kind":"quiz","hijri":null,"dates":[{"calendar":"c","date":"2026-12-24"}]}]}""";
 
         var read = JsonSerializer.Deserialize(list, ContentJson.Default.EventCalendarList)!;
-        var calendar = new EventCalendar(read.MonthStarts, read.Events);
+        var calendar = new EventCalendar(read.Calendars, read.Events);
         var stored = JsonSerializer.Serialize(calendar, ContentJson.Default.EventCalendar);
         var answered = await ExecuteAsync(Results.Json(calendar, ContentJson.Answers.EventCalendar));
 
@@ -69,8 +69,8 @@ public sealed class ContentJsonTests
         Assert.That(answered.Body, Is.Not.Empty);
     }
 
-    [TestCase("""{"version":1,"monthStarts":[]}""")]
-    [TestCase("""{"version":1,"monthStarts":[],"events":null}""")]
+    [TestCase("""{"version":1,"calendars":[]}""")]
+    [TestCase("""{"version":1,"calendars":[],"events":null}""")]
     public void A_list_with_a_missing_or_null_member_is_not_read(string list) =>
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(list, ContentJson.Default.EventCalendarList));
 
