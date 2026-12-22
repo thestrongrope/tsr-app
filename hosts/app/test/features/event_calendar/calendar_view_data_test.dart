@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/features/event_calendar/calendar_choices_store.dart';
 import 'package:the_strong_rope/features/event_calendar/calendar_view_data.dart';
+import 'package:the_strong_rope/features/event_calendar/event_calendar_models.dart';
 
 import 'sample.dart';
 
@@ -57,6 +58,41 @@ void main() {
     ));
     expect(coveredPeriod(calendar.events, 'nobody'), isNull);
   });
+
+  // A shift can carry a month's start into the neighbouring English month.
+  for (final (name, printed, days) in [
+    ('later', DateTime.utc(2027, 6, 30), 1),
+    ('earlier', DateTime.utc(2027, 7, 1), -1),
+  ]) {
+    test('a start moved a day $name across the English month shows in both '
+        'months and in no other', () {
+      final shift = MonthShift('one', 1449, 1, days);
+      final data = CalendarSnapshot(
+        EventCalendar(
+          fetchedAt: DateTime.utc(2027),
+          calendars: [
+            OfferedCalendar(
+              id: 'one',
+              name: 'One',
+              kind: CalendarKind.printed,
+              followedByDefault: true,
+              monthStarts: [HijriMonthStart(1449, 1, printed)],
+            ),
+          ],
+          events: const [],
+          classes: const [],
+        ),
+        CalendarChoices(followed: const ['one'], main: 'one', shifts: [shift]),
+      );
+      List<MonthShift> inMonth(int month) =>
+          data.shiftsIn(DateTime.utc(2027, month));
+
+      expect(inMonth(6), [shift]);
+      expect(inMonth(7), [shift]);
+      expect(inMonth(5), isEmpty);
+      expect(inMonth(8), isEmpty);
+    });
+  }
 
   test('names each of the twelve Hijri months', () {
     expect(hijriText(1448, 9, 1), '1 Ramadan 1448');

@@ -133,6 +133,16 @@ class CalendarSnapshot {
             sameMonth(_lastDayOf(start, starts), month))) {
       return true;
     }
+    // Also where the calendar prints the start, which the shift may have carried
+    // into the neighbouring English month.
+    if (calendar.monthStarts.any(
+      (s) =>
+          s.year == shift.year &&
+          s.month == shift.month &&
+          sameMonth(s.startsOn, month),
+    )) {
+      return true;
+    }
     return shown.any(
       (e) =>
           e.event.hijri?.year == shift.year &&
