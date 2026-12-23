@@ -393,7 +393,8 @@ Future<void> expectReportsOnlyAdmin(
   await admin.conductionReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.conductionReportTitle.waitUntilVisible();
-  await $(RegExp(r'^Week \d+, ')).waitUntilVisible();
+  // The heading has no dates when no class was expected to meet that week.
+  await $(RegExp(r'^Week \d+')).waitUntilVisible();
   for (final code in mustNotSee) {
     expect(
       $(code),
