@@ -1,5 +1,6 @@
 // `GET /students/{token}` and `GET /subscribers/{token}` (#557): the cards that
-// global search opens for a person. They carry no contact details (#316).
+// global search opens for a person, and the student lists for a student (#410).
+// They carry no contact details (#316).
 //
 // Strict about the envelope, tolerant about the rows, as for the reports: a
 // body that is not a card throws, so the screen offers a retry.
@@ -31,6 +32,8 @@ class StudentCard {
     required this.name,
     required this.gender,
     required this.classes,
+    this.birthYear,
+    this.birthYearSent = false,
   });
 
   final int token;
@@ -39,6 +42,13 @@ class StudentCard {
   /// 1 gents, 2 ladies; null when not recorded.
   final int? gender;
   final List<StudentCardClass> classes;
+
+  /// Null when none is recorded, and when the server did not send it.
+  final int? birthYear;
+
+  /// The server sends the key only to someone who may know the year (#410);
+  /// an older server never does.
+  final bool birthYearSent;
 
   /// Throws [FormatException] when [body] is not a student card.
   factory StudentCard.fromJson(dynamic body) {
@@ -55,6 +65,8 @@ class StudentCard {
         for (final c in body['classes'] as List)
           if (c is Map<String, dynamic>) StudentCardClass.fromJson(c),
       ],
+      birthYear: (body['birthYear'] as num?)?.toInt(),
+      birthYearSent: body.containsKey('birthYear'),
     );
   }
 }

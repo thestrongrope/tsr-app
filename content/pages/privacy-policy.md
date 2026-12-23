@@ -108,8 +108,14 @@ administrator) is also stored so the app can show the right features.
 student who has no account of their own. We then store the student's name and,
 if given, a mobile number, year of birth and notes. Only staff who have been
 given access, such as the class's coordinators and our administrators, can see
-the mobile number, year of birth and notes. To see, correct or remove these
-details, write to thestrongrope@gmail.com.
+the mobile number, year of birth and notes; the class's teacher can see the
+year of birth. To see, correct or remove these details, write to
+thestrongrope@gmail.com.
+
+**Year of birth on a class request.** A member who asks to join a class gives
+their year of birth on the request form. Staff who have been given access, such
+as our administrators and class coordinators, and the teacher of a class the
+member is in can see it.
 
 ### B2. Authentication
 

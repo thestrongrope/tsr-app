@@ -63,6 +63,17 @@ void main() {
       expect(card.classes.last.id, 4);
     });
 
+    test('the year of birth is told apart: sent, sent empty, not sent', () {
+      final sent = StudentCard.fromJson({..._student, 'birthYear': 2020});
+      expect((sent.birthYearSent, sent.birthYear), (true, 2020));
+
+      final empty = StudentCard.fromJson({..._student, 'birthYear': null});
+      expect((empty.birthYearSent, empty.birthYear), (true, null));
+
+      final absent = StudentCard.fromJson(_student);
+      expect((absent.birthYearSent, absent.birthYear), (false, null));
+    });
+
     test('a subscriber parses, with the optional fields absent', () {
       final card = SubscriberCard.fromJson(_subscriber);
       expect(card.registeredOn, '2026-10-05');
@@ -153,6 +164,42 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('AYD1'), findsOneWidget);
+    });
+  });
+
+  group('student card year of birth', () {
+    Future<void> pump(WidgetTester tester, Map<String, dynamic> body) async {
+      await tester.pumpWidget(
+        _wrap(
+          const StudentCardScreen(token: 101),
+          overrides: [
+            studentCardProvider.overrideWith(
+              (ref, token) async => StudentCard.fromJson(body),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a recorded year is shown with the age', (tester) async {
+      await pump(tester, {..._student, 'birthYear': 2020});
+
+      final age = DateTime.now().toUtc().year - 2020;
+      expect(find.text('Born 2020 (about $age)'), findsOneWidget);
+    });
+
+    testWidgets('a year that is not recorded says so', (tester) async {
+      await pump(tester, {..._student, 'birthYear': null});
+
+      expect(find.text('Year of birth not recorded'), findsOneWidget);
+    });
+
+    testWidgets('nothing is said when the server sent no key', (tester) async {
+      await pump(tester, _student);
+
+      expect(find.textContaining('Born'), findsNothing);
+      expect(find.textContaining('Year of birth'), findsNothing);
     });
   });
 
