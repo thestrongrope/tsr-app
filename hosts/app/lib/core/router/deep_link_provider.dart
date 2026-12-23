@@ -40,7 +40,7 @@ class PendingDeepLinkNotifier extends StateNotifier<String?> {
       debugPrint('🔗 Consuming pending deep link: $pending');
       // Delay state modification to avoid build-phase mutation error
       Future(() {
-        state = null;
+        if (mounted) state = null;
       });
     }
     return pending;
@@ -52,7 +52,7 @@ class PendingDeepLinkNotifier extends StateNotifier<String?> {
       debugPrint('🔗 Clearing pending deep link: $state');
       // Delay state modification to avoid build-phase mutation error
       Future(() {
-        state = null;
+        if (mounted) state = null;
       });
     }
   }
