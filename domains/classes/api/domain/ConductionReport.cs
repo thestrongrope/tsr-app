@@ -17,7 +17,7 @@ internal static class ConductionReport
     /// <summary>One row of <c>summary_legacy</c>. <c>Conducted</c> is "Yes", "No" or "Not Filled"; a week with two sessions gives two rows (PHP's left join).</summary>
     internal sealed record Row(
         int Id, string Level, string Gender, string Class, string? Teacher, DateTime StartedOn, int Year, int Week, DateOnly From, DateOnly To,
-        string Conducted, DateOnly? ConductedOn, string? Reason, int? Duration, int? Attendance, int? Registered, int? Extra, string? AqaedTopic, int? SessionId);
+        string Conducted, DateOnly? ConductedOn, string? Reason, int? Duration, int? Attendance, int? Registered, int? Extra, string? AqaedTopic, int? SessionId, int PresentMarks);
 
     internal sealed record ClassFigures(
         string Level, string Gender, string Class, string? Teacher, int Expected, int Conducted, int NotFilled, int NotConducted, int Students, int Attendance,
@@ -90,7 +90,8 @@ internal static class ConductionReport
                        wk.y as "Year", wk.w as "Week", wk.min_dt as "From", wk.max_dt as "To",
                        case when s.conducted is null then 'Not Filled' when s.conducted = 1 then 'Yes' else 'No' end as "Conducted",
                        to_char(s.conducted_on, 'YYYY-MM-DD') as "ConductedOn", s.non_conduction_reason::text as "Reason", s.duration as "Duration", s.attendance as "Attendance",
-                       st.cnt as "Registered", char_length(c.extra_students) - char_length(replace(c.extra_students, E'\n', '')) as "Extra", s.aqaed_topic::text as "AqaedTopic", s.id as "SessionId"
+                       st.cnt as "Registered", char_length(c.extra_students) - char_length(replace(c.extra_students, E'\n', '')) as "Extra", s.aqaed_topic::text as "AqaedTopic", s.id as "SessionId",
+                       (select count(*) from classes.class_attendance a where a.session_id = s.id and a.present = 1)::int as "PresentMarks"
                 from unnest({years}, {numbers}, {firsts}::date[], {lasts}::date[]) as wk(y, w, min_dt, max_dt)
                 join classes.classes c on c.id = any({classIds}) and (c.started_on is null or c.started_on <= wk.max_dt)
                 join classes.class_levels l on l.id = c.class_level_id
@@ -108,7 +109,7 @@ internal static class ConductionReport
                 """,
             r => new Row(
                 r.Int("Id"), r.Text("Level"), r.Text("Gender"), r.Text("Class"), r.TextOrNull("Teacher"), r.LocalTimestamp("StartedOn"), r.Int("Year"), r.Int("Week"), r.Date("From"), r.Date("To"),
-                r.Text("Conducted"), r.DayOrNull("ConductedOn"), r.TextOrNull("Reason"), r.IntOrNull("Duration"), r.IntOrNull("Attendance"), r.IntOrNull("Registered"), r.IntOrNull("Extra"), r.TextOrNull("AqaedTopic"), r.IntOrNull("SessionId")),
+                r.Text("Conducted"), r.DayOrNull("ConductedOn"), r.TextOrNull("Reason"), r.IntOrNull("Duration"), r.IntOrNull("Attendance"), r.IntOrNull("Registered"), r.IntOrNull("Extra"), r.TextOrNull("AqaedTopic"), r.IntOrNull("SessionId"), r.Int("PresentMarks")),
             ct);
     }
 
@@ -153,7 +154,8 @@ internal static class ConductionReport
     }
 
     /// <summary>
-    /// The session whose attendance names the caller may open from this row, else null. <paramref name="reach"/> is the caller's <c>sessions:update</c> reach and <paramref name="gender"/> the report's, which every
+    /// The session whose attendance names the caller may open from this row, else null. It is offered only when the stored attendance (the figure) equals the present marks the names route lists,
+    /// because the two can differ (linking an extra student to a member can delete a mark and keeps the count). <paramref name="reach"/> is the caller's <c>sessions:update</c> reach and <paramref name="gender"/> the report's, which every
     /// row's class has. <see cref="Reach.Search"/> is used because it holds every scope the names route accepts (own and taught classes too); <see cref="Reach.ClassIds"/> holds only the assigned ones.
     /// </summary>
     public static int? AttendanceSessionId(Row row, int gender, Reach reach)
@@ -161,7 +163,7 @@ internal static class ConductionReport
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(reach);
         var held = reach.Search.All || reach.Search.Gender == gender || reach.Search.ClassIds.Contains(row.Id);
-        return held ? row.SessionId : null;
+        return held && row.Attendance == row.PresentMarks ? row.SessionId : null;
     }
 
     /// <summary>

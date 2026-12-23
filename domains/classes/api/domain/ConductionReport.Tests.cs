@@ -9,7 +9,7 @@ internal sealed class ConductionReportTests
     private static readonly DateOnly Sunday = new(2025, 11, 2);
 
     private static ConductionReport.Row RowOf(string code, string conducted, int? attendance, int? registered, int? extra, string? teacher = "T") =>
-        new(1, "MIQDAD", "Gents", code, teacher, new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Unspecified), 2025, 44, Sunday, Sunday.AddDays(6), conducted, null, null, null, attendance, registered, extra, null, 7);
+        new(1, "MIQDAD", "Gents", code, teacher, new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Unspecified), 2025, 44, Sunday, Sunday.AddDays(6), conducted, null, null, null, attendance, registered, extra, null, 7, attendance ?? 0);
 
     private static Reach ReachOf(bool all, int? gender, params int[] classIds) =>
         new(false, null, [], null, null, new SearchReach(all, gender, classIds, null));
@@ -69,6 +69,11 @@ internal sealed class ConductionReportTests
     [TestCase(false, null, 2, null)]
     public void The_session_of_a_row_is_offered_only_where_the_reach_holds_its_class(bool all, int? gender, int classId, int? expected) =>
         Assert.That(ConductionReport.AttendanceSessionId(RowOf("A-1", "Yes", 1, 1, 0), 1, ReachOf(all, gender, classId)), Is.EqualTo(expected));
+
+    [TestCase(2, 1)]
+    [TestCase(null, 0)]
+    public void A_session_whose_marks_do_not_number_its_figure_offers_no_names(int? stored, int marks) =>
+        Assert.That(ConductionReport.AttendanceSessionId(RowOf("A-1", "Yes", stored, 1, 0) with { PresentMarks = marks }, 1, ReachOf(true, null)), Is.Null);
 
     [Test]
     public void A_row_with_no_session_offers_none() =>

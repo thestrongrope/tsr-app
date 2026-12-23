@@ -81,10 +81,12 @@ public sealed class ConductionRowsTests
         await SessionAsync(201, Teacher, "2025-11-03", held: false);
         await HeldAsync(202, "2025-11-24", attendance: 2, duration: 50);
         await SessionAsync(204, TeachingReader, "2025-10-28", held: false, deleted: true);
+        // A session not held stores no one present (ConductionWriter).
+        await TestDatabase.ExecuteAsync("update classes.class_sessions set attendance = 0 where conducted = 0");
     }
 
     [Test]
-    public async Task TC_FIG_R1_11_Every_class_figure_equals_the_count_over_its_rows()
+    public async Task TC_FIG_R1_15_Every_class_figure_equals_the_count_over_its_rows()
     {
         var answer = await OkAsync(Super, Report);
 
@@ -99,7 +101,7 @@ public sealed class ConductionRowsTests
     }
 
     [Test]
-    public async Task TC_FIG_R1_12_The_level_narrows_rows_as_it_narrows_classes()
+    public async Task TC_FIG_R1_16_The_level_narrows_rows_as_it_narrows_classes()
     {
         var answer = await OkAsync(Super, Report + "&level=ABUZAR");
 
@@ -108,7 +110,7 @@ public sealed class ConductionRowsTests
     }
 
     [Test]
-    public async Task TC_FIG_R1_13_The_weeks_list_keeps_its_fields_and_its_rows()
+    public async Task TC_FIG_R1_17_The_weeks_list_keeps_its_fields_and_its_rows()
     {
         var answer = await OkAsync(Super, Report);
 
@@ -148,6 +150,42 @@ public sealed class ConductionRowsTests
         Assert.That(rows.Where(r => (string?)r["status"] == "Not Filled").Select(r => r["attendanceSessionId"]), Is.All.Null);
     }
 
+    [Test]
+    public async Task TC_FIG_R1_18_The_names_are_offered_only_where_they_number_the_figure()
+    {
+        var equal = await HeldAsync(203, "2025-11-10", attendance: 2, duration: 40);
+        var fewer = await HeldAsync(204, "2025-11-10", attendance: 2, duration: 40);
+        await TestDatabase.ExecuteAsync(
+            $"delete from classes.class_attendance where id = (select min(id) from classes.class_attendance where session_id = {fewer} and present = 1)");
+
+        var rows = (await OkAsync(Super, Report))["rows"]!.AsArray().Select(r => r!).Where(r => (string?)r["conductedOn"] == "2025-11-10").ToList();
+        var offered = rows.Single(r => (int)r["classId"]! == 203);
+        var refused = rows.Single(r => (int)r["classId"]! == 204);
+        var names = await OkAsync(Super, $"/classes/203/conduction/{equal}");
+
+        Assert.That(((int?)offered["attendance"], (int?)offered["attendanceSessionId"]), Is.EqualTo(((int?)2, (int?)equal)));
+        Assert.That(names["attendance"]!.AsArray().Count(a => (bool)a!["present"]!), Is.EqualTo(2), "an absent mark is listed and not counted");
+        Assert.That(((int?)refused["attendance"], (int?)refused["attendanceSessionId"]), Is.EqualTo(((int?)2, (int?)null)), "one mark is gone and the stored figure stayed");
+    }
+
+    [Test]
+    public async Task TC_FIG_R7_12_A_gents_admin_reading_the_ladies_report_is_offered_no_names()
+    {
+        await TestDatabase.ExecuteAsync(
+            $"insert into access.user_permissions (user_id, permission) select user_id, 'reports:read:all' from access.user_roles where roleid = 3");
+        await ClassAsync(205, "CR-L-5", 1, 2, Teacher);
+        var session = await HeldAsync(205, "2025-11-10", attendance: 2, duration: 40);
+
+        var answer = await OkAsync(GentsAdmin, Report + "&gender=2");
+        var names = await kit.SendAsync(GentsAdmin, HttpMethod.Get, $"/classes/205/conduction/{session}");
+
+        var rows = answer["rows"]!.AsArray().Select(r => r!).ToList();
+        Assert.That(rows, Is.Not.Empty);
+        Assert.That(rows.Select(r => (int)r["classId"]!), Is.All.EqualTo(205));
+        Assert.That(rows.Select(r => r["attendanceSessionId"]), Is.All.Null);
+        Assert.That(names.Status, Is.EqualTo(HttpStatusCode.Forbidden), names.Body);
+    }
+
     private static List<JsonNode> RowsOf(JsonNode answer, string code) => [.. answer["rows"]!.AsArray().Select(r => r!).Where(r => (string?)r["class"] == code)];
 
     private static void AssertFiguresMatchRows(JsonNode answer)
@@ -166,10 +204,18 @@ public sealed class ConductionRowsTests
         }
     }
 
-    private static Task HeldAsync(int classId, string day, int attendance, int duration) =>
-        TestDatabase.ExecuteAsync(
+    /// <summary>A held session with its marks, as the app records it: as many present as the stored figure, and one absent.</summary>
+    private static async Task<int> HeldAsync(int classId, string day, int attendance, int duration)
+    {
+        var session = await TestDatabase.ScalarAsync<int>(
             "insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, attendance, duration, created_by) "
-            + $"values ({classId}, {Teacher}, date '{day}', 1, {attendance}, {duration}, {Super})");
+            + $"values ({classId}, {Teacher}, date '{day}', 1, {attendance}, {duration}, {Super}) returning id",
+            TestDatabase.OwnerConnection);
+        await TestDatabase.ExecuteAsync(
+            "insert into classes.class_attendance (session_id, token, present) "
+            + $"select {session}, 929200 + g, case when g <= {attendance} then 1 else 0 end from generate_series(1, {attendance + 1}) g");
+        return session;
+    }
 
     private async Task<JsonNode> OkAsync(int caller, string path)
     {
