@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/router/route_config.dart';
 import '../models/student_transfers.dart';
 import '../providers/student_transfers_provider.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -359,6 +361,15 @@ class _MoveTabState extends ConsumerState<_MoveTab> {
                   v == true ? _chosen.add(s.token) : _chosen.remove(s.token);
                 }),
                 controlAffinity: ListTileControlAffinity.leading,
+                // The card answers 404 for a student of a deactivated class.
+                secondary: s.fromDeactivation
+                    ? null
+                    : IconButton(
+                        tooltip: 'Student details',
+                        icon: const Icon(Icons.info_outline),
+                        onPressed: () =>
+                            context.push(AppRoutes.studentCardPath(s.token)),
+                      ),
                 title: Text(s.name),
                 subtitle: Text(
                   [

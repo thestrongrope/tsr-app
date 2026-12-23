@@ -5,8 +5,9 @@ import 'package:patrol/patrol.dart';
 import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
 
-/// Persona journey: a teacher copies one student's details and then the whole
-/// list from the class roster (issue 399).
+/// Persona journey: a teacher opens a student from the class roster and sees
+/// the year of birth (issue 410), then copies one student's details and the
+/// whole list (issue 399).
 ///
 /// The ladies teacher teaches RTM1, whose roster holds Patrol Roster Student
 /// (906001) (db/synthetic/patrol-dec-21-pieces.sql); the journey adds 906002
@@ -24,6 +25,17 @@ void main() {
     await $('Class Students').scrollTo();
     await $('Class Students').tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await $(
+      'Token 906001',
+    ).waitUntilVisible(timeout: const Duration(seconds: 30));
+
+    // 906001 is born 2015 (the fixture); the teacher reads it on the card.
+    final age = DateTime.now().toUtc().year - 2015;
+    await $('Patrol Roster Student').tap();
+    await $(
+      'Born 2015 (about $age)',
+    ).waitUntilVisible(timeout: const Duration(seconds: 30));
+    await $(BackButton).tap();
     await $(
       'Token 906001',
     ).waitUntilVisible(timeout: const Duration(seconds: 30));

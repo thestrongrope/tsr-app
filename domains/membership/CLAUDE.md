@@ -15,12 +15,14 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
 | Staff reads and the reject | 5: `registration-reject`, `admin-donors`, `subscriber-card`, `student-card` (rules in `domain/CardRules.cs`; the level name comes from `classes.v_classes.level_name`), `report-registrations` (the waiting list) |
 | Downloads (xlsx or PDF through platform's `ReportExport`) | 3: `report-registrations-download`, `report-registrations-allocated-download`, `admin-donors-download` |
 
+**Not PHP on the student card (issue 410):** the class's teacher (`class-students:update`) gets the card, showing the classes they teach, where PHP answers 404; and `birthYear` is added for those who may know it (`spec/api.yaml`).
+
 **Reach copied exactly:** the waiting list (screen and file) has no row scope beyond the gender, so a coordinator sees every waiting person of their gender (pinned by `ReportsB5bTests`, `ReportsB5dTests` and case 6 of `report-registrations.hurl`); the placed file gives a super or gender administrator every placed person of the gender, a coordinator only registrations naming a class of people placed in their assigned classes; the donors file lists every member in an active class with email and mobile (PHP applies no limit).
 
 ## Owns
 
 - Schema `membership`: `member_profiles`, `class_registrations`, `class_registrations_languages`, `interest_options` (19 seeded), `student_interests`, `user_guardians` (migrations `Initial`, `SeedInterestOptions`). `member_profiles` holds the profile columns PHP kept on `users`, keyed by identity's user id (plain integer, no
-  foreign key). One column is not PHP's: `birth_year`, an extra student's year of birth (classes' `capabilities/extra-student-birth-year.md`); it is in no profile answer and no event. `gender` stays PHP's raw text (`'1'`, `'2'`, `'Male'`, `'Female'`, empty, NULL) so every PHP reading of it stays identical.
+  foreign key). One column is not PHP's: `birth_year`, an extra student's year of birth (classes' `capabilities/extra-student-birth-year.md`); it is in no profile answer and no event; `student-card` answers it, or the request form's year, to the class's teacher, coordinators and administrators only. `gender` stays PHP's raw text (`'1'`, `'2'`, `'Male'`, `'Female'`, empty, NULL) so every PHP reading of it stays identical.
 - Keys by member are plain integers; the one foreign key (`student_interests` to `interest_options`) stays inside the schema, as in PHP. Registrations
   have no unique token (duplicates exist; an update changes every row of a token). Guardian rules ("one active link per pair", "5 invites") have no key, only
   the lock the handlers take.
@@ -83,7 +85,7 @@ Each takes the caller's `DbTx` and runs on its transaction; one that is already 
 | The lists behind the downloads | `api/domain/WaitingRegistrations.cs`, `AllocatedRegistrations.cs` (rules unit tested), `DonorList.cs` |
 | What a capability does today, with every quirk copied | `capabilities/profile.md`, `class-request.md`, `guardian-links.md` |
 | Words, contract | `spec/glossary.md`, `spec/api.yaml`, `spec/tests/*.hurl` (the PDF cases of the downloads in `*-new-api.hurl`) |
-| Fixtures (the same rows for PHP under the same name in `tools/parity-php/`) | `db/synthetic/membership-fixtures.sql`, `membership-b4b-fixtures.sql`, `membership-b5b-fixtures.sql`, `membership-b5d-fixtures.sql` |
+| Fixtures (the same rows for PHP under the same name in `tools/parity-php/`) | `db/synthetic/membership-fixtures.sql`, `membership-b4b-fixtures.sql`, `membership-b5b-fixtures.sql`, `membership-b5d-fixtures.sql`; `membership-card-fixtures.sql` (the student card's new-API cases, no PHP copy) |
 | Database tests | `db/tests/Membership*Tests.cs`, `ProfileTests.cs`, `ProfileSinkTests.cs`, `RegistrationTests.cs`, `GuardianTests.cs`, `ReportsB5bTests.cs`, `ReportsB5dTests.cs` |
 | Decisions, findings and notes | `docs/specs/initial-build/phase-3b-notes.md`, `php-parity-feedback.md` ("Membership batch 3b-2"), `fill-b4b-notes.md`, `fill-b5b-notes.md`, `fill-b5d-notes.md` |
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/student_transfers.dart';
 import 'package:the_strong_rope/features/admin/providers/student_transfers_provider.dart';
@@ -86,6 +87,7 @@ void main() {
   Widget wrap({
     Map<int, List<TransferStudent>>? rosters,
     TransferHistoryPage? history,
+    GoRouter? router,
   }) {
     final byClass =
         rosters ??
@@ -106,7 +108,9 @@ void main() {
           return history ?? const TransferHistoryPage(total: 0, items: []);
         }),
       ],
-      child: const MaterialApp(home: StudentTransfersScreen()),
+      child: router == null
+          ? const MaterialApp(home: StudentTransfersScreen())
+          : MaterialApp.router(routerConfig: router),
     );
   }
 
@@ -214,6 +218,43 @@ void main() {
 
     expect(find.textContaining('was deactivated'), findsOneWidget);
     expect(find.textContaining('from deactivation'), findsOneWidget);
+  });
+
+  testWidgets('Student details opens the card without ticking the student', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const StudentTransfersScreen()),
+        GoRoute(
+          path: '/students/:token',
+          builder: (_, state) => Scaffold(
+            appBar: AppBar(),
+            body: Text('card ${state.pathParameters['token']}'),
+          ),
+        ),
+      ],
+    );
+    await open(tester, wrap(router: router));
+    await chooseClass(tester, 'From class', 'AG1');
+
+    await tester.tap(find.byTooltip('Student details').first);
+    await tester.pumpAndSettle();
+    expect(find.text('card 101'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('0 selected'), findsOneWidget);
+  });
+
+  testWidgets('a student of a deactivated class has no details button', (
+    tester,
+  ) async {
+    await open(tester, wrap());
+    await chooseClass(tester, 'From class', 'AG3');
+
+    expect(find.text('Hasan Ali'), findsOneWidget);
+    expect(find.byTooltip('Student details'), findsNothing);
   });
 
   testWidgets(

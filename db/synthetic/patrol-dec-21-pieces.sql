@@ -7,6 +7,7 @@
  *         (the newer records surah 2, verse 5; the older surah 1), then a newer session that was not conducted
  *   RTS1  level 1 (SALMAN), active: student 906003 (a Salman teacher may neither add nor remove students)
  *   RDC1  level 4 (AMMAR), deactivated (status I, with its audit row by the persona super admin)
+ * 906001 is born 2015 (the card the teacher opens from the roster shows it).
  * 906002 is a free gents member, to be added to RTM1 by token. Synthetic only: tokens 906001 to 906003, emails on .invalid.
  * Loaded by tools/patrol-lane.sh reset-personas into a Patrol lane's PostgreSQL, after the persona load; re-runnable: it replaces
  * only the rows it owns.
@@ -23,11 +24,11 @@ INSERT INTO identity.users (token, email)
 SELECT v.token, 'pd.' || v.token || '@example.invalid' FROM (VALUES (906001), (906002), (906003)) AS v (token)
 WHERE NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.token = v.token);
 
-INSERT INTO membership.member_profiles (user_id, name, gender, mobile)
-SELECT u.id, v.name, '1', '+91000006' || right(v.token::text, 4)
+INSERT INTO membership.member_profiles (user_id, name, gender, mobile, birth_year)
+SELECT u.id, v.name, '1', '+91000006' || right(v.token::text, 4), CASE v.token WHEN 906001 THEN 2015 END
 FROM (VALUES (906001, 'Patrol Roster Student'), (906002, 'Patrol Free Student'), (906003, 'Patrol Salman Student')) AS v (token, name)
 JOIN identity.users u ON u.token = v.token
-ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile;
+ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile, birth_year = excluded.birth_year;
 
 INSERT INTO classes.classes
   (id, code, language_id, name, class_level_id, started_on, teacher, gender, format, city, country, location, status)

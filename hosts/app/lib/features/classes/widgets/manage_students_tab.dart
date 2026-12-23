@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
@@ -368,6 +370,10 @@ class _ActiveList extends StatelessWidget {
             ['Token ${s.token}', if (contact.isNotEmpty) contact].join('\n'),
           ),
           isThreeLine: contact.isNotEmpty,
+          // The same two grants the server asks for before it shows the card.
+          onTap: can.update || can.setClassAdmin
+              ? () => context.push(AppRoutes.studentCardPath(s.token))
+              : null,
           leading: s.mcqAdmin
               ? Tooltip(
                   message: 'Class admin',
