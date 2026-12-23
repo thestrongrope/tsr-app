@@ -18,6 +18,7 @@ void main() {
     unawaited(
       enablePush(
         requestPermission: () => dialog.future,
+        onGranted: () {},
         getToken: () async => 'device-token',
         register: (token) async => registered.add(token),
         isCurrent: () => true,
@@ -39,6 +40,7 @@ void main() {
 
     final granted = await enablePush(
       requestPermission: () async => AuthorizationStatus.denied,
+      onGranted: () {},
       getToken: () async => 'device-token',
       register: (token) async => registered.add(token),
       isCurrent: () => true,
@@ -53,6 +55,7 @@ void main() {
 
     final granted = await enablePush(
       requestPermission: () async => AuthorizationStatus.provisional,
+      onGranted: () {},
       getToken: () async => 'device-token',
       register: (token) async => registered.add(token),
       isCurrent: () => true,
@@ -72,6 +75,7 @@ void main() {
 
     final done = enablePush(
       requestPermission: () async => AuthorizationStatus.authorized,
+      onGranted: () {},
       getToken: () => token.future,
       register: (token) async => registered.add(token),
       isCurrent: () => !signedOut,
@@ -82,5 +86,25 @@ void main() {
 
     expect(await done, isFalse);
     expect(registered, isEmpty);
+  });
+
+  testWidgets('taps are handled before the server has answered', (
+    tester,
+  ) async {
+    final answer = Completer<void>();
+    var handling = false;
+
+    final done = enablePush(
+      requestPermission: () async => AuthorizationStatus.authorized,
+      onGranted: () => handling = true,
+      getToken: () async => 'device-token',
+      register: (_) => answer.future,
+      isCurrent: () => true,
+    );
+    await tester.pump();
+
+    expect(handling, isTrue);
+    answer.complete();
+    expect(await done, isTrue);
   });
 }

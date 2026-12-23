@@ -29,7 +29,7 @@ import 'core/config/firebase_override.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'core/router/deep_link_provider.dart';
-import 'core/router/route_config.dart';
+import 'core/router/startup_links.dart';
 import 'core/router/web_urls.dart';
 import 'core/network/api_client.dart';
 import 'core/constants/app_constants.dart';
@@ -220,24 +220,27 @@ class TSRApp extends ConsumerWidget {
 
     return appInitState.when(
       // SHOW LOADING SCREEN WHILE BOOTING UP
-      loading: () => _startupApp(
-        ref,
-        const Scaffold(
-          backgroundColor: Colors.white,
-          body: Center(
-            child: CircularProgressIndicator(
-              color: Color(0xFF2E7D6B), // Primary Green
+      loading: () => const StartupLinks(
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFF2E7D6B), // Primary Green
+              ),
             ),
           ),
         ),
       ),
       // SHOW ERROR IF STARTUP FAILS
-      error: (err, stack) => _startupApp(
-        ref,
-        Scaffold(
-          body: AppErrorView(
-            error: err,
-            onRetry: () => ref.invalidate(appInitializationProvider),
+      error: (err, stack) => StartupLinks(
+        child: MaterialApp(
+          home: Scaffold(
+            body: AppErrorView(
+              error: err,
+              onRetry: () => ref.invalidate(appInitializationProvider),
+            ),
           ),
         ),
       ),
@@ -249,11 +252,15 @@ class TSRApp extends ConsumerWidget {
         // whole user base. See docs/specs/force-update/design.md.
         final versionCheck = ref.watch(versionCheckProvider).asData?.value;
         if (versionCheck?.status == VersionStatus.updateRequired) {
-          return _startupApp(
-            ref,
-            UpdateRequiredScreen(
-              storeUrl: versionCheck!.policy.storeUrl,
-              startPlayUpdate: ref.read(playUpdaterProvider).immediate,
+          return StartupLinks(
+            child: MaterialApp(
+              title: AppConstants.appName,
+              theme: AppTheme.lightTheme,
+              debugShowCheckedModeBanner: false,
+              home: UpdateRequiredScreen(
+                storeUrl: versionCheck!.policy.storeUrl,
+                startPlayUpdate: ref.read(playUpdaterProvider).immediate,
+              ),
             ),
           );
         }
@@ -272,36 +279,6 @@ class TSRApp extends ConsumerWidget {
     );
   }
 }
-
-/// A screen shown before the router exists. iOS hands over the link that
-/// opened the app after start-up has begun, and a plain MaterialApp crashes on
-/// a route it has no generator for. So the same screen stays, and an app link
-/// is kept for the router to restore once it knows who is here (#861).
-Widget _startupApp(WidgetRef ref, Widget screen) {
-  return MaterialApp(
-    title: AppConstants.appName,
-    theme: AppTheme.lightTheme,
-    debugShowCheckedModeBanner: false,
-    // The address the app started with is read elsewhere (startAddress, the
-    // router): here it only shows the screen, once, and stores nothing.
-    onGenerateInitialRoutes: (address) => [
-      _startupRoute(RouteSettings(name: address), screen),
-    ],
-    onGenerateRoute: (settings) {
-      final link = settings.name;
-      if (link != null && AppRoutes.isAppLink(link)) {
-        ref.read(pendingDeepLinkProvider.notifier).setPendingLink(link);
-      }
-      return _startupRoute(settings, screen);
-    },
-  );
-}
-
-Route<void> _startupRoute(RouteSettings settings, Widget screen) =>
-    PageRouteBuilder<void>(
-      settings: settings,
-      pageBuilder: (_, _, _) => screen,
-    );
 
 class _AppScrollBehavior extends MaterialScrollBehavior {
   const _AppScrollBehavior();

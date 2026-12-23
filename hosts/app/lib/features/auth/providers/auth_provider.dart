@@ -370,6 +370,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       // Try device unregistration with a shorter timeout (don't let it block logout)
       try {
+        NotificationService().endSession();
         await _authService._unregisterDevice().timeout(
           const Duration(seconds: 5),
           onTimeout: () {

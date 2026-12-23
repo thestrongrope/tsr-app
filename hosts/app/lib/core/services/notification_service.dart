@@ -40,12 +40,16 @@ class NotificationTap {
 /// Asks for push permission and, once it is granted, registers this device's
 /// token with the server. Returns whether push is allowed.
 ///
+/// [onGranted] runs before the token is fetched and sent, so a slow network
+/// does not hold up the handling of a tapped notification.
+///
 /// There is deliberately no time limit: the OS dialog waits on the member, and
 /// an Allow tapped late must still register the device. [isCurrent] turns false
 /// when the member signs out meanwhile: a token fetched after that would tie
 /// this phone to the member who left, so it is not registered.
 Future<bool> enablePush({
   required Future<AuthorizationStatus> Function() requestPermission,
+  required void Function() onGranted,
   required Future<String?> Function() getToken,
   required Future<void> Function(String token) register,
   required bool Function() isCurrent,
@@ -56,6 +60,7 @@ Future<bool> enablePush({
     return false;
   }
   if (!isCurrent()) return false;
+  onGranted();
   final token = await getToken();
   if (!isCurrent()) return false;
   if (token != null) await register(token);
@@ -175,6 +180,7 @@ class NotificationService implements NotificationTapSource {
     final session = _session;
     final granted = await enablePush(
       requestPermission: _requestPermission,
+      onGranted: _startPushHandlersOnce,
       getToken: _getFCMToken,
       register: ApiClient().registerDevice,
       isCurrent: () => session == _session,
@@ -183,7 +189,6 @@ class NotificationService implements NotificationTapSource {
       debugPrint('🔔 Push not set up: no permission, or signed out');
       return;
     }
-    _startPushHandlersOnce();
     debugPrint('✅ NotificationService initialized successfully');
   }
 
@@ -435,10 +440,16 @@ class NotificationService implements NotificationTapSource {
     }
   }
 
-  /// Delete FCM token (call this on logout)
-  Future<void> deleteToken() async {
+  /// The member is leaving: a push setup still under way registers nothing,
+  /// and the next member gets their own. Call it before anything is awaited.
+  void endSession() {
     _session++;
     _pushSetup = null;
+  }
+
+  /// Delete FCM token (call this on logout)
+  Future<void> deleteToken() async {
+    endSession();
     try {
       await _messaging.deleteToken();
       _currentToken = null;
