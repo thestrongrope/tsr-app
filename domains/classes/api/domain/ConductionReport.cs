@@ -17,7 +17,7 @@ internal static class ConductionReport
     /// <summary>One row of <c>summary_legacy</c>. <c>Conducted</c> is "Yes", "No" or "Not Filled"; a week with two sessions gives two rows (PHP's left join).</summary>
     internal sealed record Row(
         int Id, string Level, string Gender, string Class, string? Teacher, DateTime StartedOn, int Year, int Week, DateOnly From, DateOnly To,
-        string Conducted, DateOnly? ConductedOn, string? Reason, int? Duration, int? Attendance, int? Registered, int? Extra, string? AqaedTopic);
+        string Conducted, DateOnly? ConductedOn, string? Reason, int? Duration, int? Attendance, int? Registered, int? Extra, string? AqaedTopic, int? SessionId);
 
     internal sealed record ClassFigures(
         string Level, string Gender, string Class, string? Teacher, int Expected, int Conducted, int NotFilled, int NotConducted, int Students, int Attendance,
@@ -90,7 +90,7 @@ internal static class ConductionReport
                        wk.y as "Year", wk.w as "Week", wk.min_dt as "From", wk.max_dt as "To",
                        case when s.conducted is null then 'Not Filled' when s.conducted = 1 then 'Yes' else 'No' end as "Conducted",
                        to_char(s.conducted_on, 'YYYY-MM-DD') as "ConductedOn", s.non_conduction_reason::text as "Reason", s.duration as "Duration", s.attendance as "Attendance",
-                       st.cnt as "Registered", char_length(c.extra_students) - char_length(replace(c.extra_students, E'\n', '')) as "Extra", s.aqaed_topic::text as "AqaedTopic"
+                       st.cnt as "Registered", char_length(c.extra_students) - char_length(replace(c.extra_students, E'\n', '')) as "Extra", s.aqaed_topic::text as "AqaedTopic", s.id as "SessionId"
                 from unnest({years}, {numbers}, {firsts}::date[], {lasts}::date[]) as wk(y, w, min_dt, max_dt)
                 join classes.classes c on c.id = any({classIds}) and (c.started_on is null or c.started_on <= wk.max_dt)
                 join classes.class_levels l on l.id = c.class_level_id
@@ -108,7 +108,7 @@ internal static class ConductionReport
                 """,
             r => new Row(
                 r.Int("Id"), r.Text("Level"), r.Text("Gender"), r.Text("Class"), r.TextOrNull("Teacher"), r.LocalTimestamp("StartedOn"), r.Int("Year"), r.Int("Week"), r.Date("From"), r.Date("To"),
-                r.Text("Conducted"), r.DayOrNull("ConductedOn"), r.TextOrNull("Reason"), r.IntOrNull("Duration"), r.IntOrNull("Attendance"), r.IntOrNull("Registered"), r.IntOrNull("Extra"), r.TextOrNull("AqaedTopic")),
+                r.Text("Conducted"), r.DayOrNull("ConductedOn"), r.TextOrNull("Reason"), r.IntOrNull("Duration"), r.IntOrNull("Attendance"), r.IntOrNull("Registered"), r.IntOrNull("Extra"), r.TextOrNull("AqaedTopic"), r.IntOrNull("SessionId")),
             ct);
     }
 
@@ -152,8 +152,23 @@ internal static class ConductionReport
             : Math.Round((decimal)row.Attendance.Value / students, 4, MidpointRounding.AwayFromZero).ToString("0.0000", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>What the screen and the download both show of a loaded report: the figures and the week rows narrowed to a level (PHP: after the figures, by exact name), the week's dates and the window.</summary>
-    internal sealed record Shaped(IReadOnlyList<string> Levels, IReadOnlyList<ClassFigures> Classes, IReadOnlyList<Row> LastWeek, string WeekOf, string SummaryStart, string SummaryEnd);
+    /// <summary>
+    /// The session whose attendance names the caller may open from this row, else null. <paramref name="reach"/> is the caller's <c>sessions:update</c> reach and <paramref name="gender"/> the report's, which every
+    /// row's class has. <see cref="Reach.Search"/> is used because it holds every scope the names route accepts (own and taught classes too); <see cref="Reach.ClassIds"/> holds only the assigned ones.
+    /// </summary>
+    public static int? AttendanceSessionId(Row row, int gender, Reach reach)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(reach);
+        var held = reach.Search.All || reach.Search.Gender == gender || reach.Search.ClassIds.Contains(row.Id);
+        return held ? row.SessionId : null;
+    }
+
+    /// <summary>
+    /// What the screen and the download show of a loaded report: the figures and the week rows narrowed to a level (PHP: after the figures, by exact name), the week's dates and the window.
+    /// <c>Rows</c> are every week row behind <c>Classes</c>, chosen by class code as <see cref="Summarise"/> groups them.
+    /// </summary>
+    internal sealed record Shaped(IReadOnlyList<string> Levels, IReadOnlyList<ClassFigures> Classes, IReadOnlyList<Row> Rows, IReadOnlyList<Row> LastWeek, string WeekOf, string SummaryStart, string SummaryEnd);
 
     public static Shaped Shape(Loaded report, string level)
     {
@@ -162,9 +177,12 @@ internal static class ConductionReport
         var figures = Summarise(report.Rows);
         var thisWeek = report.Rows.Where(r => r.Week == report.Week && r.Year == report.Year).ToList();
         var weekOf = thisWeek.Count == 0 ? string.Empty : ShortDay(thisWeek[^1].From) + " to " + ShortDay(thisWeek[^1].To);
+        List<ClassFigures> classes = [.. figures.Where(f => level.Length == 0 || f.Level == level)];
+        var codes = classes.Select(f => f.Class).ToHashSet();
         return new Shaped(
             [.. figures.Select(f => f.Level).Distinct()],
-            [.. figures.Where(f => level.Length == 0 || f.Level == level)],
+            classes,
+            [.. report.Rows.Where(r => codes.Contains(r.Class))],
             [.. thisWeek.Where(r => level.Length == 0 || r.Level == level)],
             weekOf,
             LongDay(report.WindowStart),
