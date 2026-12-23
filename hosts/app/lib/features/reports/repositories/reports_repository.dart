@@ -340,13 +340,19 @@ class ReportsRepository {
     return ClassSessionsReport.fromJson(body);
   }
 
-  /// Every session of one class, newest first. A class outside the caller's
-  /// reach comes back empty, as one with no sessions does.
-  Future<List<ClassSession>> getClassSessionHistory(int classId) async {
+  /// The sessions of one class, newest first: all of them, or those from
+  /// [from] to [to] (`YYYY-MM-DD`). A class outside the caller's reach comes
+  /// back empty, as one with no sessions does.
+  Future<ClassSessionHistory> getClassSessionHistory(
+    int classId, {
+    String? from,
+    String? to,
+  }) async {
     final body = await _apiClient.get<dynamic>(
       '${AppConstants.reportsClassSessionsEndpoint}/$classId',
+      queryParameters: {'from': ?from, 'to': ?to},
     );
-    return ClassSession.listFromJson(body);
+    return ClassSessionHistory.fromJson(body);
   }
 
   /// The class's history as a file; built by the server from the same rows.

@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../models/summary_report.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/figure_link.dart';
 import '../widgets/level_filter.dart';
 import '../widgets/month_range.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import 'class_sessions_screen.dart';
 
 /// The class summary (#570), the mobile counterpart of the web's
 /// class_reports_summary_*.php: each class rolled up over a period, opening on
@@ -171,8 +175,19 @@ class _SummaryReportScreenState extends ConsumerState<SummaryReportScreen> {
   }
 
   List<Widget> _body(SummaryReport data) {
+    final from = data.periodFrom;
+    final to = data.periodTo;
+    final counted = [
+      if (from != null && to != null) ...[
+        Text('Counted: $from to $to (whole weeks)'),
+        const SizedBox(height: 12),
+      ],
+    ];
     if (!data.hasSessions) {
-      return [const Text('No sessions were recorded in this period.')];
+      return [
+        ...counted,
+        const Text('No sessions were recorded in this period.'),
+      ];
     }
     final classes = [
       for (final c in data.classes)
@@ -182,6 +197,7 @@ class _SummaryReportScreenState extends ConsumerState<SummaryReportScreen> {
     ];
 
     return [
+      ...counted,
       if (data.levels.length > 1) ...[
         LevelFilter(
           levels: data.levels,
@@ -198,22 +214,58 @@ class _SummaryReportScreenState extends ConsumerState<SummaryReportScreen> {
         )
       else
         CardColumns(
-          children: [for (final c in classes) _ClassCard(summary: c)],
+          children: [
+            for (final c in classes) _ClassCard(summary: c, from: from, to: to),
+          ],
         ),
     ];
   }
 }
 
 class _ClassCard extends StatelessWidget {
-  const _ClassCard({required this.summary});
+  const _ClassCard({
+    required this.summary,
+    required this.from,
+    required this.to,
+  });
 
   final SummaryClass summary;
+
+  /// The days the report counted; null from a server that does not say.
+  final String? from;
+  final String? to;
+
+  String get _name => '${summary.className} · ${summary.level}';
+
+  /// Opens the class's sessions of the report's days, narrowed to [view]; null,
+  /// so the figure is plain, when it counts none or the days are unknown.
+  VoidCallback? _opens(BuildContext context, SessionsView view, int figure) {
+    final first = from;
+    final last = to;
+    if (first == null || last == null || figure <= 0) return null;
+    return () => context.push(
+      AppRoutes.classSessionsPath(
+        summary.classId,
+        from: first,
+        to: last,
+        show: view.value,
+      ),
+      extra: _name,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodySmall?.copyWith(color: AppTheme.mediumText);
     final subjects = summary.subjects;
+
+    FigureLink figure(
+      String text,
+      SessionsView view,
+      int value, {
+      TextStyle? style,
+    }) => FigureLink(text, style: style, onTap: _opens(context, view, value));
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -223,44 +275,100 @@ class _ClassCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${summary.className} · ${summary.level}',
+              _name,
               style: textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             if (summary.teacher.isNotEmpty) Text(summary.teacher, style: muted),
             const SizedBox(height: 8),
-            Text(
-              'Conduction ${summary.percentConduction}% · '
-              'Attendance ${summary.percentAttendance}%',
-            ),
-            Text(
-              'Conducted ${summary.conducted} of ${summary.expected} · '
-              '${summary.notFilled} not filled · '
-              '${summary.notConducted} not conducted',
-              style: muted,
-            ),
-            Text(
-              'Avg ${summary.avgStudents} students · '
-              '${summary.avgDuration} min',
-              style: muted,
-            ),
-            if (subjects != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Arabic ${_figure(subjects.arabic)} · '
-                'Aqaed ${_figure(subjects.aqaed)} · '
-                'Ahkam ${_figure(subjects.ahkam)} · '
-                'Akhlaq ${_figure(subjects.akhlaq)} · '
-                'Other ${_figure(subjects.other)}',
+            _Figures([
+              figure(
+                'Conduction ${summary.percentConduction}%',
+                SessionsView.conducted,
+                summary.percentConduction,
+              ),
+              const Text('·'),
+              figure(
+                'Attendance ${summary.percentAttendance}%',
+                SessionsView.conducted,
+                summary.percentAttendance,
+              ),
+            ]),
+            _Figures([
+              figure(
+                'Conducted ${summary.conducted}',
+                SessionsView.conducted,
+                summary.conducted,
                 style: muted,
               ),
+              // Made up of the figures beside it, so it has no rows of its own.
+              FigureLink('of ${summary.expected}', style: muted),
+              Text('·', style: muted),
+              figure(
+                '${summary.notFilled} not filled',
+                SessionsView.notFilled,
+                summary.notFilled,
+                style: muted,
+              ),
+              Text('·', style: muted),
+              figure(
+                '${summary.notConducted} not conducted',
+                SessionsView.notConducted,
+                summary.notConducted,
+                style: muted,
+              ),
+            ]),
+            _Figures([
+              figure(
+                'Avg ${summary.avgStudents} students',
+                SessionsView.conducted,
+                summary.avgStudents,
+                style: muted,
+              ),
+              Text('·', style: muted),
+              figure(
+                '${summary.avgDuration} min',
+                SessionsView.timed,
+                summary.avgDuration,
+                style: muted,
+              ),
+            ]),
+            if (subjects != null) ...[
+              const SizedBox(height: 8),
+              _Figures([
+                for (final (view, taught) in [
+                  (SessionsView.arabic, subjects.arabic),
+                  (SessionsView.aqaed, subjects.aqaed),
+                  (SessionsView.ahkam, subjects.ahkam),
+                  (SessionsView.akhlaq, subjects.akhlaq),
+                  (SessionsView.other, subjects.other),
+                ])
+                  figure(
+                    '${view.label} ${taught.count} (${taught.percent}%)',
+                    view,
+                    taught.count,
+                    style: muted,
+                  ),
+              ]),
             ],
           ],
         ),
       ),
     );
   }
+}
 
-  String _figure(SubjectFigure f) => '${f.count} (${f.percent}%)';
+/// A line of figures that wraps where the card is too narrow for it.
+class _Figures extends StatelessWidget {
+  const _Figures(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
 }
