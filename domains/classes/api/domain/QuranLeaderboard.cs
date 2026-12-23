@@ -25,6 +25,10 @@ internal static partial class QuranLeaderboard
 
     internal sealed record Row(long Token, string? Name, string Class, long Total, long Rank, long Count);
 
+    internal sealed record Mark(DateOnly Day, int? ClassId, string? Class, int Recitation);
+
+    private const int MostStudents = 20000;
+
     internal sealed record Loaded(int Gender, string From, string To, IReadOnlyList<string> Levels, long Total, IReadOnlyList<Row> Rows);
 
     private sealed record LevelRow(int Id, string Name);
@@ -164,6 +168,48 @@ internal static partial class QuranLeaderboard
                 """,
             r => new Row(r.Long("Token"), r.TextOrNull("Name"), r.Text("Class"), r.Long("Total"), r.Long("Rank"), r.Long("Count")),
             ct);
+    }
+
+    /// <summary>The marks <see cref="RankedAsync"/> sums for one member (every session of the range, held or not, any class), newest first; a mark that adds nothing is not listed. At most <paramref name="limit"/>.</summary>
+    public static Task<List<Mark>> MarksAsync(NpgsqlDataSource db, int token, DateRange range, int limit, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(range);
+        var from = range.FromDay;
+        var to = range.ToDay;
+        return db.ListAsync(
+            $"""
+            select s.conducted_on as "Day", s.class_id as "ClassId", c.code::text as "Class", ca.recitation as "Recitation"
+            from classes.class_attendance ca
+            join classes.class_sessions s on s.id = ca.session_id
+            left join classes.classes c on c.id = s.class_id
+            where ca.token = {token} and ca.recitation <> 0 and s.conducted_on between {from} and {to}
+            order by s.conducted_on desc, s.id desc, ca.id desc
+            limit {limit}
+            """,
+            r => new Mark(r.Date("Day"), r.IntOrNull("ClassId"), r.TextOrNull("Class"), r.Int("Recitation")),
+            ct);
+    }
+
+    /// <summary>Of <paramref name="tokens"/>, the members who have such a mark and whose marks are all in <paramref name="classIds"/> (a mark of no class is not).</summary>
+    public static async Task<HashSet<int>> AllInReachAsync(NpgsqlDataSource db, int[] tokens, DateRange range, int[] classIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(range);
+        var from = range.FromDay;
+        var to = range.ToDay;
+        return [.. await db.ListAsync(
+            $"""
+            select ca.token as "Token"
+            from classes.class_attendance ca
+            join classes.class_sessions s on s.id = ca.session_id
+            where ca.token = any({tokens}) and ca.recitation <> 0 and s.conducted_on between {from} and {to}
+            group by ca.token
+            having bool_and(coalesce(s.class_id = any({classIds}), false))
+            limit {MostStudents}
+            """,
+            r => r.Int("Token"),
+            ct)];
     }
 
     private static async Task<List<LevelRow>> LevelsAsync(NpgsqlDataSource db, CancellationToken ct) =>

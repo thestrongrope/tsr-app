@@ -13,20 +13,24 @@ namespace Tsr.Classes.Api.Domain;
 /// Copied: the reach is PHP's managedReach (every class, the caller's gender, or the assigned classes; no gender parameter, no gender lock, the demo class AYD1 included); a member number held by two accounts, or a class teacher
 /// number held by two, doubles the rows; the membership's status is not read; teaching counts sessions in any class, from the period start; a name-list attendance row whose place equals the number counts.
 /// Deliberate differences: a class teacher number of 0 and a membership number of 0 join no account (PHP joins every guest account); a months[] key is refused; ties are in account id order; a failed load logs the exception type only.
+/// One student's rows in one class (GET /reports/student-matrix/{token}/rows) are here too, each row query under the count it opens (FIG-R1). conductionOpens: a caller with reports:read, and every session behind the figure in a class in reach.
 /// The roster is read once; every later read takes its rows as arrays (so all figures see one set of memberships) and the whole answer is bounded to 20000 rows.
 /// </summary>
 internal static partial class StudentMatrix
 {
     private const int MaxRows = 20000;
+    private const int RowsDefaultDays = 365;
     private static readonly int[] LevelIds = [1, 2];
 
-    internal sealed record Row(string Token, string Name, string Level, string Class, string? Teacher, int? Attendance, int? McqAttempted, int? McqScore, int? Conduction, string? Teaches);
+    internal sealed record Row(string Token, string Name, string Level, string Class, string? Teacher, int? Attendance, int? McqAttempted, int? McqScore, int? Conduction, string? Teaches, int ClassId, bool ConductionOpens);
 
     internal sealed record Report(string From, string To, int Months, IReadOnlyList<Row> Rows);
 
     private sealed record Person(int EnrolId, int ClassId, int Token, string ClassCode, string Level, int SortOrder, DateOnly WinStart, string? Name, string? Teacher);
 
     private sealed record Counts(int A, int B);
+
+    private sealed record Filed(DateOnly Day, int? ClassId, string Class, bool Held, string? Reason);
 
     private sealed record Enrolments(int[] Ids, int[] ClassIds, int[] Tokens, string[] WinStarts);
 
@@ -60,7 +64,8 @@ internal static partial class StudentMatrix
         var from = StudentMatrixRules.PeriodStart(to, months.Value);
         try
         {
-            var rows = filter is null ? [] : await LoadAsync(db, filter, from, to, ct);
+            var history = await HistoryOfAsync(db, reach, anyLevel, ct);
+            var rows = filter is null ? [] : await LoadAsync(db, filter, from, to, history, ct);
             return (new Report(Text(from), Text(to), months.Value, rows), null);
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -69,6 +74,77 @@ internal static partial class StudentMatrix
             return (null, Problem.Detail(StatusCodes.Status500InternalServerError, "The Student Matrix could not be loaded. Try again."));
         }
     }
+
+    /// <summary>GET /reports/student-matrix/{token}/rows: the report's guard (403), the class and the dates (422), then the student in that class within the report's reach (404 whether missing or out of reach).</summary>
+    public static async Task<(StudentRows.Answer? Rows, IResult? Refusal)> OpenRowsAsync(
+        HttpContext context, NpgsqlDataSource db, Permissions permissions, Caller caller, int token, TimeProvider clock, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(caller);
+        var (reach, anyLevel) = await ReachOfAsync(permissions, caller, ct);
+        if (reach is null)
+        {
+            return (null, Refusals.NotPermitted());
+        }
+
+        var classId = ClassGuards.QueryInt(context, "class_id", 0);
+        if (classId <= 0)
+        {
+            return (null, StudentRows.Invalid(StudentRows.NoClass));
+        }
+
+        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), StudentMatrixRules.Today(clock), RowsDefaultDays);
+        if (invalid is not null || range!.ToDay == DateOnly.MaxValue)
+        {
+            // The last day of the calendar has no day after it to bound the MCQs with.
+            return (null, StudentRows.Invalid(invalid ?? ReportDates.NotDates));
+        }
+
+        var filter = StudentMatrixRules.ReachFilterOf(reach, anyLevel);
+        var people = filter is null || token <= 0 ? [] : await PeopleAsync(db, filter, range.FromDay, classId, token, ct);
+        if (people.Count == 0)
+        {
+            return (null, StudentRows.Missing());
+        }
+
+        return await RowsAsync(db, people[0], range, await HistoryOfAsync(db, reach, anyLevel, ct), ct);
+    }
+
+    private static async Task<(StudentRows.Answer? Rows, IResult? Refusal)> RowsAsync(NpgsqlDataSource db, Person person, DateRange range, int[]? history, CancellationToken ct)
+    {
+        var sessions = await SessionRowsAsync(db, person, range.ToDay, ct);
+        var mcqs = await McqRowsAsync(db, person, range.ToDay, ct);
+        var taught = await TaughtRowsAsync(db, person.Token, range.FromDay, range.ToDay, ct);
+        if (sessions.Count > StudentRows.MaxRows || mcqs.Count > StudentRows.MaxRows || taught.Count > StudentRows.MaxRows)
+        {
+            return (null, StudentRows.Invalid(StudentRows.TooMany));
+        }
+
+        IReadOnlyList<StudentRows.Taught>? opened = history is not null && StudentRows.AllInReach(taught.Select(t => t.ClassId), history)
+            ? [.. taught.Select(t => new StudentRows.Taught(StudentRows.Day(t.Day), t.Class, t.Held, t.Reason))]
+            : null;
+        return (new StudentRows.Answer(
+            person.Token.ToString(CultureInfo.InvariantCulture), person.Name ?? string.Empty, person.ClassId, person.ClassCode, person.Level, range.From, range.To, Text(person.WinStart),
+            Summarise(sessions, mcqs), sessions, mcqs, null, opened), null);
+    }
+
+    // The report's own arithmetic over the rows themselves.
+    private static StudentRows.Summary Summarise(List<StudentRows.Session> sessions, List<StudentRows.Mcq> mcqs)
+    {
+        var present = sessions.Count(s => s.Present);
+        var answered = mcqs.Count(q => q.Answered);
+        var correct = mcqs.Sum(q => q.Correct);
+        var questions = mcqs.Sum(q => q.Questions);
+        return new StudentRows.Summary(
+            sessions.Count, present, StudentMatrixRules.Percent(present, sessions.Count), mcqs.Count, answered,
+            mcqs.Count == 0 ? null : StudentMatrixRules.Percent(answered, mcqs.Count), correct, questions,
+            mcqs.Count == 0 ? null : StudentMatrixRules.Percent(correct, questions));
+    }
+
+    // The classes whose session history the caller may open; null without reports:read (a teacher's own classes open no one's sessions).
+    private static async Task<int[]?> HistoryOfAsync(NpgsqlDataSource db, Reach reach, bool anyLevel, CancellationToken ct) =>
+        anyLevel ? null : await ReportScope.Of(reach, 0).ClassIdsAsync(db, 0, ct);
 
     // MATRIX-R37: reports:read keeps today's reach, whatever else the caller holds. MATRIX-R30/R34: otherwise the classes access resolves as taught, at any level (MATRIX-D10; never request input, never the MCQ-flag set); a null reach refuses.
     private static async Task<(Reach? Reach, bool AnyLevel)> ReachOfAsync(Permissions permissions, Caller caller, CancellationToken ct)
@@ -89,9 +165,10 @@ internal static partial class StudentMatrix
 
     private static string Text(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static async Task<IReadOnlyList<Row>> LoadAsync(NpgsqlDataSource db, StudentMatrixRules.ReachFilter filter, DateOnly from, DateOnly to, CancellationToken ct)
+    private static async Task<IReadOnlyList<Row>> LoadAsync(
+        NpgsqlDataSource db, StudentMatrixRules.ReachFilter filter, DateOnly from, DateOnly to, int[]? history, CancellationToken ct)
     {
-        var people = await PeopleAsync(db, filter, from, ct);
+        var people = await PeopleAsync(db, filter, from, 0, 0, ct);
         if (people.Count > MaxRows)
         {
             throw new StudentMatrixTooLarge();
@@ -105,8 +182,9 @@ internal static partial class StudentMatrix
         var quizzes = await QuizzesAsync(db, enrolments, to, ct);
         var answers = await AnswersAsync(db, enrolments, to, ct);
         var teaching = StudentMatrixRules.Teaches(await FiledAsync(db, tokens, from, to, ct), await LeadsAsync(db, tokens, ct));
+        var open = history is null ? [] : await FiledInReachAsync(db, tokens, from, to, history, ct);
         var rows = people
-            .Select(p => (Key: new StudentMatrixRules.SortKey(p.SortOrder, p.ClassCode, p.Name ?? string.Empty), Row: ToRow(p, attendance, quizzes, answers, teaching)))
+            .Select(p => (Key: new StudentMatrixRules.SortKey(p.SortOrder, p.ClassCode, p.Name ?? string.Empty), Row: ToRow(p, attendance, quizzes, answers, teaching) with { ConductionOpens = open.Contains(p.Token) }))
             .OrderBy(r => r.Key, Comparer<StudentMatrixRules.SortKey>.Create(StudentMatrixRules.Compare))
             .Select(r => r.Row);
         return [.. rows];
@@ -129,11 +207,15 @@ internal static partial class StudentMatrix
             quiz.A == 0 ? null : StudentMatrixRules.Percent(answer.A, quiz.A),
             quiz.A == 0 ? null : StudentMatrixRules.Percent(answer.B, quiz.B),
             teaches is null ? null : StudentMatrixRules.Percent(teaches.Held, teaches.Filed),
-            teaches?.Teaches);
+            teaches?.Teaches,
+            p.ClassId,
+            false);
     }
 
     // PHP rosterSql and peopleSql: one row per brother per class (joining day = the earliest of the memberships not removed), joined to every account holding his number and every account holding the class teacher's.
-    private static Task<List<Person>> PeopleAsync(NpgsqlDataSource db, StudentMatrixRules.ReachFilter filter, DateOnly from, CancellationToken ct) =>
+    // onlyClass and onlyToken 0 are every class and every student.
+    private static Task<List<Person>> PeopleAsync(
+        NpgsqlDataSource db, StudentMatrixRules.ReachFilter filter, DateOnly from, long onlyClass, int onlyToken, CancellationToken ct) =>
         db.ListAsync(
             $"""
             with roster as (
@@ -144,6 +226,7 @@ internal static partial class StudentMatrix
               join classes.class_levels cl on cl.id = c.class_level_id
               where cs.removed_at is null and cs.token_no <> 0 and c.status = 'A' and ({filter.AnyLevel} or c.class_level_id = any({LevelIds}))
                 and ({filter.All} or ({filter.HasGender} and c.gender = {filter.Gender}) or c.id = any({filter.Ids}))
+                and ({onlyClass} = 0 or c.id = {onlyClass}) and ({onlyToken} = 0 or cs.token_no = {onlyToken})
               group by cs.class_id, cs.token_no, c.code, c.teacher, cl.name, cl.sort_order)
             select r.enrol_id, r.class_id, r.token_no, r.class_code, r.level_name, r.sort_order, r.win_start, m.name::text as name, t.name::text as teacher_name
             from roster r
@@ -168,6 +251,21 @@ internal static partial class StudentMatrix
             """,
             r => (Id: r.Int("enrol_id"), Counts: new Counts(r.Int("sessions"), r.Int("present"))),
             ct)).ToDictionary(x => x.Id, x => x.Counts);
+
+    // The rows of AttendanceAsync: one per held session of his class in his window; present is any mark of his number marked so.
+    private static Task<List<StudentRows.Session>> SessionRowsAsync(NpgsqlDataSource db, Person person, DateOnly to, CancellationToken ct) =>
+        db.ListAsync(
+            $"""
+            select s.conducted_on, coalesce(bool_or(a.present = 1), false) as present, coalesce(sum(a.recitation), 0)::int as recitation
+            from classes.class_sessions s
+            left join classes.class_attendance a on a.session_id = s.id and a.token = {person.Token}
+            where s.class_id = {person.ClassId} and s.conducted = 1 and s.deleted_at is null and s.conducted_on >= {person.WinStart} and s.conducted_on <= {to}
+            group by s.id, s.conducted_on
+            order by s.conducted_on desc, s.id desc
+            limit {StudentRows.MaxRows + 1}
+            """,
+            r => new StudentRows.Session(Text(r.Date("conducted_on")), r.Bool("present"), r.Int("recitation")),
+            ct);
 
     // PHP quizSql, narrowed to standard MCQs (issue 371): the live copies of standard MCQs of his class published in his window (a quiz published today counts) and their questions.
     private static async Task<Dictionary<int, Counts>> QuizzesAsync(NpgsqlDataSource db, Enrolments e, DateOnly to, CancellationToken ct)
@@ -202,6 +300,26 @@ internal static partial class StudentMatrix
             ct)).ToDictionary(x => x.Id, x => x.Counts);
     }
 
+    // The rows of QuizzesAsync and AnswersAsync: the same MCQs, with his taking when he answered at least one question.
+    private static Task<List<StudentRows.Mcq>> McqRowsAsync(NpgsqlDataSource db, Person person, DateOnly to, CancellationToken ct)
+    {
+        var end = DayEnd(to);
+        return db.ListAsync(
+            $"""
+            select q.quiz_id, q.name::text as name, q.topic::text as topic, (q.published_at at time zone 'UTC')::date as published_on,
+                   x.quiz_id is not null as answered, coalesce(x.correct, 0)::int as correct, q.max_marks::int as questions
+            from assessment.v_quizzes q
+            left join assessment.v_quiz_takings x on x.quiz_id = q.quiz_id and x.token = {person.Token} and x.answered > 0
+            where q.class_id = {person.ClassId} and q.deactivated_at is null and q.mcq_code is not null
+              and q.published_at >= ({person.WinStart}::date)::timestamp at time zone 'UTC' and q.published_at < {end}
+            order by q.published_at desc, q.quiz_id desc
+            limit {StudentRows.MaxRows + 1}
+            """,
+            r => new StudentRows.Mcq(
+                r.Int("quiz_id"), r.TextOrNull("name") ?? string.Empty, r.TextOrNull("topic") ?? string.Empty, Text(r.Date("published_on")), r.Bool("answered"), r.Int("correct"), r.Int("questions")),
+            ct);
+    }
+
     // PHP teaching(), the sessions he filed from the period start in any class (the class row must exist), with how many were held.
     private static Task<List<StudentMatrixRules.FiledRow>> FiledAsync(NpgsqlDataSource db, int[] tokens, DateOnly from, DateOnly to, CancellationToken ct) =>
         db.ListAsync(
@@ -215,6 +333,37 @@ internal static partial class StudentMatrix
             """,
             r => new StudentMatrixRules.FiledRow(r.Int("teacher"), r.Text("level_name"), r.Int("sort_order"), r.Int("filed"), r.Int("held")),
             ct);
+
+    // The rows of FiledAsync: every session he filed from the period start, in any class that exists, held or not.
+    private static Task<List<Filed>> TaughtRowsAsync(NpgsqlDataSource db, int token, DateOnly from, DateOnly to, CancellationToken ct) =>
+        db.ListAsync(
+            $"""
+            select s.conducted_on, s.class_id, c.code::text as class_code, s.conducted, s.non_conduction_reason::text as reason
+            from classes.class_sessions s
+            join classes.classes c on c.id = s.class_id
+            join classes.class_levels cl on cl.id = c.class_level_id
+            where s.deleted_at is null and s.conducted_on >= {from} and s.conducted_on <= {to} and s.teacher = {token}
+            order by s.conducted_on desc, s.id desc
+            limit {StudentRows.MaxRows + 1}
+            """,
+            r => new Filed(r.Date("conducted_on"), r.IntOrNull("class_id"), r.Text("class_code"), r.Short("conducted") == 1, PhpCast.StrOrNull(r.TextOrNull("reason"))),
+            ct);
+
+    // Of the tokens, those who filed such a session and filed all of theirs in the classes given.
+    private static async Task<HashSet<int>> FiledInReachAsync(NpgsqlDataSource db, int[] tokens, DateOnly from, DateOnly to, int[] classIds, CancellationToken ct) =>
+        [.. await db.ListAsync(
+            $"""
+            select s.teacher
+            from classes.class_sessions s
+            join classes.classes c on c.id = s.class_id
+            join classes.class_levels cl on cl.id = c.class_level_id
+            where s.deleted_at is null and s.conducted_on >= {from} and s.conducted_on <= {to} and s.teacher = any({tokens})
+            group by s.teacher
+            having bool_and(coalesce(s.class_id = any({classIds}), false))
+            limit {MaxRows}
+            """,
+            r => r.Int("teacher"),
+            ct)];
 
     // PHP teaching(), the levels of the active classes he leads today.
     private static Task<List<StudentMatrixRules.LeadRow>> LeadsAsync(NpgsqlDataSource db, int[] tokens, CancellationToken ct) =>
