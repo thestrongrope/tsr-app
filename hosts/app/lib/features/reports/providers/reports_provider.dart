@@ -12,6 +12,7 @@ import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
 import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
+import '../models/student_rows.dart';
 import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
 import '../models/summary_report.dart';
@@ -723,3 +724,27 @@ final shareActiveTeachersProvider = Provider<ShareActiveTeachers>(
     );
   },
 );
+
+/// Whose rows, in which class and over which period (416). The gender is the
+/// performance report's only; a null day is left to the server.
+typedef StudentRowsQuery = ({
+  StudentRowsSource source,
+  String token,
+  int classId,
+  int? gender,
+  String? from,
+  String? to,
+});
+
+final studentRowsProvider = FutureProvider.autoDispose
+    .family<StudentRows, StudentRowsQuery>(
+      (ref, query) => ReportsRepository().getStudentRows(
+        source: query.source,
+        token: query.token,
+        classId: query.classId,
+        gender: query.gender,
+        from: query.from,
+        to: query.to,
+      ),
+      retry: (retryCount, error) => null,
+    );

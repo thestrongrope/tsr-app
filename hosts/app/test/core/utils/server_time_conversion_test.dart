@@ -30,6 +30,8 @@ const _allowed = <String, String>{
   'features/classes/widgets/manage_details_tab.dart': 'calendar date picker',
   'features/classes/screens/class_student_figures_screen.dart': 'calendar date',
   'features/reports/models/unplaced_registrations.dart': 'calendar date',
+  'features/reports/screens/student_rows_screen.dart':
+      'calendar dates for the date picker',
   'features/grand_quiz/models/quiz_info.dart': 'sent with a zone',
   'features/admin/models/deactivated_classes.dart': 'sent with a Z',
   'features/admin/models/whatsapp_reminders.dart': 'sent with a Z',

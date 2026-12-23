@@ -65,6 +65,8 @@ import '../../features/reports/screens/reports_screen.dart';
 import '../../features/reports/screens/search_report_screen.dart';
 import '../../features/reports/screens/student_matrix_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
+import '../../features/reports/screens/student_rows_screen.dart';
+import '../../features/reports/models/student_rows.dart';
 import '../../features/reports/screens/subject_conduction_screen.dart';
 import '../../features/reports/screens/summary_report_screen.dart';
 import '../../features/reports/screens/tsr_report_screen.dart';
@@ -157,7 +159,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         state,
       );
     },
-    routes: _buildRoutes(recentActionsObserver),
+    routes: buildRoutes(recentActionsObserver),
     errorBuilder: _buildErrorPage,
   );
 });
@@ -439,7 +441,10 @@ String? _handleRedirect(
             debugPrint('🚫 No syllabus admin permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
-        } else if (currentLocation == AppRoutes.adminStudentMatrix) {
+        } else if (_isAtOrUnder(
+          currentLocation,
+          AppRoutes.adminStudentMatrix,
+        )) {
           // The one report a teacher may open (MATRIX-R36); the server narrows the rows.
           if (!capabilities.canOpenStudentMatrix) {
             debugPrint('🚫 No Student Matrix permission');
@@ -449,7 +454,7 @@ String? _handleRedirect(
             currentLocation == AppRoutes.adminConductionReport ||
             currentLocation == AppRoutes.adminWeeklyReport ||
             currentLocation == AppRoutes.adminSummaryReport ||
-            currentLocation == AppRoutes.adminStudentPerformance ||
+            _isAtOrUnder(currentLocation, AppRoutes.adminStudentPerformance) ||
             currentLocation == AppRoutes.adminTsrReport ||
             currentLocation == AppRoutes.adminPendingReport ||
             currentLocation == AppRoutes.adminSubjectConduction ||
@@ -701,7 +706,8 @@ void _loadPermissionsFromCache(Ref ref) {
 /// The main screens sit in four tabs ([BottomNavScaffold]), each with its own
 /// stack. Routes outside the tabs (sign-in, the account screens, taking a
 /// quiz) open over them, full screen.
-List<RouteBase> _buildRoutes(
+@visibleForTesting
+List<RouteBase> buildRoutes(
   NavigatorObserver Function() recentActionsObserver,
 ) {
   return [
@@ -1384,11 +1390,31 @@ List<RouteBase> _buildRoutes(
                   path: 'reports/students',
                   name: RouteNames.adminStudentPerformance,
                   builder: (context, state) => const StudentPerformanceScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':token/:classId',
+                      name: RouteNames.adminStudentRows,
+                      builder: (context, state) => StudentRowsScreen.fromRoute(
+                        StudentRowsSource.performance,
+                        state,
+                      ),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'reports/student-matrix',
                   name: RouteNames.adminStudentMatrix,
                   builder: (context, state) => const StudentMatrixScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':token/:classId',
+                      name: RouteNames.adminStudentMatrixRows,
+                      builder: (context, state) => StudentRowsScreen.fromRoute(
+                        StudentRowsSource.matrix,
+                        state,
+                      ),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'reports/tsr',
@@ -1650,3 +1676,7 @@ Widget _buildErrorPage(BuildContext context, GoRouterState state) {
     ),
   );
 }
+
+/// Whether [location] is [route] itself or a page under it.
+bool _isAtOrUnder(String location, String route) =>
+    location == route || location.startsWith('$route/');

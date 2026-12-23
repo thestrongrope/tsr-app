@@ -1862,7 +1862,7 @@ paths:
       operationId: reportStudentMatrix
       summary: The Student Matrix, one row per brother per Abuzar or Salman class in the caller's reach
       description: |
-        reports:read with no target (403), then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
+        reports:read with no target (403), then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null, classId, conductionOpens}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
       security:
         - memberToken: []
       parameters:
@@ -1877,6 +1877,29 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "500": {$ref: "#/components/responses/Problem"}
+  /reports/student-matrix/{token}/rows:
+    get:
+      operationId: reportStudentMatrixRows
+      summary: The sessions, MCQs and sessions taught behind one student's figures on the Student Matrix
+      description: |
+        The guard and reach of GET /reports/student-matrix (403); class_id above 0, from and to days (default the 365 days to today in IST, at most 366; 422); a student the reach does not hold in that class is 404 "No record of this student in this class for these dates". countedFrom is the later of from and the joining day; sessions is one item per held, not deleted session from then; taught (from the from day, any class, held or not) is null without reports:read, when a session is out of reach, and when there is none; recited is null. GET /reports/student-matrix rows carry classId and conductionOpens. More than 1000 rows in a list is 422 "Choose a shorter period". Slice: features/report-student-matrix-rows/ReportStudentMatrixRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+        - {name: class_id, in: query, required: true, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string}}
+        - {name: to, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /reports/student-matrix/download:
     get:
       operationId: reportStudentMatrixDownload
@@ -2267,7 +2290,7 @@ paths:
       operationId: reportStudents
       summary: Every student of every class in reach with attendance, MCQ and recitation figures over a range of days
       description: |
-        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than 366 days is 422). Answers {gender, from, to, levels, classes[{class, level}], students[{token (text), name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance, recitation, recitationAvg (float), tsrScore}]}, best tsrScore first; percentages are whole numbers. Only students with an attendance mark of a held session in the range are listed, one row per class. The recitation is PHP's global leaderboard figure (every mark of the range, ranked, then limited to enrolments with status A in active classes, to members of the asked gender and, for an assigned-only caller, to the assigned classes; only the first 1000 rows by rank count, the rest are 0). Slice: features/report-students/ReportStudents.cs.
+        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than 366 days is 422). Answers {gender, from, to, levels, classes[{class, level}], students[{token (text), name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance, recitation, recitationAvg (float), tsrScore, classId, recitationOpens}]}, best tsrScore first; percentages are whole numbers. Only students with an attendance mark of a held session in the range are listed, one row per class. The recitation is PHP's global leaderboard figure (every mark of the range, ranked, then limited to enrolments with status A in active classes, to members of the asked gender and, for an assigned-only caller, to the assigned classes; only the first 1000 rows by rank count, the rest are 0). Slice: features/report-students/ReportStudents.cs.
       security:
         - memberToken: []
       parameters:
@@ -2282,6 +2305,30 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /reports/students/{token}/rows:
+    get:
+      operationId: reportStudentRows
+      summary: The sessions, MCQs and recitation behind one student's figures on the student performance report
+      description: |
+        reports:read for the gender (403); class_id above 0 and from and to as GET /reports/students (422); a student who is not on the roster of that class, or a class that is out of reach, closed or missing, is 404 "No record of this student in this class for these dates". New fields only on this API: GET /reports/students rows carry classId and recitationOpens (true when the figure is above 0 and every mark behind it is in a class whose session history the caller may open). a student with no attendance mark of a held session in the range, whom the report leaves out, is the same 404; a number two accounts hold is named with both names. sessions is one item per attendance mark of a held session; recited is null when the report figure is 0 as when a mark is out of reach (never an empty list); taught is null. More than 1000 rows in a list is 422 "Choose a shorter period". Slice: features/report-students-rows/ReportStudentsRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+        - {name: class_id, in: query, required: true, schema: {type: string}}
+        - {name: gender, in: query, required: false, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string}}
+        - {name: to, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
   /reports/mcq-summary:
     get:

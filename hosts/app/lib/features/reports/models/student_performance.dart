@@ -20,6 +20,8 @@ class StudentPerformance {
     required this.recitation,
     required this.recitationAvg,
     required this.tsrScore,
+    this.classId,
+    this.recitationOpens = false,
   });
 
   final String token;
@@ -37,6 +39,12 @@ class StudentPerformance {
   final double recitationAvg;
   final int tsrScore;
 
+  /// Null from a server that does not send it: nothing on the row opens.
+  final int? classId;
+
+  /// Whether every session behind [recitation] is one this person may open.
+  final bool recitationOpens;
+
   factory StudentPerformance.fromJson(Map<String, dynamic> json) {
     int n(String key) => (json[key] as num?)?.toInt() ?? 0;
     return StudentPerformance(
@@ -52,6 +60,8 @@ class StudentPerformance {
       recitation: n('recitation'),
       recitationAvg: (json['recitationAvg'] as num?)?.toDouble() ?? 0,
       tsrScore: n('tsrScore'),
+      classId: (json['classId'] as num?)?.toInt(),
+      recitationOpens: json['recitationOpens'] == true,
     );
   }
 }

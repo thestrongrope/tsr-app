@@ -8,7 +8,7 @@ A coordinator, or a teacher for their own students, reads, and downloads as xlsx
 ## 2. Actors and scope
 - **Actors:** a member holding `reports:read` at any scope (coordinator, gender admin, super admin); a member who teaches at least one active class (holds `student-matrix:read:taught`), for the students of the classes they teach. A class admin (MCQ flag) who does not teach is not an actor.
 - **In scope:** `GET /reports/student-matrix` and `GET /reports/student-matrix/download`.
-- **Out of scope:** the screen and its colour bands, a period other than 3, 6 or 12 months, editing a figure, an admin-access log row (PHP writes none).
+- **Out of scope:** the rows behind a figure (`figures-open-rows.md`), the screen's colour bands, a period other than 3, 6 or 12 months, editing a figure, an admin-access log row (PHP writes none).
 
 Words: *period* (whole calendar months ending today, both ends counted); *his joining day* (the earliest joining day of his memberships of the class that are not removed; none when none records one); *his window* (from the later of the period start and his joining day to the end of the period); *a held session* (marked as taken place, not deleted); *a live quiz* (a class's copy of a standard MCQ that is not deactivated; a teacher's own MCQ is not counted: `standard-mcqs-in-reports.md`); *his sessions* (not deleted, whose teacher is he, dated in the period from its start, in any class, level, status or reach).
 
@@ -67,6 +67,7 @@ Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (scree
 `reports:read` through `access` (`CanAsync` with no target, then `ReachAsync`, as PHP's `api_require` and `managedReach`); failing that, `student-matrix:read` (scope `taught`, in access's taught set, a new permission with no PHP counterpart) and the reach is the caller's taught class ids (`reach.Search.ClassIds`). `reports:read` is never given to a teacher, so every other report stays closed: no gender parameter and no gender lock, so a super admin sees both genders. `ReportScope` is not used (it narrows to one gender and drops the demo class AYD1).
 
 ## 6. Interfaces
+- **Rows behind a figure:** each row also carries `classId` and `conductionOpens` for the screen; `figures-open-rows.md`.
 - **API:** `GET /reports/student-matrix?months=` and `GET /reports/student-matrix/download?format=&months=` (`spec/api.yaml`; slices `features/report-student-matrix*/`; the query and rules `domain/StudentMatrix.cs`, `StudentMatrixRules.cs`). Reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
 - **Events:** none (a read).
 

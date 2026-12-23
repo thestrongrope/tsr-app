@@ -720,25 +720,25 @@ public sealed partial class StudentMatrixTests
 
     private static int? Attendance(List<JsonNode> rows, string name) => (int?)rows.Single(r => (string?)r["name"] == name)["attendance"];
 
-    private static Task ClassAsync(int id, string code, int level, int gender, int? teacher, string status = "A", string city = "Mxville") =>
+    internal static Task ClassAsync(int id, string code, int level, int gender, int? teacher, string status = "A", string city = "Mxville") =>
         TestDatabase.ExecuteAsync(
             "insert into classes.classes (id, code, language_id, link, name, class_level_id, teacher, gender, format, status, created_by, started_on, city) values "
             + $"({id}, '{code}', 1, 'mxl{id}', 'Class {id}', {level}, {N(teacher)}, {gender}, 'Offline', '{status}', {Super}, date '2025-01-06', '{city}')");
 
-    private static Task EnrolAsync(int classId, int token, string? joined) =>
+    internal static Task EnrolAsync(int classId, int token, string? joined) =>
         TestDatabase.ExecuteAsync(
             $"insert into classes.class_students (class_id, token_no, joined_on) values ({classId}, {token}, {(joined is null ? "null" : "date '" + joined + "'")})");
 
-    private static Task<int> SessionAsync(int classId, int teacher, string day, bool held = true, bool deleted = false) =>
+    internal static Task<int> SessionAsync(int classId, int teacher, string day, bool held = true, bool deleted = false) =>
         TestDatabase.ScalarAsync<int>(
             "insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, created_by, deleted_at) values "
             + $"({classId}, {teacher}, date '{day}', {(held ? 1 : 0)}, {Super}, {(deleted ? "now()" : "null")}) returning id",
             TestDatabase.OwnerConnection);
 
-    private static Task AttendAsync(int session, int token, bool present = true) =>
+    internal static Task AttendAsync(int session, int token, bool present = true) =>
         TestDatabase.ExecuteAsync($"insert into classes.class_attendance (session_id, token, present) values ({session}, {token}, {(present ? 1 : 0)})");
 
-    private static async Task<int> QuizAsync(int classId, string publishedUtc, int questions, bool deactivated = false, bool standard = true)
+    internal static async Task<int> QuizAsync(int classId, string publishedUtc, int questions, bool deactivated = false, bool standard = true)
     {
         var id = await TestDatabase.ScalarAsync<int>(
             "insert into assessment.spot_quizzes (code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, published_at, published_by, created_by, created_at, deactivated_at) values "
@@ -751,7 +751,7 @@ public sealed partial class StudentMatrixTests
         return id;
     }
 
-    private static Task AnswerAsync(int quiz, int token, bool correct) =>
+    internal static Task AnswerAsync(int quiz, int token, bool correct) =>
         TestDatabase.ExecuteAsync(
             "insert into assessment.spot_quiz_responses (spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) "
             + $"select {quiz}, (select min(id) from assessment.spot_quiz_questions where spot_quiz_id = {quiz}), {token}, 'a', 'a', {(correct ? 1 : 0)}");

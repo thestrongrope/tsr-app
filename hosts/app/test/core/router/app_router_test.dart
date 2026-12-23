@@ -619,6 +619,22 @@ void main() {
       },
     );
 
+    test('one student\'s rows open with the report they belong to (416)', () {
+      const performance = '/admin/reports/students/900101/12';
+      const matrix = '/admin/reports/student-matrix/900101/12';
+      final admin = held(['reports:read:gender']);
+      final teacher = held([
+        'student-matrix:read:taught',
+      ], scopes: const PermissionScopes(taught: [12]));
+
+      expect(redirectFor(admin, performance), isNull);
+      expect(redirectFor(admin, matrix), isNull);
+      expect(redirectFor(teacher, matrix), isNull);
+      expect(redirectFor(teacher, performance), equals(AppRoutes.home));
+      expect(redirectFor(held(const []), performance), AppRoutes.home);
+      expect(redirectFor(held(const []), matrix), AppRoutes.home);
+    });
+
     test('teachers need teachers:read, for the list and for a teacher', () {
       final teachersOnly = held(['teachers:read:gender']);
       for (final path in [AppRoutes.adminTeachers, '/admin/teachers/7']) {

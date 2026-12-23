@@ -11,7 +11,9 @@ import 'package:the_strong_rope/core/version/store_links.dart';
 import 'package:the_strong_rope/features/auth/models/auth_state.dart';
 
 class _FakeState implements GoRouterState {
-  _FakeState(this.matchedLocation) : uri = Uri.parse(matchedLocation);
+  _FakeState(String location)
+    : matchedLocation = Uri.parse(location).path,
+      uri = Uri.parse(location);
 
   @override
   final String matchedLocation;
@@ -91,6 +93,20 @@ void main() {
 
     expect(to, AppRoutes.splash);
     expect(container.read(pendingDeepLinkProvider), screen);
+  });
+
+  test('web reload keeps the period and filter of a rows page', () {
+    start(web: true);
+    const rows =
+        '/admin/reports/students/900101/12?from=2026-11-01&to=2026-11-30&show=present';
+
+    redirect(
+      const AuthState(status: AuthStatus.loading),
+      PermissionsState(),
+      rows,
+    );
+
+    expect(container.read(pendingDeepLinkProvider), rows);
   });
 
   test('a phone keeps only an app link while auth loads', () {
