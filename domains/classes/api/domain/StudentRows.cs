@@ -6,8 +6,8 @@ namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
 /// The answer of the two "one student's rows" routes (GET /reports/students/{token}/rows and GET /reports/student-matrix/{token}/rows): the rows behind one student's figures in one class over a range of days.
-/// The queries are beside the counts they open (StudentsReport, QuranLeaderboard, StudentMatrix). <c>Recited</c> is the performance route's, <c>Taught</c> the matrix route's; each is null on the other route and when a counted row is in a class
-/// whose session history the caller may not open. <c>Attendance</c>, <c>McqAttempted</c> and <c>McqScore</c> follow the report they come from: the matrix is null when there is nothing to divide by, the performance report 0.
+/// The queries are beside the counts they open (StudentsReport, QuranLeaderboard, StudentMatrix). <c>Recited</c> is the performance route's, <c>Taught</c> the matrix route's; each is null on the other route, when a counted row is in a class
+/// whose session history the caller may not open, and when there is no row, so that an empty list does not tell the two apart. <c>Attendance</c>, <c>McqAttempted</c> and <c>McqScore</c> follow the report they come from: the matrix is null when there is nothing to divide by, the performance report 0.
 /// </summary>
 internal static class StudentRows
 {
@@ -15,7 +15,7 @@ internal static class StudentRows
     public const int MaxRows = 1000;
 
     public const string TooMany = "Choose a shorter period";
-    public const string NoStudent = "Student not found";
+    public const string NoStudent = "No record of this student in this class for these dates";
     public const string NoClass = "class_id must be a class";
 
     internal sealed record Summary(int Sessions, int Present, int? Attendance, int Mcqs, int McqsAnswered, int? McqAttempted, int Correct, int Questions, int? McqScore);
@@ -37,6 +37,9 @@ internal static class StudentRows
     public static IResult Invalid(string detail) => Problem.Detail(StatusCodes.Status422UnprocessableEntity, detail);
 
     public static IResult Missing() => Problem.Detail(StatusCodes.Status404NotFound, NoStudent);
+
+    /// <summary>A member number two accounts hold is listed by the reports under both names, so the page names both.</summary>
+    public static string NameOf(IEnumerable<string?> names) => string.Join(", ", names.Where(n => !string.IsNullOrEmpty(n)).Distinct());
 
     /// <summary>Whether every class of the rows is among the classes in reach; a row of no class is not.</summary>
     public static bool AllInReach(IEnumerable<int?> classIds, int[] reach)

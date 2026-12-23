@@ -74,7 +74,7 @@ public sealed partial class StudentMatrixTests
             Assert.That((int?)summary["sessions"], Is.EqualTo(rows["sessions"]!.AsArray().Count), token);
             Assert.That((int?)summary["present"], Is.EqualTo(rows["sessions"]!.AsArray().Count(s => (bool)s!["present"]!)), token);
             Assert.That((int?)summary["mcqsAnswered"], Is.EqualTo(rows["mcqs"]!.AsArray().Count(q => (bool)q!["answered"]!)), token);
-            var taught = rows["taught"]!.AsArray();
+            var taught = rows["taught"]?.AsArray() ?? [];
             var conduction = taught.Count == 0 ? (int?)null : ((200 * taught.Count(t => (bool)t!["held"]!)) + taught.Count) / (2 * taught.Count);
             Assert.That(conduction, Is.EqualTo((int?)student["conduction"]), token);
             Assert.That((bool?)student["conductionOpens"], Is.EqualTo(taught.Count > 0), token);
@@ -107,7 +107,7 @@ public sealed partial class StudentMatrixTests
         Assert.That(beta["sessions"]!.AsArray(), Has.Count.EqualTo(10), "two marks in one session are one session");
         Assert.That((int?)beta["summary"]!["present"], Is.EqualTo(1));
         Assert.That(gamma["sessions"]!.AsArray().Select(s => (bool)s!["present"]!), Has.All.False);
-        Assert.That(gamma["taught"]!.AsArray(), Is.Empty);
+        Assert.That(gamma["taught"], Is.Null, "none taught answers as out of reach does");
         Assert.That((string?)delta["countedFrom"], Is.EqualTo(Ago(5)));
         Assert.That(delta["sessions"]!.AsArray(), Has.Count.EqualTo(5));
         Assert.That(delta["mcqs"]!.AsArray(), Has.Count.EqualTo(1), "published before the joining day is not counted");
@@ -133,7 +133,7 @@ public sealed partial class StudentMatrixTests
         Assert.That(signedOut.Status, Is.EqualTo(HttpStatusCode.Unauthorized));
         foreach (var answer in new[] { other, wrongClass, nobody })
         {
-            Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.NotFound, "Student not found")));
+            Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.NotFound, "No record of this student in this class for these dates")));
         }
     }
 
@@ -164,6 +164,19 @@ public sealed partial class StudentMatrixTests
         Assert.That((bool)row["conductionOpens"]!, Is.False);
         Assert.That(page["taught"], Is.Null);
         Assert.That(page["sessions"]!.AsArray(), Has.Count.EqualTo(10));
+    }
+
+    [Test]
+    public async Task TC_FIG_R1_08_A_number_two_accounts_hold_is_shown_with_both_names_on_the_matrix_page()
+    {
+        await RowsWorldAsync();
+        await TestDatabase.ExecuteAsync(
+            $"insert into identity.users (token, email, firebase_uid) values ({Alpha}, 'mx.second@example.invalid', 'uid-mx-second'); "
+            + "insert into membership.member_profiles (user_id, name, gender) select id, 'Mx Second', '1' from identity.users where email = 'mx.second@example.invalid'");
+
+        var page = await OkAsync(Super, MatrixRows(Alpha, 101));
+
+        Assert.That((string?)page["name"], Is.EqualTo("Mx Alpha, Mx Second"));
     }
 
     [Test]

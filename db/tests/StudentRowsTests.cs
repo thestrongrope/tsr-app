@@ -108,7 +108,7 @@ public sealed class StudentRowsTests
             Assert.That(rows["mcqs"]!.AsArray(), Has.Count.EqualTo((int)student["totalMcqs"]!), token);
             Assert.That((int?)summary["mcqAttempted"], Is.EqualTo((int?)student["mcqAttempted"]), token);
             Assert.That((int?)summary["mcqScore"], Is.EqualTo((int?)student["mcqPerformance"]), token);
-            Assert.That(rows["recited"]!.AsArray().Sum(r => (int)r!["recitation"]!), Is.EqualTo((int)student["recitation"]!), token);
+            Assert.That(rows["recited"]?.AsArray().Sum(r => (int)r!["recitation"]!), Is.EqualTo((int)student["recitation"]! == 0 ? (int?)null : (int)student["recitation"]!), token);
             Assert.That((bool?)student["recitationOpens"], Is.EqualTo((int)student["recitation"]! > 0), token);
             Assert.That(rows["taught"], Is.Null, token);
         }
@@ -121,7 +121,6 @@ public sealed class StudentRowsTests
 
         var seven = await OkAsync(Super, Rows(Seven, 101));
         var twice = await OkAsync(Super, Rows(Twice, 101));
-        var unmarked = await OkAsync(Super, Rows(Unmarked, 101));
 
         Assert.That(
             (Head: (string?)seven["name"] + " " + (string?)seven["class"] + " " + (string?)seven["level"] + " " + (string?)seven["token"], From: (string?)seven["from"], To: (string?)seven["to"], Counted: (string?)seven["countedFrom"]),
@@ -138,8 +137,6 @@ public sealed class StudentRowsTests
             Is.EqualTo([(To, "SR-G-1", 2), ("2026-11-02", "SR-G-1", 5)]), "recitation counts sessions held or not");
         Assert.That(twice["sessions"]!.AsArray(), Has.Count.EqualTo(2), "two marks in one session are two rows, as the report counts them");
         Assert.That((int?)twice["summary"]!["attendance"], Is.EqualTo(50));
-        Assert.That(unmarked["sessions"]!.AsArray(), Is.Empty);
-        Assert.That(unmarked["recited"]!.AsArray(), Is.Empty);
     }
 
     [Test]
@@ -167,7 +164,7 @@ public sealed class StudentRowsTests
         Assert.That(classAdmin.Status, Is.EqualTo(HttpStatusCode.Forbidden));
         foreach (var answer in new[] { outside, notOnRoster, nobody, otherGender })
         {
-            Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.NotFound, "Student not found")));
+            Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.NotFound, "No record of this student in this class for these dates")));
         }
 
         Assert.That(inside.Status, Is.EqualTo(HttpStatusCode.OK), inside.Body);
@@ -218,6 +215,47 @@ public sealed class StudentRowsTests
 
         Assert.That(((int)student["recitation"]!, (bool)student["recitationOpens"]!), Is.EqualTo((57, false)));
         Assert.That(page["recited"], Is.Null);
+    }
+
+    [Test]
+    public async Task TC_FIG_R6_05_A_student_the_report_leaves_out_of_the_period_is_404_like_a_missing_one()
+    {
+        await WorldAsync();
+
+        var report = await OkAsync(Super, Report);
+        var unmarked = await kit.SendAsync(Super, HttpMethod.Get, Rows(Unmarked, 101));
+        var quiet = await kit.SendAsync(Super, HttpMethod.Get, $"/reports/students/{Seven}/rows?class_id=101&from=2026-11-12&to=2026-11-20");
+
+        Assert.That(report["students"]!.AsArray().Select(s => (string?)s!["token"]), Does.Not.Contain(N(Unmarked)));
+        foreach (var answer in new[] { unmarked, quiet })
+        {
+            Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.NotFound, "No record of this student in this class for these dates")));
+        }
+    }
+
+    [Test]
+    public async Task TC_FIG_R7_04_A_period_without_recitation_has_no_list_as_one_out_of_reach_has_none()
+    {
+        await WorldAsync();
+
+        var page = await OkAsync(Super, $"/reports/students/{Seven}/rows?class_id=101&gender=1&from=2026-11-03&to=2026-11-09");
+
+        Assert.That(page["sessions"]!.AsArray(), Has.Count.EqualTo(7));
+        Assert.That(page["recited"], Is.Null);
+    }
+
+    [Test]
+    public async Task TC_FIG_R1_07_A_number_two_accounts_hold_is_shown_with_both_names()
+    {
+        await WorldAsync();
+        await TestDatabase.ExecuteAsync(
+            $"insert into identity.users (token, email, firebase_uid) values ({Seven}, 'sr.second@example.invalid', 'uid-sr-second'); "
+            + "insert into membership.member_profiles (user_id, name, gender) select id, 'Sr Second', '1' from identity.users where email = 'sr.second@example.invalid'");
+
+        var page = await OkAsync(Super, Rows(Seven, 101));
+
+        Assert.That((string?)page["name"], Is.EqualTo("Sr Seven, Sr Second"));
+        Assert.That(page["sessions"]!.AsArray(), Has.Count.EqualTo(10));
     }
 
     [Test]

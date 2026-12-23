@@ -54,6 +54,11 @@ enum RowsSection {
     RowsSection.taught => RowsView.taught,
   };
 
+  /// Whether the list starts at the joining day. Recitation and sessions
+  /// taught cover any class, over the whole period.
+  bool get fromJoining =>
+      this == RowsSection.sessions || this == RowsSection.mcqs;
+
   /// Whether [data] carries this list at all.
   bool isIn(StudentRows data) => switch (this) {
     RowsSection.sessions || RowsSection.mcqs => true,
@@ -246,7 +251,8 @@ class StudentRowsScreen extends ConsumerWidget {
       ),
       Text('#${data.token} · ${data.className} · ${data.level}', style: muted),
       // `YYYY-MM-DD` sorts as text.
-      if (data.countedFrom.compareTo(data.from) > 0)
+      if (shown.section.fromJoining &&
+          data.countedFrom.compareTo(data.from) > 0)
         Text(
           'Counted from ${data.countedFrom}, when the student joined the class',
           style: muted,

@@ -22,6 +22,7 @@ internal static class StudentsReport
     private const int DefaultDays = 30;
     private const int LeaderboardRows = 1000;
     private const int MaxStudents = 20000;
+    private const int MostAccounts = 20;
 
     internal sealed record Student(
         string Token, string Name, string Level, string Class, int Sessions, int Attendance, int TotalMcqs, int McqAttempted, int McqPerformance, int Recitation, PhpFloat RecitationAvg, int TsrScore, int ClassId, bool RecitationOpens);
@@ -31,7 +32,7 @@ internal static class StudentsReport
     private sealed record StudentRow(
         long Token, string? Name, string Level, int ClassId, string Class, int Sessions, long Present, int Quizzes, long Questions, int Responded, long Correct);
 
-    private sealed record Member(string? Name, string Class, string Level);
+    private sealed record Member(string Name, string Class, string Level);
 
     private sealed record Mark(DateOnly Day, short Present, int Recitation);
 
@@ -102,6 +103,12 @@ internal static class StudentsReport
         NpgsqlDataSource db, Reach reach, int gender, DateRange range, (int Token, int ClassId) student, Member member, CancellationToken ct)
     {
         var marks = await MarksAsync(db, student.ClassId, student.Token, range, ct);
+        if (marks.Count == 0)
+        {
+            // The report lists only students with an attendance mark in the period.
+            return (null, StudentRows.Missing());
+        }
+
         var mcqs = await McqRowsAsync(db, student.ClassId, student.Token, range, ct);
         var total = (await RecitationAsync(db, gender, reach.AssignedOnlyIds, range, ct)).GetValueOrDefault(student.Token);
         var recited = total == 0 ? [] : await QuranLeaderboard.MarksAsync(db, student.Token, range, StudentRows.MaxRows + 1, ct);
@@ -111,11 +118,11 @@ internal static class StudentsReport
         }
 
         var history = await ReportScope.Of(reach, 0).ClassIdsAsync(db, 0, ct);
-        IReadOnlyList<StudentRows.Recited>? opened = StudentRows.AllInReach(recited.Select(m => m.ClassId), history)
+        IReadOnlyList<StudentRows.Recited>? opened = recited.Count > 0 && StudentRows.AllInReach(recited.Select(m => m.ClassId), history)
             ? [.. recited.Select(m => new StudentRows.Recited(StudentRows.Day(m.Day), m.Class ?? string.Empty, m.Recitation))]
             : null;
         return (new StudentRows.Answer(
-            student.Token.ToString(CultureInfo.InvariantCulture), member.Name ?? string.Empty, student.ClassId, member.Class, member.Level, range.From, range.To, range.From, Summarise(marks, mcqs),
+            student.Token.ToString(CultureInfo.InvariantCulture), member.Name, student.ClassId, member.Class, member.Level, range.From, range.To, range.From, Summarise(marks, mcqs),
             [.. marks.Select(m => new StudentRows.Session(StudentRows.Day(m.Day), m.Present == 1, m.Recitation))], mcqs, opened, null), null);
     }
 
@@ -130,9 +137,10 @@ internal static class StudentsReport
         return new StudentRows.Summary(marks.Count, present, f.Attendance, mcqs.Count, answered, f.Attempted, correct, questions, f.QuizPercent);
     }
 
-    // The roster row the report would list the student from, whether or not a session was marked.
-    private static async Task<Member?> MemberAsync(NpgsqlDataSource db, int classId, int token, CancellationToken ct) =>
-        (await db.ListAsync(
+    // The roster rows the report would list the student from: one per account that holds the number.
+    private static async Task<Member?> MemberAsync(NpgsqlDataSource db, int classId, int token, CancellationToken ct)
+    {
+        var rows = await db.ListAsync(
             $"""
             select u.name::text as "Name", c.code::text as "Class", cl.name::text as "Level"
             from classes.class_students cs
@@ -141,10 +149,12 @@ internal static class StudentsReport
             join membership.v_members u on u.token = cs.token_no
             where c.id = {classId} and c.status = 'A' and cs.removed_at is null and cs.token_no = {token}
             order by u.user_id
-            limit 1
+            limit {MostAccounts}
             """,
-            r => new Member(r.TextOrNull("Name"), r.Text("Class"), r.Text("Level")),
-            ct)).FirstOrDefault();
+            r => new Member(r.TextOrNull("Name") ?? string.Empty, r.Text("Class"), r.Text("Level")),
+            ct);
+        return rows.Count == 0 ? null : rows[0] with { Name = StudentRows.NameOf(rows.Select(m => m.Name)) };
+    }
 
     private static List<Student> Rank(List<StudentRow> rows, Dictionary<long, long> recited, HashSet<int> open)
     {

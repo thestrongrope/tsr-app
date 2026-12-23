@@ -177,14 +177,28 @@ void main() {
     expect(find.textContaining('Counted from'), findsNothing);
   });
 
-  testWidgets('states the later joining day', (tester) async {
-    await _pump(tester, (_) async => _rows(countedFrom: '2026-11-09'));
+  // Only the class's sessions and MCQs are counted from the joining day;
+  // recitation and sessions taught cover any class over the whole period.
+  for (final (show, stated) in [
+    ('sessions', true),
+    ('mcqs', true),
+    ('recitation', false),
+    ('taught', false),
+  ]) {
+    testWidgets('the later joining day on $show: ${stated ? '' : 'not '}'
+        'stated', (tester) async {
+      await _pump(
+        tester,
+        (_) async => _rows(countedFrom: '2026-11-09', taught: true),
+        location: '$_path?$_period&show=$show',
+      );
 
-    expect(
-      find.text('Counted from 2026-11-09, when the student joined the class'),
-      findsOneWidget,
-    );
-  });
+      expect(
+        find.text('Counted from 2026-11-09, when the student joined the class'),
+        stated ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('opens on all sessions, with counts on the chips', (
     tester,

@@ -28,12 +28,19 @@ GET {{base_url}}/reports/students/901928/rows?class_id=9566&from=2025-10-06&to=2
 Authorization: {{auth_rc_coord}}
 HTTP 404
 [Asserts]
-jsonpath "$.detail" == "Student not found"
+jsonpath "$.detail" == "No record of this student in this class for these dates"
 
 # 901923 left 9564
 GET {{base_url}}/reports/students/901923/rows?class_id=9564&from=2025-10-06&to=2025-10-27
 Authorization: {{auth_rc_coord}}
 HTTP 404
+
+# No attendance mark in the period: the report leaves the student out, so there is no page
+GET {{base_url}}/reports/students/901921/rows?class_id=9564&from=2025-12-01&to=2025-12-05
+Authorization: {{auth_rc_coord}}
+HTTP 404
+[Asserts]
+jsonpath "$.detail" == "No record of this student in this class for these dates"
 
 # 2. The same period as the figure: both edge days in, the day outside each edge out
 GET {{base_url}}/reports/students/901921/rows?class_id=9564&from=2025-10-06&to=2025-10-27
@@ -82,7 +89,7 @@ Authorization: {{auth_rc_coord}}
 HTTP 200
 [Asserts]
 jsonpath "$.summary.sessions" == 1
-jsonpath "$.recited" count == 0
+jsonpath "$.recited" == null
 
 # 4. The report names each row's class and says whether the recitation opens
 GET {{base_url}}/reports/students?from=2025-10-01&to=2025-11-05

@@ -23,7 +23,7 @@ GET {{base_url}}/reports/student-matrix/929031/rows?class_id=99106
 Authorization: {{auth_mx_coord}}
 HTTP 404
 [Asserts]
-jsonpath "$.detail" == "Student not found"
+jsonpath "$.detail" == "No record of this student in this class for these dates"
 
 GET {{base_url}}/reports/student-matrix/929021/rows?class_id=99101&from={{mx_from12}}&to={{mx_today}}
 Authorization: {{auth_mx_coord}}

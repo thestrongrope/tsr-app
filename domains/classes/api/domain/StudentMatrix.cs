@@ -108,7 +108,7 @@ internal static partial class StudentMatrix
             return (null, StudentRows.Missing());
         }
 
-        return await RowsAsync(db, people[0], range, await HistoryOfAsync(db, reach, anyLevel, ct), ct);
+        return await RowsAsync(db, people[0] with { Name = StudentRows.NameOf(people.Select(p => p.Name)) }, range, await HistoryOfAsync(db, reach, anyLevel, ct), ct);
     }
 
     private static async Task<(StudentRows.Answer? Rows, IResult? Refusal)> RowsAsync(NpgsqlDataSource db, Person person, DateRange range, int[]? history, CancellationToken ct)
@@ -121,7 +121,7 @@ internal static partial class StudentMatrix
             return (null, StudentRows.Invalid(StudentRows.TooMany));
         }
 
-        IReadOnlyList<StudentRows.Taught>? opened = history is not null && StudentRows.AllInReach(taught.Select(t => t.ClassId), history)
+        IReadOnlyList<StudentRows.Taught>? opened = history is not null && taught.Count > 0 && StudentRows.AllInReach(taught.Select(t => t.ClassId), history)
             ? [.. taught.Select(t => new StudentRows.Taught(StudentRows.Day(t.Day), t.Class, t.Held, t.Reason))]
             : null;
         return (new StudentRows.Answer(
