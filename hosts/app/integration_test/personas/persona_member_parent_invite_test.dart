@@ -14,8 +14,8 @@ import '../screens/login_screen.dart';
 ///   - signed out, taps the open invite: is asked to sign in, signs in, and is
 ///     shown the same invite naming the child (AC4, AC6);
 ///   - accepts it as Mother: lands on My children with the child listed (AC5);
-///   - opens the child's class: the recitation total is in paras (the class is in
-///     db/synthetic/patrol-parent-links.sql);
+///   - opens the child's class: the recitation total is in paras and the session
+///     is listed (the class is in db/synthetic/patrol-parent-links.sql);
 ///   - taps the open invite again, now used: is told it cannot be used and
 ///     nothing changes (AC7);
 ///   - taps the expired invite: the same refusal (AC7).
@@ -73,6 +73,9 @@ void main() {
       );
       await $('PARENT CHILD DEMO').tap();
       await $('5 paras').waitUntilVisible(
+        timeout: const Duration(seconds: 30),
+      );
+      await $('Recitation: 5 paras').waitUntilVisible(
         timeout: const Duration(seconds: 30),
       );
 
