@@ -20,6 +20,7 @@ void main() {
         requestPermission: () => dialog.future,
         getToken: () async => 'device-token',
         register: (token) async => registered.add(token),
+        isCurrent: () => true,
       ).then((value) => granted = value),
     );
 
@@ -40,6 +41,7 @@ void main() {
       requestPermission: () async => AuthorizationStatus.denied,
       getToken: () async => 'device-token',
       register: (token) async => registered.add(token),
+      isCurrent: () => true,
     );
 
     expect(granted, isFalse);
@@ -53,9 +55,32 @@ void main() {
       requestPermission: () async => AuthorizationStatus.provisional,
       getToken: () async => 'device-token',
       register: (token) async => registered.add(token),
+      isCurrent: () => true,
     );
 
     expect(granted, isTrue);
     expect(registered, ['device-token']);
+  });
+
+  // A token minted after sign-out would tie this phone to the member who left.
+  testWidgets('a sign-out while the token is fetched registers nothing', (
+    tester,
+  ) async {
+    final token = Completer<String?>();
+    final registered = <String>[];
+    var signedOut = false;
+
+    final done = enablePush(
+      requestPermission: () async => AuthorizationStatus.authorized,
+      getToken: () => token.future,
+      register: (token) async => registered.add(token),
+      isCurrent: () => !signedOut,
+    );
+    await tester.pump();
+    signedOut = true;
+    token.complete('minted-after-sign-out');
+
+    expect(await done, isFalse);
+    expect(registered, isEmpty);
   });
 }

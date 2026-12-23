@@ -41,18 +41,23 @@ class NotificationTap {
 /// token with the server. Returns whether push is allowed.
 ///
 /// There is deliberately no time limit: the OS dialog waits on the member, and
-/// an Allow tapped late must still register the device.
+/// an Allow tapped late must still register the device. [isCurrent] turns false
+/// when the member signs out meanwhile: a token fetched after that would tie
+/// this phone to the member who left, so it is not registered.
 Future<bool> enablePush({
   required Future<AuthorizationStatus> Function() requestPermission,
   required Future<String?> Function() getToken,
   required Future<void> Function(String token) register,
+  required bool Function() isCurrent,
 }) async {
   final status = await requestPermission();
   if (status != AuthorizationStatus.authorized &&
       status != AuthorizationStatus.provisional) {
     return false;
   }
+  if (!isCurrent()) return false;
   final token = await getToken();
+  if (!isCurrent()) return false;
   if (token != null) await register(token);
   return true;
 }
@@ -124,6 +129,9 @@ class NotificationService implements NotificationTapSource {
   bool _pushHandlersStarted = false;
   Future<void>? _pushSetup;
 
+  /// Counts sign-outs, so a setup begun before one does not finish after it.
+  int _session = 0;
+
   /// Initialize the notification service.
   ///
   /// Startup calls this with [requestPermission] `false`: it sets up the local
@@ -152,20 +160,27 @@ class NotificationService implements NotificationTapSource {
 
       // Calls that overlap share one request, so the OS never sees a second
       // prompt while the first is still on screen.
-      await (_pushSetup ??= _setUpPush().whenComplete(() => _pushSetup = null));
+      final setup = _pushSetup ??= _setUpPush();
+      try {
+        await setup;
+      } finally {
+        if (identical(_pushSetup, setup)) _pushSetup = null;
+      }
     } catch (e) {
       debugPrint('❌ Error initializing NotificationService: $e');
     }
   }
 
   Future<void> _setUpPush() async {
+    final session = _session;
     final granted = await enablePush(
       requestPermission: _requestPermission,
       getToken: _getFCMToken,
       register: ApiClient().registerDevice,
+      isCurrent: () => session == _session,
     );
     if (!granted) {
-      debugPrint('🔔 Notification permission not granted');
+      debugPrint('🔔 Push not set up: no permission, or signed out');
       return;
     }
     _startPushHandlersOnce();
@@ -422,6 +437,8 @@ class NotificationService implements NotificationTapSource {
 
   /// Delete FCM token (call this on logout)
   Future<void> deleteToken() async {
+    _session++;
+    _pushSetup = null;
     try {
       await _messaging.deleteToken();
       _currentToken = null;
