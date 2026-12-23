@@ -125,6 +125,7 @@ GET,/reports/summary,classes,create,built
 GET,/reports/summary/download,classes,create,built
 GET,/reports/students,classes,create,built
 GET,/reports/students/download,classes,create,built
+GET,/reports/students/{token}/rows,classes,create,built
 GET,/reports/tsr,classes,create,built
 GET,/reports/tsr/download,classes,create,built
 GET,/reports/pending,classes,create,built
@@ -147,6 +148,7 @@ GET,/reports/active-teachers,classes,create,built
 GET,/reports/active-teachers/download,classes,create,built
 GET,/reports/student-matrix,classes,create,built
 GET,/reports/student-matrix/download,classes,create,built
+GET,/reports/student-matrix/{token}/rows,classes,create,built
 GET,/reports/quran-leaderboard,classes,create,built
 GET,/reports/missing-conduction,classes,public,built
 GET,/reports/this-week,classes,create,built
