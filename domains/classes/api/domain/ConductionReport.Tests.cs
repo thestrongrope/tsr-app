@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Tsr.Access.Api;
 
 namespace Tsr.Classes.Api.Domain;
 
@@ -8,7 +9,10 @@ internal sealed class ConductionReportTests
     private static readonly DateOnly Sunday = new(2025, 11, 2);
 
     private static ConductionReport.Row RowOf(string code, string conducted, int? attendance, int? registered, int? extra, string? teacher = "T") =>
-        new(1, "MIQDAD", "Gents", code, teacher, new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Unspecified), 2025, 44, Sunday, Sunday.AddDays(6), conducted, null, null, null, attendance, registered, extra, null);
+        new(1, "MIQDAD", "Gents", code, teacher, new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Unspecified), 2025, 44, Sunday, Sunday.AddDays(6), conducted, null, null, null, attendance, registered, extra, null, 7);
+
+    private static Reach ReachOf(bool all, int? gender, params int[] classIds) =>
+        new(false, null, [], null, null, new SearchReach(all, gender, classIds, null));
 
     [TestCase(66.666, 67)]
     [TestCase(12.5, 13)]
@@ -56,5 +60,36 @@ internal sealed class ConductionReportTests
         var figures = ConductionReport.Summarise([RowOf("E-1", "Yes", 2, 1, 1, null), RowOf("E-1", "Yes", 2, 9, 9, null)]);
         Assert.That(figures[0].Students, Is.EqualTo(2));
         Assert.That(figures[0].Teacher, Is.Null);
+    }
+
+    [TestCase(true, null, 0, 7)]
+    [TestCase(false, 1, 0, 7)]
+    [TestCase(false, 2, 0, null)]
+    [TestCase(false, null, 1, 7)]
+    [TestCase(false, null, 2, null)]
+    public void The_session_of_a_row_is_offered_only_where_the_reach_holds_its_class(bool all, int? gender, int classId, int? expected) =>
+        Assert.That(ConductionReport.AttendanceSessionId(RowOf("A-1", "Yes", 1, 1, 0), 1, ReachOf(all, gender, classId)), Is.EqualTo(expected));
+
+    [Test]
+    public void A_row_with_no_session_offers_none() =>
+        Assert.That(ConductionReport.AttendanceSessionId(RowOf("A-1", "Not Filled", null, 1, 0) with { SessionId = null }, 1, ReachOf(true, null)), Is.Null);
+
+    [Test]
+    public void The_level_keeps_the_rows_of_the_classes_it_keeps_even_when_two_classes_share_a_code()
+    {
+        var loaded = new ConductionReport.Loaded(1, 2025, 44, Sunday, Sunday.AddDays(6), [RowOf("F-1", "Yes", 1, 1, 0), RowOf("F-1", "Yes", 1, 1, 0) with { Level = "ABUZAR" }]);
+
+        var shaped = ConductionReport.Shape(loaded, "MIQDAD");
+
+        Assert.That(shaped.Rows, Has.Count.EqualTo(shaped.Classes.Single().Expected));
+    }
+
+    [Test]
+    public void The_download_keeps_its_columns_and_leaves_the_session_out()
+    {
+        var lines = ConductionReport.Csv([RowOf("A-1", "Yes", 1, 1, 0)])!.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.That(lines[0].Split(','), Has.Length.EqualTo(19));
+        Assert.That(lines[1].Split(','), Has.Length.EqualTo(19));
     }
 }
