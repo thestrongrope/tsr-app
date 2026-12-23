@@ -5,6 +5,9 @@ import '../../../core/widgets/app_error_view.dart';
 import '../models/models.dart';
 import '../providers/parent_provider.dart';
 
+/// A recitation figure as text; the class form records it as a number of paras.
+String _paras(int count) => count == 1 ? '1 para' : '$count paras';
+
 /// Screen displaying a child's attendance and quiz performance in a class (#633).
 class ChildClassPerformanceScreen extends ConsumerStatefulWidget {
   final int childToken;
@@ -115,7 +118,7 @@ class _ChildClassPerformanceScreenState
               ),
               _MetricItem(
                 label: 'Recitation',
-                value: '${summary.totalRecitation} min',
+                value: _paras(summary.totalRecitation),
               ),
             ],
           ),
@@ -175,7 +178,7 @@ class _ChildClassPerformanceScreenState
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: session.recitation > 0
-                          ? Text('Recitation: ${session.recitation} min')
+                          ? Text('Recitation: ${_paras(session.recitation)}')
                           : null,
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(

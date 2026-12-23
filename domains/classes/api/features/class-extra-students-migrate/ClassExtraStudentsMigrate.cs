@@ -115,7 +115,7 @@ internal static class ClassExtraStudentsMigrateSlice
     private static async Task<Migrated> MigrateLineAsync(DbTx tx, TimeProvider clock, ClassRow head, ExtraStudentLines.Line line, int by, CancellationToken ct)
     {
         var token = await IdentityCommands.CreateMemberAsync(tx, clock, ct);
-        await MembershipCommands.CreateProfileAsync(tx, token, line.Name, head.Gender.ToString(CultureInfo.InvariantCulture), line.Mobile, clock, ct);
+        await MembershipCommands.CreateProfileAsync(tx, token, line.Name, head.Gender.ToString(CultureInfo.InvariantCulture), line.Mobile, null, clock, ct);
         if (!await Enrolment.AddAsync(tx, head.Id, token, null, ct))
         {
             throw new InvalidOperationException("The new member could not be enrolled.");

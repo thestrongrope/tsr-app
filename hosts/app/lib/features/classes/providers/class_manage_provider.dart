@@ -122,6 +122,7 @@ class ClassManageNotifier extends StateNotifier<ClassManageState> {
     required String email,
     required String mobile,
     required String notes,
+    ({int? year})? birthYear,
   }) => _applyRoster(
     _repository.updateStudent(
       classId,
@@ -130,6 +131,7 @@ class ClassManageNotifier extends StateNotifier<ClassManageState> {
       email: email,
       mobile: mobile,
       notes: notes,
+      birthYear: birthYear,
     ),
   );
 

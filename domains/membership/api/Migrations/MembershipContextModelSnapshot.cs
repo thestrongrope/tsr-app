@@ -275,6 +275,10 @@ namespace Tsr.Membership.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("age_range");
 
+                    b.Property<int?>("BirthYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("birth_year");
+
                     b.Property<string>("City")
                         .HasMaxLength(200)
                         .HasColumnType("citext")
@@ -355,6 +359,8 @@ namespace Tsr.Membership.Api.Migrations
                     b.ToTable("member_profiles", "membership", t =>
                         {
                             t.HasCheckConstraint("ck_member_profiles_age_range_length", "char_length(\"age_range\") <= 200");
+
+                            t.HasCheckConstraint("ck_member_profiles_birth_year", "birth_year between 1900 and 2100");
 
                             t.HasCheckConstraint("ck_member_profiles_city_length", "char_length(\"city\") <= 200");
 

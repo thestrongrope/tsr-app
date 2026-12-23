@@ -69,9 +69,9 @@ public static class MembershipCommands
 
     /// <summary>
     /// PHP <c>createClassStudent</c>'s profile columns for a member just created by <c>IdentityCommands.CreateMemberAsync</c>: the name, the gender (the raw text PHP keeps, the class's number) and the mobile
-    /// (may be empty). No other profile column is written. The token must name an existing user without a profile. Writes one outbox row, <c>membership.member_created</c>. Run inside the caller's transaction.
+    /// (may be empty), and the year of birth when one is given. No other profile column is written. The token must name an existing user without a profile. Writes one outbox row, <c>membership.member_created</c>. Run inside the caller's transaction.
     /// </summary>
-    public static async Task CreateProfileAsync(DbTx tx, int token, string name, string gender, string mobile, TimeProvider clock, CancellationToken ct)
+    public static async Task CreateProfileAsync(DbTx tx, int token, string name, string gender, string mobile, int? birthYear, TimeProvider clock, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
         ArgumentNullException.ThrowIfNull(clock);
@@ -82,10 +82,11 @@ public static class MembershipCommands
         ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, MaxNameLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(gender.Length, MaxGenderLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(mobile.Length, MaxMobileLength);
+        ThrowIfNotBirthYear(birthYear);
         var written = await tx.ExecuteAsync(
             $"""
-            insert into membership.member_profiles (user_id, name, gender, mobile)
-            select id, {name}, {gender}, {mobile} from identity.v_users where token = {token}
+            insert into membership.member_profiles (user_id, name, gender, mobile, birth_year)
+            select id, {name}, {gender}, {mobile}, {birthYear} from identity.v_users where token = {token}
             """,
             ct);
         if (written == 0)
@@ -99,9 +100,35 @@ public static class MembershipCommands
     private const int MaxGenderLength = 200;
 
     /// <summary>
+    /// Stores an extra student's year of birth on every profile row of the token, or clears it (null); a token with no profile changes nothing. The caller has decided who may be given one. Writes no outbox row:
+    /// the year never leaves the profile. Run inside the caller's transaction.
+    /// </summary>
+    public static async Task ChangeBirthYearAsync(DbTx tx, int token, int? birthYear, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(token);
+        ThrowIfNotBirthYear(birthYear);
+        await tx.ExecuteAsync(
+            $"""
+            update membership.member_profiles set birth_year = {birthYear}
+            where user_id in (select id from identity.v_users where token = {token})
+            """,
+            ct);
+    }
+
+    // The bounds of the column's CHECK; the narrower rule (not after the current year) is the caller's.
+    private static void ThrowIfNotBirthYear(int? birthYear)
+    {
+        if (birthYear is < 1900 or > 2100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(birthYear));
+        }
+    }
+
+    /// <summary>
     /// PHP <c>AccountDeletionModel::anonymisationMap</c> (the profile columns, which moved out of <c>users</c>) and <c>registrationAnonymisationMap</c>, for the member of
     /// <paramref name="token"/>. Profile of every user row of the token: name "Deleted member"; first and last name, picture, gender, age range, country, state, city, zip null;
-    /// mobile empty; language 0; sendupdates N; unsubscribe Y. Every <c>class_registrations</c> row of the token: the three locations, birth year, profession, Islamic study years,
+    /// year of birth null; mobile empty; language 0; sendupdates N; unsubscribe Y. Every <c>class_registrations</c> row of the token: the three locations, birth year, profession, Islamic study years,
     /// interests (and other), education block (education, field of study and other, professional courses and other, occupation type, field of work, years of experience, role level),
     /// LinkedIn URL and the status reason are null; status, class and dates are kept. Run inside the caller's transaction.
     /// </summary>
@@ -113,7 +140,7 @@ public static class MembershipCommands
             $"""
             update membership.member_profiles
             set name = 'Deleted member', first_name = null, last_name = null, picture = null, gender = null, age_range = null,
-                mobile = '', country = null, state = null, city = null, zip = null, language = 0, sendupdates = 'N', unsubscribe = 'Y'
+                mobile = '', country = null, state = null, city = null, zip = null, language = 0, sendupdates = 'N', unsubscribe = 'Y', birth_year = null
             where user_id in (select id from identity.v_users where token = {token})
             """,
             ct);

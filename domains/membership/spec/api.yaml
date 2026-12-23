@@ -541,7 +541,8 @@ paths:
       operationId: studentCard
       summary: The card of a member in an active class
       description: |
-        classes:read (403). Answers {token, name, gender, classes[{id, code, level}]}: only the classes the caller's classes:read reaches. A token of 0 or less, an unknown member, a member in no active class or in none the caller reaches is 404 "Person not found". No contact details. Slice: features/student-card/StudentCard.cs.
+        classes:read (403). Answers {token, name, gender, classes[{id, code, level}], birthYear}: only the classes the caller's classes:read reaches, and those the caller holds class-students:update on (the class's teacher; not PHP). A token of 0 or less, an unknown member, a member in no active class or in none the caller is shown is 404 "Person not found". No contact details.
+        birthYear (integer or null, not PHP) is present only for a caller with classes:update or class-students:update on a current class of the member, and absent otherwise; null means none is recorded. It is the year on the member's latest class registration that has one from 1900 to the current year (UTC), else the year staff recorded on the profile. Slice: features/student-card/StudentCard.cs.
       security:
         - memberToken: []
       parameters:

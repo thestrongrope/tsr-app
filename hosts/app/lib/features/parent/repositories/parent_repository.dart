@@ -51,7 +51,8 @@ class ParentRepository {
     return const {};
   }
 
-  /// Seam for test mocking of `GET /me/children/{childToken}/classes/{classId}/attendance`.
+  /// Seam for test mocking of `GET /me/children/{childToken}/classes/{classId}/attendance`, whose
+  /// answer is `{summary, history}`: the sessions are its `history`.
   @visibleForTesting
   Future<List<dynamic>> fetchChildAttendanceJson(
     int childToken,
@@ -63,12 +64,11 @@ class ParentRepository {
     if (from != null) queryParams['start_date'] = from;
     if (to != null) queryParams['end_date'] = to;
 
-    final response = await _apiClient.get<dynamic>(
+    final response = await _apiClient.get<Map<String, dynamic>>(
       AppConstants.childClassAttendanceEndpoint(childToken, classId),
       queryParameters: queryParams.isNotEmpty ? queryParams : null,
     );
-    if (response is List) return response;
-    return const [];
+    return response['history'] as List<dynamic>;
   }
 
   /// Seam for test mocking of `GET /me/children/{childToken}/classes/{classId}/scores`.

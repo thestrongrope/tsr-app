@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_classes.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -201,6 +205,9 @@ class ClassRosterScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final roster = ref.watch(classRosterProvider(classId));
     final canChange = roster.value?.canChangeStudents ?? false;
+    final canOpenCard = ref
+        .watch(capabilitiesProvider)
+        .canOpenStudentCard(classId);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Class students'),
@@ -245,6 +252,11 @@ class ClassRosterScreen extends ConsumerWidget {
                   : const Icon(Icons.person_outline),
               title: Text(students[i].name),
               subtitle: Text('Token ${students[i].token}'),
+              onTap: canOpenCard
+                  ? () => context.push(
+                      AppRoutes.studentCardPath(students[i].token),
+                    )
+                  : null,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
