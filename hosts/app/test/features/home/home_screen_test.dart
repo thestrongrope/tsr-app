@@ -35,18 +35,19 @@ import 'package:the_strong_rope/features/wordpress/services/tsr_web_service.dart
 import '../../support/content_width.dart';
 
 class _FixedAuth extends StateNotifier<AuthState> implements AuthNotifier {
-  _FixedAuth()
+  _FixedAuth([AuthState? state])
     : super(
-        const AuthState(
-          status: AuthStatus.authenticated,
-          user: User(
-            id: 1,
-            token: 7,
-            email: 'a@example.com',
-            name: 'Test Member',
-            roleId: 1,
-          ),
-        ),
+        state ??
+            const AuthState(
+              status: AuthStatus.authenticated,
+              user: User(
+                id: 1,
+                token: 7,
+                email: 'a@example.com',
+                name: 'Test Member',
+                roleId: 1,
+              ),
+            ),
       );
 
   @override
@@ -184,6 +185,7 @@ const _articleArgs = (limit: 5, offset: 0, category: null, search: null);
 const _videoArgs = (limit: 5, offset: 0);
 
 Widget _home({
+  AuthState? auth,
   List<ClassModel> classes = const [],
   ClassesState? classesState,
   List<String> permissions = const [],
@@ -203,7 +205,7 @@ Widget _home({
       pendingFormsRepositoryProvider.overrideWithValue(
         pendingForms ?? _FakePendingForms(const []),
       ),
-      authStateProvider.overrideWith((ref) => _FixedAuth()),
+      authStateProvider.overrideWith((ref) => _FixedAuth(auth)),
       grandQuizProvider.overrideWith((ref) => _FixedQuiz()),
       userNotificationsProvider.overrideWith(_FixedNotifications.new),
       recentActionsProvider.overrideWith(
@@ -255,6 +257,7 @@ Widget _home({
             '/classes/1/conduction',
             '/classes/2/conduction',
             '/classes/1/mcq/manage/77/scores',
+            '/calendar',
           ])
             GoRoute(
               path: path,
@@ -414,6 +417,52 @@ void main() {
 
       expect(left(tester, 'Latest Articles'), left(tester, 'My Classes'));
       expectContentCapped(tester);
+    });
+  });
+
+  group('the Calendar tile (issue 407)', () {
+    const tile = ValueKey('home_calendar');
+
+    testWidgets('a member with no classes sees it and no class alerts', (
+      tester,
+    ) async {
+      await _pump(tester, _home());
+
+      expect(find.byKey(tile), findsOneWidget);
+      expect(find.text('My class alerts'), findsNothing);
+    });
+
+    testWidgets('it sits above My class alerts', (tester) async {
+      await _pump(
+        tester,
+        _home(
+          classes: [_class(1, 'Alpha', role: 'attending')],
+          scopes: const PermissionScopes(enrolled: [1]),
+        ),
+      );
+
+      expect(
+        _top(tester, find.byKey(tile)),
+        lessThan(_top(tester, find.text('My class alerts'))),
+      );
+    });
+
+    testWidgets('a tap opens the calendar', (tester) async {
+      await _pump(tester, _home());
+
+      await tester.tap(find.byKey(tile));
+      await tester.pumpAndSettle();
+
+      expect(find.text('screen /calendar'), findsOneWidget);
+    });
+
+    testWidgets('a guest does not see it', (tester) async {
+      await _pump(
+        tester,
+        _home(auth: const AuthState(status: AuthStatus.guest)),
+      );
+
+      expect(find.byKey(tile), findsNothing);
     });
   });
 

@@ -30,6 +30,8 @@ internal static class TestApi
             builder.UseSetting("TSR_GOTENBERG_URL", "http://gotenberg.invalid:3000");
             // Set to nothing: no test reads the real channel's feed (unset, the API reads the channel in the code).
             builder.UseSetting("TSR_YOUTUBE_CHANNEL_ID", string.Empty);
+            // Set to nothing: no test reads the real event calendar (unset, the API reads the public address).
+            builder.UseSetting("TSR_EVENT_CALENDAR_URL", string.Empty);
             builder.ConfigureTestServices(services => services.AddSingleton<ICallerVerifier, StubVerifier>());
         });
 

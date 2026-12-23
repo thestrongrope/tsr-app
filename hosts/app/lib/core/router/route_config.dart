@@ -108,6 +108,10 @@ abstract class AppRoutes {
 
   // Class Notification (teacher/admin)
   static const myClassAlerts = '/my-class-alerts';
+
+  // The event calendar (issue 407). Outside the tabs; its screen invites a
+  // guest to sign in.
+  static const eventCalendar = '/calendar';
   static const classEvents = '/classes/:classId/scheduled-events';
   static const classNotification = '/classes/:classId/notifications/send';
   static const classScheduledNotifications =
@@ -441,6 +445,7 @@ abstract class AppRoutes {
 
 /// Route names for type-safe navigation.
 abstract class RouteNames {
+  static const eventCalendar = 'eventCalendar';
   static const splash = 'splash';
   static const login = 'login';
   static const register = 'register';

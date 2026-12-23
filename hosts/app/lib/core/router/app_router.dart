@@ -1,5 +1,6 @@
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/calendar/class_events_screen.dart';
+import '../../features/event_calendar/event_calendar_screen.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
@@ -645,7 +646,8 @@ bool _guestMaySee(String location) =>
     location.startsWith('/home/articles') ||
     location == AppRoutes.videos ||
     location == AppRoutes.classes ||
-    location == AppRoutes.me;
+    location == AppRoutes.me ||
+    location == AppRoutes.eventCalendar;
 
 /// The saved link to restore, or null. Clears it once it is used. With
 /// [onlyAppLink] any link but an MCQ or join link is left alone.
@@ -708,6 +710,11 @@ List<RouteBase> _buildRoutes(
       path: '/my-class-alerts',
       name: 'myClassAlerts',
       builder: (context, state) => const CalendarScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.eventCalendar,
+      name: RouteNames.eventCalendar,
+      builder: (context, state) => const EventCalendarScreen(),
     ),
     GoRoute(
       path: AppRoutes.splash,

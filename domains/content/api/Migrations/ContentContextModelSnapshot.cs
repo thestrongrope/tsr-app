@@ -109,6 +109,37 @@ namespace Tsr.Content.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Content.Api.EventCalendarState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<string>("Document")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("document");
+
+                    b.Property<DateTimeOffset?>("LastFailureAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_failure_at");
+
+                    b.Property<string>("LastFailureCause")
+                        .HasMaxLength(200)
+                        .HasColumnType("citext")
+                        .HasColumnName("last_failure_cause");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("event_calendar", "content", t =>
+                        {
+                            t.HasCheckConstraint("ck_event_calendar_last_failure_cause_length", "char_length(\"last_failure_cause\") <= 200");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Content.Api.HolyQuranSurah", b =>
                 {
                     b.Property<int>("Id")

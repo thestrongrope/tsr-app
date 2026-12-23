@@ -48,6 +48,7 @@ changes a route or a field must wait until no supported app build calls it (rule
 
 **Rolling back**: set `TSR_IMAGE_TAG=sha-<commit of the last good main>` in Dokploy and deploy. It suits a fault in the code,
 not a release that changed the stack file, and it does not undo a migration (`docs/deployment.md`, "Images built on GitHub").
+Before going back to an image that does not know `event-calendar-import`, remove that name from `TSR_WORKERS` (on the owner's word): an unknown name stops every worker, push included.
 
 ## A member app release (iOS and Android)
 

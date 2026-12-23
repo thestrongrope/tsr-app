@@ -65,6 +65,7 @@ PATROL_DEC21_PIECES="db/synthetic/patrol-dec-21-pieces.sql"
 PATROL_MISSING_DETAILS="db/synthetic/patrol-missing-details.sql"
 PATROL_MCQ_ANSWERS="db/synthetic/patrol-mcq-answers.sql"
 PATROL_TEACHER_REMINDERS="db/synthetic/patrol-teacher-reminders.sql"
+PATROL_EVENT_CALENDAR="db/synthetic/patrol-event-calendar.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -191,6 +192,11 @@ load_patrol_missing_details() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MISSING_DETAILS" > /dev/null
 }
 
+# The invented event calendar, for the event calendar journey (issue 407).
+load_patrol_event_calendar() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EVENT_CALENDAR" > /dev/null
+}
+
 # One dedicated gents class (code HTC1) taught by the persona gents admin, for the Home classes journey.
 load_patrol_teacher_class() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACHER_CLASS" > /dev/null
@@ -264,6 +270,7 @@ YML
     load_patrol_dec21_pieces
     load_patrol_missing_details
     load_patrol_teacher_class
+    load_patrol_event_calendar
     refresh_search_index
     ensure_persona_accounts
     echo "patrol lane $TSR_STACK reset to the demo cohort and the personas"

@@ -96,4 +96,17 @@ void main() {
     expect(api.tokensCleared, isTrue);
     expect(Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'), isNull);
   });
+
+  test('TC-CAL-R40-01 deletion removes that member\'s calendar choices and no '
+      'other member\'s', () async {
+    final settings = await Hive.openBox<dynamic>(AppConstants.settingsBoxKey);
+    await settings.put('calendar_choices:7', '{}');
+    await settings.put('calendar_choices:8', '{}');
+    final notifier = AuthNotifier(serviceWith(() async {}));
+    addTearDown(notifier.dispose);
+
+    await notifier.applyDeletionStatus(DeletionStatus.completed);
+
+    expect(settings.keys, ['calendar_choices:8']);
+  });
 }

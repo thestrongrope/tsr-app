@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NUnit.Framework;
 using Tsr.Content.Api;
+using Tsr.Content.Api.Domain;
 using Tsr.Content.Api.Workers;
 using Tsr.Shared.Api;
 
@@ -12,7 +14,7 @@ namespace Tsr.Db.Tests;
 /// <summary>
 /// Issue 100, CON-Q1: no path of content holds two connections of the data source at once, so no number of requests or copies can starve the pool by waiting on itself.
 /// Proved with a pool of one: a path that needed a second connection would wait for the first, which it holds itself, and fail at the 5 s timeout.
-/// Paths covered: every route (the six Library reads, the surah list, the stub list), the copy's store path (state read, then the transaction),
+/// Paths covered: every route (the six Library reads, the surah list, the stub list, the event calendar), the calendar's import, the copy's store path (state read, then the transaction),
 /// its keep and unchanged paths, and <see cref="ContentModule.LoadContentAsync"/>.
 /// </summary>
 public sealed class ContentPoolTests
@@ -43,6 +45,32 @@ public sealed class ContentPoolTests
         await using var run = await StartAsync(ContentGolden.CopyKeepPaths);
 
         await ContentGolden.KeepAndRecordAsync(run);
+    }
+
+    [Test]
+    public async Task The_event_calendar_import_and_route_finish_with_a_pool_of_one_connection()
+    {
+        await using var run = await StartAsync("event-calendar");
+        await using var source = OnePooledConnection(run.Services);
+        var list = await File.ReadAllTextAsync(Path.Combine(TestDatabase.RepoRoot(), "domains", "content", "spec", "calendar.sample.json"));
+        using var clients = new ListClients(list);
+        var configuration = new ConfigurationBuilder().Build();
+
+        // Twice: the first accept, then the one that reads the stored list for the half rule.
+        await EventCalendarImport.TickAsync(source, clients, configuration, GoldenScenario.Clock, NullLogger.Instance, CancellationToken.None);
+        await EventCalendarImport.TickAsync(source, clients, configuration, GoldenScenario.Clock, NullLogger.Instance, CancellationToken.None);
+        await run.SendAsync(ContentGolden.Member, HttpMethod.Get, "/calendar");
+
+        run.AssertNoServerError();
+        Assert.That(await run.QueryAsync("select count(*)::text from content.event_calendar where document is not null"), Is.EqualTo(new List<string> { "1" }));
+    }
+
+    private sealed class ListClients(string list) : HttpMessageHandler, IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(list) });
     }
 
     [Test]

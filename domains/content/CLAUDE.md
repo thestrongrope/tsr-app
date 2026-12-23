@@ -2,6 +2,7 @@
 
 Quran, recitation, articles, lectures, books. **Status: partial (2026-11-13).** Built: the app's Library reads (six public
 routes under `/api/v1/`, the `content-refresh` worker; capability `capabilities/library-reads.md`), `GET /holy-quran`,
+the event calendar (`GET /calendar`, the `event-calendar-import` worker; capability `capabilities/event-calendar.md`),
 and the stub `GET /articles`, which nothing reads any more (the static site reads the `/api/v1/` routes; removing the stub is a separate change). Lectures, books and search of the
 content are planned (`domains/CLAUDE.md`).
 
@@ -17,6 +18,7 @@ content are planned (`domains/CLAUDE.md`).
 | `v1-publications` | `GET /api/v1/publications` | built; public; the publications with their links |
 | `v1-videos` | `GET /api/v1/youtube` | built; public; the channel's latest videos, kept in memory |
 | `holy-quran` | `GET /holy-quran` | built; sign-in only |
+| `calendar` | `GET /calendar` | built, not released; sign-in only; the last accepted event calendar, the same for every member |
 | `list-published-articles` | `GET /articles` | stub (site spike); public; reads `content.articles` |
 
 **The stub is separate from the Library reads.** `GET /articles` and its table `content.articles` (seeded rows, the
@@ -25,7 +27,7 @@ read `published_articles`, `categories` and `publications`. Do not join the two 
 
 ## Dependencies
 
-None (`ContentModule.Dependencies` is empty). The public reads have no caller, and `GET /holy-quran` needs only a
+None (`ContentModule.Dependencies` is empty). The public reads have no caller, and `GET /holy-quran` and `GET /calendar` need only a
 sign-in, so nothing calls `access`.
 
 ## Public reads (rule 4 of `domains/CLAUDE.md`)
@@ -59,11 +61,20 @@ last count keeps the last set, writes the cause (cut to 200 characters) and the 
 no row fails the tick: a copy rolls back and the last set stays. The tick runs on the shared `NpgsqlDataSource`, and no path holds two connections at once. It sends nothing
 outward. One worker instance is the supported setup.
 
+## The worker: `event-calendar-import`
+
+`api/workers/EventCalendarWorker.cs`: one read at start, then hourly (`api/domain/EventCalendarImport.cs`). It asks the
+calendar's source (10 seconds, 1 MB, no redirect), checks the whole list (`api/domain/EventCalendarRules.cs`) and
+replaces the one row of `content.event_calendar`. A failed read, a faulty list, or one with under half the events or
+month starts of the last keeps the last list, writes the time and a fixed cause, and logs one warning. It sends nothing
+outward and no member data. Tests call one tick with a stub handler (`db/tests/EventCalendarImportTests.cs`).
+
 ## Settings (as the code reads them)
 
 | Setting | Read by | Meaning |
 |---|---|---|
 | `TSR_CONTENT_DIR` | the worker, each tick; `content-load` |  The content directory inside the container. Unset, empty or missing: every tick keeps the last set with cause `no content directory`. The compose files mount the files read-only at `/var/tsr/content`; the default test stack sets this to that path, the dev stack leaves it empty; production sets it to the copy in the image (`hosts/api/Dockerfile`: the three text folders, not `downloads/`) |
+| `TSR_EVENT_CALENDAR_URL` | `event-calendar-import`, each tick | The calendar's source. Absent (dev and production): the public address in the code. Set to nothing (every test stack and `db/tests`): no call |
 | `TSR_CONTENT_SRC` | `docker-compose.dev.yml` only, never the code | The host directory mounted at `/var/tsr/content`. Default `./db/synthetic/content`; a parity run names the website's own content files |
 | `TSR_YOUTUBE_CHANNEL_ID` | `YouTubeFeed`, and `V1Videos` for `data.meta.channelId` | Absent (dev and production): the channel in the code, `YouTubeFeed.DefaultChannel`, a public id. Present: the channel named. Set to nothing (every test stack and the test host of `db/tests`): no outside call, an empty list |
 | `TSR_YOUTUBE_FEED_URL` | `YouTubeFeed` | The feed's address; `http` or `https` only. Empty: YouTube's own. In no compose file |
@@ -75,9 +86,10 @@ None is required: the API starts without them.
 | Need | File |
 |---|---|
 | What the Library reads do today (requirements, decisions) | `capabilities/library-reads.md` |
+| What the event calendar does today, app screens included | `capabilities/event-calendar.md`; the rows: `content.event_calendar` |
 | Words to use (Article, Slug, Published, Category, Tag ...) | `spec/glossary.md` |
 | The HTTP contract, field shapes and limits | `spec/api.yaml` |
-| Behaviour over HTTP | `spec/tests/v1-*.hurl` (test stack; `tools/contract-website.sh test`), `list-published-articles.hurl`, `holy-quran.hurl` |
+| Behaviour over HTTP | `spec/tests/v1-*.hurl` (test stack; `tools/contract-website.sh test`), `list-published-articles.hurl`, `holy-quran.hurl`, `calendar.hurl` (`tools/contract-edge.sh`) |
 | Module: registration, routes, workers, dependencies | `api/ContentModule.cs` |
 | One Library slice end to end | `api/features/v1-articles/V1Articles.cs` (the others: `v1-article`, `v1-categories`, `v1-category-articles`, `v1-tags`, `v1-publications`, `v1-videos`) |
 | The `/api/v1/` answer shape, ETag, 304, number clamps | `shared/api/WebsiteV1.cs` (shared with search) |
@@ -88,7 +100,7 @@ None is required: the API starts without them.
 | One refresh, the half rule, the hash (the reads and the copy run on the shared `NpgsqlDataSource`, `shared/api`) | `api/domain/ContentRefresh.cs` |
 | The two answers written from a value (surahs, the stub list), by a source-generated JSON context | `api/domain/ContentJson.cs` (`ContentJson.Tests.cs` writes them with reflection off) |
 | The feed reader and the 30 minute copy | `api/domain/LatestVideos.cs` |
-| Database-backed tests | `db/tests/V1*Tests.cs`, `ContentRefreshTests.cs`, `ContentFilesTests.cs`, `LatestVideosTests.cs`, `YouTubeFeedTests.cs`, `LibraryReadsSchemaTests.cs` |
+| Database-backed tests | `db/tests/V1*Tests.cs`, `ContentRefreshTests.cs`, `ContentFilesTests.cs`, `LatestVideosTests.cs`, `YouTubeFeedTests.cs`, `LibraryReadsSchemaTests.cs`, `EventCalendarImportTests.cs` |
 | The published content of the repository (published only, LIB-D19; the publication PDFs in `content/downloads/`, LIB-D10, carried by the site image only, LIB-R36): where it comes from, the import, the guard (LIB-R37) | `/content/README.md` (at the repository root), `tools/content-import.sh`, `tools/prove-content-import.sh`, `api/tests/ContentGuard.cs` |
 | The synthetic content files (12 published, 2 drafts) | `db/synthetic/content/` (its `README.md` maps files to cases) |
 | The article list and article pages of the static site (read from the `/api/v1/` routes, in the present website's markup; the body's rules are `site/ArticleBody.cs`) | `site/` |
@@ -100,7 +112,7 @@ None is required: the API starts without them.
 | The fixed pages of the static site (`/<slug>/` for each `content/pages/*.md` but the publications page; read from `content/pages/` at build time, not from the API; the front matter, the text clean-up and the classes are `site/PageFiles.cs`, the markup `site/FixedPage.razor`; the build copies the files beside the program as `content-pages/`) | `site/PageFiles.cs` |
 | The Self-reflection pages of the static site (`/self-reflection/en`, `/ur`, `/gu` and the entry; the words are `site/self-reflection.json`, the rules of what is written are `site/SelfReflection.cs`; scoring and storage are pure functions in `hosts/site/wwwroot/self-reflection.js`) | `site/SelfReflectionPage.razor` |
 | Failure and pool tests of the reads and the copy (Docker) | `db/tests/ContentFailureTests.cs`, `ContentPoolTests.cs` (every route and the copy on a pool of one connection) |
-| Tables | schema `content` in `api/ContentContext.cs` (used by the migrate job only), migrations in `api/Migrations/`, the three row types the copy stores (article, category, publication) in `api/ContentRows.cs`. The tables: `published_articles`, `categories`, `publications`, `refresh_state` (the Library copy); `articles` (the stub); `holy_quran` |
+| Tables | schema `content` in `api/ContentContext.cs` (used by the migrate job only), migrations in `api/Migrations/`, the three row types the copy stores (article, category, publication) in `api/ContentRows.cs`. The tables: `published_articles`, `categories`, `publications`, `refresh_state` (the Library copy); `articles` (the stub); `holy_quran`; `event_calendar` (one row) |
 
 Slugs, categories and tags of the Library copy are case-sensitive `text`, the written exception to "every text column
 is citext" (`db/tests/SchemaGuardTests.cs`).
