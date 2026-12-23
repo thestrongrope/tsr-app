@@ -78,7 +78,8 @@ class NotificationService implements NotificationTapSource {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  // Read on first use, so ending a session needs no Firebase.
+  late final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -136,6 +137,9 @@ class NotificationService implements NotificationTapSource {
 
   /// Counts sign-outs, so a setup begun before one does not finish after it.
   int _session = 0;
+
+  @visibleForTesting
+  int get sessionsEnded => _session;
 
   /// Initialize the notification service.
   ///

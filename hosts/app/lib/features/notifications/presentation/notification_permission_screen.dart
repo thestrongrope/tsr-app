@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../../core/services/notification_service.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/utils/user_message.dart';
 
 /// A dedicated screen to request notification permissions after login
@@ -63,15 +62,8 @@ class _NotificationPermissionScreenState
           settings.authorizationStatus == AuthorizationStatus.provisional) {
         debugPrint('✅ User granted notification permissions');
 
-        // Initialize notification service
+        // Sets up the handlers and registers this device with the server.
         await NotificationService().initialize();
-
-        // Register device with backend
-        final fcmToken = await messaging.getToken();
-        if (fcmToken != null) {
-          await ApiClient().registerDevice(fcmToken);
-          debugPrint('✅ Device registered for push notifications');
-        }
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

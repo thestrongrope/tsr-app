@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:the_strong_rope/core/services/notification_service.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/models/user.dart' as app_user;
 import 'package:the_strong_rope/core/network/api_client.dart';
@@ -64,7 +65,10 @@ void main() {
 
     expect(failed, ['identity provider sign-out']);
     expect(api.tokensCleared, isTrue);
-    expect(Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'), isNull);
+    expect(
+      Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'),
+      isNull,
+    );
   });
 
   test('reports nothing when every step succeeds', () async {
@@ -82,7 +86,10 @@ void main() {
       throwsException,
     );
     expect(api.tokensCleared, isTrue);
-    expect(Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'), isNull);
+    expect(
+      Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'),
+      isNull,
+    );
   });
 
   test('deletion wipe flags residual data when the sign-out fails', () async {
@@ -90,11 +97,21 @@ void main() {
     final notifier = AuthNotifier(service);
     addTearDown(notifier.dispose);
 
+    final sessionsBefore = NotificationService().sessionsEnded;
+
     await notifier.applyDeletionStatus(DeletionStatus.completed);
 
+    expect(
+      NotificationService().sessionsEnded,
+      sessionsBefore + 1,
+      reason: 'a push setup still under way must not register the phone',
+    );
     expect(notifier.state.deletionLeftDataOnDevice, isTrue);
     expect(api.tokensCleared, isTrue);
-    expect(Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'), isNull);
+    expect(
+      Hive.box<app_user.User>(AppConstants.userBoxKey).get('current_user'),
+      isNull,
+    );
   });
 
   test('TC-CAL-R40-01 deletion removes that member\'s calendar choices and no '

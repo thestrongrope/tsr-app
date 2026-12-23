@@ -311,6 +311,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// the account that was just removed.
   Future<void> _wipeAfterDeletion() async {
     debugPrint('🔵 Account deletion completed — clearing local state');
+    NotificationService().endSession();
     // Read while the profile is still stored.
     final token = state.user?.token ?? signedInToken();
     // Marked before the await, not after: the API refuses every route once a

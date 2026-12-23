@@ -177,6 +177,16 @@ void _settleGuestPermissions(Ref ref) {
   Future.microtask(() => ref.read(permissionsProvider.notifier).useGuestBase());
 }
 
+/// Whether [uri] is the address the app was launched with while a link that
+/// came later, during start-up (see StartupLinks), is already kept.
+bool _isOlderThanPending(Ref ref, Uri uri) {
+  if (ref.read(pendingDeepLinkProvider) == null) return false;
+  final launch = Uri.tryParse(
+    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+  );
+  return launch != null && launch.path == uri.path && launch.query == uri.query;
+}
+
 /// Centralized redirect logic with deep link preservation.
 @visibleForTesting
 String? handleRedirect(
@@ -208,7 +218,8 @@ String? _handleRedirect(
       // Keep an app link so it can be restored once we know who is here (#861).
       // On the web every address is kept, so a reload returns to the screen in
       // the address bar.
-      if (_keepsStartAddress(ref, currentLocation)) {
+      if (_keepsStartAddress(ref, currentLocation) &&
+          !_isOlderThanPending(ref, state.uri)) {
         ref.read(pendingDeepLinkProvider.notifier).setPendingLink(fullUri);
       }
       debugPrint('🔄 Redirecting to splash - auth loading');
