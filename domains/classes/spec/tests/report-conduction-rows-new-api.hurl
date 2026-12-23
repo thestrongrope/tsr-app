@@ -22,12 +22,13 @@ jsonpath "$.rows[2].attendanceSessionId" == 958201
 jsonpath "$.rows[7].conductedOn" == "2025-11-03"
 jsonpath "$.rows[7].attendanceSessionId" == null
 
-# 2. The offered session is one the names route answers, with as many present as the figure
+# 2. The offered session is one the names route answers, with as many present as the figure: one
+# (Hurl gives a single match as the value itself, and two or more as a list, so this holds for exactly one)
 GET {{base_url}}/classes/9582/conduction/{{session}}
 Authorization: {{auth_rp_coord}}
 HTTP 200
 [Asserts]
-jsonpath "$.attendance[?(@.present == true)]" count == 1
+jsonpath "$.attendance[?(@.present == true)].present" == true
 
 # 3. level narrows the rows as it narrows the classes
 GET {{base_url}}/reports/conduction?year=2025&week=45&level=MIQDAD
