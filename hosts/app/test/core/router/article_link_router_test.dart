@@ -99,7 +99,7 @@ void main() {
         AppRoutes.splash,
       );
       expect(to, link);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
     },
   );
 
@@ -120,6 +120,6 @@ void main() {
       AppRoutes.splash,
     );
     expect(to, link);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await pumpEventQueue();
   });
 }
