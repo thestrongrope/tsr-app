@@ -165,6 +165,8 @@ const _reportRoutes = <String, Report>{
   RouteNames.adminSummaryReport: Report.summary,
   RouteNames.adminStudentPerformance: Report.studentPerformance,
   RouteNames.adminStudentMatrix: Report.studentMatrix,
+  RouteNames.adminStudentRows: Report.studentPerformance,
+  RouteNames.adminStudentMatrixRows: Report.studentMatrix,
   RouteNames.adminTsrReport: Report.tsr,
   RouteNames.adminPendingReport: Report.pending,
   RouteNames.adminSubjectConduction: Report.subjectConduction,
