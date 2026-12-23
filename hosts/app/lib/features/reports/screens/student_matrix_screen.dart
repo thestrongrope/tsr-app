@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/table_scroll.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 import '../models/student_matrix.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/figure_link.dart';
 
 const _periods = [3, 6, 12];
 
@@ -161,11 +164,44 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
                     DataCell(Text(r.level)),
                     DataCell(Text(r.className)),
                     DataCell(Text(r.teacher)),
-                    _percentCell(r.attendance),
-                    _percentCell(r.mcqAttempted),
-                    _percentCell(r.mcqScore),
+                    _percentCell(
+                      r.attendance,
+                      onTap: _opens(
+                        data,
+                        r,
+                        'present',
+                        hasRows: (r.attendance ?? 0) > 0,
+                      ),
+                    ),
+                    _percentCell(
+                      r.mcqAttempted,
+                      onTap: _opens(
+                        data,
+                        r,
+                        'answered',
+                        hasRows: (r.mcqAttempted ?? 0) > 0,
+                      ),
+                    ),
+                    // A score of 0 still has its MCQs behind it.
+                    _percentCell(
+                      r.mcqScore,
+                      onTap: _opens(
+                        data,
+                        r,
+                        'mcqs',
+                        hasRows: r.mcqScore != null,
+                      ),
+                    ),
                     DataCell(Text(r.teaches ?? '')),
-                    _percentCell(r.conduction),
+                    _percentCell(
+                      r.conduction,
+                      onTap: _opens(
+                        data,
+                        r,
+                        'held',
+                        hasRows: (r.conduction ?? 0) > 0 && r.conductionOpens,
+                      ),
+                    ),
                   ],
                 ),
             ],
@@ -174,14 +210,40 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
     ];
   }
 
+  /// Opens the student's rows with [show] chosen, over the report's own days;
+  /// null, so the figure is plain, when it counts no rows or the server named
+  /// no class.
+  VoidCallback? _opens(
+    StudentMatrix data,
+    StudentMatrixRow row,
+    String show, {
+    required bool hasRows,
+  }) {
+    final classId = row.classId;
+    if (classId == null || !hasRows) return null;
+    return () => context.push(
+      AppRoutes.studentRowsPath(
+        AppRoutes.adminStudentMatrix,
+        row.token,
+        classId,
+        {'from': data.from, 'to': data.to, 'show': show},
+      ),
+    );
+  }
+
   /// A blank cell for a figure that is null: it has no colour either.
-  DataCell _percentCell(int? value) {
+  DataCell _percentCell(int? value, {required VoidCallback? onTap}) {
     final band = matrixBand(value);
     return DataCell(
       Container(
         color: band == null ? null : _bandColour(band),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Text(value == null ? '' : '$value%'),
+        child: FigureLink(
+          value == null ? '' : '$value%',
+          onTap: onTap,
+          // The row is 48 high, less the padding around the figure.
+          minHeight: 40,
+        ),
       ),
     );
   }

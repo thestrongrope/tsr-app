@@ -180,6 +180,15 @@ abstract class AppRoutes {
   static const adminSummaryReport = '/admin/reports/summary';
   static const adminStudentPerformance = '/admin/reports/students';
   static const adminStudentMatrix = '/admin/reports/student-matrix';
+
+  /// One student's rows in one class (416), under [report]: [adminStudentPerformance]
+  /// or [adminStudentMatrix].
+  static String studentRowsPath(
+    String report,
+    String token,
+    int classId,
+    Map<String, String> query,
+  ) => Uri(path: '$report/$token/$classId', queryParameters: query).toString();
   static const adminTsrReport = '/admin/reports/tsr';
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
@@ -538,6 +547,8 @@ abstract class RouteNames {
   static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
   static const adminStudentMatrix = 'adminStudentMatrix';
+  static const adminStudentRows = 'adminStudentRows';
+  static const adminStudentMatrixRows = 'adminStudentMatrixRows';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
   static const adminSubjectConduction = 'adminSubjectConduction';

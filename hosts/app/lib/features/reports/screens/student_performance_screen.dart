@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/card_columns.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../models/student_performance.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/figure_link.dart';
 import '../widgets/level_filter.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -119,6 +122,10 @@ class _StudentPerformanceScreenState
     // Only someone who reaches both genders chooses; everyone else is pinned.
     final choosesGender = capabilities.choosesReportsGender;
     final report = ref.watch(studentsReportProvider(_query));
+    // The days the server counted, once it has answered.
+    final answered = report.asData?.value;
+    final from = answered?.from ?? _date(_from);
+    final to = answered?.to ?? _date(_to);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -165,7 +172,7 @@ class _StudentPerformanceScreenState
           OutlinedButton.icon(
             onPressed: _pickDates,
             icon: const Icon(Icons.date_range),
-            label: Text('${_date(_from)} to ${_date(_to)}'),
+            label: Text('$from to $to'),
           ),
           const SizedBox(height: 12),
           ReportSearchField(
@@ -274,16 +281,44 @@ class _StudentPerformanceScreenState
         )
       else
         CardColumns(
-          children: [for (final s in students) _StudentCard(student: s)],
+          children: [
+            for (final s in students) _StudentCard(student: s, report: data),
+          ],
         ),
     ];
   }
 }
 
 class _StudentCard extends StatelessWidget {
-  const _StudentCard({required this.student});
+  const _StudentCard({required this.student, required this.report});
 
   final StudentPerformance student;
+  final StudentsReport report;
+
+  /// Opens this student's rows with [show] chosen, over the report's own days
+  /// and gender; null, so the figure is plain, when it counts no rows or the
+  /// server named no class.
+  VoidCallback? _opens(
+    BuildContext context,
+    String show, {
+    required bool hasRows,
+  }) {
+    final classId = student.classId;
+    if (classId == null || !hasRows) return null;
+    return () => context.push(
+      AppRoutes.studentRowsPath(
+        AppRoutes.adminStudentPerformance,
+        student.token,
+        classId,
+        {
+          'from': report.from,
+          'to': report.to,
+          'gender': '${report.gender}',
+          'show': show,
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -312,20 +347,73 @@ class _StudentCard extends StatelessWidget {
                     style: muted,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Attendance ${student.attendance}% · '
-                    '${student.sessions} sessions',
-                  ),
-                  Text(
-                    'MCQs ${student.mcqAttempted}% attempted of '
-                    '${student.totalMcqs} · ${student.mcqPerformance}% correct',
-                    style: muted,
-                  ),
-                  Text(
-                    'Recitation ${student.recitation} · '
-                    '${student.recitationAvg.toStringAsFixed(2)} per session',
-                    style: muted,
-                  ),
+                  _Figures([
+                    FigureLink(
+                      'Attendance ${student.attendance}%',
+                      onTap: _opens(
+                        context,
+                        'present',
+                        hasRows: student.attendance > 0,
+                      ),
+                    ),
+                    const Text('·'),
+                    FigureLink(
+                      '${student.sessions} sessions',
+                      onTap: _opens(
+                        context,
+                        'sessions',
+                        hasRows: student.sessions > 0,
+                      ),
+                    ),
+                  ]),
+                  _Figures([
+                    FigureLink(
+                      'MCQs ${student.mcqAttempted}% attempted',
+                      style: muted,
+                      onTap: _opens(
+                        context,
+                        'answered',
+                        hasRows:
+                            student.totalMcqs > 0 && student.mcqAttempted > 0,
+                      ),
+                    ),
+                    FigureLink(
+                      'of ${student.totalMcqs}',
+                      style: muted,
+                      onTap: _opens(
+                        context,
+                        'mcqs',
+                        hasRows: student.totalMcqs > 0,
+                      ),
+                    ),
+                    Text('·', style: muted),
+                    FigureLink(
+                      '${student.mcqPerformance}% correct',
+                      style: muted,
+                      onTap: _opens(
+                        context,
+                        'mcqs',
+                        hasRows: student.totalMcqs > 0,
+                      ),
+                    ),
+                  ]),
+                  _Figures([
+                    FigureLink(
+                      'Recitation ${student.recitation}',
+                      style: muted,
+                      onTap: _opens(
+                        context,
+                        'recitation',
+                        hasRows:
+                            student.recitation != 0 && student.recitationOpens,
+                      ),
+                    ),
+                    Text('·', style: muted),
+                    Text(
+                      '${student.recitationAvg.toStringAsFixed(2)} per session',
+                      style: muted,
+                    ),
+                  ]),
                 ],
               ),
             ),
@@ -346,4 +434,18 @@ class _StudentCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One line of figures, each its own tap target, wrapping on a narrow card.
+class _Figures extends StatelessWidget {
+  const _Figures(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
 }

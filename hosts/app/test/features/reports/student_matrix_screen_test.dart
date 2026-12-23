@@ -7,6 +7,9 @@ import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/reports/models/student_matrix.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/student_matrix_screen.dart';
+import 'package:the_strong_rope/features/reports/widgets/figure_link.dart';
+
+import 'pushed_location.dart';
 
 StudentMatrixRow _row(String name, {int? attendance = 90}) => StudentMatrixRow(
   token: '101',
@@ -248,6 +251,127 @@ void main() {
       expect(asked, [12]);
     });
   });
+
+  group('figures open their rows', () {
+    StudentMatrixRow figures({
+      int? classId = 12,
+      int? attendance = 90,
+      int? mcqAttempted = 40,
+      int? mcqScore = 0,
+      int? conduction = 75,
+      bool conductionOpens = true,
+    }) => StudentMatrixRow(
+      token: '900101',
+      name: 'Ann Test',
+      level: 'ABUZAR',
+      className: 'A1',
+      classId: classId,
+      teacher: 'Tea Cher',
+      attendance: attendance,
+      mcqAttempted: mcqAttempted,
+      mcqScore: mcqScore,
+      conduction: conduction,
+      conductionOpens: conductionOpens,
+      teaches: null,
+    );
+
+    Future<List<String>> pump(WidgetTester tester, StudentMatrixRow row) async {
+      tester.view.physicalSize = const Size(2400, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final pushed = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            studentMatrixProvider.overrideWith(
+              (ref, months) async => _report(rows: [row]),
+            ),
+          ],
+          child: MaterialApp.router(
+            routerConfig: reportRouter(const StudentMatrixScreen(), pushed),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return pushed;
+    }
+
+    const link =
+        '/admin/reports/student-matrix/900101/12'
+        '?from=2025-11-27&to=2026-11-27&show=';
+
+    // FIG-R5
+    for (final (figure, show) in const [
+      ('90%', 'present'),
+      ('40%', 'answered'),
+      ('0%', 'mcqs'),
+      ('75%', 'held'),
+    ]) {
+      testWidgets('$figure opens show=$show', (tester) async {
+        final pushed = await pump(tester, figures());
+
+        await tester.tap(find.text(figure));
+        await tester.pumpAndSettle();
+
+        expect(pushed, ['$link$show']);
+      });
+    }
+
+    Future<void> expectPlain(
+      WidgetTester tester,
+      StudentMatrixRow row,
+      List<String> plain,
+    ) async {
+      final pushed = await pump(tester, row);
+      for (final figure in plain) {
+        await tester.tap(find.text(figure));
+        await tester.pumpAndSettle();
+      }
+      expect(pushed, isEmpty);
+    }
+
+    // FIG-R2
+    testWidgets('zero figures are plain', (tester) async {
+      await pump(
+        tester,
+        figures(attendance: 0, mcqAttempted: 0, mcqScore: null, conduction: 0),
+      );
+
+      expect(find.byType(FigureLink), findsNWidgets(4));
+      for (final cell in tester.widgetList<FigureLink>(
+        find.byType(FigureLink),
+      )) {
+        expect(cell.onTap, isNull);
+      }
+    });
+
+    // FIG-R7
+    testWidgets('conduction out of reach is plain', (tester) async {
+      await expectPlain(tester, figures(conductionOpens: false), ['75%']);
+    });
+
+    testWidgets('an older server gives no class id, so nothing opens', (
+      tester,
+    ) async {
+      final older = StudentMatrixRow.fromJson({
+        'token': '900101',
+        'attendance': 90,
+        'conduction': 75,
+      });
+
+      expect(older.classId, isNull);
+      expect(older.conductionOpens, isFalse);
+      await expectPlain(tester, older, ['90%', '75%']);
+    });
+
+    test('reads classId and conductionOpens', () {
+      final r = StudentMatrixRow.fromJson({
+        'classId': 12,
+        'conductionOpens': true,
+      });
+      expect((r.classId, r.conductionOpens), (12, true));
+    });
+  });
 }
 
 extension on StudentMatrixRow {
@@ -256,11 +380,13 @@ extension on StudentMatrixRow {
     name: name,
     level: level,
     className: className,
+    classId: classId,
     teacher: teacher,
     attendance: attendance,
     mcqAttempted: mcqAttempted,
     mcqScore: score,
     conduction: conduction,
+    conductionOpens: conductionOpens,
     teaches: teaches,
   );
 }

@@ -11,6 +11,7 @@ import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
 import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
+import '../models/student_rows.dart';
 import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
 import '../models/summary_report.dart';
@@ -491,6 +492,32 @@ class ReportsRepository {
       queryParameters: {'gender': ?gender},
     );
     return UnplacedRegistrations.fromJson(body);
+  }
+
+  /// One student's sessions and MCQs in one class (416), by the rules of the
+  /// report named by [source].
+  Future<StudentRows> getStudentRows({
+    required StudentRowsSource source,
+    required String token,
+    required int classId,
+    int? gender,
+    String? from,
+    String? to,
+  }) async {
+    final report = switch (source) {
+      StudentRowsSource.performance => AppConstants.reportsStudentsEndpoint,
+      StudentRowsSource.matrix => AppConstants.reportsStudentMatrixEndpoint,
+    };
+    final body = await _apiClient.get<dynamic>(
+      '$report/${Uri.encodeComponent(token)}/rows',
+      queryParameters: {
+        'class_id': classId,
+        'gender': ?gender,
+        'from': ?from,
+        'to': ?to,
+      },
+    );
+    return StudentRows.fromJson(body);
   }
 
   /// The weekly review for a gender (#615); null leaves it to the server.

@@ -27,6 +27,8 @@ class StudentMatrixRow {
     required this.mcqScore,
     required this.conduction,
     required this.teaches,
+    this.classId,
+    this.conductionOpens = false,
   });
 
   final String token;
@@ -44,6 +46,12 @@ class StudentMatrixRow {
   /// The levels this student teaches, comma-separated, or null.
   final String? teaches;
 
+  /// Null from a server that does not send it: nothing on the row opens.
+  final int? classId;
+
+  /// Whether every session behind [conduction] is one this person may open.
+  final bool conductionOpens;
+
   factory StudentMatrixRow.fromJson(Map<String, dynamic> json) {
     int? n(String key) => (json[key] as num?)?.toInt();
     return StudentMatrixRow(
@@ -57,6 +65,8 @@ class StudentMatrixRow {
       mcqScore: n('mcqScore'),
       conduction: n('conduction'),
       teaches: json['teaches'] as String?,
+      classId: n('classId'),
+      conductionOpens: json['conductionOpens'] == true,
     );
   }
 }
