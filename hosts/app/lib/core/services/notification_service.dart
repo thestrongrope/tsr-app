@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../features/notifications/providers/notification_target.dart'
     show NotificationTapSource;
+import '../network/api_client.dart';
 import 'reminder_telemetry.dart';
 import 'app_analytics.dart';
 
@@ -34,6 +35,26 @@ class NotificationTap {
   final Map<String, dynamic> data;
   final String title;
   final String body;
+}
+
+/// Asks for push permission and, once it is granted, registers this device's
+/// token with the server. Returns whether push is allowed.
+///
+/// There is deliberately no time limit: the OS dialog waits on the member, and
+/// an Allow tapped late must still register the device.
+Future<bool> enablePush({
+  required Future<AuthorizationStatus> Function() requestPermission,
+  required Future<String?> Function() getToken,
+  required Future<void> Function(String token) register,
+}) async {
+  final status = await requestPermission();
+  if (status != AuthorizationStatus.authorized &&
+      status != AuthorizationStatus.provisional) {
+    return false;
+  }
+  final token = await getToken();
+  if (token != null) await register(token);
+  return true;
 }
 
 /// Payload keys a local notification uses to carry its own text.
@@ -100,7 +121,8 @@ class NotificationService implements NotificationTapSource {
   String? get currentToken => _currentToken;
 
   bool _isInitialized = false;
-  bool _permissionRequested = false;
+  bool _pushHandlersStarted = false;
+  Future<void>? _pushSetup;
 
   /// Initialize the notification service.
   ///
@@ -111,17 +133,13 @@ class NotificationService implements NotificationTapSource {
   /// the case for it means a decline there can never be recovered and the
   /// device never registers for push.
   ///
-  /// The explainer screen calls this with the default `true` once the user has
-  /// opted in.
+  /// With the default `true` (a signed-in start, each sign-in, the explainer
+  /// screen) it asks for permission and, when granted, registers the device
+  /// with the server. Once the member has answered, iOS and Android return the
+  /// answer without showing the prompt again, so calling it each time is how
+  /// the server keeps the current token for whoever is signed in.
   Future<void> initialize({bool requestPermission = true}) async {
-    if (_isInitialized && (_permissionRequested || !requestPermission)) {
-      debugPrint('🔔 NotificationService already initialized');
-      return;
-    }
-
     try {
-      debugPrint('🔔 Initializing NotificationService...');
-
       if (!_isInitialized) {
         await _initializeLocalPlugin();
         _isInitialized = true;
@@ -131,48 +149,55 @@ class NotificationService implements NotificationTapSource {
         debugPrint('🔔 Local plugin ready; OS prompt deferred to opt-in');
         return;
       }
-      _permissionRequested = true;
 
-      // Request notification permissions (iOS)
-      final settings = await _messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-        announcement: false,
-        carPlay: false,
-        criticalAlert: false,
-      );
-
-      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        debugPrint('✅ User granted notification permissions');
-      } else if (settings.authorizationStatus ==
-          AuthorizationStatus.provisional) {
-        debugPrint('⚠️ User granted provisional notification permissions');
-      } else {
-        debugPrint(
-          '❌ User declined or has not accepted notification permissions',
-        );
-        return;
-      }
-
-      // Get FCM token
-      await _getFCMToken();
-
-      // Listen to token refresh
-      _messaging.onTokenRefresh.listen((newToken) {
-        debugPrint('🔄 FCM Token refreshed: ${newToken.substring(0, 20)}...');
-        _currentToken = newToken;
-        // TODO: Update token on backend when it refreshes
-      });
-
-      // Setup message handlers
-      _setupMessageHandlers();
-
-      debugPrint('✅ NotificationService initialized successfully');
+      // Calls that overlap share one request, so the OS never sees a second
+      // prompt while the first is still on screen.
+      await (_pushSetup ??= _setUpPush().whenComplete(() => _pushSetup = null));
     } catch (e) {
       debugPrint('❌ Error initializing NotificationService: $e');
     }
+  }
+
+  Future<void> _setUpPush() async {
+    final granted = await enablePush(
+      requestPermission: _requestPermission,
+      getToken: _getFCMToken,
+      register: ApiClient().registerDevice,
+    );
+    if (!granted) {
+      debugPrint('🔔 Notification permission not granted');
+      return;
+    }
+    _startPushHandlersOnce();
+    debugPrint('✅ NotificationService initialized successfully');
+  }
+
+  Future<AuthorizationStatus> _requestPermission() async {
+    final settings = await _messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+      provisional: false,
+      announcement: false,
+      carPlay: false,
+      criticalAlert: false,
+    );
+    return settings.authorizationStatus;
+  }
+
+  void _startPushHandlersOnce() {
+    if (_pushHandlersStarted) return;
+    _pushHandlersStarted = true;
+
+    // A refreshed token is not sent from here: sign-out deletes the token while
+    // the member is still signed in, and a token minted then would register to
+    // them. The next signed-in start registers whatever token is current.
+    _messaging.onTokenRefresh.listen((newToken) {
+      debugPrint('🔄 FCM token refreshed');
+      _currentToken = newToken;
+    });
+
+    _setupMessageHandlers();
   }
 
   /// Set up the local notifications plugin and the Android channel. Shows no
