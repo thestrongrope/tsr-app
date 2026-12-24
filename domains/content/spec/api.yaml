@@ -306,7 +306,7 @@ paths:
       summary: The channel's latest videos, newest first
       description: |
         Public: no sign-in. Read from the channel's public feed and kept in memory for 30 minutes (1 minute after a failed or empty read); at most the 50 newest.
-        When the feed cannot be read, the last list that was read is sent, and an empty list when none ever was: never an error.
+        When the feed cannot be read, the last list that was read is sent (after a restart, the saved one of this channel), and an empty list when there is none: never an error.
         The totals (data.meta.total, pagination.total) are the size of the slice taken (limit + offset, or fewer), not the
         channel's count, so hasMore is never true; a client pages by "got a full page".
         The channel is in the code; the setting TSR_YOUTUBE_CHANNEL_ID names another. Set to nothing (every test stack), no feed is asked and the list is empty.
