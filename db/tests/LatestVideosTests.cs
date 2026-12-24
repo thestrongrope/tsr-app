@@ -13,7 +13,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// <c>GET /api/v1/youtube</c>, the latest videos, with the API in process over a FAKE feed and a clock the test moves (LIB-R16, LIB-R17, LIB-R18, LIB-R19). No test calls a real feed.
+/// <c>GET /api/v1/youtube</c>, the latest videos, with the API in process over a FAKE feed and a clock the test moves (LIB-R16, LIB-R17, LIB-R18, LIB-R19, LIB-R43). No test calls a real feed.
 /// The rule is tsr-web's <c>web/src/app/api/v1/youtube/route.ts</c> and <c>getYouTubeVideos</c> (<c>lib/markdown.ts</c>), quirks kept. The feed reader itself: <see cref="YouTubeFeedTests"/>.
 /// </summary>
 public sealed class LatestVideosTests
@@ -193,7 +193,7 @@ public sealed class LatestVideosTests
     }
 
     // TC-LIB-R17-01. tsr-web's quirk, kept: the answer after a failed read does not say it is a kept list ("cacheHit" false, "lastUpdated" the time of the failed read),
-    // and the feed is not asked again for 30 minutes.
+    // and the feed is not asked again for 1 minute.
     [Test]
     public async Task A_failed_feed_serves_the_kept_list()
     {
@@ -245,9 +245,9 @@ public sealed class LatestVideosTests
         Assert.That(feed.Reads, Is.Zero);
     }
 
-    // LIB-R17, LIB-R18: whatever the read throws, the route does not fail, the kept list is served, and the feed is left alone for 30 minutes.
+    // LIB-R17, LIB-R18: whatever the read throws, the route does not fail, the kept list is served, and the feed is left alone for 1 minute.
     [Test]
-    public async Task A_feed_that_throws_anything_serves_the_kept_list_and_is_not_asked_again_for_30_minutes()
+    public async Task A_feed_that_throws_anything_serves_the_kept_list_and_is_not_asked_again_for_1_minute()
     {
         feed.HasNewestFirst(4);
         await GetAsync();
@@ -255,7 +255,7 @@ public sealed class LatestVideosTests
         clock.Now = Start.AddMinutes(31);
 
         var afterFailure = await GetAsync();
-        clock.Now = Start.AddMinutes(60);
+        clock.Now = Start.AddMinutes(31).AddSeconds(59);
         var again = await GetAsync();
 
         Assert.That(Ids(afterFailure), Is.EqualTo(IdRange(1, 4)));
@@ -294,7 +294,7 @@ public sealed class LatestVideosTests
         Assert.That(body.GetProperty("pagination").GetRawText(), Is.EqualTo("""{"total":0,"limit":10,"offset":0,"hasMore":false}"""));
     }
 
-    // tsr-web's quirk, kept: a feed that answers with no video is believed (an empty list for 30 minutes), but it does not replace the kept list a later failure falls back to.
+    // tsr-web's quirk, kept: a feed that answers with no video is believed (an empty list, for 1 minute), but it does not replace the kept list a later failure falls back to.
     [Test]
     public async Task A_feed_with_no_video_is_an_empty_list_and_the_kept_list_survives_it()
     {
@@ -310,6 +310,37 @@ public sealed class LatestVideosTests
 
         Assert.That(Ids(empty), Is.Empty);
         Assert.That(Ids(afterFailure), Is.EqualTo(IdRange(1, 4)));
+    }
+
+    // TC-LIB-R43-01, 02. YouTube's feed fails for minutes at a time: an empty list must not stay for the 30 minutes a good one does, nor for the hour a browser keeps one.
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task After_a_failed_or_empty_read_the_feed_is_asked_again_after_1_minute(bool fails)
+    {
+        if (fails)
+        {
+            feed.Fails();
+        }
+        else
+        {
+            feed.Has();
+        }
+
+        var empty = await client.GetAsync(Videos);
+        feed.HasNewestFirst(3);
+        clock.Now = Start.AddSeconds(59);
+        var early = await GetAsync();
+        clock.Now = Start.AddMinutes(1);
+        var found = await client.GetAsync(Videos);
+        var body = await GetAsync();
+        clock.Now = Start.AddMinutes(30);
+        await GetAsync();
+
+        Assert.That(empty.Headers.GetValues("Cache-Control"), Is.EqualTo((string[])["public, max-age=60"]));
+        Assert.That(Ids(early), Is.Empty);
+        Assert.That(Ids(body), Has.Count.EqualTo(3));
+        Assert.That(found.Headers.GetValues("Cache-Control"), Is.EqualTo((string[])["public, max-age=3600, stale-while-revalidate=7200"]));
+        Assert.That(feed.Reads, Is.EqualTo(2));
     }
 
     [Test]

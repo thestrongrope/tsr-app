@@ -150,11 +150,11 @@ internal sealed class YouTubeFeed(IHttpClientFactory clients, IConfiguration con
 }
 
 /// <summary>
-/// The latest videos, kept in memory (no table): a port of <c>getCachedVideos</c> (tsr-web <c>api/v1/youtube/route.ts</c>) and of the kept list of <c>getYouTubeVideos</c>, quirks kept.
-/// One read of the feed is believed for 30 minutes, whatever it gave:
+/// The latest videos, kept in memory (no table): a port of <c>getCachedVideos</c> (tsr-web <c>api/v1/youtube/route.ts</c>) and of the kept list of <c>getYouTubeVideos</c>, quirks kept but one.
+/// A read that gave videos is believed for 30 minutes, any other for 1 minute (tsr-web: 30, whatever it gave), because YouTube's feed fails for minutes at a time:
 ///   - videos: they are the list, and also the last good list;
 ///   - no video at all: an empty list (the last good list is not touched);
-///   - a failure, or anything the read throws: the last good list, which is empty when nothing was ever read. The answer does not say it is a kept list, and the feed is not asked again for 30 minutes.
+///   - a failure, or anything the read throws: the last good list, which is empty when nothing was ever read. The answer does not say it is a kept list.
 /// A caller's cancellation ends only its wait for its turn. A read that has started is not the caller's to stop (the reader bounds it at 10 seconds): it finishes and is kept,
 /// so a caller who goes away never costs the next one a second read.
 /// One instance for the process. Its state is only read and written while holding <see cref="gate"/>, so requests arriving together make one read of the feed, not one each.
@@ -162,6 +162,8 @@ internal sealed class YouTubeFeed(IHttpClientFactory clients, IConfiguration con
 internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, ILogger<LatestVideos> log) : IDisposable
 {
     private static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(30);
+
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(1);
 
     private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -172,7 +174,7 @@ internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, 
     /// <summary>The first <paramref name="count"/> videos. <see cref="Taken.FromKept"/> is tsr-web's <c>cacheHit</c>; <see cref="Taken.ReadAt"/> its <c>lastUpdated</c>.</summary>
     internal sealed record Taken(IReadOnlyList<FeedVideo> Videos, bool FromKept, DateTimeOffset ReadAt);
 
-    private sealed record Kept(IReadOnlyList<FeedVideo> Videos, DateTimeOffset ReadAt);
+    private sealed record Kept(IReadOnlyList<FeedVideo> Videos, DateTimeOffset ReadAt, TimeSpan GoodFor);
 
     public async Task<Taken> TakeAsync(int count, CancellationToken ct)
     {
@@ -180,12 +182,12 @@ internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, 
         try
         {
             var now = clock.GetUtcNow();
-            if (kept is not null && now - kept.ReadAt < FreshFor)
+            if (kept is not null && now - kept.ReadAt < kept.GoodFor)
             {
                 return new Taken([.. kept.Videos.Take(count)], FromKept: true, kept.ReadAt);
             }
 
-            kept = new Kept(await ReadAsync(), now);
+            kept = await ReadAsync(now);
             return new Taken([.. kept.Videos.Take(count)], FromKept: false, now);
         }
         finally
@@ -196,7 +198,7 @@ internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, 
 
     public void Dispose() => gate.Dispose();
 
-    private async Task<IReadOnlyList<FeedVideo>> ReadAsync()
+    private async Task<Kept> ReadAsync(DateTimeOffset now)
     {
         Result<IReadOnlyList<FeedVideo>> read;
         try
@@ -213,16 +215,17 @@ internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, 
         if (!read.IsSuccess)
         {
             LogKept(log, read.Error!, lastGood.Count);
-            return lastGood;
+            return new Kept(lastGood, now, AskAgainAfter);
         }
 
         IReadOnlyList<FeedVideo> videos = [.. read.Value!.Take(YouTubeFeed.MaxEntries)];
-        if (videos.Count > 0)
+        if (videos.Count == 0)
         {
-            lastGood = videos;
+            return new Kept(videos, now, AskAgainAfter);
         }
 
-        return videos;
+        lastGood = videos;
+        return new Kept(videos, now, FreshFor);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Latest videos: the feed was not read ({Cause}); serving the last good list of {Count}")]
