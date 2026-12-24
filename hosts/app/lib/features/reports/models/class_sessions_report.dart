@@ -93,6 +93,10 @@ class ClassSession {
     required this.reason,
     required this.quran,
     required this.topics,
+    this.duration,
+    this.present,
+    this.marked,
+    this.subjects = const [],
   });
 
   /// `YYYY-MM-DD`.
@@ -105,6 +109,18 @@ class ClassSession {
 
   /// Subject to topic, only the subjects the session covered.
   final Map<String, String> topics;
+
+  /// Minutes; null when none was filed.
+  final int? duration;
+
+  /// Students present, and students marked at all; null from a server that
+  /// does not send them.
+  final int? present;
+  final int? marked;
+
+  /// The subjects the session is flagged as having taught: `arabic`, `aqaed`,
+  /// `ahkam`, `akhlaq`, `other`.
+  final List<String> subjects;
 
   factory ClassSession.fromJson(Map<String, dynamic> json) {
     String s(String key) => (json[key] as String?) ?? '';
@@ -121,18 +137,51 @@ class ClassSession {
       reason: json['reason'] as String?,
       quran: s('quran'),
       topics: topics,
+      duration: (json['duration'] as num?)?.toInt(),
+      present: (json['present'] as num?)?.toInt(),
+      marked: (json['marked'] as num?)?.toInt(),
+      subjects: _strings(json['subjects']),
     );
   }
+}
 
-  /// Throws [FormatException] when [body] is not a class's history, newest
-  /// session first as the server sends it.
-  static List<ClassSession> listFromJson(dynamic body) {
+List<String> _strings(dynamic list) => [
+  if (list is List)
+    for (final value in list)
+      if (value is String) value,
+];
+
+/// One class's sessions, newest first, and the period they were asked for.
+class ClassSessionHistory {
+  const ClassSessionHistory({
+    required this.sessions,
+    this.from,
+    this.to,
+    this.notFilled = const [],
+  });
+
+  final List<ClassSession> sessions;
+
+  /// The days the server counted, `YYYY-MM-DD`; null when it counted all.
+  final String? from;
+  final String? to;
+
+  /// Days of the period with no form filed, oldest first.
+  final List<String> notFilled;
+
+  /// Throws [FormatException] when [body] is not a class's history.
+  factory ClassSessionHistory.fromJson(dynamic body) {
     if (body is! Map<String, dynamic> || body['sessions'] is! List) {
       throw const FormatException('class sessions: unexpected response');
     }
-    return [
-      for (final s in body['sessions'] as List)
-        if (s is Map<String, dynamic>) ClassSession.fromJson(s),
-    ];
+    return ClassSessionHistory(
+      sessions: [
+        for (final s in body['sessions'] as List)
+          if (s is Map<String, dynamic>) ClassSession.fromJson(s),
+      ],
+      from: body['from'] as String?,
+      to: body['to'] as String?,
+      notFilled: _strings(body['notFilled']),
+    );
   }
 }

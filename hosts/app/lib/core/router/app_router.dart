@@ -1457,10 +1457,8 @@ List<RouteBase> buildRoutes(
                     GoRoute(
                       path: ':classId',
                       name: RouteNames.adminClassSessionHistory,
-                      builder: (context, state) => ClassSessionHistoryScreen(
-                        classId: int.parse(state.pathParameters['classId']!),
-                        title: state.extra as String?,
-                      ),
+                      builder: (context, state) =>
+                          ClassSessionHistoryScreen.fromRoute(state),
                     ),
                   ],
                 ),

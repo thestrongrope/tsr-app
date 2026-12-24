@@ -7,8 +7,10 @@ import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
+import '../../classes/widgets/conduction_detail_sheet.dart';
 import '../models/conduction_report.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/figure_link.dart';
 import '../widgets/level_filter.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -218,7 +220,11 @@ class _ConductionReportScreenState
         ),
         const SizedBox(height: 12),
       ],
-      _Heading('This week'),
+      _Heading(
+        data.weekOf.isEmpty
+            ? 'Week ${data.week}'
+            : 'Week ${data.week}, ${data.weekOf}',
+      ),
       if (weekRows.isEmpty)
         Text(
           _search.trim().isEmpty
@@ -227,7 +233,13 @@ class _ConductionReportScreenState
         )
       else
         CardColumns(
-          children: [for (final row in weekRows) _WeekRowCard(row: row)],
+          children: [
+            for (final row in weekRows)
+              _WeekRowCard(
+                row: row,
+                sessionId: data.attendanceSessionIdOf(row),
+              ),
+          ],
         ),
       const SizedBox(height: 16),
       _Heading(
@@ -243,7 +255,9 @@ class _ConductionReportScreenState
         )
       else
         CardColumns(
-          children: [for (final c in classes) _ClassCard(summary: c)],
+          children: [
+            for (final c in classes) _ClassCard(report: data, summary: c),
+          ],
         ),
     ];
   }
@@ -310,10 +324,40 @@ class _WeekPicker extends StatelessWidget {
   );
 }
 
+/// How a row of one class and week reads, and the rows of each kind.
+enum _RowFilter {
+  conducted('Conducted', WeekStatus.held),
+  notConducted('Not conducted', WeekStatus.notHeld),
+  notFilled('Not filled', WeekStatus.notFilled),
+  all('All', null);
+
+  const _RowFilter(this.label, this.status);
+
+  final String label;
+  final WeekStatus? status;
+
+  List<ConductionWeekRow> of(List<ConductionWeekRow> rows) => [
+    for (final row in rows)
+      if (status == null || row.status == status) row,
+  ];
+}
+
 class _WeekRowCard extends StatelessWidget {
-  const _WeekRowCard({required this.row});
+  const _WeekRowCard({required this.row, required this.sessionId});
 
   final ConductionWeekRow row;
+  final int? sessionId;
+
+  VoidCallback? _opensPresent(BuildContext context) {
+    final sessionId = this.sessionId;
+    if (sessionId == null || (row.attendance ?? 0) == 0) return null;
+    return () => showConductionSessionSheet(
+      context,
+      classId: row.classId,
+      sessionId: sessionId,
+      initialFilter: AttendanceFilter.present,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -322,41 +366,93 @@ class _WeekRowCard extends StatelessWidget {
       WeekStatus.notHeld => ('Not Conducted', AppTheme.errorRed),
       WeekStatus.notFilled => ('Not filled', AppTheme.warningOrange),
     };
-    final detail = [
-      if (row.status == WeekStatus.held && (row.conductedOn ?? '').isNotEmpty)
-        row.conductedOn!,
-      if (row.status == WeekStatus.held && row.attendance != null)
-        '${row.attendance} present',
-      if (row.status == WeekStatus.held && row.duration != null)
-        '${row.duration} min',
+    final held = row.status == WeekStatus.held;
+    final detail = <Widget>[
+      if (held && (row.conductedOn ?? '').isNotEmpty) Text(row.conductedOn!),
+      if (held && row.attendance != null)
+        FigureLink('${row.attendance} present', onTap: _opensPresent(context)),
+      if (held && row.duration != null) Text('${row.duration} min'),
       if (row.status == WeekStatus.notHeld && (row.reason ?? '').isNotEmpty)
-        row.reason!,
-    ].join(' · ');
+        Text(row.reason!),
+    ];
+    final status = Chip(
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
+      labelStyle: TextStyle(color: color, fontWeight: FontWeight.bold),
+    );
+    // Large text leaves no room beside the row, so the status goes under it.
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text('${row.className} · ${row.level}'),
-        subtitle: Text([row.teacher, if (detail.isNotEmpty) detail].join('\n')),
-        isThreeLine: detail.isNotEmpty,
-        trailing: Chip(
-          label: Text(label),
-          visualDensity: VisualDensity.compact,
-          labelStyle: TextStyle(color: color, fontWeight: FontWeight.bold),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(row.teacher),
+            if (detail.isNotEmpty) _Figures(children: detail),
+            if (largeText) status,
+          ],
         ),
+        isThreeLine: detail.isNotEmpty,
+        trailing: largeText ? null : status,
       ),
     );
   }
 }
 
-class _ClassCard extends StatelessWidget {
-  const _ClassCard({required this.summary});
+/// Figures side by side, wrapping when the text is large.
+class _Figures extends StatelessWidget {
+  const _Figures({required this.children});
 
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 12,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
+}
+
+class _ClassCard extends StatelessWidget {
+  const _ClassCard({required this.report, required this.summary});
+
+  final ConductionReport report;
   final ConductionClass summary;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final muted = textTheme.bodySmall?.copyWith(color: AppTheme.mediumText);
+    // By class code, as the server's figures are grouped.
+    final rows = [
+      for (final row in report.rows)
+        if (row.className == summary.className) row,
+    ];
+    FigureLink figure(
+      String text,
+      int value,
+      _RowFilter filter, {
+      TextStyle? style,
+    }) => FigureLink(
+      text,
+      style: style,
+      onTap: value == 0 || filter.of(rows).isEmpty
+          ? null
+          : () => showModalBottomSheet<void>(
+              context: context,
+              useRootNavigator: true,
+              isScrollControlled: true,
+              builder: (_) => _ClassRowsSheet(
+                report: report,
+                summary: summary,
+                rows: rows,
+                initialFilter: filter,
+              ),
+            ),
+    );
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -390,18 +486,129 @@ class _ClassCard extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            Text(
-              'Conduction ${summary.percentConduction}% · '
-              'Attendance ${summary.percentAttendance}%',
+            _Figures(
+              children: [
+                figure(
+                  'Conduction ${summary.percentConduction}%',
+                  summary.percentConduction,
+                  _RowFilter.conducted,
+                ),
+                figure(
+                  'Attendance ${summary.percentAttendance}%',
+                  summary.percentAttendance,
+                  _RowFilter.conducted,
+                ),
+              ],
             ),
-            Text(
-              'Conducted ${summary.conducted} of ${summary.expected} · '
-              '${summary.notFilled} not filled · '
-              '${summary.notConducted} not conducted',
-              style: textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+            _Figures(
+              children: [
+                figure(
+                  'Conducted ${summary.conducted}',
+                  summary.conducted,
+                  _RowFilter.conducted,
+                  style: muted,
+                ),
+                figure(
+                  'of ${summary.expected}',
+                  summary.expected,
+                  _RowFilter.all,
+                  style: muted,
+                ),
+                figure(
+                  '${summary.notFilled} not filled',
+                  summary.notFilled,
+                  _RowFilter.notFilled,
+                  style: muted,
+                ),
+                figure(
+                  '${summary.notConducted} not conducted',
+                  summary.notConducted,
+                  _RowFilter.notConducted,
+                  style: muted,
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The week rows of one class over the window, narrowed by status.
+class _ClassRowsSheet extends StatefulWidget {
+  const _ClassRowsSheet({
+    required this.report,
+    required this.summary,
+    required this.rows,
+    required this.initialFilter,
+  });
+
+  final ConductionReport report;
+  final ConductionClass summary;
+  final List<ConductionWeekRow> rows;
+  final _RowFilter initialFilter;
+
+  @override
+  State<_ClassRowsSheet> createState() => _ClassRowsSheetState();
+}
+
+class _ClassRowsSheetState extends State<_ClassRowsSheet> {
+  late _RowFilter _filter = widget.initialFilter;
+
+  String _detail(ConductionWeekRow row) => [
+    _RowFilter.values.firstWhere((f) => f.status == row.status).label,
+    if (row.status == WeekStatus.held)
+      '${row.attendance ?? 0} present of ${widget.summary.students} students',
+    if (row.status == WeekStatus.notHeld && (row.reason ?? '').isNotEmpty)
+      row.reason!,
+  ].join(' · ');
+
+  @override
+  Widget build(BuildContext context) {
+    final report = widget.report;
+    final from = report.periodFrom;
+    final to = report.periodTo;
+    final textTheme = Theme.of(context).textTheme;
+
+    return DraggableScrollableSheet(
+      key: const ValueKey('conduction-rows-sheet'),
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.95,
+      builder: (context, controller) => ListView(
+        controller: controller,
+        padding: withTabBarInset(context, const EdgeInsets.all(16)),
+        children: [
+          Text(
+            '${widget.summary.className} · ${widget.summary.level}',
+            style: textTheme.titleLarge,
+          ),
+          Text(
+            from == null || to == null ? 'Overall' : 'Overall, $from to $to',
+            style: textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final filter in _RowFilter.values)
+                ChoiceChip(
+                  label: Text(
+                    '${filter.label} ${filter.of(widget.rows).length}',
+                  ),
+                  selected: filter == _filter,
+                  onSelected: (_) => setState(() => _filter = filter),
+                ),
+            ],
+          ),
+          for (final row in _filter.of(widget.rows))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(row.conductedOn ?? '${row.from} to ${row.to}'),
+              subtitle: Text(_detail(row)),
+            ),
+        ],
       ),
     );
   }

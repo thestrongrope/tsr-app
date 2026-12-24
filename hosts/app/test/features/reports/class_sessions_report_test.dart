@@ -58,7 +58,7 @@ void main() {
   });
 
   test('parses a history, keeping the server\'s newest-first order', () {
-    final sessions = ClassSession.listFromJson({
+    final sessions = ClassSessionHistory.fromJson({
       'sessions': [
         {
           'date': '2026-09-09',
@@ -83,7 +83,7 @@ void main() {
           'other': '',
         },
       ],
-    });
+    }).sessions;
 
     expect(sessions.map((s) => s.date), ['2026-09-09', '2026-09-02']);
     expect(sessions.first.topics, {'Arabic': 'Alphabet', 'Ahkam': 'Wudu'});
@@ -93,7 +93,7 @@ void main() {
 
   test('a history body that is not one throws', () {
     expect(
-      () => ClassSession.listFromJson({'detail': 'nope'}),
+      () => ClassSessionHistory.fromJson({'detail': 'nope'}),
       throwsFormatException,
     );
   });

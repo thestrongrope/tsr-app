@@ -67,6 +67,9 @@ class ConductionWeekRow {
     this.reason,
     this.duration,
     this.attendance,
+    this.from,
+    this.to,
+    this.attendanceSessionId,
   });
 
   final int classId;
@@ -80,6 +83,13 @@ class ConductionWeekRow {
   final String? reason;
   final int? duration;
   final int? attendance;
+
+  /// The row's week, `YYYY-MM-DD`; null from an older server.
+  final String? from;
+  final String? to;
+
+  /// The session whose students the user may open; null when there is none.
+  final int? attendanceSessionId;
 
   factory ConductionWeekRow.fromJson(Map<String, dynamic> json) =>
       ConductionWeekRow(
@@ -96,6 +106,9 @@ class ConductionWeekRow {
         reason: json['reason'] as String?,
         duration: (json['duration'] as num?)?.toInt(),
         attendance: (json['attendance'] as num?)?.toInt(),
+        from: json['from'] as String?,
+        to: json['to'] as String?,
+        attendanceSessionId: (json['attendanceSessionId'] as num?)?.toInt(),
       );
 }
 
@@ -116,6 +129,9 @@ class ConductionReport {
     required this.levels,
     required this.classes,
     required this.lastWeek,
+    this.rows = const [],
+    this.periodFrom,
+    this.periodTo,
   });
 
   /// 1 gents, 2 ladies: the gender the server answered for.
@@ -135,6 +151,30 @@ class ConductionReport {
   final List<ConductionClass> classes;
   final List<ConductionWeekRow> lastWeek;
 
+  /// Every row of the window the class figures count; empty from an older
+  /// server.
+  final List<ConductionWeekRow> rows;
+
+  /// The first and last day counted, `YYYY-MM-DD`.
+  final String? periodFrom;
+  final String? periodTo;
+
+  /// The session behind a week row's figures. The server may name it on the
+  /// window rows only, so it is then taken from the one row that matches; null
+  /// when none or more than one does.
+  int? attendanceSessionIdOf(ConductionWeekRow week) {
+    if (week.attendanceSessionId != null) return week.attendanceSessionId;
+    final ids = [
+      for (final row in rows)
+        if (row.classId == week.classId &&
+            row.status == week.status &&
+            row.conductedOn == week.conductedOn &&
+            row.attendance == week.attendance)
+          row.attendanceSessionId,
+    ];
+    return ids.length == 1 ? ids.single : null;
+  }
+
   /// Throws [FormatException] when [body] is not a conduction report.
   factory ConductionReport.fromJson(dynamic body) {
     if (body is! Map<String, dynamic> ||
@@ -143,7 +183,7 @@ class ConductionReport {
       throw const FormatException('conduction report: unexpected response');
     }
     List<T> rows<T>(String key, T Function(Map<String, dynamic>) parse) => [
-      for (final row in body[key] as List)
+      for (final row in body[key] as List? ?? const [])
         if (row is Map<String, dynamic>) parse(row),
     ];
 
@@ -163,6 +203,9 @@ class ConductionReport {
       ],
       classes: rows('classes', ConductionClass.fromJson),
       lastWeek: rows('lastWeek', ConductionWeekRow.fromJson),
+      rows: rows('rows', ConductionWeekRow.fromJson),
+      periodFrom: body['periodFrom'] as String?,
+      periodTo: body['periodTo'] as String?,
     );
   }
 }
