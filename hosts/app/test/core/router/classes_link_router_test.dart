@@ -72,8 +72,7 @@ void main() {
   String? redirect(AuthState auth, PermissionsState perms, String location) =>
       handleRedirect(ref, auth, perms, _FakeState(location));
 
-  Future<void> drain() =>
-      Future<void>.delayed(const Duration(milliseconds: 10));
+  Future<void> drain() => pumpEventQueue();
 
   test('the Classes link is an app link; a class path is not', () {
     expect(AppRoutes.isAppLink('/classes'), isTrue);

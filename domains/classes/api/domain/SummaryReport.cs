@@ -22,7 +22,7 @@ internal static class SummaryReport
         int ClassId, string Level, string Class, string? Teacher, int Expected, int Conducted, int NotFilled, int NotConducted, int AvgStudents, int AvgDuration,
         int PercentNotFilled, int PercentConduction, int PercentAttendance, Subjects? Subjects);
 
-    internal sealed record Loaded(int Gender, string From, string To, IReadOnlyList<string> Levels, IReadOnlyList<ClassItem> Classes);
+    internal sealed record Loaded(int Gender, string From, string To, IReadOnlyList<string> Levels, IReadOnlyList<ClassItem> Classes, string PeriodFrom, string PeriodTo);
 
     public static async Task<(Loaded? Report, IResult? Refusal)> OpenAsync(HttpContext context, NpgsqlDataSource db, Permissions permissions, Caller caller, DateOnly today, CancellationToken ct)
     {
@@ -42,12 +42,15 @@ internal static class SummaryReport
         }
 
         var ids = await scope!.ClassIdsAsync(db, 0, ct);
-        var rows = await SummaryRows.ForMonthsAsync(db, ids, from, to, today, ct);
+        var (start, end) = ReportCalendar.Window(from, to, today);
+        var rows = await SummaryRows.ForDaysAsync(db, ids, start, end, today, ct);
 
         var level = ReportScope.LevelOf(context);
         var classes = rows.Where(r => level.Length == 0 || r.Level == level).Select(ToItem).ToList();
-        return (new Loaded(scope.Gender, from, to, [.. rows.Select(r => r.Level).Distinct()], classes), null);
+        return (new Loaded(scope.Gender, from, to, [.. rows.Select(r => r.Level).Distinct()], classes, Day(start), Day(end)), null);
     }
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static ClassItem ToItem(SummaryRows.Row row)
     {

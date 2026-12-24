@@ -1654,7 +1654,7 @@ paths:
       operationId: reportConduction
       summary: The conduction of one week for every class the caller reaches, and the figures around it
       description: |
-        reports:read for the gender (403); the gender is the caller's locked gender, else 2 only for the text 2, else 1. year and week (default: the last completed week; 422 Invalid year or week; weeks are Sunday to Saturday, numbered per calendar year, week 0 is the days before the first Sunday). Answers {gender, year, week, previous, next, weekOf, summaryStart, summaryEnd, levels, classes, lastWeek}; level narrows classes and lastWeek by exact name. A week with no day in the calendar or one not yet begun answers an empty report (PHP prints a fatal error). Slice: features/report-conduction/ReportConduction.cs.
+        reports:read for the gender (403); the gender is the caller's locked gender, else 2 only for the text 2, else 1. year and week (default: the last completed week; 422 Invalid year or week; weeks are Sunday to Saturday, numbered per calendar year, week 0 is the days before the first Sunday). Answers {gender, year, week, previous, next, weekOf, summaryStart, summaryEnd, levels, classes, lastWeek, periodFrom, periodTo, rows}; level narrows classes and lastWeek by exact name, and rows to the classes kept. periodFrom and periodTo are the window's days (YYYY-MM-DD). rows are every class week of the window behind the figures of classes: a lastWeek item plus from and to (the week's days) and attendanceSessionId, the week's session when the caller's sessions:update reach holds the class (GET /classes/{class_id}/conduction/{session_id} then answers its names) and the session's stored attendance equals the number of its marks with present, else null. A week with no day in the calendar or one not yet begun answers an empty report (PHP prints a fatal error). Slice: features/report-conduction/ReportConduction.cs.
       security:
         - memberToken: []
       parameters:
@@ -1720,7 +1720,7 @@ paths:
       operationId: reportSummary
       summary: Per class over the months: sessions expected, held, not filled, averages, subjects
       description: |
-        reports:read for the gender (403). from (required: PHP's default is built from an invalid date text, so a request without it is always 422) and to (default this month) are months MM-YYYY; no 12-month limit. Answers {gender, from, to, levels, classes[{classId, level, class, teacher, expected, conducted, notFilled, notConducted, avgStudents, avgDuration, percentNotFilled, percentConduction, percentAttendance, subjects|null}]}, every figure a whole number. A class with no schedule slot in a finished week is not listed. Slice: features/report-summary/ReportSummary.cs.
+        reports:read for the gender (403). from (required: PHP's default is built from an invalid date text, so a request without it is always 422) and to (default this month) are months MM-YYYY; no 12-month limit. Answers {gender, from, to, levels, classes[{classId, level, class, teacher, expected, conducted, notFilled, notConducted, avgStudents, avgDuration, percentNotFilled, percentConduction, percentAttendance, subjects|null}], periodFrom, periodTo}, every figure a whole number. periodFrom and periodTo are the days counted, YYYY-MM-DD: the months widened to whole weeks. A class with no schedule slot in a finished week is not listed. Slice: features/report-summary/ReportSummary.cs.
       security:
         - memberToken: []
       parameters:
@@ -1803,11 +1803,13 @@ paths:
       operationId: reportClassSessionHistory
       summary: A class's sessions, newest day first
       description: |
-        reports:read with no target (403). A class that is missing, closed or out of the caller's reach answers 200 {sessions: []}. At most 5000 sessions. Slice: features/report-class-session-history/ReportClassSessionHistory.cs.
+        reports:read with no target (403). from and to are optional days YYYY-MM-DD, both or neither, from not after to, else 422; no longest period. Answers {sessions[{date, held, reason, quran, arabic, aqaed, ahkam, akhlaq, other, duration|null, present, marked, subjects[arabic|aqaed|ahkam|akhlaq|other]}], from|null, to|null, notFilled[day]|null}; present, marked and subjects are empty (0, []) for a session not held. With dates only those days' sessions, and notFilled lists the schedule slot days with no form, ascending (a day twice for two slots); the counts are those of /reports/summary for the same days. A class that is missing, closed or out of the caller's reach answers 200 {sessions: []}, with dates also notFilled: []. At most 5000 sessions. Slice: features/report-class-session-history/ReportClassSessionHistory.cs.
       security:
         - memberToken: []
       parameters:
         - {name: class_id, in: path, required: true, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string}}
+        - {name: to, in: query, required: false, schema: {type: string}}
       responses:
         "200":
           description: The body described above
@@ -1816,6 +1818,7 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /reports/active-teachers:
     get:
       operationId: reportActiveTeachers

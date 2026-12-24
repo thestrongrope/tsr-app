@@ -76,8 +76,7 @@ void main() {
   String? redirect(AuthState auth, PermissionsState perms, String location) =>
       handleRedirect(ref, auth, perms, _FakeState(location));
 
-  Future<void> drain() =>
-      Future<void>.delayed(const Duration(milliseconds: 10));
+  Future<void> drain() => pumpEventQueue();
 
   test('a guide link is the guide page, and is not public', () {
     expect(AppRoutes.isGuideLink('/guide.php'), isTrue);

@@ -50,6 +50,8 @@ class MonthDropdown extends StatelessWidget {
   Widget build(BuildContext context) => DropdownButtonFormField<String>(
     initialValue: value,
     key: ValueKey('$label-$value'),
+    // Fill half the row; large text must not set the width.
+    isExpanded: true,
     decoration: InputDecoration(labelText: label),
     items: [
       for (final m in months)

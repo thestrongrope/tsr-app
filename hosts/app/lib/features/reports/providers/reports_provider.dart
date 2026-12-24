@@ -380,10 +380,17 @@ final classSessionsReportProvider = FutureProvider.autoDispose
       retry: (retryCount, error) => null,
     );
 
+/// Whose sessions, and over which days (416); no days asks for all of them.
+typedef ClassSessionHistoryQuery = ({int classId, String? from, String? to});
+
 /// One class's sessions, newest first.
 final classSessionHistoryProvider = FutureProvider.autoDispose
-    .family<List<ClassSession>, int>(
-      (ref, classId) => ReportsRepository().getClassSessionHistory(classId),
+    .family<ClassSessionHistory, ClassSessionHistoryQuery>(
+      (ref, query) => ReportsRepository().getClassSessionHistory(
+        query.classId,
+        from: query.from,
+        to: query.to,
+      ),
       retry: (retryCount, error) => null,
     );
 

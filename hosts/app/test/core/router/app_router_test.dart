@@ -635,6 +635,24 @@ void main() {
       expect(redirectFor(held(const []), matrix), AppRoutes.home);
     });
 
+    test('a class\'s session history needs reports:read (416)', () {
+      // The guard sees the path; the period and filter are in the query.
+      const history = '/admin/reports/class-sessions/7';
+
+      expect(redirectFor(held(['reports:read:gender']), history), isNull);
+      expect(redirectFor(held(const []), history), AppRoutes.home);
+      expect(
+        redirectFor(
+          held(
+            ['student-matrix:read:taught'],
+            scopes: const PermissionScopes(taught: [7]),
+          ),
+          history,
+        ),
+        AppRoutes.home,
+      );
+    });
+
     test('teachers need teachers:read, for the list and for a teacher', () {
       final teachersOnly = held(['teachers:read:gender']);
       for (final path in [AppRoutes.adminTeachers, '/admin/teachers/7']) {

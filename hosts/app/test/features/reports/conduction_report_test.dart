@@ -111,6 +111,40 @@ void main() {
       expect(report.lastWeek, isEmpty);
     });
 
+    test('reads the window rows, their sessions and the days counted', () {
+      final report = ConductionReport.fromJson(
+        _body()
+          ..['periodFrom'] = '2026-08-30'
+          ..['periodTo'] = '2026-10-10'
+          ..['rows'] = [
+            {
+              'classId': 7,
+              'class': 'A1',
+              'status': 'Yes',
+              'conductedOn': '2026-09-03',
+              'from': '2026-08-30',
+              'to': '2026-09-05',
+              'attendanceSessionId': 91,
+            },
+          ],
+      );
+
+      expect(report.periodFrom, '2026-08-30');
+      expect(report.periodTo, '2026-10-10');
+      final row = report.rows.single;
+      expect((row.from, row.to), ('2026-08-30', '2026-09-05'));
+      expect(row.attendanceSessionId, 91);
+    });
+
+    test('an old server sends no rows and no days', () {
+      final report = ConductionReport.fromJson(_body());
+
+      expect(report.rows, isEmpty);
+      expect(report.periodFrom, isNull);
+      expect(report.periodTo, isNull);
+      expect(report.lastWeek.first.attendanceSessionId, isNull);
+    });
+
     test('a body that is not a report throws, so the screen can retry', () {
       expect(
         () => ConductionReport.fromJson({'detail': 'Not Found'}),

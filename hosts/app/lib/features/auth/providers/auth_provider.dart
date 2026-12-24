@@ -311,6 +311,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// the account that was just removed.
   Future<void> _wipeAfterDeletion() async {
     debugPrint('🔵 Account deletion completed — clearing local state');
+    NotificationService().endSession();
     // Read while the profile is still stored.
     final token = state.user?.token ?? signedInToken();
     // Marked before the await, not after: the API refuses every route once a
@@ -370,6 +371,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       // Try device unregistration with a shorter timeout (don't let it block logout)
       try {
+        NotificationService().endSession();
         await _authService._unregisterDevice().timeout(
           const Duration(seconds: 5),
           onTimeout: () {
@@ -802,8 +804,8 @@ class AuthService {
   }
 
   /// Everything that happens once Firebase has authenticated, whichever method
-  /// got us there: link the account with the backend, store the user locally
-  /// and register the device for push. Throws on failure so that each caller
+  /// got us there: link the account with the backend and store the user
+  /// locally. Throws on failure so that each caller
   /// can run its own sign-out cleanup.
   Future<app_user.User> _finishFirebaseSignIn(
     firebase_auth.UserCredential userCredential,
@@ -829,9 +831,9 @@ class AuthService {
     await userBox.put('current_user', user);
     debugPrint('🟢 User stored in local storage: ${user.email}');
 
-    // Register device for push notifications
-    await _registerDevice();
-
+    // The device registers for push from NotificationService.initialize(),
+    // which runs once the state is authenticated. Sign-in does not wait on the
+    // OS permission dialog.
     return user;
   }
 
@@ -915,64 +917,6 @@ class AuthService {
   /// Get Firebase auth stream
   Stream<firebase_auth.User?> get authStateChanges =>
       _firebaseAuth.authStateChanges();
-
-  /// Register device for push notifications
-  /// This method requests notification permissions during login
-  Future<void> _registerDevice() async {
-    try {
-      debugPrint('🔵 Starting device registration...');
-
-      // For web platform, skip FCM token registration for now
-      if (kIsWeb) {
-        debugPrint('🟡 Skipping device registration on web platform');
-        return;
-      }
-
-      // Check if FCM is available
-      final messaging = FirebaseMessaging.instance;
-      debugPrint('🔍 Firebase Messaging instance created');
-
-      // Request permission first with timeout
-      final settings = await messaging.requestPermission().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {
-          debugPrint('🔴 FCM permission request timed out');
-          throw Exception('FCM permission request timed out');
-        },
-      );
-      debugPrint('🔍 FCM permission status: ${settings.authorizationStatus}');
-
-      // Only proceed if permissions are granted
-      if (settings.authorizationStatus != AuthorizationStatus.authorized &&
-          settings.authorizationStatus != AuthorizationStatus.provisional) {
-        debugPrint(
-          '🟡 User denied notification permissions, skipping device registration',
-        );
-        return;
-      }
-
-      final fcmToken = await messaging.getToken().timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {
-          debugPrint('🔴 FCM token request timed out');
-          throw Exception('FCM token request timed out');
-        },
-      );
-
-      if (fcmToken != null) {
-        debugPrint('🔵 Got FCM token: ${fcmToken.substring(0, 20)}...');
-        debugPrint('🔵 About to call API client registerDevice...');
-        await _apiClient.registerDevice(fcmToken);
-        debugPrint('🟢 Device registration completed successfully');
-      } else {
-        debugPrint('🔴 No FCM token available for device registration');
-      }
-    } catch (e, stackTrace) {
-      debugPrint('🔴 Failed to register device: $e');
-      debugPrint('🔴 Stack trace: $stackTrace');
-      // Don't throw the error - device registration failure shouldn't block login
-    }
-  }
 
   /// Unregister device for push notifications
   Future<void> _unregisterDevice() async {

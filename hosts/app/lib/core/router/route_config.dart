@@ -193,6 +193,17 @@ abstract class AppRoutes {
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
   static const adminClassSessions = '/admin/reports/class-sessions';
+
+  /// One class's sessions from [from] to [to], narrowed to [show] (416).
+  static String classSessionsPath(
+    int classId, {
+    required String from,
+    required String to,
+    required String show,
+  }) => Uri(
+    path: '$adminClassSessions/$classId',
+    queryParameters: {'from': from, 'to': to, 'show': show},
+  ).toString();
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
   static const adminActiveTeachers = '/admin/reports/active-teachers';

@@ -114,6 +114,8 @@ class SummaryReport {
     required this.to,
     required this.levels,
     required this.classes,
+    this.periodFrom,
+    this.periodTo,
   });
 
   /// 1 gents, 2 ladies: the gender the server answered for.
@@ -124,6 +126,11 @@ class SummaryReport {
   final String to;
   final List<String> levels;
   final List<SummaryClass> classes;
+
+  /// The first and last day counted, `YYYY-MM-DD`; null from a server that
+  /// does not send them.
+  final String? periodFrom;
+  final String? periodTo;
 
   /// Whether any class was expected to meet in the period.
   bool get hasSessions => classes.any((c) => c.expected > 0);
@@ -137,6 +144,8 @@ class SummaryReport {
       gender: (body['gender'] as num?)?.toInt() ?? 1,
       from: body['from'] as String? ?? '',
       to: body['to'] as String? ?? '',
+      periodFrom: body['periodFrom'] as String?,
+      periodTo: body['periodTo'] as String?,
       levels: [
         if (body['levels'] is List)
           for (final level in body['levels'] as List)

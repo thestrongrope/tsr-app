@@ -101,7 +101,10 @@ Widget _wrapHistory(
     key: UniqueKey(),
     overrides: [
       wideLayoutPlatformProvider.overrideWithValue(widePlatform),
-      classSessionHistoryProvider.overrideWith((ref, id) => load(id)),
+      classSessionHistoryProvider.overrideWith(
+        (ref, query) async =>
+            ClassSessionHistory(sessions: await load(query.classId)),
+      ),
       if (share != null) shareClassSessionsProvider.overrideWithValue(share),
     ],
     child: const MaterialApp(
