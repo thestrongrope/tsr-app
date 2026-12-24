@@ -228,11 +228,16 @@ void main() {
     expectAt('/classes');
   });
 
-  testWidgets('a guest at /classes with a query lands on Home', (t) async {
+  testWidgets('a guest at the Classes link with a query is asked to sign in, '
+      'and returns to it', (t) async {
     await start(t);
     await boot(t);
     await _open(t, 'https://thestrongrope.com/classes?x=y');
     await settle(t, AuthStatus.unauthenticated);
-    expect(find.text('AT /home'), findsOneWidget);
+    expect(find.text('AT /login'), findsOneWidget);
+
+    permissions.state = const PermissionsState(payload: _cached);
+    await settle(t, AuthStatus.authenticated);
+    expectAt('/classes?x=y');
   });
 }

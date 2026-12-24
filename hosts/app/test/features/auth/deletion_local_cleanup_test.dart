@@ -114,6 +114,20 @@ void main() {
     );
   });
 
+  test(
+    'signing out ends a push setup under way before anything is awaited',
+    () async {
+      final notifier = AuthNotifier(serviceWith(() async {}));
+      addTearDown(notifier.dispose);
+      final sessionsBefore = NotificationService().sessionsEnded;
+
+      final signedOut = notifier.signOut();
+
+      expect(NotificationService().sessionsEnded, sessionsBefore + 1);
+      await signedOut;
+    },
+  );
+
   test('TC-CAL-R40-01 deletion removes that member\'s calendar choices and no '
       'other member\'s', () async {
     final settings = await Hive.openBox<dynamic>(AppConstants.settingsBoxKey);

@@ -612,7 +612,7 @@ String? _handleRedirect(
       // The app was opened by a Classes, MCQ, parent-invite, claim or guide
       // link: ask for sign-in, which restores it.
       if (pending != null &&
-          (AppRoutes.isClassesLink(pending) ||
+          (AppRoutes.isClassesLink(Uri.parse(pending).path) ||
               AppRoutes.isMcqLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
