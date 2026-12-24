@@ -1441,6 +1441,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       }
 
       ref.invalidate(conductionSessionsProvider);
+      // The class page behind the form shows the last recitation.
+      ref.invalidate(classDetailProvider);
       await finishDraft();
 
       if (mounted) {
