@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -156,7 +157,20 @@ void main() {
     await tester.pumpWidget(_wrap((_) async => _report(classes: [])));
     await tester.pumpAndSettle();
 
-    expect(find.text('No classes were conducted in this period.'), findsOneWidget);
+    expect(
+      find.text('No classes were conducted in this period.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a period the server refuses says why', (tester) async {
+    const reason = 'The range can cover at most 12 months';
+    await tester.pumpWidget(
+      _wrap((_) async => throw const ApiException(reason, 422)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(reason), findsOneWidget);
   });
 
   testWidgets('a failure offers Try again, which asks again', (tester) async {

@@ -10,6 +10,7 @@ import '../models/subject_conduction_report.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/level_filter.dart';
 import '../widgets/month_range.dart';
+import '../widgets/report_failure.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -155,8 +156,8 @@ class _SubjectConductionScreenState
                 child: Center(child: CircularProgressIndicator()),
               ),
             ],
-            error: (_, _) => [
-              const Text('The report could not be loaded.'),
+            error: (error, _) => [
+              Text(reportFailure(error)),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,

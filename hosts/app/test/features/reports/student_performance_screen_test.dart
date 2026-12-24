@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
@@ -220,6 +221,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No students were found in this period.'), findsOneWidget);
+  });
+
+  testWidgets('a period the server refuses says why', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        (_) async =>
+            throw const ApiException('The range can cover at most a year', 422),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('The range can cover at most a year'), findsOneWidget);
+    expect(find.text('The report could not be loaded.'), findsNothing);
   });
 
   testWidgets('a failure offers Try again, which asks again', (tester) async {

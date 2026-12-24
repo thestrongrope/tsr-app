@@ -10,6 +10,7 @@ import 'package:the_strong_rope/features/reports/models/conduction_report.dart';
 import 'package:the_strong_rope/features/reports/models/weekly_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/weekly_report_screen.dart';
+import 'package:the_strong_rope/features/reports/widgets/month_range.dart';
 
 import 'card_columns_expect.dart';
 
@@ -69,18 +70,55 @@ WeeklyReport _report({List<WeeklyClass>? classes}) => WeeklyReport(
       ],
 );
 
+/// Two weeks for each month of the range asked for. Their days are in the past,
+/// so no week is the current one.
+WeeklyReport _monthsReport(WeeklyQuery query) {
+  final months = [
+    for (final month in lastMonths(12).reversed)
+      if (monthKey(month) >= monthKey(query.from!) &&
+          monthKey(month) <= monthKey(query.to!))
+        month,
+  ];
+  return WeeklyReport(
+    gender: 1,
+    from: query.from!,
+    to: query.to!,
+    levels: const ['AMMAR'],
+    weeks: [
+      for (final month in months)
+        for (final label in ['Wk 1', 'Wk 2'])
+          WeeklyWeek(
+            month: month,
+            label: label,
+            from: '2020-01-05',
+            to: '2020-01-11',
+          ),
+    ],
+    classes: [
+      WeeklyClass(
+        classId: 7,
+        level: 'AMMAR',
+        className: 'A1',
+        teacher: 'Teacher A1',
+        weeks: [
+          for (var i = 0; i < months.length * 2; i++) _cell(WeekStatus.held, 1),
+        ],
+      ),
+    ],
+  );
+}
+
 Widget _wrap(
   Future<WeeklyReport> Function(WeeklyQuery) load, {
   ShareWeekly? share,
+  List<String> permissions = const ['reports:read:gender'],
   bool widePlatform = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
       wideLayoutPlatformProvider.overrideWithValue(widePlatform),
-      permissionsProvider.overrideWith(
-        (ref) => _FixedPermissions(['reports:read:gender']),
-      ),
+      permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
       weeklyReportProvider.overrideWith((ref, query) => load(query)),
       if (share != null) shareWeeklyProvider.overrideWithValue(share),
     ],
@@ -119,6 +157,68 @@ void main() {
       isNull,
       reason: 'nothing before the first week',
     );
+  });
+
+  group('choosing a month', () {
+    final months = lastMonths(12);
+
+    Future<void> choose(WidgetTester tester, String label, String month) async {
+      await tester.tap(find.byKey(ValueKey('$label-${months.first}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(monthLabel(month)).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('From opens on the first week of that month', (tester) async {
+      await tester.pumpWidget(_wrap((q) async => _monthsReport(q)));
+      await tester.pumpAndSettle();
+      expect(find.text('${months.first} · Wk 2'), findsOneWidget);
+
+      await choose(tester, 'From', months[2]);
+
+      expect(find.text('${months[2]} · Wk 1'), findsOneWidget);
+    });
+
+    testWidgets('the other gender opens on the same week', (tester) async {
+      await tester.pumpWidget(
+        _wrap((q) async => _monthsReport(q), permissions: ['reports:read:all']),
+      );
+      await tester.pumpAndSettle();
+      await choose(tester, 'From', months[2]);
+
+      await tester.tap(find.text('Ladies'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('${months[2]} · Wk 1'), findsOneWidget);
+    });
+
+    testWidgets('To opens on the last week of a past month', (tester) async {
+      await tester.pumpWidget(_wrap((q) async => _monthsReport(q)));
+      await tester.pumpAndSettle();
+
+      await choose(tester, 'To', months[2]);
+
+      expect(find.text('${months[2]} · Wk 2'), findsOneWidget);
+    });
+
+    testWidgets('From back to this month opens on its latest week', (
+      tester,
+    ) async {
+      // Tall enough for the whole month menu, so no month is scrolled away.
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_wrap((q) async => _monthsReport(q)));
+      await tester.pumpAndSettle();
+      await choose(tester, 'From', months[2]);
+
+      await tester.tap(find.byKey(ValueKey('From-${months[2]}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(monthLabel(months.first)).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('${months.first} · Wk 2'), findsOneWidget);
+    });
   });
 
   testWidgets('a level chip narrows the classes without a new request', (
