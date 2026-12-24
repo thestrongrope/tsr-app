@@ -10,7 +10,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Content.Api.Features.V1Videos;
 
 // Slice: GET /api/v1/youtube -> the channel's latest videos, newest first as the feed orders them, in the answer shape supported app builds read from today's website (shared/api/WebsiteV1.cs).
-// Public: no caller, no permission, no database. The videos come from domain/LatestVideos.cs (the feed, kept in memory for 30 minutes, the last good list when the feed fails, which is then asked again after 1 minute).
+// Public: no caller, no permission. The videos come from domain/LatestVideos.cs (the feed, kept in memory for 30 minutes, the last good list when the feed fails, which is then asked again after 1 minute; that list is also saved, for a restart).
 // A port of tsr-web web/src/app/api/v1/youtube/route.ts; that code is the rule, quirks kept:
 //   - "limit" 1 to 50 (10), "offset" from 0; at most the 50 newest videos are ever kept.
 //   - the totals ("data.meta.total", "pagination.total") are the size of the slice taken (limit + offset, or fewer), not the channel's count, so "hasMore" is never true.

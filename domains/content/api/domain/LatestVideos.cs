@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Tsr.Shared.Api;
 
 namespace Tsr.Content.Api.Domain;
@@ -150,20 +152,27 @@ internal sealed class YouTubeFeed(IHttpClientFactory clients, IConfiguration con
 }
 
 /// <summary>
-/// The latest videos, kept in memory (no table): a port of <c>getCachedVideos</c> (tsr-web <c>api/v1/youtube/route.ts</c>) and of the kept list of <c>getYouTubeVideos</c>, quirks kept but one.
+/// The latest videos, kept in memory: a port of <c>getCachedVideos</c> (tsr-web <c>api/v1/youtube/route.ts</c>) and of the kept list of <c>getYouTubeVideos</c>, quirks kept but one.
 /// A read that gave videos is believed for 30 minutes, any other for 1 minute (tsr-web: 30, whatever it gave), because YouTube's feed fails for minutes at a time:
 ///   - videos: they are the list, and also the last good list;
 ///   - no video at all: an empty list (the last good list is not touched);
 ///   - a failure, or anything the read throws: the last good list, which is empty when nothing was ever read. The answer does not say it is a kept list.
-/// A caller's cancellation ends only its wait for its turn. A read that has started is not the caller's to stop (the reader bounds it at 10 seconds): it finishes and is kept,
+/// Not tsr-web's: the last good list is also saved as the one row of <c>content.latest_videos</c> (LIB-R44), and a failed read with no good list in memory (after a restart)
+/// takes that row, when it is of this channel, as the last good list. A database fault is logged and changes nothing else.
+/// A caller's cancellation ends only its wait for its turn. A read that has started is not the caller's to stop (the reader bounds it at 10 seconds, and the save or load after it at 2): it finishes and is kept,
 /// so a caller who goes away never costs the next one a second read.
 /// One instance for the process. Its state is only read and written while holding <see cref="gate"/>, so requests arriving together make one read of the feed, not one each.
 /// </summary>
-internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, ILogger<LatestVideos> log) : IDisposable
+internal sealed partial class LatestVideos(IVideoFeed feed, NpgsqlDataSource source, IConfiguration configuration, TimeProvider clock, ILogger<LatestVideos> log) : IDisposable
 {
+    private const int RowId = 1;
+
     private static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(30);
 
     private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(1);
+
+    /// <summary>The longest one save or load may take: every caller waits behind it, and the list can do without it.</summary>
+    private static readonly TimeSpan DatabaseLimit = TimeSpan.FromSeconds(2);
 
     private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -214,6 +223,11 @@ internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, 
 
         if (!read.IsSuccess)
         {
+            if (lastGood.Count == 0)
+            {
+                lastGood = await SavedAsync();
+            }
+
             LogKept(log, read.Error!, lastGood.Count);
             return new Kept(lastGood, now, AskAgainAfter);
         }
@@ -225,8 +239,67 @@ internal sealed partial class LatestVideos(IVideoFeed feed, TimeProvider clock, 
         }
 
         lastGood = videos;
+        await SaveAsync(videos, now);
         return new Kept(videos, now, FreshFor);
     }
+
+    /// <summary>The saved list of this channel; empty when there is none, no channel is set, or the database cannot say.</summary>
+    private async Task<IReadOnlyList<FeedVideo>> SavedAsync()
+    {
+        var channel = YouTubeFeed.Channel(configuration);
+        if (string.IsNullOrWhiteSpace(channel))
+        {
+            return [];
+        }
+
+        try
+        {
+            using var limit = new CancellationTokenSource(DatabaseLimit);
+            var rows = await source.ListAsync(
+                $"""select videos::text as "Videos" from content.latest_videos where id = {RowId} and channel_id::text = {channel}""",
+                row => row.Text("Videos"),
+                limit.Token);
+            return rows.Count == 0 ? [] : JsonSerializer.Deserialize(rows[0], ContentJson.Default.VideoList) ?? [];
+        }
+        catch (Exception failure)
+        {
+            // Whatever it is, the route must not fail. The type name only: a message can hold the database's address or the row's text.
+            LogNotRead(log, failure.GetType().Name);
+            return [];
+        }
+    }
+
+    private async Task SaveAsync(IReadOnlyList<FeedVideo> videos, DateTimeOffset now)
+    {
+        var channel = YouTubeFeed.Channel(configuration);
+        if (string.IsNullOrWhiteSpace(channel))
+        {
+            return;
+        }
+
+        try
+        {
+            using var limit = new CancellationTokenSource(DatabaseLimit);
+            var document = JsonSerializer.Serialize(videos, ContentJson.Default.VideoList);
+            _ = await source.ExecuteAsync(
+                $"""
+                    insert into content.latest_videos (id, channel_id, videos, saved_at) values ({RowId}, {channel}, {document}::jsonb, {now})
+                    on conflict (id) do update set channel_id = excluded.channel_id, videos = excluded.videos, saved_at = excluded.saved_at
+                    """,
+                limit.Token);
+        }
+        catch (Exception failure)
+        {
+            // The list just read is served all the same.
+            LogNotSaved(log, failure.GetType().Name);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Latest videos: the saved list was not read ({Cause})")]
+    private static partial void LogNotRead(ILogger logger, string cause);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Latest videos: the list was not saved ({Cause})")]
+    private static partial void LogNotSaved(ILogger logger, string cause);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Latest videos: the feed was not read ({Cause}); serving the last good list of {Count}")]
     private static partial void LogKept(ILogger logger, string cause, int count);
