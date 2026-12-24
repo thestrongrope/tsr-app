@@ -155,6 +155,38 @@ public sealed class ClassRowsTests
     }
 
     [Test]
+    public async Task TC_FIG_R1_19_No_slot_is_expected_in_a_week_that_is_not_over_or_ends_after_the_class_did()
+    {
+        await ClassWithSlotsAsync(101, "2025-01-06", 2);
+        await ClassWithSlotsAsync(102, "2025-01-06", 2);
+        await ClassWithSlotsAsync(103, "2025-01-06", 2);
+        await TestDatabase.ExecuteAsync(
+            "update classes.classes set shutdown_on = date '2025-11-19' where id = 101; update classes.classes set completed_on = date '2025-11-22' where id = 102");
+        await using var source = NpgsqlDataSource.Create(TestDatabase.OwnerConnection);
+
+        // Today is the Friday of the week from Sunday 30 November.
+        var today = new DateOnly(2025, 12, 5);
+        var expected = new (int Class, string[] Days)[]
+        {
+            (101, ["2025-10-27", "2025-11-03", "2025-11-10"]),
+            (102, ["2025-10-27", "2025-11-03", "2025-11-10", "2025-11-17"]),
+        };
+        foreach (var (cls, days) in expected)
+        {
+            var slots = await SummaryRows.SlotsAsync(source, cls, Day(From), Day(To), today, CancellationToken.None);
+            Assert.That(slots.Select(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), Is.EqualTo(days), cls.ToString(CultureInfo.InvariantCulture));
+        }
+
+        foreach (var cls in new[] { 101, 102, 103 })
+        {
+            var slots = await SummaryRows.SlotsAsync(source, cls, Day(From), Day("2025-12-31"), today, CancellationToken.None);
+            var row = (await SummaryRows.ForDaysAsync(source, [cls], Day(From), Day("2025-12-31"), today, CancellationToken.None)).Single();
+            Assert.That(slots, Has.Count.EqualTo(row.Expected), cls.ToString(CultureInfo.InvariantCulture));
+            Assert.That(slots, Has.All.LessThanOrEqualTo(today), cls.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    [Test]
     public async Task TC_FIG_R1_13_Each_session_says_its_duration_attendance_and_subjects_with_or_without_dates()
     {
         await WorldAsync();
