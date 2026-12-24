@@ -79,8 +79,7 @@ void main() {
   String? redirect(AuthState auth, PermissionsState perms, String location) =>
       handleRedirect(ref, auth, perms, _FakeState(location));
 
-  Future<void> drain() =>
-      Future<void>.delayed(const Duration(milliseconds: 10));
+  Future<void> drain() => pumpEventQueue();
 
   test('web reload: the address is kept while auth loads', () {
     start(web: true);

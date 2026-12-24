@@ -35,6 +35,22 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  // iOS never sets disableAnimations: Reduce Motion arrives only as an
+  // accessibility feature (the iOS Patrol simulator turns it on).
+  testWidgets('with iOS Reduce Motion on the live banner stands still', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    await pumpBanner(tester, reduceMotion: false);
+    await tester.pump();
+
+    expect(find.text('LIVE'), findsWidgets);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets('with animations on the live banner still pulses', (
     tester,
   ) async {
