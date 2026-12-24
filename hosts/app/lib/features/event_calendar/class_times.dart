@@ -7,11 +7,11 @@ import 'event_calendar_models.dart';
 class ClassTime {
   const ClassTime({
     required this.classId,
-    required this.name,
+    required this.code,
     required this.at,
   });
   final int classId;
-  final String name;
+  final String code;
 
   /// Already in the phone's time.
   final DateTime at;
@@ -25,7 +25,7 @@ DateTime phoneTime(DateTime instant) =>
 List<ShownClass> shownClasses(List<ClassModel> classes) => [
   for (final cls in classes)
     if (!cls.isManaging)
-      ShownClass(id: cls.id, name: cls.name, schedules: cls.schedules),
+      ShownClass(id: cls.id, code: cls.code, schedules: cls.schedules),
 ];
 
 /// Every class time that falls, in the phone's time, on a day from [from] to
@@ -42,7 +42,7 @@ List<ClassTime> classTimesBetween(
     for (final cls in classes)
       for (final schedule in cls.schedules)
         for (final at in _weekly(schedule, first, last, toPhone))
-          ClassTime(classId: cls.id, name: cls.name, at: at),
+          ClassTime(classId: cls.id, code: cls.code, at: at),
   ];
   return times..sort((a, b) => a.at.compareTo(b.at));
 }

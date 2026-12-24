@@ -150,23 +150,23 @@ class ListedEvent {
 class ShownClass {
   const ShownClass({
     required this.id,
-    required this.name,
+    required this.code,
     required this.schedules,
   });
 
   factory ShownClass.fromJson(Map<String, Object?> json) => ShownClass(
     id: json['id'] as int,
-    name: json['name'] as String,
+    code: json['code'] as String,
     schedules: _list(json['schedules'], ClassSchedule.fromJson),
   );
 
   final int id;
-  final String name;
+  final String code;
   final List<ClassSchedule> schedules;
 
   Map<String, Object?> toJson() => {
     'id': id,
-    'name': name,
+    'code': code,
     'schedules': [for (final schedule in schedules) schedule.toJson()],
   };
 }
