@@ -20,6 +20,8 @@ public sealed class TestWhatsAppRemindersTests
     private const int Admin = 900001;
 
     private static readonly string[] OnlyTwo = ["910000000002"];
+    private static readonly string[] OneAndThree = ["One.", "Three."];
+    private static readonly string[] FreshOnly = ["Fresh one."];
 
     private sealed class FakeGateway : INotifier
     {
@@ -62,8 +64,25 @@ public sealed class TestWhatsAppRemindersTests
 
         public ConductionQuery? Asked { get; private set; }
 
+        /// <summary>What a read for one teacher (the re-read just before a send) answers instead of that teacher's entries in <see cref="Messages"/>.</summary>
+        public Dictionary<int, List<ConductionMessage>> Fresh { get; } = [];
+
+        /// <summary>The teachers whose re-read throws, with text that must never reach the ledger.</summary>
+        public HashSet<int> Broken { get; } = [];
+
         public Task<Tsr.Shared.Api.Result<IReadOnlyList<ConductionMessage>>> ReadAsync(ConductionQuery query, CancellationToken ct)
         {
+            if (query.TeacherToken is { } teacher)
+            {
+                if (Broken.Contains(teacher))
+                {
+                    throw new InvalidOperationException("select secret from classes 910000000002");
+                }
+
+                IReadOnlyList<ConductionMessage> again = Fresh.TryGetValue(teacher, out var fresh) ? [.. fresh] : [.. Messages.Where(m => m.TeacherToken == teacher)];
+                return Task.FromResult(Tsr.Shared.Api.Result.Ok(again));
+            }
+
             Asked = query;
             IReadOnlyList<ConductionMessage> messages = [.. Messages];
             return Task.FromResult(Tsr.Shared.Api.Result.Ok(messages));
@@ -200,6 +219,67 @@ public sealed class TestWhatsAppRemindersTests
         Assert.That((run.Sent, run.Skipped, run.Failed), Is.EqualTo((1, 1, 0)));
         Assert.That(gateway.Sent.Select(s => s.Mobile), Is.EqualTo(OnlyTwo));
         Assert.That(await MessagesAsync(run.RunId, "status"), Is.EqualTo("skipped|sent"));
+    }
+
+    [Test]
+    public async Task A_teacher_whose_forms_were_filled_after_the_report_was_read_is_not_sent_the_reminder()
+    {
+        report.Messages.Clear();
+        report.Messages.Add(new ConductionMessage("Teacher One", "+910000000001", 3, "Old one.", TeacherToken: 11));
+        report.Messages.Add(new ConductionMessage("Teacher Two", "+910000000002", 1, "Old two.", TeacherToken: 12));
+        report.Fresh[11] = [];
+
+        var run = (await WhatsAppReminders.TickAsync(Deps(), CancellationToken.None)).Runs.Single();
+
+        Assert.That(gateway.Sent.Select(s => s.Mobile), Is.EqualTo(OnlyTwo));
+        Assert.That((run.Sent, run.Skipped, run.Failed), Is.EqualTo((1, 1, 0)));
+        Assert.That(await MessagesAsync(run.RunId, "status"), Is.EqualTo("skipped|sent"));
+    }
+
+    [Test]
+    public async Task A_teacher_with_forms_still_pending_is_sent_the_text_read_just_before_the_send()
+    {
+        report.Messages.Clear();
+        report.Messages.Add(new ConductionMessage("Teacher One", "+910000000001", 3, "Old one.", TeacherToken: 11));
+        report.Fresh[11] = [new ConductionMessage("Teacher One", "+910000000001", 2, "Fresh one.", TeacherToken: 11)];
+
+        var run = (await WhatsAppReminders.TickAsync(Deps(), CancellationToken.None)).Runs.Single();
+
+        Assert.That(gateway.Sent.Select(s => s.Text), Is.EqualTo(FreshOnly));
+        Assert.That(run.Sent, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task A_re_read_that_fails_for_one_teacher_records_that_teacher_failed_and_the_run_goes_on()
+    {
+        report.Messages.Clear();
+        report.Messages.Add(new ConductionMessage("Teacher One", "+910000000001", 1, "One.", TeacherToken: 11));
+        report.Messages.Add(new ConductionMessage("Teacher Two", "+910000000002", 1, "Two.", TeacherToken: 12));
+        report.Messages.Add(new ConductionMessage("Teacher Three", "+910000000003", 1, "Three.", TeacherToken: 13));
+        report.Broken.Add(12);
+
+        var run = (await WhatsAppReminders.TickAsync(Deps(), CancellationToken.None)).Runs.Single();
+
+        Assert.That(run.Status, Is.EqualTo("completed"));
+        Assert.That((run.Sent, run.Skipped, run.Failed), Is.EqualTo((2, 0, 1)));
+        Assert.That(gateway.Sent.Select(s => s.Text), Is.EqualTo(OneAndThree));
+        Assert.That(await MessagesAsync(run.RunId, "status"), Is.EqualTo("sent|failed|sent"));
+        var error = await MessagesAsync(run.RunId, "error");
+        Assert.That(error, Does.Contain(WhatsAppRunner.RereadFailed).And.Not.Contain("secret").And.Not.Contain("9100000000"));
+    }
+
+    [Test]
+    public async Task A_teacher_whose_number_changed_since_the_report_was_read_is_failed_with_its_own_reason_and_not_sent()
+    {
+        report.Messages.Clear();
+        report.Messages.Add(new ConductionMessage("Teacher One", "+910000000001", 1, "Old.", TeacherToken: 11));
+        report.Fresh[11] = [new ConductionMessage("Teacher One", "+910000000009", 1, "New.", TeacherToken: 11)];
+
+        var run = (await WhatsAppReminders.TickAsync(Deps(), CancellationToken.None)).Runs.Single();
+
+        Assert.That(gateway.Sent, Is.Empty);
+        Assert.That((run.Sent, run.Skipped, run.Failed), Is.EqualTo((0, 0, 1)));
+        Assert.That(await MessagesAsync(run.RunId, "error"), Is.EqualTo(WhatsAppRunner.NumberChanged));
     }
 
     [Test]

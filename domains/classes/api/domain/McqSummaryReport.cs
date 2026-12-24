@@ -9,8 +9,8 @@ namespace Tsr.Classes.Api.Domain;
 // The MCQ summary as data, for the list (GET /reports/mcq-summary?gender&from&to, days YYYY-MM-DD, default the last 30 days), one class (/{class_id}), the CSV of every class (/download-all?classIds) and the class's file (/{class_id}/download).
 // PHP: routes/reports.php api_require_mcq_summary_report (:1263), mis.php mcqSummaryReport (:1531) and mcqSummaryCsv (:617), classstudents.php getStudentMcqPerformance (:1282, three queries per class in PHP).
 // Queries: the class ids of the scope, the classes, the quiz count per class, the question count per topic per class, the students with their answers per topic (only classes that published a quiz) = 5, for every class at once.
-// Copied: only classes that published at least one quiz in the range are listed, in class order (gender, level order, id); the range is midnight of `from` to midnight of `to` on the publish time (a quiz published later on the `to` day is not in it), every quiz counts
-// (deactivated or without a topic too); a topic's maximum is the number of questions of the range's quizzes of that topic (a quiz with no questions adds nothing, a quiz with no topic has no topic line but its answers count in the totals);
+// Copied: only classes that published at least one counted quiz in the range are listed, in class order (gender, level order, id); the range is midnight of `from` to midnight of `to` on the publish time (a quiz published later on the `to` day is not in it), only a live standard MCQ counts (issue 371:
+// a class's copy of a standard MCQ, `mcq_code` set, not deactivated; a teacher's own MCQ and the answers to it are left out; PHP counted every quiz), with or without a topic; a topic's maximum is the number of questions of the range's quizzes of that topic (a quiz with no questions adds nothing, a quiz with no topic has no topic line but its answers count in the totals);
 // students are the enrolments not removed with a member row, answers of quizzes in the range only; a member enrolled twice in one class is one student whose figures add up (their topic lines overwrite, as PHP's); students order by correct answers, best first, ties by enrolment;
 // {class_id} is cast as PHP's (int): 0 or a word means NO narrowing, so the class routes answer with the first class of the whole report.
 // Assumptions: ties keep the enrolment order (PHP leaves the order of equal scores to the database); a topic is grouped as MariaDB does (case-insensitive and PAD SPACE: rtrim, kept citext), shown as its first quiz's spelling; the whole percent is Math.Round(correct / max * 100) on a double.
@@ -168,7 +168,7 @@ internal static class McqSummaryReport
             $"""
             select q.class_id::int as "ClassId", count(*)::int as "Quizzes"
             from assessment.v_quizzes q
-            where q.class_id = any({ids}) and q.published_at >= {from} and q.published_at <= {to}
+            where q.class_id = any({ids}) and q.published_at >= {from} and q.published_at <= {to} and q.mcq_code is not null and q.deactivated_at is null
             group by q.class_id
             """,
             r => new QuizCount(r.Int("ClassId"), r.Int("Quizzes")),
@@ -179,7 +179,7 @@ internal static class McqSummaryReport
             $"""
             select q.class_id::int as "ClassId", (array_agg(q.topic::text order by q.quiz_id))[1] as "Topic", sum(q.max_marks)::int as "Max"
             from assessment.v_quizzes q
-            where q.class_id = any({ids}) and q.published_at >= {from} and q.published_at <= {to} and q.topic is not null and rtrim(q.topic::text) <> ''
+            where q.class_id = any({ids}) and q.published_at >= {from} and q.published_at <= {to} and q.mcq_code is not null and q.deactivated_at is null and q.topic is not null and rtrim(q.topic::text) <> ''
             group by q.class_id, rtrim(q.topic::text)::citext
             having sum(q.max_marks) > 0
             order by q.class_id, rtrim(q.topic::text)::citext
@@ -196,6 +196,7 @@ internal static class McqSummaryReport
             from classes.class_students cs
             join membership.v_members u on u.token = cs.token_no
             left join assessment.v_quiz_results r on r.class_id = cs.class_id and r.token = cs.token_no and r.published_at >= {from} and r.published_at <= {to}
+              and r.mcq_code is not null and r.deactivated_at is null
             where cs.class_id = any({ids}) and cs.removed_at is null
             group by cs.class_id, cs.id, u.token, u.name, rtrim(r.topic::text)::citext
             order by cs.class_id, cs.id

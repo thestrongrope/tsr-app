@@ -134,6 +134,13 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['report'],
   ),
   SearchDestination(
+    title: 'Classes with missing details',
+    subtitle: 'Manage',
+    route: AppRoutes.adminClassesMissingDetails,
+    allowed: (c) => c.canListClassesMissingDetails,
+    keywords: const ['missing', 'incomplete', 'start date', 'language', 'city'],
+  ),
+  SearchDestination(
     title: 'Deactivated Classes',
     subtitle: 'Manage',
     route: AppRoutes.adminDeactivatedClasses,

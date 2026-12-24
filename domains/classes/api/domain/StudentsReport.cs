@@ -7,11 +7,12 @@ using Tsr.Shared.Api;
 namespace Tsr.Classes.Api.Domain;
 
 // The student performance report as data, for the screen (GET /reports/students?gender&from&to, days YYYY-MM-DD, default the last 30 days) and the download (its /download) -> {gender, from, to, levels, classes[{class, level}], students[{token, name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance,
-// recitation, recitationAvg, tsrScore}]}: every student of every class the caller reaches who has an attendance mark in the range, best score first. Level, class and search narrow it in the app.
+// recitation, recitationAvg, tsrScore, classId, recitationOpens}]}: every student of every class the caller reaches who has an attendance mark in the range, best score first. Level, class and search narrow it in the app.
+// One student's rows in one class (GET /reports/students/{token}/rows) are here too, each row query under the count it opens (FIG-R1); recitationOpens is true when the figure is above 0 and every mark behind it is in a class in reach.
 // PHP: routes/reports.php api_require_students_report (:508), mis.php studentPerformanceReport (:1354), studentPerformance (:1213), withRecitation, quranrecitation.php getLeaderboardData (:17).
-// Queries: the class ids of the scope, the level order, the students with their attendance and quiz figures (PHP: five derived tables), the recitation leaderboard: 4.
+// Queries: the class ids of the scope, the level order, the students with their attendance and quiz figures (PHP: five derived tables), the recitation leaderboard, the class ids of the whole reach and the students whose marks all lie in it: 6.
 // Copied: only students with an attendance mark of a held session in the range are listed (a student of a class with none is dropped), one row per enrolment not removed (a student in two classes is listed twice, each with that class's figures);
-// quizzes count by their publish time as a time (one published after midnight of the `to` day is not in the range); the figures are decimals at four places and the score their mean at eight; percentages are whole numbers, half away from zero.
+// only live standard MCQs count (issue 371: `mcq_code` set, not deactivated; PHP counted every quiz), by their publish time as a time (one published after midnight of the `to` day is not in the range); the figures are decimals at four places and the score their mean at eight; percentages are whole numbers, half away from zero.
 // THE RECITATION is PHP's global leaderboard, not the class's own marks: every attendance mark of the range (held or not, any class, any gender) is summed per token and ranked, THEN limited to enrolments with status 'A' (not removed_at) in an
 // active class, to the members whose own gender is the asked one (the stored text), and, for a caller whose reach is assigned classes only, to those classes; only the first 1000 such rows (by rank) count, so a student ranked after them has recitation 0
 // (a student with two enrolments takes two rows). Ties at the cut are decided by token here (PHP: by the database). Deviation: at most 20000 student rows (PHP has none).
@@ -21,14 +22,19 @@ internal static class StudentsReport
     private const int DefaultDays = 30;
     private const int LeaderboardRows = 1000;
     private const int MaxStudents = 20000;
+    private const int MostAccounts = 20;
 
     internal sealed record Student(
-        string Token, string Name, string Level, string Class, int Sessions, int Attendance, int TotalMcqs, int McqAttempted, int McqPerformance, int Recitation, PhpFloat RecitationAvg, int TsrScore);
+        string Token, string Name, string Level, string Class, int Sessions, int Attendance, int TotalMcqs, int McqAttempted, int McqPerformance, int Recitation, PhpFloat RecitationAvg, int TsrScore, int ClassId, bool RecitationOpens);
 
     internal sealed record Loaded(int Gender, string From, string To, IReadOnlyList<Student> Students);
 
     private sealed record StudentRow(
-        long Token, string? Name, string Level, string Class, int Sessions, long Present, int Quizzes, long Questions, int Responded, long Correct);
+        long Token, string? Name, string Level, int ClassId, string Class, int Sessions, long Present, int Quizzes, long Questions, int Responded, long Correct);
+
+    private sealed record Member(string Name, string Class, string Level);
+
+    private sealed record Mark(DateOnly Day, short Present, int Recitation);
 
     public static async Task<(Loaded? Report, IResult? Refusal)> OpenAsync(HttpContext context, NpgsqlDataSource db, Permissions permissions, Caller caller, DateOnly today, CancellationToken ct)
     {
@@ -47,12 +53,110 @@ internal static class StudentsReport
 
         var ids = await scope!.ClassIdsAsync(db, 0, ct);
         var rows = await StudentsAsync(db, ids, range!, ct);
-        var assigned = (await permissions.ReachAsync(caller, "reports:read", ct)).AssignedOnlyIds;
-        var recited = rows.Count == 0 ? [] : await RecitationAsync(db, scope.Gender, assigned, range!, ct);
-        return (new Loaded(scope.Gender, range!.From, range.To, Rank(rows, recited)), null);
+        var reach = await permissions.ReachAsync(caller, "reports:read", ct);
+        if (rows.Count == 0)
+        {
+            return (new Loaded(scope.Gender, range!.From, range.To, []), null);
+        }
+
+        var recited = await RecitationAsync(db, scope.Gender, reach.AssignedOnlyIds, range!, ct);
+        var history = await ReportScope.Of(reach, 0).ClassIdsAsync(db, 0, ct);
+        var open = await QuranLeaderboard.AllInReachAsync(db, [.. rows.Select(r => (int)r.Token).Distinct()], range!, history, ct);
+        return (new Loaded(scope.Gender, range!.From, range.To, Rank(rows, recited, open)), null);
     }
 
-    private static List<Student> Rank(List<StudentRow> rows, Dictionary<long, long> recited)
+    /// <summary>GET /reports/students/{token}/rows: the report's guard (401 is the slice's, then 403), the class and the dates (422), then the student on that class's roster (404 whether missing or out of reach).</summary>
+    public static async Task<(StudentRows.Answer? Rows, IResult? Refusal)> OpenRowsAsync(
+        HttpContext context, NpgsqlDataSource db, Permissions permissions, Caller caller, int token, DateOnly today, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var (scope, refusal) = await ReportScope.OpenAsync(context, permissions, caller, ct);
+        if (refusal is not null)
+        {
+            return (null, refusal);
+        }
+
+        var classId = ClassGuards.QueryInt(context, "class_id", 0);
+        if (classId <= 0)
+        {
+            return (null, StudentRows.Invalid(StudentRows.NoClass));
+        }
+
+        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays);
+        if (invalid is not null)
+        {
+            return (null, StudentRows.Invalid(invalid));
+        }
+
+        var ids = await scope!.ClassIdsAsync(db, classId, ct);
+        var member = token <= 0 || ids.Length == 0 ? null : await MemberAsync(db, ids[0], token, ct);
+        if (member is null)
+        {
+            return (null, StudentRows.Missing());
+        }
+
+        var reach = await permissions.ReachAsync(caller, "reports:read", ct);
+        return await RowsAsync(db, reach, scope.Gender, range!, (token, ids[0]), member, ct);
+    }
+
+    private static async Task<(StudentRows.Answer? Rows, IResult? Refusal)> RowsAsync(
+        NpgsqlDataSource db, Reach reach, int gender, DateRange range, (int Token, int ClassId) student, Member member, CancellationToken ct)
+    {
+        var marks = await MarksAsync(db, student.ClassId, student.Token, range, ct);
+        if (marks.Count == 0)
+        {
+            // The report lists only students with an attendance mark in the period.
+            return (null, StudentRows.Missing());
+        }
+
+        var mcqs = await McqRowsAsync(db, student.ClassId, student.Token, range, ct);
+        var total = (await RecitationAsync(db, gender, reach.AssignedOnlyIds, range, ct)).GetValueOrDefault(student.Token);
+        var recited = total == 0 ? [] : await QuranLeaderboard.MarksAsync(db, student.Token, range, StudentRows.MaxRows + 1, ct);
+        if (marks.Count > StudentRows.MaxRows || mcqs.Count > StudentRows.MaxRows || recited.Count > StudentRows.MaxRows)
+        {
+            return (null, StudentRows.Invalid(StudentRows.TooMany));
+        }
+
+        var history = await ReportScope.Of(reach, 0).ClassIdsAsync(db, 0, ct);
+        IReadOnlyList<StudentRows.Recited>? opened = recited.Count > 0 && StudentRows.AllInReach(recited.Select(m => m.ClassId), history)
+            ? [.. recited.Select(m => new StudentRows.Recited(StudentRows.Day(m.Day), m.Class ?? string.Empty, m.Recitation))]
+            : null;
+        return (new StudentRows.Answer(
+            student.Token.ToString(CultureInfo.InvariantCulture), member.Name, student.ClassId, member.Class, member.Level, range.From, range.To, range.From, Summarise(marks, mcqs),
+            [.. marks.Select(m => new StudentRows.Session(StudentRows.Day(m.Day), m.Present == 1, m.Recitation))], mcqs, opened, null), null);
+    }
+
+    // The report's own arithmetic over the rows themselves.
+    private static StudentRows.Summary Summarise(List<Mark> marks, List<StudentRows.Mcq> mcqs)
+    {
+        var present = marks.Sum(m => m.Present);
+        var answered = mcqs.Count(q => q.Answered);
+        var correct = mcqs.Sum(q => q.Correct);
+        var questions = mcqs.Sum(q => q.Questions);
+        var f = StudentRules.Of(new StudentRules.Sums(marks.Count, present, mcqs.Count, questions, answered, correct));
+        return new StudentRows.Summary(marks.Count, present, f.Attendance, mcqs.Count, answered, f.Attempted, correct, questions, f.QuizPercent);
+    }
+
+    // The roster rows the report would list the student from: one per account that holds the number.
+    private static async Task<Member?> MemberAsync(NpgsqlDataSource db, int classId, int token, CancellationToken ct)
+    {
+        var rows = await db.ListAsync(
+            $"""
+            select u.name::text as "Name", c.code::text as "Class", cl.name::text as "Level"
+            from classes.class_students cs
+            join classes.classes c on c.id = cs.class_id
+            join classes.class_levels cl on cl.id = c.class_level_id
+            join membership.v_members u on u.token = cs.token_no
+            where c.id = {classId} and c.status = 'A' and cs.removed_at is null and cs.token_no = {token}
+            order by u.user_id
+            limit {MostAccounts}
+            """,
+            r => new Member(r.TextOrNull("Name") ?? string.Empty, r.Text("Class"), r.Text("Level")),
+            ct);
+        return rows.Count == 0 ? null : rows[0] with { Name = StudentRows.NameOf(rows.Select(m => m.Name)) };
+    }
+
+    private static List<Student> Rank(List<StudentRow> rows, Dictionary<long, long> recited, HashSet<int> open)
     {
         var scored = rows.Select(r =>
         {
@@ -60,7 +164,7 @@ internal static class StudentsReport
             var total = recited.GetValueOrDefault(r.Token);
             var student = new Student(
                 r.Token.ToString(CultureInfo.InvariantCulture), r.Name ?? string.Empty, r.Level, r.Class, r.Sessions, f.Attendance, r.Quizzes, f.Attempted, f.QuizPercent, (int)total,
-                StudentRules.AverageRecitation(total, r.Sessions), f.Performance);
+                StudentRules.AverageRecitation(total, r.Sessions), f.Performance, r.ClassId, total > 0 && open.Contains((int)r.Token));
             return (Student: student, f.PerformanceExact);
         });
         return [.. scored.OrderByDescending(s => s.PerformanceExact).ThenBy(s => s.Student.Class, StringComparer.Ordinal).ThenBy(s => s.Student.Token, StringComparer.Ordinal).Select(s => s.Student)];
@@ -88,14 +192,14 @@ internal static class StudentsReport
                 qc as (
                     select q.class_id, count(*)::int as quizzes, coalesce(sum(q.max_marks), 0)::bigint as questions
                     from assessment.v_quizzes q
-                    where q.class_id = any({ids}) and q.published_at >= {fromTime} and q.published_at <= {toTime}
+                    where q.class_id = any({ids}) and q.published_at >= {fromTime} and q.published_at <= {toTime} and q.mcq_code is not null and q.deactivated_at is null
                     group by q.class_id),
                 qr as (
                     select r.class_id, r.token, count(*)::int as responded, coalesce(sum(r.correct), 0)::bigint as correct
                     from assessment.v_quiz_results r
-                    where r.class_id = any({ids}) and r.published_at >= {fromTime} and r.published_at <= {toTime}
+                    where r.class_id = any({ids}) and r.published_at >= {fromTime} and r.published_at <= {toTime} and r.mcq_code is not null and r.deactivated_at is null
                     group by r.class_id, r.token)
-                select u.token::bigint as "Token", u.name::text as "Name", cl.name::text as "Level", c.code::text as "Class", att.sessions as "Sessions", att.present as "Present",
+                select u.token::bigint as "Token", u.name::text as "Name", cl.name::text as "Level", c.id as "ClassId", c.code::text as "Class", att.sessions as "Sessions", att.present as "Present",
                        coalesce(qc.quizzes, 0) as "Quizzes", coalesce(qc.questions, 0)::bigint as "Questions", coalesce(qr.responded, 0) as "Responded", coalesce(qr.correct, 0)::bigint as "Correct"
                 from classes.class_students cs
                 join classes.classes c on c.id = cs.class_id
@@ -109,7 +213,45 @@ internal static class StudentsReport
                 limit {MaxStudents}
                 """,
             r => new StudentRow(
-                r.Long("Token"), r.TextOrNull("Name"), r.Text("Level"), r.Text("Class"), r.Int("Sessions"), r.Long("Present"), r.Int("Quizzes"), r.Long("Questions"), r.Int("Responded"), r.Long("Correct")),
+                r.Long("Token"), r.TextOrNull("Name"), r.Text("Level"), r.Int("ClassId"), r.Text("Class"), r.Int("Sessions"), r.Long("Present"), r.Int("Quizzes"), r.Long("Questions"), r.Int("Responded"), r.Long("Correct")),
+            ct);
+    }
+
+    // The rows of att above: one per attendance mark of a held session in the range, deleted sessions included.
+    private static Task<List<Mark>> MarksAsync(NpgsqlDataSource db, int classId, int token, DateRange range, CancellationToken ct)
+    {
+        var from = range.FromDay;
+        var to = range.ToDay;
+        return db.ListAsync(
+            $"""
+            select s.conducted_on as "Day", ca.present as "Present", ca.recitation as "Recitation"
+            from classes.class_sessions s
+            join classes.class_attendance ca on ca.session_id = s.id
+            where s.class_id = {classId} and ca.token = {token} and s.conducted = 1 and s.conducted_on >= {from} and s.conducted_on <= {to}
+            order by s.conducted_on desc, s.id desc, ca.id desc
+            limit {StudentRows.MaxRows + 1}
+            """,
+            r => new Mark(r.Date("Day"), r.Short("Present"), r.Int("Recitation")),
+            ct);
+    }
+
+    // The rows of qc and qr above: the class's live standard MCQs of the range, with the student's result when there is one.
+    private static Task<List<StudentRows.Mcq>> McqRowsAsync(NpgsqlDataSource db, int classId, int token, DateRange range, CancellationToken ct)
+    {
+        var fromTime = new DateTimeOffset(range.FromDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        var toTime = new DateTimeOffset(range.ToDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        return db.ListAsync(
+            $"""
+            select q.quiz_id as "QuizId", q.name::text as "Name", q.topic::text as "Topic", (q.published_at at time zone 'UTC')::date as "PublishedOn",
+                   r.quiz_id is not null as "Answered", coalesce(r.correct, 0)::int as "Correct", q.max_marks::int as "Questions"
+            from assessment.v_quizzes q
+            left join assessment.v_quiz_results r on r.quiz_id = q.quiz_id and r.class_id = q.class_id and r.token = {token}
+            where q.class_id = {classId} and q.published_at >= {fromTime} and q.published_at <= {toTime} and q.mcq_code is not null and q.deactivated_at is null
+            order by q.published_at desc, q.quiz_id desc
+            limit {StudentRows.MaxRows + 1}
+            """,
+            r => new StudentRows.Mcq(
+                r.Int("QuizId"), r.TextOrNull("Name") ?? string.Empty, r.TextOrNull("Topic") ?? string.Empty, StudentRows.Day(r.Date("PublishedOn")), r.Bool("Answered"), r.Int("Correct"), r.Int("Questions")),
             ct);
     }
 

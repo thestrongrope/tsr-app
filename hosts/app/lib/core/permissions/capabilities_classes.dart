@@ -27,6 +27,12 @@ extension ClassCapabilities on Capabilities {
   bool canReadStudents(int classId, {int? classGender}) =>
       _grants('class-students:read', classId, classGender);
 
+  /// A student's card, with their year of birth (#410): the class's teacher,
+  /// its coordinators and administrators.
+  bool canOpenStudentCard(int classId, {int? classGender}) =>
+      canUpdateClass(classId, classGender: classGender) ||
+      _grants('class-students:update', classId, classGender);
+
   bool canRecordConduction(int classId, {int? classGender}) =>
       _grants('sessions:create', classId, classGender);
 

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
 import '../models/active_teachers_report.dart';
 import '../models/class_sessions_report.dart';
@@ -11,6 +12,7 @@ import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
 import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
+import '../models/student_rows.dart';
 import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
 import '../models/summary_report.dart';
@@ -18,6 +20,16 @@ import '../models/this_week.dart';
 import '../models/unplaced_registrations.dart';
 import '../models/weekly_report.dart';
 import '../repositories/reports_repository.dart';
+
+/// Hands a report file to the person, then counts the export.
+Future<void> _shareReport(
+  Report report,
+  List<int> bytes,
+  String fileName,
+) async {
+  await shareBytes(bytes, fileName);
+  AppAnalytics.reportExported(report, fileName);
+}
 
 /// What the conduction screen asks for. A record, so equal choices share one
 /// cached answer. Null means "the server's default".
@@ -68,7 +80,8 @@ final shareConductionProvider = Provider<ShareConduction>(
       week: query.week,
       level: query.level,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.conduction,
       bytes,
       'Conduction-week-${query.week}-${query.year}'
       '.${format.name}',
@@ -87,7 +100,8 @@ final shareConductionAllWeeksProvider = Provider<ShareConductionAllWeeks>(
       year: query.year,
       week: query.week,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.conduction,
       bytes,
       'Conduction-all-weeks-${query.week}-${query.year}.csv',
     );
@@ -111,7 +125,8 @@ final shareWeeklyProvider = Provider<ShareWeekly>(
       to: query.to,
       level: level,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.weekly,
       bytes,
       'Weekly-${query.from}-to-${query.to}.${format.name}',
     );
@@ -149,7 +164,8 @@ final shareSummaryProvider = Provider<ShareSummary>(
       to: query.to,
       level: level,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.summary,
       bytes,
       'Summary-${query.from}-to-${query.to}.${format.name}',
     );
@@ -187,7 +203,11 @@ final shareStudentMatrixProvider = Provider<ShareStudentMatrix>(
       format: format.name,
       months: months,
     );
-    await shareBytes(bytes, 'Student-matrix-$months-months.${format.name}');
+    await _shareReport(
+      Report.studentMatrix,
+      bytes,
+      'Student-matrix-$months-months.${format.name}',
+    );
   },
 );
 
@@ -225,7 +245,8 @@ final shareStudentsProvider = Provider<ShareStudents>(
       level: level,
       className: className,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.studentPerformance,
       bytes,
       'Students-${query.from}-to-${query.to}.${format.name}',
     );
@@ -243,7 +264,11 @@ final shareTsrProvider = Provider<ShareTsr>(
       from: query.from,
       to: query.to,
     );
-    await shareBytes(bytes, 'TSR-${query.from}-to-${query.to}.${format.name}');
+    await _shareReport(
+      Report.tsr,
+      bytes,
+      'TSR-${query.from}-to-${query.to}.${format.name}',
+    );
   },
 );
 
@@ -278,7 +303,8 @@ final sharePendingProvider = Provider<SharePending>(
       to: query.to,
       level: level,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.pending,
       bytes,
       'Pending-${query.from}-to-${query.to}.${format.name}',
     );
@@ -338,7 +364,8 @@ final shareSubjectConductionProvider = Provider<ShareSubjectConduction>(
       level: level,
       classId: classId,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.subjectConduction,
       bytes,
       'Subject-conduction-${query.from}-to-${query.to}'
       '.${format.name}',
@@ -369,7 +396,11 @@ final shareClassSessionsAllProvider = Provider<ShareClassSessionsAll>(
     final bytes = await ReportsRepository().downloadClassSessionsAll(
       gender: gender,
     );
-    await shareBytes(bytes, 'Class-sessions-all-$gender.csv');
+    await _shareReport(
+      Report.classSessions,
+      bytes,
+      'Class-sessions-all-$gender.csv',
+    );
   },
 );
 
@@ -383,7 +414,11 @@ final shareClassSessionsProvider = Provider<ShareClassSessions>(
       classId: classId,
       format: format.name,
     );
-    await shareBytes(bytes, 'Class-sessions-$classId.${format.name}');
+    await _shareReport(
+      Report.classSessions,
+      bytes,
+      'Class-sessions-$classId.${format.name}',
+    );
   },
 );
 
@@ -420,7 +455,11 @@ final shareMcqSummaryAllProvider = Provider<ShareMcqSummaryAll>(
           from: from,
           to: to,
         );
-        await shareBytes(bytes, 'MCQ-summary-all-$gender-$from-to-$to.csv');
+        await _shareReport(
+          Report.mcqSummary,
+          bytes,
+          'MCQ-summary-all-$gender-$from-to-$to.csv',
+        );
       },
 );
 
@@ -456,7 +495,8 @@ final shareMcqSummaryClassProvider = Provider<ShareMcqSummaryClass>(
       from: query.from,
       to: query.to,
     );
-    await shareBytes(
+    await _shareReport(
+      Report.mcqSummary,
       bytes,
       'MCQ-summary-${query.classId}-${query.from}-to-${query.to}'
       '.${format.name}',
@@ -481,7 +521,11 @@ final shareMcqAdherenceAllProvider = Provider<ShareMcqAdherenceAll>(
       classIds: classIds,
       gender: gender,
     );
-    await shareBytes(bytes, 'MCQ-adherence-all-$gender.csv');
+    await _shareReport(
+      Report.mcqAdherence,
+      bytes,
+      'MCQ-adherence-all-$gender.csv',
+    );
   },
 );
 
@@ -508,7 +552,11 @@ final shareMcqAdherenceClassProvider = Provider<ShareMcqAdherenceClass>(
       format: format.name,
       gender: query.gender,
     );
-    await shareBytes(bytes, 'MCQ-adherence-${query.classId}.${format.name}');
+    await _shareReport(
+      Report.mcqAdherence,
+      bytes,
+      'MCQ-adherence-${query.classId}.${format.name}',
+    );
   },
 );
 
@@ -556,9 +604,10 @@ typedef PlaceRegistrant =
     Future<void> Function(int registrationId, int classId);
 
 final placeRegistrantProvider = Provider<PlaceRegistrant>(
-  (ref) =>
-      (registrationId, classId) =>
-          ReportsRepository().placeRegistrant(registrationId, classId),
+  (ref) => (registrationId, classId) async {
+    await ReportsRepository().placeRegistrant(registrationId, classId);
+    AppAnalytics.registrationDecided(RegistrationDecision.placed);
+  },
 );
 
 /// Rejects a waiting registrant with a reason (registration id, reason).
@@ -566,9 +615,10 @@ typedef RejectRegistrant =
     Future<void> Function(int registrationId, String reason);
 
 final rejectRegistrantProvider = Provider<RejectRegistrant>(
-  (ref) =>
-      (registrationId, reason) =>
-          ReportsRepository().rejectRegistrant(registrationId, reason),
+  (ref) => (registrationId, reason) async {
+    await ReportsRepository().rejectRegistrant(registrationId, reason);
+    AppAnalytics.registrationDecided(RegistrationDecision.rejected);
+  },
 );
 
 /// As [ShareActiveTeachers], for the waiting registrations of a gender.
@@ -581,7 +631,11 @@ final shareRegistrationsProvider = Provider<ShareRegistrations>(
       format: format.name,
       gender: gender,
     );
-    await shareBytes(bytes, 'Registrations.${format.name}');
+    await _shareReport(
+      Report.registrations,
+      bytes,
+      'Registrations.${format.name}',
+    );
   },
 );
 
@@ -593,7 +647,11 @@ final shareAllocatedRegistrationsProvider = Provider<ShareRegistrations>(
       format: format.name,
       gender: gender,
     );
-    await shareBytes(bytes, 'Registrations-placed.${format.name}');
+    await _shareReport(
+      Report.registrations,
+      bytes,
+      'Registrations-placed.${format.name}',
+    );
   },
 );
 
@@ -634,7 +692,11 @@ final shareQuranLeaderboardProvider = Provider<ShareQuranLeaderboard>(
       level: query.level,
       minimum: query.minimum,
     );
-    await shareBytes(bytes, 'Quran-leaderboard.${format.name}');
+    await _shareReport(
+      Report.quranLeaderboard,
+      bytes,
+      'Quran-leaderboard.${format.name}',
+    );
   },
 );
 
@@ -655,6 +717,34 @@ final shareActiveTeachersProvider = Provider<ShareActiveTeachers>(
       format: format.name,
       gender: gender,
     );
-    await shareBytes(bytes, 'Active-teachers-$gender.${format.name}');
+    await _shareReport(
+      Report.activeTeachers,
+      bytes,
+      'Active-teachers-$gender.${format.name}',
+    );
   },
 );
+
+/// Whose rows, in which class and over which period (416). The gender is the
+/// performance report's only; a null day is left to the server.
+typedef StudentRowsQuery = ({
+  StudentRowsSource source,
+  String token,
+  int classId,
+  int? gender,
+  String? from,
+  String? to,
+});
+
+final studentRowsProvider = FutureProvider.autoDispose
+    .family<StudentRows, StudentRowsQuery>(
+      (ref, query) => ReportsRepository().getStudentRows(
+        source: query.source,
+        token: query.token,
+        classId: query.classId,
+        gender: query.gender,
+        from: query.from,
+        to: query.to,
+      ),
+      retry: (retryCount, error) => null,
+    );

@@ -11,6 +11,7 @@ import 'package:the_strong_rope/features/reports/providers/reports_provider.dart
 import 'package:the_strong_rope/features/reports/screens/student_performance_screen.dart';
 
 import 'card_columns_expect.dart';
+import 'pushed_location.dart';
 
 class _FixedPermissions extends PermissionsNotifier {
   _FixedPermissions(List<String> permissions) {
@@ -111,8 +112,10 @@ void main() {
 
     expect(_order(tester), ['Bob Test', 'Ann Test', 'Cy Test']);
     expect(find.text('#101 · A1 · AMMAR'), findsOneWidget);
-    expect(find.text('Attendance 83% · 8 sessions'), findsNWidgets(3));
-    expect(find.text('Recitation 10 · 1.25 per session'), findsNWidgets(3));
+    expect(find.text('Attendance 83%'), findsNWidgets(3));
+    expect(find.text('8 sessions'), findsNWidgets(3));
+    expect(find.text('Recitation 10'), findsNWidgets(3));
+    expect(find.text('1.25 per session'), findsNWidgets(3));
     expect(find.text('90%'), findsOneWidget);
   });
 
@@ -132,7 +135,8 @@ void main() {
         '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
     expect(queries.single.to, d(to));
     expect(queries.single.from, d(from));
-    expect(find.text('${d(from)} to ${d(to)}'), findsOneWidget);
+    // Once loaded, the days shown are the ones the server answered with.
+    expect(find.text('2026-09-13 to 2026-10-13'), findsOneWidget);
   });
 
   testWidgets('a level chip then a class narrows the students', (tester) async {
@@ -345,6 +349,165 @@ void main() {
       await tester.pumpAndSettle();
 
       expectStacked(tester, first, second);
+    });
+  });
+
+  group('figures open their rows', () {
+    StudentPerformance figures({
+      int? classId = 12,
+      int sessions = 8,
+      int attendance = 83,
+      int totalMcqs = 4,
+      int mcqAttempted = 75,
+      int recitation = 10,
+      bool recitationOpens = true,
+    }) => StudentPerformance(
+      token: '900101',
+      name: 'Ann Test',
+      level: 'AMMAR',
+      className: 'A1',
+      classId: classId,
+      sessions: sessions,
+      attendance: attendance,
+      totalMcqs: totalMcqs,
+      mcqAttempted: mcqAttempted,
+      mcqPerformance: 0,
+      recitation: recitation,
+      recitationAvg: 1.25,
+      recitationOpens: recitationOpens,
+      tsrScore: 61,
+    );
+
+    Future<List<String>> pump(
+      WidgetTester tester,
+      StudentPerformance student,
+    ) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final pushed = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            permissionsProvider.overrideWith(
+              (ref) => _FixedPermissions(const ['reports:read:gender']),
+            ),
+            // The report answers its own days and gender, not the asked ones.
+            studentsReportProvider.overrideWith(
+              (ref, query) async => _report(students: [student]),
+            ),
+          ],
+          child: MaterialApp.router(
+            routerConfig: reportRouter(
+              const StudentPerformanceScreen(),
+              pushed,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return pushed;
+    }
+
+    const link =
+        '/admin/reports/students/900101/12'
+        '?from=2026-09-13&to=2026-10-13&gender=1&show=';
+
+    // FIG-R5
+    for (final (figure, show) in const [
+      ('Attendance 83%', 'present'),
+      ('8 sessions', 'sessions'),
+      ('MCQs 75% attempted', 'answered'),
+      ('of 4', 'mcqs'),
+      ('0% correct', 'mcqs'),
+      ('Recitation 10', 'recitation'),
+    ]) {
+      testWidgets('$figure opens show=$show', (tester) async {
+        final pushed = await pump(tester, figures());
+
+        await tester.tap(find.text(figure));
+        await tester.pumpAndSettle();
+
+        expect(pushed, ['$link$show']);
+      });
+    }
+
+    Future<void> expectPlain(
+      WidgetTester tester,
+      StudentPerformance student,
+      List<String> plain,
+    ) async {
+      final pushed = await pump(tester, student);
+      for (final figure in plain) {
+        await tester.tap(find.text(figure));
+        await tester.pumpAndSettle();
+      }
+      expect(pushed, isEmpty);
+    }
+
+    // FIG-R2
+    testWidgets('figures with no rows, TSR score and per session are plain', (
+      tester,
+    ) async {
+      await expectPlain(
+        tester,
+        figures(
+          sessions: 0,
+          attendance: 0,
+          totalMcqs: 0,
+          mcqAttempted: 0,
+          recitation: 0,
+        ),
+        [
+          'Attendance 0%',
+          '0 sessions',
+          'MCQs 0% attempted',
+          'of 0',
+          '0% correct',
+          'Recitation 0',
+          '1.25 per session',
+          '61%',
+        ],
+      );
+    });
+
+    // FIG-R7
+    testWidgets('recitation out of reach is plain', (tester) async {
+      await expectPlain(tester, figures(recitationOpens: false), [
+        'Recitation 10',
+      ]);
+    });
+
+    testWidgets('an older server gives no class id, so nothing opens', (
+      tester,
+    ) async {
+      final older = StudentPerformance.fromJson({
+        'token': '900101',
+        'name': 'Ann Test',
+        'sessions': 8,
+        'attendance': 83,
+        'totalMcqs': 4,
+        'mcqAttempted': 75,
+        'recitation': 10,
+      });
+
+      expect(older.classId, isNull);
+      expect(older.recitationOpens, isFalse);
+      await expectPlain(tester, older, [
+        'Attendance 83%',
+        '8 sessions',
+        'MCQs 75% attempted',
+        'of 4',
+        'Recitation 10',
+      ]);
+    });
+
+    test('reads classId and recitationOpens', () {
+      final s = StudentPerformance.fromJson({
+        'classId': 12,
+        'recitationOpens': true,
+      });
+      expect((s.classId, s.recitationOpens), (12, true));
     });
   });
 }

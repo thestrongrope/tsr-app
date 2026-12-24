@@ -95,6 +95,7 @@ void main() {
       AppRoutes.adminSyllabus,
       AppRoutes.adminReports,
       AppRoutes.adminDeactivatedClasses,
+      AppRoutes.adminClassesMissingDetails,
       AppRoutes.adminTransfers,
       AppRoutes.adminTeachers,
       AppRoutes.adminWhatsappReminders,

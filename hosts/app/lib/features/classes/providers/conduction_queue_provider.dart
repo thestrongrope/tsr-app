@@ -9,6 +9,7 @@ import '../../../core/utils/user_message.dart';
 import '../../home/providers/recent_actions_provider.dart';
 import '../services/conduction_queue_store.dart';
 import 'classes_provider.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// How often a record still waiting is tried again. The device reporting
 /// "online" does not mean the server is reachable, and a send that fails then
@@ -36,6 +37,11 @@ final conductionQueueProvider =
 class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
   bool _replaying = false;
 
+  /// Keys of the records that could not be sent the moment they were made,
+  /// for the `offline` value of the analytics event. In memory only: a record
+  /// read back from the device at start is added in [build].
+  final _waited = <String>{};
+
   int? get _token => ref.read(recentActionsMemberProvider);
 
   @override
@@ -50,6 +56,7 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
     ref.onDispose(retry.cancel);
     if (token == null) return const [];
     final saved = ref.read(conductionQueueStoreProvider).read(token);
+    _waited.addAll(saved.map((i) => i.key));
     if (saved.isNotEmpty) Future.microtask(replay);
     return saved;
   }
@@ -64,6 +71,7 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
       conductedOn: (payload['conductedOn'] as String).split('T').first,
       payload: payload,
     );
+    if (ref.read(isOfflineProvider)) _waited.add(item.key);
     await _save(token, [
       for (final i in state)
         if (i.key != item.key) i,
@@ -103,14 +111,18 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
       for (final item in state.where((i) => !i.failed).toList()) {
         try {
           await repo.addConduction(item.classId, item.payload);
+          AppAnalytics.conductionRecorded(offline: _waited.remove(item.key));
           if (!ref.mounted) return;
           await _save(token, [
             for (final i in state)
               if (i.key != item.key) i,
           ]);
           ref.invalidate(conductionSessionsProvider);
+          ref.invalidate(classDetailProvider);
         } catch (e) {
-          if (isUnreachable(e) || !ref.mounted) return;
+          if (!ref.mounted) return;
+          _waited.addAll(state.map((i) => i.key));
+          if (isUnreachable(e)) return;
           debugPrint('🟡 Queued conduction refused: $e');
           await _save(token, [
             for (final i in state)

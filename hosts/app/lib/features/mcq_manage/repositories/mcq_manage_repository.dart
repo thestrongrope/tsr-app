@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/app_analytics.dart';
 import '../models/mcq_manage.dart';
 import '../models/mcq_offline.dart';
 
@@ -91,12 +92,17 @@ class McqManageRepository {
     }
   }
 
-  /// Publish a quiz (sends push notifications to the class).
-  Future<Map<String, dynamic>> publishQuiz(int quizId) async {
+  /// Publish a quiz (sends push notifications to the class). [source] is where
+  /// the MCQ came from, as the class's MCQ list gave it; only analytics reads it.
+  Future<Map<String, dynamic>> publishQuiz(
+    int quizId, {
+    McqSource source = McqSource.unknown,
+  }) async {
     try {
       final response = await _apiClient.post<Map<String, dynamic>>(
         AppConstants.mcqManagePublishEndpoint(quizId),
       );
+      AppAnalytics.mcqPublished(source);
       return response;
     } catch (e) {
       debugPrint('Error publishing quiz: $e');

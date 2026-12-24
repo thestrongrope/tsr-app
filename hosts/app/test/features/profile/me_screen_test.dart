@@ -106,6 +106,7 @@ void main() {
       return true;
     });
 
+    await tester.scrollUntilVisible(find.text('Donate'), 100);
     await tester.tap(find.text('Donate'));
     await tester.pump();
 
@@ -115,9 +116,19 @@ void main() {
   testWidgets('Donate says so when the page cannot be opened', (tester) async {
     await _pump(tester, (_) async => false);
 
+    await tester.scrollUntilVisible(find.text('Donate'), 100);
     await tester.tap(find.text('Donate'));
     await tester.pump();
 
     expect(find.text("Couldn't open the donation page."), findsOneWidget);
+  });
+
+  testWidgets('the Me tab offers the student profile (SPROF-R1)', (
+    tester,
+  ) async {
+    await _pump(tester, (_) async => true, user: _member(token: 4321));
+
+    expect(find.byKey(const ValueKey('student-profile')), findsOneWidget);
+    expect(find.text('Student profile'), findsOneWidget);
   });
 }

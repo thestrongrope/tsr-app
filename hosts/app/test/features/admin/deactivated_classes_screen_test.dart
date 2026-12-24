@@ -6,6 +6,9 @@ import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/deactivated_classes.dart';
 import 'package:the_strong_rope/features/admin/providers/deactivated_classes_provider.dart';
 import 'package:the_strong_rope/features/admin/screens/deactivated_classes_screen.dart';
+import 'package:the_strong_rope/features/classes/models/class_model.dart';
+import 'package:the_strong_rope/features/classes/models/class_schedule.dart';
+import 'package:the_strong_rope/features/classes/providers/providers.dart';
 
 final _mk1 = DeactivatedClass(
   id: 4,
@@ -70,8 +73,23 @@ DeactivatedClasses _data({
   List<DeactivationLogEntry> log = const [_entry],
 }) => DeactivatedClasses(deactivated: classes ?? [_mk1, _old], log: log);
 
+const _closedDetail = ClassModel(
+  id: 4,
+  code: 'MK1',
+  name: 'Miqdad Gents',
+  level: 3,
+  levelName: 'MIQDAD',
+  gender: 1,
+  status: 'I',
+  teacherName: 'Ali',
+  teacherMobile: '+910000000000',
+  format: 'Offline',
+  schedules: [ClassSchedule(day: 2, hour: 18, minute: 0)],
+);
+
 Widget _wrap(
   Future<DeactivatedClasses> Function() load, {
+  Future<ClassModel> Function(int id)? detail,
   Future<List<DeactivationCandidate>> Function()? candidates,
   DeactivateClass? deactivate,
 }) {
@@ -79,6 +97,8 @@ Widget _wrap(
     key: UniqueKey(),
     overrides: [
       deactivatedClassesProvider.overrideWith((ref) => load()),
+      if (detail != null)
+        classDetailProvider.overrideWith((ref, id) => detail(id)),
       if (candidates != null)
         deactivationCandidatesProvider.overrideWith((ref) => candidates()),
       if (deactivate != null)
@@ -124,6 +144,47 @@ Future<void> _submit(WidgetTester tester, {String reason = 'Finished'}) async {
 }
 
 void main() {
+  testWidgets('a row opens the class\'s details, read only (DEACT-R1, R2)', (
+    tester,
+  ) async {
+    await _tall(tester);
+    await tester.pumpWidget(
+      _wrap(() async => _data(), detail: (_) async => _closedDetail),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deactivated-class-4')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Miqdad Gents'), findsOneWidget);
+    expect(find.text('MK1'), findsOneWidget);
+    expect(find.text('Teacher: Ali'), findsOneWidget);
+    expect(find.textContaining('+910000000000'), findsNothing);
+    expect(find.text('Tuesday at 6:00 PM'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a refused class does not open and says why (DEACT-R3)', (
+    tester,
+  ) async {
+    await _tall(tester);
+    await tester.pumpWidget(
+      _wrap(
+        () async => _data(),
+        detail: (_) async => throw const ApiException('Class not found', 404),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('deactivated-class-4')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Class not found'), findsOneWidget);
+    expect(find.text('Deactivated classes'), findsOneWidget);
+    expect(find.text('Teacher: Ali'), findsNothing);
+  });
+
   testWidgets('lists the deactivated classes with why, when and by whom', (
     tester,
   ) async {

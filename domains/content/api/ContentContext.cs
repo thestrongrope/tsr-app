@@ -5,7 +5,7 @@ namespace Tsr.Content.Api;
 
 /// <summary>
 /// content's tables, schema "content". The articles the public site shows, the surah list (PHP holy_quran) and the copy of the
-/// published content files the Library reads answer from (published_articles, categories, publications, refresh_state).
+/// published content files the Library reads answer from (published_articles, categories, publications, refresh_state), and the event calendar as last accepted (event_calendar).
 /// </summary>
 internal sealed class ContentContext(DbContextOptions<ContentContext> options) : TsrDbContext(options, SchemaName)
 {
@@ -25,6 +25,8 @@ internal sealed class ContentContext(DbContextOptions<ContentContext> options) :
 
     public DbSet<RefreshState> RefreshStates => Set<RefreshState>();
 
+    public DbSet<EventCalendarState> EventCalendars => Set<EventCalendarState>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Article>(article =>
@@ -41,6 +43,15 @@ internal sealed class ContentContext(DbContextOptions<ContentContext> options) :
             surah.ToTable("holy_quran");
             surah.Property(s => s.Surah).HasMaxLength(100);
             surah.Property(s => s.Arabic).HasMaxLength(255);
+        });
+
+        // One row (Id 1): the last accepted list as one document, so it is swapped whole and a withdrawn event is simply absent.
+        modelBuilder.Entity<EventCalendarState>(calendar =>
+        {
+            calendar.ToTable("event_calendar");
+            calendar.Property(c => c.Id).ValueGeneratedNever();
+            calendar.Property(c => c.Document).HasColumnType("jsonb");
+            calendar.Property(c => c.LastFailureCause).HasMaxLength(200);
         });
 
         ConfigureLibrary(modelBuilder);
@@ -143,6 +154,22 @@ internal sealed class RefreshState
 
     /// <summary>When the last refresh that copied a set finished; null while none has (a failure can come first).</summary>
     public DateTimeOffset? RefreshedAt { get; set; }
+
+    public DateTimeOffset? LastFailureAt { get; set; }
+
+    public string? LastFailureCause { get; set; }
+}
+
+/// <summary>The one row (Id 1) of the event calendar. The import is failing while <see cref="LastFailureAt"/> is later than <see cref="AcceptedAt"/>.</summary>
+internal sealed class EventCalendarState
+{
+    public int Id { get; set; }
+
+    /// <summary>The last accepted list in the shape of <c>GET /calendar</c>; null while none has been accepted.</summary>
+    public string? Document { get; set; }
+
+    /// <summary>The last successful read, also when nothing had changed.</summary>
+    public DateTimeOffset? AcceptedAt { get; set; }
 
     public DateTimeOffset? LastFailureAt { get; set; }
 

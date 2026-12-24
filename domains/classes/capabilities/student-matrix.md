@@ -8,9 +8,9 @@ A coordinator, or a teacher for their own students, reads, and downloads as xlsx
 ## 2. Actors and scope
 - **Actors:** a member holding `reports:read` at any scope (coordinator, gender admin, super admin); a member who teaches at least one active class (holds `student-matrix:read:taught`), for the students of the classes they teach. A class admin (MCQ flag) who does not teach is not an actor.
 - **In scope:** `GET /reports/student-matrix` and `GET /reports/student-matrix/download`.
-- **Out of scope:** the screen and its colour bands, a period other than 3, 6 or 12 months, editing a figure, an admin-access log row (PHP writes none).
+- **Out of scope:** the rows behind a figure (`figures-open-rows.md`), the screen's colour bands, a period other than 3, 6 or 12 months, editing a figure, an admin-access log row (PHP writes none).
 
-Words: *period* (whole calendar months ending today, both ends counted); *his joining day* (the earliest joining day of his memberships of the class that are not removed; none when none records one); *his window* (from the later of the period start and his joining day to the end of the period); *a held session* (marked as taken place, not deleted); *a live quiz* (a spot quiz of the class that is not deactivated); *his sessions* (not deleted, whose teacher is he, dated in the period from its start, in any class, level, status or reach).
+Words: *period* (whole calendar months ending today, both ends counted); *his joining day* (the earliest joining day of his memberships of the class that are not removed; none when none records one); *his window* (from the later of the period start and his joining day to the end of the period); *a held session* (marked as taken place, not deleted); *a live quiz* (a class's copy of a standard MCQ that is not deactivated; a teacher's own MCQ is not counted: `standard-mcqs-in-reports.md`); *his sessions* (not deleted, whose teacher is he, dated in the period from its start, in any class, level, status or reach).
 
 ## 3. Requirements (current behaviour)
 Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (screen), `-download.hurl`, `-new-api.hurl` (new API only; holds the teacher cases), run on both sides by `tools/contract-matrix.sh`; **DB** = `db/tests/StudentMatrixTests.cs`; **Unit** = `domains/classes/api/domain/StudentMatrixRules.Tests.cs`; **Export** = `tools/export-parity.cases` (matrix block).
@@ -29,7 +29,7 @@ Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (scree
 | MATRIX-R10 | The system SHALL give each row token (text), name, level, class code and the class teacher's name, blank when there is no teacher or the number matches no account | Must | Test: Hurl; DB `TC_MATRIX_R10_02` |
 | MATRIX-R11 | IF a class's teacher number is held by two accounts THEN every row of the class SHALL appear twice, once per account | Must | Test: Hurl |
 | MATRIX-R12 | The system SHALL give Attendance % as present held sessions over held sessions of his class in his window (a name-list attendance row whose place equals his number counts), blank without sessions | Must | Test: Hurl; DB `TC_MATRIX_R12_02` |
-| MATRIX-R13 | The system SHALL give MCQs attempted % as quizzes answered (at least one question) over live quizzes published in his window (today included); 0 when he answered none, blank without quizzes | Must | Test: Hurl; DB `TC_MATRIX_R13_02`, `TC_MATRIX_V_01` |
+| MATRIX-R13 | The system SHALL give MCQs attempted % as quizzes answered (at least one question) over live quizzes published in his window (today included); 0 when he answered none, blank without quizzes | Must | Test: Hurl; DB `TC_MATRIX_R13_02`, `TC_MATRIX_V_01`, `TC_STDMCQ_R4_01` |
 | MATRIX-R14 | The system SHALL give MCQ score % as his correct answers over the questions of those quizzes; blank without quizzes or without questions | Must | Test: Hurl; DB `TC_MATRIX_V_01` |
 | MATRIX-R15 | The system SHALL name in Teaches the level of every class of his sessions | Must | Test: Hurl; DB `TC_MATRIX_R15_02` |
 | MATRIX-R16 | The system SHALL also name the level of every active class he leads, with or without sessions | Must | Test: Hurl |
@@ -67,6 +67,7 @@ Tests: **Hurl** = `domains/classes/spec/tests/report-student-matrix.hurl` (scree
 `reports:read` through `access` (`CanAsync` with no target, then `ReachAsync`, as PHP's `api_require` and `managedReach`); failing that, `student-matrix:read` (scope `taught`, in access's taught set, a new permission with no PHP counterpart) and the reach is the caller's taught class ids (`reach.Search.ClassIds`). `reports:read` is never given to a teacher, so every other report stays closed: no gender parameter and no gender lock, so a super admin sees both genders. `ReportScope` is not used (it narrows to one gender and drops the demo class AYD1).
 
 ## 6. Interfaces
+- **Rows behind a figure:** each row also carries `classId` and `conductionOpens` for the screen; `figures-open-rows.md`.
 - **API:** `GET /reports/student-matrix?months=` and `GET /reports/student-matrix/download?format=&months=` (`spec/api.yaml`; slices `features/report-student-matrix*/`; the query and rules `domain/StudentMatrix.cs`, `StudentMatrixRules.cs`). Reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
 - **Events:** none (a read).
 

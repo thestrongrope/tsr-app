@@ -39,6 +39,7 @@ public sealed class TestDeletionTests
     public async Task A_completion_erases_what_PHP_erases_and_keeps_what_PHP_keeps()
     {
         var requestId = await AddTargetWithRequestAsync();
+        await TestDatabase.ExecuteAsync($"update membership.member_profiles set birth_year = 2010 where user_id = (select id from identity.users where token = {TestDeletionKit.Target})");
 
         var reply = await api.CompleteAsync(TestDeletionKit.Admin, requestId);
 
@@ -56,7 +57,7 @@ public sealed class TestDeletionTests
         Assert.That(user["lastlogin"], Is.Not.Null, "lastlogin stays");
         var profile = (await TestDatabase.RowAsync("select * from membership.member_profiles where user_id = (select id from identity.users where token = " + TestDeletionKit.Target + ")"))!;
         Assert.That(profile["name"], Is.EqualTo("Deleted member"));
-        foreach (var column in new[] { "first_name", "last_name", "picture", "gender", "age_range", "country", "state", "city", "zip" })
+        foreach (var column in new[] { "first_name", "last_name", "picture", "gender", "age_range", "country", "state", "city", "zip", "birth_year" })
         {
             Assert.That(profile[column], Is.Null, column);
         }
@@ -605,7 +606,7 @@ public sealed class TestDeletionTests
             ["identity.users"] = ["email", "firebase_uid", "lastdevice", "device", "platform", "version", "lastloginip", "id", "token", "provider", "createdon", "lastlogin"],
             ["membership.member_profiles"] =
             [
-                "name", "first_name", "last_name", "picture", "gender", "age_range", "mobile", "country", "state", "city", "zip", "language", "sendupdates", "unsubscribe",
+                "name", "first_name", "last_name", "picture", "gender", "age_range", "mobile", "country", "state", "city", "zip", "language", "sendupdates", "unsubscribe", "birth_year",
                 "user_id",
             ],
             ["membership.class_registrations"] =

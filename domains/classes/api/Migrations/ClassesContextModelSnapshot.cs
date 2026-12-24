@@ -776,6 +776,11 @@ namespace Tsr.Classes.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("quran_recitation_verse");
 
+                    b.Property<string>("SessionKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("session_kind");
+
                     b.Property<int>("Teacher")
                         .HasColumnType("integer")
                         .HasColumnName("teacher");
@@ -826,6 +831,8 @@ namespace Tsr.Classes.Api.Migrations
                             t.HasCheckConstraint("ck_class_sessions_other_conducted_length", "char_length(\"other_conducted\") <= 1");
 
                             t.HasCheckConstraint("ck_class_sessions_other_topic_length", "char_length(\"other_topic\") <= 1000");
+
+                            t.HasCheckConstraint("ck_class_sessions_session_kind_length", "char_length(\"session_kind\") <= 10");
 
                             t.HasCheckConstraint("ck_class_sessions_team_request_length", "char_length(\"team_request\") <= 1000");
                         });

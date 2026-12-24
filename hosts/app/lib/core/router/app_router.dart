@@ -1,5 +1,6 @@
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/calendar/class_events_screen.dart';
+import '../../features/event_calendar/event_calendar_screen.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ import '../../features/admin/screens/access_log_screen.dart';
 import '../../features/admin/screens/admin_screen.dart';
 import '../../features/reports/screens/active_teachers_screen.dart';
 import '../../features/reports/screens/quran_leaderboard_screen.dart';
+import '../../features/admin/screens/classes_missing_details_screen.dart';
 import '../../features/admin/screens/deactivated_classes_screen.dart';
 import '../../features/admin/screens/class_access_screen.dart';
 import '../../features/admin/screens/enrol_by_token_screen.dart';
@@ -63,6 +65,8 @@ import '../../features/reports/screens/reports_screen.dart';
 import '../../features/reports/screens/search_report_screen.dart';
 import '../../features/reports/screens/student_matrix_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
+import '../../features/reports/screens/student_rows_screen.dart';
+import '../../features/reports/models/student_rows.dart';
 import '../../features/reports/screens/subject_conduction_screen.dart';
 import '../../features/reports/screens/summary_report_screen.dart';
 import '../../features/reports/screens/tsr_report_screen.dart';
@@ -96,6 +100,7 @@ import '../../features/account_deletion/screens/account_deleted_screen.dart';
 import '../../features/claim/screens/claim_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
+import '../services/app_analytics.dart';
 
 /// Navigator keys for managing navigation stack
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -140,6 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     observers: [
       FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
       recentActionsObserver(),
+      AppAnalyticsObserver(),
     ],
     refreshListenable: _routerRefreshNotifier,
     // A guide link that arrives while the app is open goes on top (#1138).
@@ -153,7 +159,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         state,
       );
     },
-    routes: _buildRoutes(recentActionsObserver),
+    routes: buildRoutes(recentActionsObserver),
     errorBuilder: _buildErrorPage,
   );
 });
@@ -394,6 +400,7 @@ String? _handleRedirect(
         final hasSyllabus = capabilities.canUpdateSyllabus;
         final hasReports = capabilities.canReadReports;
         final hasDeactivated = capabilities.canManageDeactivatedClasses;
+        final hasMissingDetails = capabilities.canListClassesMissingDetails;
         final hasTransfers = capabilities.canTransferStudents;
         final hasPermissions = capabilities.canManagePermissions;
         final hasClassAccess = capabilities.canManageClassAccess;
@@ -434,7 +441,10 @@ String? _handleRedirect(
             debugPrint('🚫 No syllabus admin permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
-        } else if (currentLocation == AppRoutes.adminStudentMatrix) {
+        } else if (_isAtOrUnder(
+          currentLocation,
+          AppRoutes.adminStudentMatrix,
+        )) {
           // The one report a teacher may open (MATRIX-R36); the server narrows the rows.
           if (!capabilities.canOpenStudentMatrix) {
             debugPrint('🚫 No Student Matrix permission');
@@ -444,7 +454,7 @@ String? _handleRedirect(
             currentLocation == AppRoutes.adminConductionReport ||
             currentLocation == AppRoutes.adminWeeklyReport ||
             currentLocation == AppRoutes.adminSummaryReport ||
-            currentLocation == AppRoutes.adminStudentPerformance ||
+            _isAtOrUnder(currentLocation, AppRoutes.adminStudentPerformance) ||
             currentLocation == AppRoutes.adminTsrReport ||
             currentLocation == AppRoutes.adminPendingReport ||
             currentLocation == AppRoutes.adminSubjectConduction ||
@@ -473,6 +483,11 @@ String? _handleRedirect(
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
           if (!hasDeactivated) {
             debugPrint('🚫 No deactivated-classes permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminClassesMissingDetails) {
+          if (!hasMissingDetails) {
+            debugPrint('🚫 No classes:update permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
         } else if (currentLocation == AppRoutes.adminTransfers) {
@@ -636,7 +651,8 @@ bool _guestMaySee(String location) =>
     location.startsWith('/home/articles') ||
     location == AppRoutes.videos ||
     location == AppRoutes.classes ||
-    location == AppRoutes.me;
+    location == AppRoutes.me ||
+    location == AppRoutes.eventCalendar;
 
 /// The saved link to restore, or null. Clears it once it is used. With
 /// [onlyAppLink] any link but an MCQ or join link is left alone.
@@ -690,7 +706,8 @@ void _loadPermissionsFromCache(Ref ref) {
 /// The main screens sit in four tabs ([BottomNavScaffold]), each with its own
 /// stack. Routes outside the tabs (sign-in, the account screens, taking a
 /// quiz) open over them, full screen.
-List<RouteBase> _buildRoutes(
+@visibleForTesting
+List<RouteBase> buildRoutes(
   NavigatorObserver Function() recentActionsObserver,
 ) {
   return [
@@ -699,6 +716,11 @@ List<RouteBase> _buildRoutes(
       path: '/my-class-alerts',
       name: 'myClassAlerts',
       builder: (context, state) => const CalendarScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.eventCalendar,
+      name: RouteNames.eventCalendar,
+      builder: (context, state) => const EventCalendarScreen(),
     ),
     GoRoute(
       path: AppRoutes.splash,
@@ -838,7 +860,7 @@ List<RouteBase> _buildRoutes(
       branches: [
         // Home
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             GoRoute(
               path: AppRoutes.home,
@@ -870,7 +892,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Library
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             GoRoute(
               path: AppRoutes.library,
@@ -918,7 +940,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Classes
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             // === CLASS ROUTES (Nested for back-stack) ===
             GoRoute(
@@ -1178,7 +1200,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Manage: the admin tools, for anyone who holds an admin module
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             // === ADMIN ROUTES (Nested for back-stack) ===
             GoRoute(
@@ -1217,6 +1239,12 @@ List<RouteBase> _buildRoutes(
                   path: 'deactivated-classes',
                   name: RouteNames.adminDeactivatedClasses,
                   builder: (context, state) => const DeactivatedClassesScreen(),
+                ),
+                GoRoute(
+                  path: 'classes-missing-details',
+                  name: RouteNames.adminClassesMissingDetails,
+                  builder: (context, state) =>
+                      const ClassesMissingDetailsScreen(),
                 ),
                 GoRoute(
                   path: 'transfers',
@@ -1362,11 +1390,31 @@ List<RouteBase> _buildRoutes(
                   path: 'reports/students',
                   name: RouteNames.adminStudentPerformance,
                   builder: (context, state) => const StudentPerformanceScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':token/:classId',
+                      name: RouteNames.adminStudentRows,
+                      builder: (context, state) => StudentRowsScreen.fromRoute(
+                        StudentRowsSource.performance,
+                        state,
+                      ),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'reports/student-matrix',
                   name: RouteNames.adminStudentMatrix,
                   builder: (context, state) => const StudentMatrixScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':token/:classId',
+                      name: RouteNames.adminStudentMatrixRows,
+                      builder: (context, state) => StudentRowsScreen.fromRoute(
+                        StudentRowsSource.matrix,
+                        state,
+                      ),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'reports/tsr',
@@ -1466,7 +1514,7 @@ List<RouteBase> _buildRoutes(
         ),
         // Me: profile and notifications
         StatefulShellBranch(
-          observers: [recentActionsObserver()],
+          observers: [recentActionsObserver(), AppAnalyticsObserver()],
           routes: [
             GoRoute(
               path: AppRoutes.me,
@@ -1628,3 +1676,7 @@ Widget _buildErrorPage(BuildContext context, GoRouterState state) {
     ),
   );
 }
+
+/// Whether [location] is [route] itself or a page under it.
+bool _isAtOrUnder(String location, String route) =>
+    location == route || location.startsWith('$route/');

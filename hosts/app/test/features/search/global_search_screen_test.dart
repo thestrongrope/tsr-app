@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
+import 'package:the_strong_rope/core/services/app_analytics.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/search/models/search_result.dart';
 import 'package:the_strong_rope/features/search/providers/search_provider.dart';
@@ -139,6 +140,24 @@ Future<void> _type(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('a visit that searches is counted once, without what was typed', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    AppAnalytics.sink = (name, parameters) async =>
+        sent.add('$name $parameters');
+    addTearDown(AppAnalytics.resetSink);
+    await tester.pumpWidget(_wrap(_Repo()));
+
+    await _type(tester, 't');
+    expect(sent, isEmpty, reason: 'one letter asks nothing');
+
+    await _type(tester, 'tau');
+    await _type(tester, 'tauheed');
+
+    expect(sent, ['search {}']);
+  });
+
   testWidgets('before a query it says what to do and asks nothing', (
     tester,
   ) async {

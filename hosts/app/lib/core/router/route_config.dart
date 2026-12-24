@@ -108,6 +108,10 @@ abstract class AppRoutes {
 
   // Class Notification (teacher/admin)
   static const myClassAlerts = '/my-class-alerts';
+
+  // The event calendar (issue 407). Outside the tabs; its screen invites a
+  // guest to sign in.
+  static const eventCalendar = '/calendar';
   static const classEvents = '/classes/:classId/scheduled-events';
   static const classNotification = '/classes/:classId/notifications/send';
   static const classScheduledNotifications =
@@ -140,6 +144,7 @@ abstract class AppRoutes {
   static const adminSyllabus = '/admin/syllabus';
   static const adminReports = '/admin/reports';
   static const adminDeactivatedClasses = '/admin/deactivated-classes';
+  static const adminClassesMissingDetails = '/admin/classes-missing-details';
   static const adminTransfers = '/admin/transfers';
   static const adminPermissions = '/admin/permissions';
   static const adminPermissionMember = '/admin/permissions/:token';
@@ -175,6 +180,15 @@ abstract class AppRoutes {
   static const adminSummaryReport = '/admin/reports/summary';
   static const adminStudentPerformance = '/admin/reports/students';
   static const adminStudentMatrix = '/admin/reports/student-matrix';
+
+  /// One student's rows in one class (416), under [report]: [adminStudentPerformance]
+  /// or [adminStudentMatrix].
+  static String studentRowsPath(
+    String report,
+    String token,
+    int classId,
+    Map<String, String> query,
+  ) => Uri(path: '$report/$token/$classId', queryParameters: query).toString();
   static const adminTsrReport = '/admin/reports/tsr';
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
@@ -220,6 +234,7 @@ abstract class AppRoutes {
     adminSyllabus,
     adminReports,
     adminDeactivatedClasses,
+    adminClassesMissingDetails,
     adminTransfers,
     adminPermissions,
     adminClassAccess,
@@ -439,6 +454,7 @@ abstract class AppRoutes {
 
 /// Route names for type-safe navigation.
 abstract class RouteNames {
+  static const eventCalendar = 'eventCalendar';
   static const splash = 'splash';
   static const login = 'login';
   static const register = 'register';
@@ -505,6 +521,7 @@ abstract class RouteNames {
   static const adminSyllabus = 'adminSyllabus';
   static const adminReports = 'adminReports';
   static const adminDeactivatedClasses = 'adminDeactivatedClasses';
+  static const adminClassesMissingDetails = 'adminClassesMissingDetails';
   static const adminTransfers = 'adminTransfers';
   static const adminPermissions = 'adminPermissions';
   static const adminPermissionMember = 'adminPermissionMember';
@@ -530,6 +547,8 @@ abstract class RouteNames {
   static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
   static const adminStudentMatrix = 'adminStudentMatrix';
+  static const adminStudentRows = 'adminStudentRows';
+  static const adminStudentMatrixRows = 'adminStudentMatrixRows';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
   static const adminSubjectConduction = 'adminSubjectConduction';

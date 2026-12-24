@@ -67,6 +67,34 @@ ClassStudentFigures _figures({
   });
 }
 
+class _SameNameRepository extends _FakeRepository {
+  @override
+  Future<ClassStudentFigures> getStudentFigures(
+    int classId, {
+    String? from,
+    String? to,
+  }) async => ClassStudentFigures.fromJson({
+    'from': '2025-10-22',
+    'to': '2026-10-22',
+    'totalMcqs': 4,
+    'maxMarks': {'total': 8, 'topics': []},
+    'students': [
+      for (final (token, present) in [(900001, 6), (900002, 8)])
+        {
+          'token': token,
+          'name': 'Same Name',
+          'expected': 8,
+          'present': present,
+          'attendance': 75,
+          'mcqAttempted': 1,
+          'mcqCorrect': 1,
+          'topics': {},
+          'recitation': 0,
+        },
+    ],
+  });
+}
+
 class _FakeRepository extends ClassManageRepository {
   final List<({String? from, String? to})> calls = [];
   Object? failWith;
@@ -241,6 +269,22 @@ void main() {
     expect(find.byType(SkeletonBox), findsWidgets);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  // NAMES-R2, NAMES-R3
+  testWidgets(
+    'every tab shows each student with the token; same names stay two rows',
+    (tester) async {
+      await pumpScreen(tester, _SameNameRepository());
+
+      for (final tab in ['Attendance', 'MCQ', 'Recitation']) {
+        await tester.tap(find.text(tab).first);
+        await tester.pumpAndSettle();
+        expect(find.text('Same Name'), findsNWidgets(2), reason: tab);
+        expect(find.text('Token 900001'), findsOneWidget, reason: tab);
+        expect(find.text('Token 900002'), findsOneWidget, reason: tab);
+      }
+    },
+  );
 
   testWidgets('the recitation tab shows the totals', (tester) async {
     await pumpScreen(tester, _FakeRepository());

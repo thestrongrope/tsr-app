@@ -7,6 +7,7 @@ import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../classes/utils/birth_year.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
 import '../providers/members_provider.dart';
@@ -47,6 +48,12 @@ class StudentCardScreen extends ConsumerWidget {
                   ? 'Ladies'
                   : '',
             ),
+            if (c.birthYearSent)
+              Text(
+                c.birthYear == null
+                    ? 'Year of birth not recorded'
+                    : bornText(c.birthYear!, latestBirthYear(DateTime.now())),
+              ),
             if (canAddParent) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(

@@ -69,12 +69,13 @@ class ClassManageRepository {
     return ClassScheduleData.fromJson(json);
   }
 
-  /// The active roster, for a teacher who may look but not edit.
-  Future<List<ManagedStudent>> getTeacherRoster(int classId) async {
+  /// The active roster, for a teacher who may look but not edit, and whether
+  /// the server lets them remove students.
+  Future<TeacherRoster> getTeacherRoster(int classId) async {
     final json = await _apiClient.get<Map<String, dynamic>>(
       AppConstants.classStudentsEndpoint(classId),
     );
-    return ManageRoster.fromJson(json).students;
+    return TeacherRoster.fromJson(json);
   }
 
   /// Each current student's attendance, MCQ results and recitation (#692), for
@@ -156,6 +157,8 @@ class ClassManageRepository {
     return ExtraStudentsMigration.fromJson(json);
   }
 
+  /// [birthYear] null leaves the key out, so the stored year stays; a null year
+  /// inside it clears the stored one.
   Future<ManageRoster> updateStudent(
     int classId,
     int token, {
@@ -163,10 +166,17 @@ class ClassManageRepository {
     required String email,
     required String mobile,
     required String notes,
+    ({int? year})? birthYear,
   }) async {
     final json = await _apiClient.put<Map<String, dynamic>>(
       AppConstants.classStudentEndpoint(classId, token),
-      data: {'name': name, 'email': email, 'mobile': mobile, 'notes': notes},
+      data: {
+        'name': name,
+        'email': email,
+        'mobile': mobile,
+        'notes': notes,
+        if (birthYear != null) 'birthYear': birthYear.year,
+      },
     );
     return ManageRoster.fromJson(json);
   }

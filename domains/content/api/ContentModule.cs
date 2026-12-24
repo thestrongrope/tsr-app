@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Tsr.Content.Api.Domain;
+using Tsr.Content.Api.Features.Calendar;
 using Tsr.Content.Api.Features.HolyQuran;
 using Tsr.Content.Api.Features.ListPublishedArticles;
 using Tsr.Content.Api.Features.V1Article;
@@ -33,6 +34,8 @@ public static partial class ContentModule
         services.AddHttpClient(YouTubeFeed.ClientName, YouTubeFeed.Configure).ConfigurePrimaryHttpMessageHandler(YouTubeFeed.Handler);
         services.AddSingleton<IVideoFeed, YouTubeFeed>();
         services.AddSingleton<LatestVideos>();
+        // The event calendar's source (10 seconds and 1 MB at most a call, no redirect followed); only the event-calendar-import worker asks it.
+        services.AddHttpClient(EventCalendarImport.ClientName, EventCalendarImport.Configure).ConfigurePrimaryHttpMessageHandler(EventCalendarImport.Handler);
         return services;
     }
 
@@ -49,7 +52,7 @@ public static partial class ContentModule
     }
 
     /// <summary>The background workers this domain owns, by the name written in <c>TSR_WORKERS</c>.</summary>
-    public static readonly IReadOnlyList<string> WorkerNames = [ContentRefreshWorker.WorkerName];
+    public static readonly IReadOnlyList<string> WorkerNames = [ContentRefreshWorker.WorkerName, EventCalendarWorker.WorkerName];
 
     /// <summary>Registers the workers named in <paramref name="enabled"/> (the host has already refused unknown names). Called only in the run mode <c>--workers</c>.</summary>
     public static IServiceCollection AddContentWorkers(this IServiceCollection services, IReadOnlySet<string> enabled)
@@ -58,6 +61,11 @@ public static partial class ContentModule
         if (enabled.Contains(ContentRefreshWorker.WorkerName))
         {
             services.AddHostedService<ContentRefreshWorker>();
+        }
+
+        if (enabled.Contains(EventCalendarWorker.WorkerName))
+        {
+            services.AddHostedService<EventCalendarWorker>();
         }
 
         return services;
@@ -101,6 +109,7 @@ public static partial class ContentModule
     {
         routes.MapListPublishedArticles();
         routes.MapHolyQuran();
+        routes.MapEventCalendar();
         routes.MapV1Articles();
         routes.MapV1Article();
         routes.MapV1Categories();

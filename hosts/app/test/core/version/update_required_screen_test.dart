@@ -42,4 +42,39 @@ void main() {
     expect(find.text('Update required'), findsOneWidget);
     expect(find.widgetWithText(ElevatedButton, 'Update'), findsNothing);
   });
+
+  testWidgets('AIU-R2: hands the update to Google Play once, when shown', (
+    tester,
+  ) async {
+    var started = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UpdateRequiredScreen(
+          storeUrl: 'https://example.invalid/app',
+          startPlayUpdate: () async => started++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+
+    expect(started, 1);
+  });
+
+  testWidgets('AIU-R6, R7: stays blocked with the store link when Google Play '
+      'fails or the member leaves it', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UpdateRequiredScreen(
+          storeUrl: 'https://example.invalid/app',
+          startPlayUpdate: () async => throw Exception('not from Play'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Update required'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Update'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

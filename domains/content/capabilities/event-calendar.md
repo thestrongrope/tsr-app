@@ -1,0 +1,103 @@
+# Event calendar (several calendars, TSR events and class times)
+
+Owner domain: `content` (the published list); the screens and a member's choices are in `hosts/app/lib/features/event_calendar/` · Status: partial (built and tested on the local stacks; not released, and the calendar's source does not publish the list yet)
+
+<!-- Living document: describes TODAY. Rewrite in every PR that changes behaviour. Template: docs/templates/capability.md -->
+
+## 1. Purpose
+A signed-in member sees, in one place, the dates of the calendars they choose to follow (each printed Islamic calendar
+as its own, and the TSR calendar) together with their weekly class times. A printed calendar does not change, but
+sightings differ by region, so a member may move a Hijri month by a day for themselves.
+
+## 2. Actors and scope
+- **Actors:** member (any signed-in member); guest (invited to sign in); the calendar's source (publishes the list);
+  system (the `event-calendar-import` worker); operator (reads the worker's log and `content.event_calendar`).
+- **In scope:** the import of the published list, `GET /calendar`, the month view, agenda, event detail and
+  "My calendars", the choices and the saved copy on the device.
+- **Out of scope:** alerts, personal events, admin screens, timed or regional events, two-day shifts, choices on the
+  server. "My class alerts" (`GET /me/calendar`, `notifications`) is a separate capability.
+
+## 3. Requirements (current behaviour)
+"A TSR event" is any event of an offered calendar, occasions included. Test files: `EC` = `db/tests/EventCalendarImportTests.cs`,
+`HU` = `domains/content/spec/tests/calendar.hurl`; in `hosts/app/test/`: `F/` = `features/event_calendar/`;
+`PJ` = `hosts/app/integration_test/personas/persona_member_event_calendar_test.dart`.
+
+| ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
+|---|---|---|---|---|
+| CAL-R1 | The system SHALL show a signed-in member one calendar, as a month view and as an agenda list by day, holding TSR events and the member's class times together, each kind distinguishable without relying on colour alone. | One place | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R1-01 to 03, "a day of the grid shows the Hijri number and one icon per kind"; `PJ` |
+| CAL-R2 | The system SHALL show, for an event, its title, kind, English date and Hijri date and, for an occasion, the date each offered printed calendar gives. | Members compare calendars | Must | Test: `HU` case 2; `F/event_calendar_screen_test.dart` TC-CAL-R2-01, 02; `PJ` |
+| CAL-R3 | The system SHALL show the weekly times of the classes the member attends or teaches, and not of classes they only manage. | An admin may manage hundreds | Must | Test: `F/class_times_test.dart` TC-CAL-R3-01, 02 |
+| CAL-R4 | The system SHALL show one Hijri date for each day, counted from the month starts of the member's main calendar and the member's own adjustments to it. | Two Hijri dates in one day confuse | Must | Test: `F/hijri_date_test.dart` TC-CAL-R4-01 to 03; `F/shown_events_test.dart` TC-CAL-R34-01; `F/event_calendar_screen_test.dart` "a day of the grid shows the Hijri number and one icon per kind" |
+| CAL-R5 | IF the main calendar gives no start for a day's Hijri month, THEN the system SHALL show no Hijri date for that day, SHALL NOT take one from another calendar, and SHALL still show that month's occasions. | No date is better than a mixed or wrong one | Must | Test: `F/hijri_date_test.dart` TC-CAL-R5-01, 02; `F/shown_events_test.dart` TC-CAL-R5-03; `F/event_calendar_screen_test.dart` TC-CAL-R5-01 |
+| CAL-R6 | IF an occasion's own Hijri date differs from the Hijri date shown for the day it falls on, THEN the system SHALL show the occasion's own date and say that calendars can differ by a day. | Some calendars print the night before | Must | Test: `F/hijri_date_test.dart` TC-CAL-R6-01, 02; `F/event_calendar_screen_test.dart` TC-CAL-R6-01, "the detail of an occasion printed a day early says calendars differ" |
+| CAL-R7 | WHEN TSR adds or withdraws an event, or fixes a mistake made in copying a printed calendar, THEN the system SHALL show the change within 6 hours to a member whose phone is online and who opens the app, without a new release. | Events and mistakes cannot wait for a release | Must | Test: `EC` `A_second_list_with_a_moved_an_added_and_a_withdrawn_event_replaces_the_first`; `F/event_calendar_repository_test.dart` TC-CAL-R7-01; `F/event_calendar_provider_test.dart` TC-CAL-R7-02 |
+| CAL-R8 | IF the published list cannot be read, is empty, breaks a rule of section 5, or holds fewer than half of the entries last accepted, THEN the system SHALL keep the last good list and record the failure where an operator sees it. | A silent failure would empty the calendar, a wrong list would show wrong dates | Must | Test: `EC` `A_refused_read_keeps_the_last_list_and_records_why`, `A_list_at_a_limit_of_the_rules_is_accepted`, `After_a_wrongly_accepted_list_setting_the_document_to_null_lets_the_normal_one_in`, `Under_half_the_month_starts_of_all_calendars_of_the_last_list_is_refused` |
+| CAL-R9 | WHILE the phone is offline, the system SHALL show the calendar as last saved, with the date it was last updated. | Opens offline | Must | Test: `F/event_calendar_repository_test.dart` TC-CAL-R9-01, 02; `F/event_calendar_provider_test.dart` TC-CAL-R9-03; `PJ` |
+| CAL-R10 | WHEN a member signs out, THEN the system SHALL remove their saved calendar from the device. | Shared phones | Must | Test: `core/services/local_data_cleaner_test.dart` TC-CAL-R10-03; `F/event_calendar_repository_test.dart` TC-CAL-R10-01, 02; `F/event_calendar_provider_test.dart` "a member switch while the calendar is open shows the new member's calendar" |
+| CAL-R11 | The system SHALL keep an all-day event on its published date in every time zone, and SHALL show a timed event in the phone's time zone. | Members abroad | Must | Test: `F/event_calendar_models_test.dart` TC-CAL-R11-01; `F/class_times_test.dart` TC-CAL-R11-02, 03 |
+| CAL-R12 | The system SHALL leave "My class alerts" as it is, and SHALL keep the answers that store builds up to 2.0.2 read unchanged, with no new kinds of item in them. | Those builds stay in use | Must | Test: the unchanged `features/calendar/` tests, `db/tests/TestCalendarTests.cs`, `tools/contract-calendar.sh` |
+| CAL-R31 | The system SHALL offer the list of printed calendars TSR has published and the TSR calendar, by name. | The owner's request | Must | Test: `HU` case 2; `F/my_calendars_sheet_test.dart` TC-CAL-R31-01 |
+| CAL-R32 | WHEN a member chooses which calendars to follow, one at least, THEN the system SHALL show the events of those calendars only. The member's class times always show. | The owner's request | Must | Test: `F/shown_events_test.dart` TC-CAL-R32-01, 02; `F/my_calendars_sheet_test.dart` TC-CAL-R32-01; `PJ` |
+| CAL-R33 | IF a member has never chosen, THEN the system SHALL follow the TSR calendar and the one printed calendar TSR marks as the default, and SHALL show the name of the calendar the Hijri date comes from. | The calendar must work before any choice | Must | Test: `F/shown_events_test.dart` TC-CAL-R33-01 to 03, "a first choice after every followed calendar was withdrawn saves the default followed and main"; `F/event_calendar_screen_test.dart` TC-CAL-R33-01; `PJ` |
+| CAL-R34 | WHERE a member follows more than one printed calendar, the system SHALL let them pick one as the main calendar. IF the main calendar is no longer followed or offered, THEN the first followed printed calendar in the published order SHALL take its place. | One rule for the Hijri date | Must | Test: `F/shown_events_test.dart` TC-CAL-R34-01 to 03; `F/my_calendars_sheet_test.dart` "the main calendar is chosen only between two or more followed" |
+| CAL-R35 | WHERE followed calendars print the same date for an occasion, the system SHALL show it once with their names; otherwise it SHALL show it on each date with the name of the calendar that gives it. | No duplicates, no hidden difference | Must | Test: `F/shown_events_test.dart` TC-CAL-R35-01, 02; `F/event_calendar_screen_test.dart` TC-CAL-R35-01; `PJ` |
+| CAL-R36 | WHEN a member shifts a Hijri month of a followed printed calendar by one day, earlier or later, THEN the system SHALL move that calendar's month start and its occasions of that month by that day, and nothing else: no other month or calendar, no event of the TSR calendar, no class time. | The sighting is local, a quiz date is not | Must | Test: `F/shown_events_test.dart` TC-CAL-R36-01 to 06, "a shift of a month in one year leaves the same month of the next"; `PJ` |
+| CAL-R37 | WHILE a month is shifted, the system SHALL show the printed date beside the shifted one, say that the member moved it, and offer to undo it. | The printed date does not change | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R37-01; `PJ` |
+| CAL-R38 | The system SHALL keep a member's calendar choices (calendars followed, main calendar, shifts) on the device only, apply them offline, and never apply or show them to another member who signs in there. | The owner's decision; shared phones | Must | Test: `F/calendar_choices_store_test.dart` TC-CAL-R38-01 to 03, "a member switch while the app runs shows the new member's choices"; `F/event_calendar_provider_test.dart` TC-CAL-R38-04; `PJ` |
+| CAL-R39 | WHEN a member signs out, THEN the system SHALL keep their calendar choices on that device and apply them when the same member signs in there again. | Preferences, not private content, and there is no other copy | Must | Test: `core/services/local_data_cleaner_test.dart` TC-CAL-R39-01; `PJ` |
+| CAL-R40 | WHEN the app learns that a member's account is deleted, THEN the system SHALL delete their calendar choices from that device. | Privacy | Must | Test: `features/auth/deletion_local_cleanup_test.dart` TC-CAL-R40-01 |
+| CAL-R41 | The system SHALL say, where the choices are made, that they are kept on this device only: another device, a new phone or a reinstall starts from the default. | No surprise later | Must | Test: `F/my_calendars_sheet_test.dart` TC-CAL-R41-01; `PJ` |
+| CAL-R42 | IF a followed printed calendar gives no date in the month shown, or the main calendar gives no Hijri date for the chosen day, THEN the system SHALL say so and name the calendar. WHERE the member's own shift is why the day has no Hijri date, it SHALL say that they moved the month. | An empty month must not read as "no occasions", nor the member's move as the calendar's gap | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R42-01, 02, "a followed printed calendar with no date at all is named", "a day that lost its Hijri date to the member's shift says they moved the month" |
+
+## 4. Quality requirements (ISO/IEC 25010)
+| ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
+|---|---|---|---|---|---|
+| CAL-Q1 | Reliability | One call to the source takes at most 10 seconds and 1 MB and follows no redirect. | A slow or hostile source cannot hold the workers | Must | Test: `EC` `The_client_has_a_10_second_timeout_a_1_MB_cap_and_names_itself` |
+| CAL-Q2 | Usability | Month, agenda and detail hold at text size 2.0. | Large text | Must | Test: `F/event_calendar_screen_test.dart` "month, agenda and detail hold at text size 2.0", "a grid row grows with the text size" |
+
+## 5. Rules and permissions
+`GET /calendar` needs a sign-in and no permission; the answer is the same for every member and holds no member data.
+Class times come from `GET /classes`, which `access` already scopes. The rules that check a list before it is accepted
+are `api/domain/EventCalendarRules.cs`; one fault refuses the whole list:
+- version 1, at least one calendar and one event; at most 20 calendars, 2,000 events, 120 month starts in a calendar
+  and 40 dates for an event;
+- a calendar id at most 50 characters, an event id 200, a name or title 300, a kind 20; none blank, ids and calendar
+  names not repeated, and no control character, line separator or character that turns the direction of text (the
+  zero-width joiners of Urdu and Persian are allowed);
+- exactly one `printed` calendar is followed by default, and it has a month start; any other printed calendar may have
+  no month start and no date;
+- two month starts of a calendar, n Hijri months apart, are 29n to 30n days apart, so also not out of order;
+- an event has dates, each of a listed calendar, none twice; with a date in a printed calendar it has a Hijri date.
+
+## 6. Interfaces
+- **Screens:** Home tile "Calendar" (every signed-in member); route `/calendar` (month and agenda, event detail,
+  "My calendars"); a guest is invited to sign in.
+- **API:** `GET /calendar` (`spec/api.yaml`; contract `spec/tests/calendar.hurl`).
+- **Source:** `https://calendar.thestrongrope.com/events.json`, read by the worker at start and then hourly.
+- **Events:** none.
+
+## 7. Data
+- `content.event_calendar`, one row: the last accepted list, when it was accepted, and when and why a read last
+  failed. No personal data.
+- On the device: the saved copy `event_calendar:<token>` (list and class times; removed at sign-out) and the choices
+  `calendar_choices:<token>` (kept at sign-out, removed with the account). Neither is sent to the server.
+
+## 8. Decisions in force
+| ID | Decision | Reason |
+|---|---|---|
+| CAL-D1 | The list is one document in one row, sent as stored. | The swap is atomic and a withdrawn event is simply absent |
+| CAL-D2 | A shifted date is the printed date moved, never counted again from the Hijri day. | Some calendars print a night occasion a day early |
+| CAL-D3 | A shift is kept per calendar, year and month. | Two calendars can start one month a day apart |
+| CAL-D4 | The defaults are in the published list, not in the app. | They change without a release |
+
+## 9. Known limitations, gaps and open questions
+- The calendar's source does not publish `events.json` yet. Until it does, a production import would fail and the
+  app would say the calendar is not published.
+- Choices exist only on the device: a reinstall or a new phone loses them.
+- After a shift, a neighbouring month can show 28 days until it is shifted too.
+- A failed import is a log warning and a table row; nothing alerts anyone (`docs/operations.md`).
+- A class not yet begun still shows its weekly times in earlier weeks.
+- Removing over half the events or month starts at once is refused, so the source removes past ones in steps.
+- A wrongly accepted, inflated list makes the corrected one fail that rule until an operator sets the stored list
+  aside (`docs/operations.md`, "A wrong calendar list was accepted").
+- The import has not run in the native image (lanes run no import): check after the first deploy.

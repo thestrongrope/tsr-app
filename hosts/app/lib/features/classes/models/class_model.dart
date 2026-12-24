@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'class_schedule.dart';
+import 'last_recitation.dart';
 
 part 'class_model.freezed.dart';
 part 'class_model.g.dart';
@@ -38,6 +39,9 @@ sealed class ClassModel with _$ClassModel {
     // Enrolled students; the server sends it for managed classes only.
     int? studentCount,
     @Default([]) List<ClassSchedule> schedules,
+    // Where the recitation stopped; only the class detail sends it, and only
+    // to whoever may conduct the class.
+    LastRecitation? lastRecitation,
   }) = _ClassModel;
 
   factory ClassModel.fromJson(Map<String, dynamic> json) {
@@ -73,6 +77,7 @@ sealed class ClassModel with _$ClassModel {
       tags: (json['tags'] as List?)?.map((t) => t.toString()).toList() ?? [],
       studentCount: json['studentCount'] as int?,
       schedules: schedules,
+      lastRecitation: LastRecitation.fromJson(json['lastRecitation']),
     );
   }
 

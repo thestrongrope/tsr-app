@@ -10,3 +10,4 @@ export 'syllabus_model.dart';
 export 'class_manage.dart';
 export 'class_student_figures.dart';
 export 'scheduled_notification.dart';
+export 'last_recitation.dart';

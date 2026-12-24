@@ -5,9 +5,12 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../reports/widgets/report_search.dart';
+import '../../../core/utils/user_message.dart';
+import '../../classes/providers/providers.dart';
 import '../models/deactivated_classes.dart';
 import '../providers/deactivated_classes_provider.dart';
 import 'deactivate_class_screen.dart';
+import 'deactivated_class_details_screen.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
 enum _Segment { deactivated, activity }
@@ -43,6 +46,23 @@ class _DeactivatedClassesScreenState
       AppSnackBar.showSuccess(context, message: outcome.message);
     } else {
       AppSnackBar.showInfo(context, message: outcome.message);
+    }
+  }
+
+  /// Opens the class's details if the server allows it (DEACT-R3): it is asked
+  /// first, so a refusal is said on this list and nothing opens.
+  Future<void> _open(int classId) async {
+    try {
+      final detail = await ref.read(classDetailProvider(classId).future);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => DeactivatedClassDetailsScreen(classModel: detail),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AppSnackBar.showError(context, message: userMessage(error));
     }
   }
 
@@ -131,34 +151,38 @@ class _DeactivatedClassesScreenState
       else
         for (final c in shown)
           Card(
+            key: ValueKey('deactivated-class-${c.id}'),
             margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${c.code} · ${c.typeName}',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+            child: InkWell(
+              onTap: () => _open(c.id),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${c.code} · ${c.typeName}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  Text(
-                    [
-                      c.level,
-                      c.genderName,
-                      c.teacher,
-                    ].where((p) => p.isNotEmpty).join(' · '),
-                    style: muted,
-                  ),
-                  if (c.effectiveDate.isNotEmpty)
-                    Text('Effective ${c.effectiveDate}'),
-                  if (c.reason.isNotEmpty) Text(c.reason),
-                  Text(
-                    'By ${c.performedBy}${_at(c.performedAt)}',
-                    style: muted,
-                  ),
-                ],
+                    Text(
+                      [
+                        c.level,
+                        c.genderName,
+                        c.teacher,
+                      ].where((p) => p.isNotEmpty).join(' · '),
+                      style: muted,
+                    ),
+                    if (c.effectiveDate.isNotEmpty)
+                      Text('Effective ${c.effectiveDate}'),
+                    if (c.reason.isNotEmpty) Text(c.reason),
+                    Text(
+                      'By ${c.performedBy}${_at(c.performedAt)}',
+                      style: muted,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

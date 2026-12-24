@@ -45,9 +45,18 @@ class NetworkSwitch {
     );
   }
 
-  Future<void> goOffline() async {
+  /// Requests fail, and the device goes on reporting a network. An iOS
+  /// simulator has no airplane mode, and a screen that only falls back to its
+  /// saved copy needs no more than this.
+  void cutRequests() {
     _install();
     _offline = true;
+  }
+
+  void restoreRequests() => _offline = false;
+
+  Future<void> goOffline() async {
+    cutRequests();
     await $.platformAutomator.mobile.enableAirplaneMode();
   }
 

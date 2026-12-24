@@ -14,13 +14,14 @@ services:
   # The test stack runs the profile "workers" (tools/test-stack.sh): its API searches the stack's own Elasticsearch, and the
   # three workers that send nothing outward run: search-feed and library-search-feed feed its two indexes, content-refresh copies the content files mounted at
   # /var/tsr/content (the synthetic set of db/synthetic/content). Literal, so no shell variable can switch a sending worker on,
-  # and the channel id is empty, so no test stack calls the video feed.
+  # and the channel id and the event calendar's address are empty, so no test stack calls the video feed or the calendar.
   api:
     environment:
       TSR_ELASTICSEARCH_URL: http://elasticsearch:9200
       TSR_ELASTICSEARCH_PASSWORD: local-only-es
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_YOUTUBE_CHANNEL_ID: ""
+      TSR_EVENT_CALENDAR_URL: ""
       # Lecture search: the embedding service of this stack and the evaluated weight (the meaning layer is on).
       TSR_EMBEDDINGS_URL: http://embeddings:8000
       TSR_LECTURES_SEMANTIC_WEIGHT: "0.25"
@@ -32,6 +33,7 @@ services:
       TSR_CONTENT_DIR: /var/tsr/content
       TSR_LECTURES_FILE: /var/tsr/lectures/lectures.ndjson
       TSR_YOUTUBE_CHANNEL_ID: ""
+      TSR_EVENT_CALENDAR_URL: ""
   # The gateway never links a device on the test stack (the dev file already sets this; repeated so the test stack cannot lose it).
   notifier:
     environment:

@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 107 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 110 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -16,9 +16,9 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
 | `me-pending-forms` | 1 | Home's reminder: the caller's own classes with conduction forms not filed in the last 15 days (`capabilities/home-my-classes.md`) |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
-| `admin-*` | 19 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
+| `admin-*` | 20 | classes with missing details (`capabilities/classes-missing-details.md`), syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `claim-*` | 2 | a member opens a claim link, and accepts it (`GET /claims/{code}`, `POST /claims/{code}/accept`; `capabilities/claim-link.md`) |
-| `report-*` | 37 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge, the Student Matrix and its download (`capabilities/student-matrix.md`) |
+| `report-*` | 39 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge, the Student Matrix and its download (`capabilities/student-matrix.md`), one student's rows behind the figures of the student performance report and the Matrix (`capabilities/figures-open-rows.md`) |
 
 | Part | State |
 |---|---|
@@ -38,7 +38,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 
 `access`, `platform`, `membership`, `identity`, `notifications`, `assessment` (`ClassesModule.Dependencies`; assessment for the link's quiz command). Register it after platform (`Program.cs`): its migration uses platform's collation.
 
-Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens), and for the extra-student link `identity.v_users`, `identity.v_token_aliases`, the six `v_link_blockers` (identity, membership, access, notifications, platform, assessment), `assessment.v_quiz_takings`, `assessment.v_quizzes` and `membership.v_registrations`. Home's pending MCQs (`domain/PendingMcqs.cs`) read `assessment.v_quizzes` and `v_quiz_takings`. The Student Matrix reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
+Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_member_birth_years`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens, and the surah's name in `lastRecitation`), and for the extra-student link `identity.v_users`, `identity.v_token_aliases`, the six `v_link_blockers` (identity, membership, access, notifications, platform, assessment), `assessment.v_quiz_takings`, `assessment.v_quizzes` and `membership.v_registrations`. Home's pending MCQs (`domain/PendingMcqs.cs`) read `assessment.v_quizzes` and `v_quiz_takings`. The Student Matrix reads `membership.v_members`, `assessment.v_quizzes` (with `deactivated_at`) and `assessment.v_quiz_takings`.
 
 | Published command or interface used | Owner | Used by |
 |---|---|---|
@@ -47,6 +47,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | `ReportExport` | platform | the report downloads (xlsx or PDF) |
 | `MembershipCommands.RecordAcceptedRegistrationAsync` | membership | add, join, place, bulk add (through `Enrolment.AddAsync`) |
 | `MembershipCommands.ChangeContactAsync` | membership | edit a student |
+| `MembershipCommands.ChangeBirthYearAsync` | membership | edit a student |
 | `MembershipCommands.CreateProfileAsync` | membership | bulk add, the extra students' migration |
 | `IdentityCommands.CreateMemberAsync` | identity | bulk add, the extra students' migration |
 | `IdentityCommands.ChangeEmailAsync` | identity | edit a student |
@@ -64,10 +65,15 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 - The admin audit row PHP writes for privileged callers (manage, update, create, bulk add) is platform's published command, called through `ClassGuards.LogAdminAccessAsync` right after the permission check.
 - PHP's push, WhatsApp and search-outbox touches on enrolment changes are not sent (conduction sends nothing in PHP either): the outbox row is the hand-off.
 - Every report takes its gender and reach from `domain/ReportScope.cs`: the gender lock, the `reports:read` reach as one list of class ids, the demo class AYD1 never in it. The exception is the Student Matrix: a caller with `reports:read` gets the `managedReach`; a teacher who holds only `student-matrix:read:taught` (access's taught set) gets exactly the classes they teach, and no other report opens to them. It does not use `ReportScope` (no gender lock; PHP's `managedReach` over every gender) and shows AYD1 when it is an active SALMAN or ABUZAR class in reach.
+- A figure that opens rows has its row query beside its count query (`StudentsReport`, `QuranLeaderboard`, `StudentMatrix`): change both together (FIG-R1; `capabilities/figures-open-rows.md`).
 - A report's read slice is thin: its query and rules are in `domain/`, so the screen and the download share them.
 - The recitation leaderboard is built here, not in content, because it reads class attendance. The eight MCQ report routes are here, not in assessment.
 - `domain/GuideSlugs.cs` is PHP `GuidesModel::SLUGS`; `domains/search/api/domain/SearchFacts.cs` holds a copy.
+- `lastRecitation` {surah, surahName, verse} (`ConductionData.LastRecitationAsync`): added for the app on `GET /classes/{id}/conduction/new` and on `GET /classes/{id}`, the latter only for a caller with `sessions:create` on the class, else null (`capabilities/last-recitation.md`; db test `db/tests/LastRecitationTests.cs`, Hurl `last-recitation-new-api.hurl`).
+- `sessionKind` ("Online" or "Offline", column `class_sessions.session_kind`) on the conduction create and update and every session answer, and `class.format` on the conduction header: added for the app. A held session sent without it records the class's format; a not-held one stores none; older sessions stay NULL (`capabilities/session-kind.md`; db test `db/tests/SessionKindTests.cs`, Hurl `session-kind-new-api.hurl`).
+- `birthYear`, an extra student's year of birth (optional on the student edit, third item of a bulk line, last on each roster student for a caller with `classes:update`): added for the app; rules in `domain/BirthYear.cs` (`capabilities/extra-student-birth-year.md`).
 - Two read fields PHP does not send, added last for the app: `class.extraStudents` on `GET /classes/{id}/manage` and `mcqAdmin` on each `GET /classes` item (true only on an attended class whose own enrolment row has the flag). Their Hurl asserts are in `class-manage-new-api.hurl` and `classes-list-new-api.hurl`, db tests in `db/tests/ClassReadFieldsTests.cs`.
+- Adding one student and removing one (`POST .../students`, `POST .../students/{token}/remove`) is allowed to `students:enrol` on the class, or to its teacher when the level is MIQDAD, AMMAR or BILAL (`domain/StudentChangeGuard.cs`, `TeacherEnrolRules.cs`; levels matched by id 3, 4, 5, closed for any other; a teacher's adds are limited to 30 an hour; `capabilities/teacher-enrol.md`). Restore, bulk add, transfer and enrol by token stay `students:enrol` only. `GET /classes/{id}/students` adds `canChangeStudents` from the same guard.
 - The `/me/guides` guard is `domain/GuideReaders.cs`: `syllabus:read`, then an active enrolment or an active class taught, read from access's resolved scopes.
 
 ## Settings
@@ -109,6 +115,8 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | The claim link: the claim's rules and reads, the move the link and the accept share | `api/domain/StudentClaims.cs` (+ `.Tests.cs`), `LinkMove.cs`; slices `features/admin-extra-student-claim-share/`, `admin-extra-student-claim-state/`, `claim-inspect/`, `claim-accept/`; database tests `db/tests/ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs`, `ClaimFailureTests.cs`, `ClaimTableTests.cs`, `LinkClaimsTests.cs`; Hurl `spec/tests/admin-extra-student-claim-share.hurl`, `admin-extra-student-claim-state.hurl`, `claim-inspect.hurl`, `claim-accept.hurl` (fixtures: tokens 902670 to 902698 in the link fixtures, claims C11 to C33) |
 | The extra-student link's contract: Hurl `spec/tests/extra-student-link.hurl` (one file, both sides: a super admin, a gender admin and coordinators within their reach); fixtures `db/synthetic/classes-link-fixtures.sql` and `tools/parity-php/classes-link-fixtures.sql` (tokens 902601 to 902699, classes 9811 to 9829, reset every run); what each member holds afterwards: `classes-link-holdings.sql` on each side |
 | The Student Matrix: query and rules, slices, fixtures, database tests | `api/domain/StudentMatrix.cs`, `StudentMatrixRules.cs`; `features/report-student-matrix*/`; `db/synthetic/matrix-fixtures.sql`, `tools/parity-php/matrix-fixtures.sql`; `db/tests/StudentMatrixTests.cs` |
+| One student's rows: the answer (`StudentRows`), queries beside the counts, slices, database tests | `api/domain/StudentRows.cs`; `features/report-students-rows/`, `report-student-matrix-rows/`; Hurl `spec/tests/report-students-rows-new-api.hurl`, `report-student-matrix-rows-new-api.hurl`; `db/tests/StudentRowsTests.cs`, `StudentMatrixRowsTests.cs` |
+| Teacher adds and removes students: rules `api/domain/TeacherEnrolRules.cs` (+ `.Tests.cs`), guard `StudentChangeGuard.cs`; Hurl `spec/tests/class-student-add-new-api.hurl`, `class-student-remove-new-api.hurl` (fixture classes 9422 SALMAN and 9423 MIQDAD in the enrolment fixtures); database tests `db/tests/TeacherEnrolTests.cs` |
 | The extra students' migration: slice `features/class-extra-students-migrate/`, parser `api/domain/ExtraStudentLines.cs`; Hurl `spec/tests/class-extra-students-migrate-new-api.hurl` (new API only: PHP has the page action only); fixtures `db/synthetic/classes-extra-migrate-fixtures.sql` and `-cleanup.sql` (tokens 902701 to 902703, classes 9831 to 9833) |
 | The missing-conduction reminder: slice `features/report-missing-conduction/`, rule `api/domain/MissingConductionRules.cs`, text `ConductionReminder.cs`, key `ReportApiKey.cs`, number `DialableNumber.cs` (shared with This week); Hurl `spec/tests/report-missing-conduction.hurl` run by `tools/contract-missing-conduction.sh test` (new API only; fixtures `db/synthetic/missing-conduction-fixtures.sql`, tokens 935011 and 935012, classes 99201 to 99203); database tests `db/tests/MissingConductionReportTests.cs` |
 | Fixtures of the MCQ report, leaderboard and nudge files | `db/synthetic/reports2-fixtures.sql`, `tools/parity-php/reports2-fixtures.sql` |
@@ -124,7 +132,7 @@ tools/contract-reports2.sh test|parity  # report-mcq-*, report-quran-leaderboard
 tools/contract-matrix.sh test|parity    # report-student-matrix*.hurl (dates relative to today in IST, fixtures db/synthetic/matrix-fixtures.sql and tools/parity-php/matrix-fixtures.sql, deleted again after a full run; classes-contract.sh skips them)
 ```
 
-Database tests of this domain's writes and reports: `db/tests/ConductionWritesTests.cs`, `EnrolmentWritesTests.cs`, `BulkAddTests.cs`, `ExtraStudentsMigrateTests.cs`, `AdminB4aWritesTests.cs`, `ReportsB5aTests.cs`, `ReportsB5bTests.cs` (the pending, TSR and students reports too), `ReportsB5dTests.cs`, `TestReports2Tests.cs`, `MeGuidesTests.cs`.
+Database tests of this domain's writes and reports: `db/tests/ConductionWritesTests.cs`, `EnrolmentWritesTests.cs`, `BulkAddTests.cs`, `ExtraStudentsMigrateTests.cs`, `AdminB4aWritesTests.cs`, `ReportsB5aTests.cs`, `ReportsB5bTests.cs` (the pending, TSR and students reports too), `ReportsB5dTests.cs`, `TestReports2Tests.cs`, `MeGuidesTests.cs`, `StudentRowsTests.cs`, `StudentMatrixRowsTests.cs`.
 
 ## Events (outbox, written in the transaction of the change; no consumer yet)
 

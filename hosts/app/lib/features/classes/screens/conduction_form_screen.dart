@@ -14,6 +14,7 @@ import '../../../core/widgets/form_draft_mixin.dart';
 import '../../../core/widgets/unfinished_draft_card.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
+import '../widgets/last_recitation_line.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../providers/providers.dart';
@@ -111,6 +112,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     'surahId': _quranSurahId,
     'verse': _quranVerse,
     'reason': _nonConductionReason,
+    'sessionKind': _sessionKind,
     'subjects': {
       for (final s in _subjects)
         s: {'on': _subjectOn(s), 'topic': _subjectTopic(s)},
@@ -143,6 +145,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     final surah = f['surahId'] as int?;
     final verse = f['verse'] as int?;
     final reason = f['reason'] as String;
+    final kind = f['sessionKind'] as String?;
     final subjects = Map<String, dynamic>.from(f['subjects'] as Map);
     final flags = <String, bool>{};
     final topics = <String, String>{};
@@ -181,6 +184,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _quranSurahId = _holyQuran.any((s) => s.id == surah) ? surah : null;
     _quranVerse = _quranSurahId == null ? null : verse;
     _nonConductionReason = reason;
+    _sessionKind = kind ?? _sessionKind;
     for (final s in _subjects) {
       _setSubject(s, flags[s]!, topics[s]!);
     }
@@ -213,6 +217,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _quranSurahId = null;
     _quranVerse = null;
     _nonConductionReason = '';
+    _sessionKind = _kindOfClass(null);
     for (final s in _subjects) {
       _setSubject(s, false, '');
     }
@@ -267,6 +272,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
   int? _quranVerse;
   String _nonConductionReason = '';
 
+  /// Whether a conducted session met in person ('Offline') or 'Online'. A new
+  /// form starts on the class's own format; a session recorded before the kind
+  /// existed is edited from the class's format too.
+  String _sessionKind = _kindOfClass(null);
+
+  static String _kindOfClass(String? format) =>
+      format?.toLowerCase() == 'online' ? 'Online' : 'Offline';
+
   /// `class_level_id` of Miqdad, the level whose Arabic, Aqaed, Ahkam and
   /// Akhlaq sessions are compulsory.
   static const _miqdadLevelId = 3;
@@ -307,6 +320,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
 
   // Quran surahs cache
   List<HolyQuranSurah> _holyQuran = [];
+  // Where the last conducted session stopped, shown for reference on a new form.
+  LastRecitation? _lastRecitation;
 
   @override
   Widget build(BuildContext context) {
@@ -382,10 +397,13 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     _catalog = catalog;
     _conductedOn = formData.nextSessionDate ?? DateTime.now();
     _holyQuran = formData.holyQuran;
+    _lastRecitation = formData.lastRecitation;
+    _sessionKind = _kindOfClass(formData.classInfo?.format);
     // The Surah starts on the class's last one. A Surah that is no longer in
     // the list starts empty (the dropdown cannot hold a value it has no item for).
     if (_holyQuran.any((surah) => surah.id == formData.latestSurah)) {
       _quranSurahId = formData.latestSurah;
+      _quranVerse = _lastVerseWithin(_quranSurahId);
     }
     // The default date is checked like a chosen one: the form can open on a date
     // that already has a record, for instance a second Add Record in one session.
@@ -438,6 +456,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       _quranSurahId = session.quranRecitationSurah;
       _quranVerse = session.quranRecitationVerse;
       _nonConductionReason = session.nonConductionReason ?? '';
+      _sessionKind =
+          session.sessionKind ?? _kindOfClass(editData.classInfo?.format);
       _arabicConducted = session.arabicConducted;
       _aqaedConducted = session.aqaedConducted;
       _ahkamConducted = session.ahkamConducted;
@@ -574,6 +594,10 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
                 const SizedBox(height: 20),
 
                 if (_conducted) ...[
+                  // In person or online
+                  _buildSessionKindSection(context),
+                  const SizedBox(height: 20),
+
                   // Duration
                   _buildDurationSection(context),
                   const SizedBox(height: 20),
@@ -824,6 +848,27 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     );
   }
 
+  Widget _buildSessionKindSection(BuildContext context) {
+    return _FormSectionCard(
+      icon: Icons.place_rounded,
+      title: 'Session Type',
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<String>(
+          key: const ValueKey('session-kind'),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment<String>(value: 'Offline', label: Text('In person')),
+            ButtonSegment<String>(value: 'Online', label: Text('Online')),
+          ],
+          selected: {_sessionKind},
+          onSelectionChanged: (picked) =>
+              setState(() => _sessionKind = picked.first),
+        ),
+      ),
+    );
+  }
+
   Widget _buildConductedToggle(BuildContext context) {
     return _FormSectionCard(
       icon: Icons.check_circle_outline_rounded,
@@ -950,6 +995,71 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     );
   }
 
+  /// The verse count of a surah, or 0 when unknown (an older server).
+  int _verseCount(int? surahId) {
+    for (final surah in _holyQuran) {
+      if (surah.id == surahId) return surah.verses;
+    }
+    return 0;
+  }
+
+  /// The last recited verse, when it is in [surahId] and within its range.
+  int? _lastVerseWithin(int? surahId) {
+    final last = _lastRecitation;
+    final verse = last?.verse;
+    if (last == null || verse == null || last.surah != surahId) return null;
+    return verse >= 1 && verse <= _verseCount(surahId) ? verse : null;
+  }
+
+  Widget _buildVerseField(int? surahId) {
+    final count = _verseCount(surahId);
+    // Rebuilt per surah so the old verse disappears when the surah changes.
+    return KeyedSubtree(
+      key: ValueKey('verse-of-$surahId'),
+      child: count > 0 ? _buildVerseDropdown(count) : _buildVerseNumberField(),
+    );
+  }
+
+  Widget _buildVerseDropdown(int count) {
+    // A stored verse beyond the surah (stale data) would crash the dropdown.
+    final verse = _quranVerse;
+    final valid = verse != null && verse >= 1 && verse <= count ? verse : null;
+    return DropdownButtonFormField<int>(
+      key: const ValueKey('quran-verse'),
+      initialValue: valid,
+      decoration: AppTheme.dropdownDecoration(
+        label: 'Verse / Ayah number',
+        prefixIcon: Icons.tag_rounded,
+      ),
+      isExpanded: true,
+      items: [
+        for (var n = 1; n <= count; n++)
+          DropdownMenuItem<int>(value: n, child: Text('$n')),
+      ],
+      onChanged: (value) => setState(() => _quranVerse = value),
+    );
+  }
+
+  Widget _buildVerseNumberField() {
+    return TextFormField(
+      initialValue: _quranVerse?.toString() ?? '',
+      decoration: InputDecoration(
+        labelText: 'Verse / Ayah number',
+        prefixIcon: const Icon(Icons.tag_rounded),
+        filled: true,
+        fillColor: AppTheme.lightGreen,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusLG),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      keyboardType: TextInputType.number,
+      onChanged: (value) {
+        _quranVerse = int.tryParse(value);
+      },
+    );
+  }
+
   Widget _buildQuranSection(BuildContext context) {
     // A stored surah missing from the list (stale data) would crash the
     // dropdown, so only offer it when it is actually present.
@@ -961,8 +1071,10 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       title: 'Quran Recitation',
       child: Column(
         children: [
+          LastRecitationLine(recitation: _lastRecitation),
           // Surah dropdown
           DropdownButtonFormField<int>(
+            key: const ValueKey('quran-surah'),
             initialValue: validSurahId,
             decoration: AppTheme.dropdownDecoration(
               label: 'Surah',
@@ -986,31 +1098,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
             ],
             onChanged: (value) => setState(() {
               _quranSurahId = value;
-              // A verse only means something within a surah.
-              if (value == null) _quranVerse = null;
+              // A verse only means something within its surah.
+              _quranVerse = null;
             }),
           ),
           const SizedBox(height: 12),
-          // Verse number
-          TextFormField(
-            // Rebuilt when the surah is cleared so the old verse disappears.
-            key: ValueKey(_quranSurahId == null),
-            initialValue: _quranVerse?.toString() ?? '',
-            decoration: InputDecoration(
-              labelText: 'Verse / Ayah number',
-              prefixIcon: const Icon(Icons.tag_rounded),
-              filled: true,
-              fillColor: AppTheme.lightGreen,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusLG),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            keyboardType: TextInputType.number,
-            onChanged: (value) {
-              _quranVerse = int.tryParse(value);
-            },
-          ),
+          // Verse: a dropdown of the surah's verses, or a number field
+          // when the server sent no verse count.
+          if (validSurahId != null) _buildVerseField(validSurahId),
         ],
       ),
     );
@@ -1309,6 +1404,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       'akhlaqTopic': _conducted && _akhlaqConducted ? _akhlaqTopic : null,
       'otherTopic': _conducted && _otherConducted ? _otherTopic : null,
       'nonConductionReason': !_conducted ? _nonConductionReason : null,
+      'sessionKind': _conducted ? _sessionKind : null,
       'students': _students
           .map(
             (s) => {
@@ -1345,6 +1441,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       }
 
       ref.invalidate(conductionSessionsProvider);
+      // The class page behind the form shows the last recitation.
+      ref.invalidate(classDetailProvider);
       await finishDraft();
 
       if (mounted) {

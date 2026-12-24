@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "calendars": [
+    {"id": "tsr", "name": "TSR", "kind": "tsr", "followedByDefault": true, "monthStarts": []},
+    {
+      "id": "example-one",
+      "name": "Example calendar one",
+      "kind": "printed",
+      "followedByDefault": true,
+      "monthStarts": [
+        {"year": 1448, "month": 11, "startsOn": "2027-04-08"},
+        {"year": 1448, "month": 12, "startsOn": "2027-05-08"},
+        {"year": 1449, "month": 1, "startsOn": "2027-06-06"},
+        {"year": 1449, "month": 2, "startsOn": "2027-07-06"},
+        {"year": 1449, "month": 4, "startsOn": "2027-09-02"}
+      ]
+    },
+    {
+      "id": "example-two",
+      "name": "Example calendar two",
+      "kind": "printed",
+      "followedByDefault": false,
+      "monthStarts": [
+        {"year": 1448, "month": 11, "startsOn": "2027-04-08"},
+        {"year": 1448, "month": 12, "startsOn": "2027-05-08"},
+        {"year": 1449, "month": 1, "startsOn": "2027-06-07"},
+        {"year": 1449, "month": 2, "startsOn": "2027-07-06"},
+        {"year": 1449, "month": 3, "startsOn": "2027-08-04"},
+        {"year": 1449, "month": 4, "startsOn": "2027-09-02"}
+      ]
+    },
+    {"id": "example-three", "name": "Example calendar three", "kind": "printed", "followedByDefault": false, "monthStarts": []}
+  ],
+  "events": [
+    {
+      "id": "example-occasion-a",
+      "title": "Example occasion A",
+      "kind": "occasion",
+      "hijri": {"year": 1448, "month": 11, "day": 13},
+      "dates": [
+        {"calendar": "example-one", "date": "2027-04-20"},
+        {"calendar": "example-two", "date": "2027-04-20"}
+      ]
+    },
+    {
+      "id": "example-occasion-b",
+      "title": "Example occasion B",
+      "kind": "occasion",
+      "hijri": {"year": 1448, "month": 12, "day": 10},
+      "dates": [{"calendar": "example-one", "date": "2027-05-16"}]
+    },
+    {
+      "id": "example-occasion-c",
+      "title": "Example occasion C",
+      "kind": "occasion",
+      "hijri": {"year": 1449, "month": 1, "day": 10},
+      "dates": [
+        {"calendar": "example-one", "date": "2027-06-15"},
+        {"calendar": "example-two", "date": "2027-06-16"}
+      ]
+    },
+    {
+      "id": "example-quiz-a",
+      "title": "Example quiz A",
+      "kind": "quiz",
+      "hijri": null,
+      "dates": [{"calendar": "tsr", "date": "2027-06-20"}]
+    },
+    {
+      "id": "example-gathering-a",
+      "title": "Example gathering A",
+      "kind": "example-unknown",
+      "hijri": {"year": 1449, "month": 2, "day": 5},
+      "dates": [{"calendar": "tsr", "date": "2027-07-10"}]
+    },
+    {
+      "id": "example-occasion-d",
+      "title": "Example occasion D",
+      "kind": "occasion",
+      "hijri": {"year": 1449, "month": 3, "day": 13},
+      "dates": [
+        {"calendar": "example-one", "date": "2027-08-16"},
+        {"calendar": "example-two", "date": "2027-08-16"}
+      ]
+    },
+    {
+      "id": "example-occasion-e",
+      "title": "Example occasion E",
+      "kind": "occasion",
+      "hijri": {"year": 1449, "month": 2, "day": 15},
+      "dates": [
+        {"calendar": "example-one", "date": "2027-07-20"},
+        {"calendar": "example-one", "date": "2027-07-21"}
+      ]
+    },
+    {
+      "id": "example-occasion-f",
+      "title": "Example occasion F",
+      "kind": "occasion",
+      "hijri": {"year": 1449, "month": 4, "day": 8},
+      "dates": [{"calendar": "example-three", "date": "2027-09-09"}]
+    }
+  ]
+}

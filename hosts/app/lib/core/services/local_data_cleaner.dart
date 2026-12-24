@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../features/calendar/calendar_repository.dart';
+import '../../features/event_calendar/event_calendar_repository.dart';
 import 'package:hive_ce/hive.dart';
 
 import '../providers/permissions_provider.dart';
@@ -24,9 +25,14 @@ import 'form_draft_store.dart';
 ///   `conduction_queue:<token>` keys (unsent conduction records) and its
 ///   `form_draft:<token>:...` keys (unfinished forms), cleared below
 /// - the syllabus and WordPress content caches in `cache_box` (public content)
+/// Deliberately NOT cleared although per-user: `calendar_choices:<token>` in
+/// `settings_box` (the calendars followed, the main one and the month shifts).
+/// They are preferences with no other copy, read only for that member; account
+/// deletion removes them (`auth_provider.dart`).
 /// Cleared here, being saved copies of the member's own data: the classes and
-/// class performance copies (`classes_cache`) and the notification inbox copy
-/// (`notifications_inbox_<token>` in `cache_box`).
+/// class performance copies (`classes_cache`), the notification inbox copy
+/// (`notifications_inbox_<token>` in `cache_box`) and the event calendar copy
+/// with its class times (`event_calendar:<token>` in `cache_box`).
 /// Also cleared here: the remembered permissions and the scheduled class and
 /// conduction reminders. Sign-out and account deletion both run this.
 ///
@@ -54,6 +60,7 @@ Future<List<String>> clearPerUserLocalData() async {
   await step('unfinished forms', () => FormDraftStore().clearAll());
   await step('permissions', PermissionsNotifier.deleteSaved);
   await step('calendar and unsent settings', CalendarRepository.clearAll);
+  await step('saved event calendar', EventCalendarRepository.clearAll);
   await step(
     'event alerts',
     () => ScheduledNotificationService.instance.cancelEvents(),

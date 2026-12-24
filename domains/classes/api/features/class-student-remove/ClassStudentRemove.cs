@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Classes.Api.Features.ClassStudentRemove;
 
 // Slice: POST /classes/{class_id}/students/{token}/remove {reason} -> take a student off the class; answers with the roster payload (domain/ClassRoster.cs). Contract: spec/api.yaml.
-// PHP: routes/class_manage.php route_class_student_remove (:831), ClassStudentsModel::removeStudent. Order: active complete class (404), students:enrol on the class (403, "change this class's students"),
+// PHP: routes/class_manage.php route_class_student_remove (:831), ClassStudentsModel::removeStudent. Order: active complete class (404), students:enrol on the class, or its teacher's right on an open level (domain/StudentChangeGuard.cs, issue 390) (403, "change this class's students"),
 // the member is on the active roster (404 "Student not found in this class"), reason: (string) trimmed, 1 to 500 characters (422). Writes EVERY enrolment row of the pair: removed_at now, removed_by the caller,
 // status I, removed_reason, mcq_admin 0 (older removal data is overwritten). No lock, as PHP. Deviation: a NUL byte in the reason is a 422 (PostgreSQL text cannot hold it; PHP stores it).
 // Event: classes.student_removed (outbox, same transaction). PHP's search touch (person) and any message are not sent: the outbox row is the hand-off.
@@ -47,7 +47,7 @@ internal static class ClassStudentRemoveSlice
             return Refusals.ClassNotFound();
         }
 
-        if (!await permissions.CanAsync(caller, "students:enrol", AccessTarget.ForClass(head.Id), ct))
+        if (!await StudentChangeGuard.MayAsync(permissions, caller, head, ct))
         {
             return Refusals.NotPermittedToChangeStudents();
         }

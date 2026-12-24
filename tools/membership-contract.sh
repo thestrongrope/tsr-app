@@ -67,6 +67,7 @@ MEMBERS=(
   "b4b_reject_admin=b4b.901108@example.invalid"
   "b4b_gents_admin=b4b.901109@example.invalid"
   "b4b_plain=b4b.901110@example.invalid"
+  "b4b_enrolled=b4b.901116@example.invalid"
   "b4b_self_child=b4b.901114@example.invalid"
   "b4b_cancel_child=b4b.901115@example.invalid"
   "b4b_parent_kids=b4b.901121@example.invalid"
@@ -90,6 +91,9 @@ case "$SIDE" in
     # TSR_FIXTURES_LOADED=1: the members are already in the database (a database filled by tools/data-load from the
     # parity source, which holds the same fixtures); do not add db/synthetic/membership-fixtures.sql on top.
     [ -n "${TSR_FIXTURES_LOADED:-}" ] || { dev_sql < db/synthetic/membership-fixtures.sql; dev_sql < db/synthetic/membership-b4b-fixtures.sql; dev_sql < db/synthetic/membership-b5b-fixtures.sql; dev_sql < db/synthetic/membership-b5d-fixtures.sql; }
+    # New API only (student-card-new-api.hurl); PHP has no parity copy.
+    dev_sql < db/synthetic/membership-card-fixtures.sql
+    MEMBERS+=("card_teacher=card.901201@example.invalid" "card_classmate=card.901202@example.invalid")
 
     { echo "set search_path = platform, public;"; cat db/synthetic/geo-fixtures.sql; } | dev_sql
     MINT="tools/dev-auth/mint-token.sh"

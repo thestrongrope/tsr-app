@@ -192,6 +192,10 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("code");
 
+                    b.Property<int?>("CopiedFrom")
+                        .HasColumnType("integer")
+                        .HasColumnName("copied_from");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")

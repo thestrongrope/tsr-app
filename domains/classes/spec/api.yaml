@@ -258,7 +258,8 @@ paths:
       operationId: getClass
       summary: One class with its schedule
       description: |
-        404 unknown or inactive class; 403 without classes:read on it; a member who is neither the teacher nor covered by their reach needs a numeric gender (400) and must attend the class of their gender.
+        404 unknown class, or a deactivated one unless the caller holds deactivated-classes:manage (then the card, status I only (any other status is 404), role managing, no join code, teacherMobile null, no lastRecitation; no gender scope, as the Deactivated classes list has none; every other route stays closed for it); 403 without classes:read on an active class; a member who is neither the teacher nor covered by their reach needs a numeric gender (400) and must attend the class of their gender.
+        Added for the app: lastRecitation, {surah, surahName, verse} of the latest conducted session that records a surah, for a caller with sessions:create on the class (its teacher); null for anyone else and for a class with no recorded surah.
         Slice: features/class-detail/ClassDetail.cs.
       security:
         - memberToken: []
@@ -337,7 +338,7 @@ paths:
         - {name: pageSize, in: query, schema: {type: integer}}
       responses:
         "200":
-          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents}, sessions: [session], totalRecords, totalPages, page}"
+          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page}"
           content:
             application/json:
               schema: {type: object}
@@ -349,7 +350,8 @@ paths:
       summary: Record a class session (201; a repeat of the same request answers 200 with the record it made)
       description: |
         Active class (404), then sessions:create on it (403 "You do not have permission to manage this class"); no gender check. Then the body (422), the payload rules in PHP order, the replay (same class, day, caller and recordedAt), a session already on the day (409).
-        Body: conductedOn, conducted (default true), nonConductionReason, duration, quranRecitationSurah, quranRecitationVerse, students [{token, present, recitation}], extraStudents [{name, token, present}], <five>Conducted, <five>Topic, recordedAt. Students who never were in the class are dropped.
+        Body: conductedOn, conducted (default true), nonConductionReason, duration, quranRecitationSurah, quranRecitationVerse, students [{token, present, recitation}], extraStudents [{name, token, present}], <five>Conducted, <five>Topic, recordedAt, sessionKind. Students who never were in the class are dropped.
+        sessionKind ("Online" or "Offline", added for the app, issue 385): read for a conducted session only; absent or null records the class's own format; any other value is 422 "sessionKind must be Online or Offline"; a session not conducted stores none and ignores it. On PUT with no kind: a session saved as not conducted stores none; one conducted before and still conducted keeps what is stored (none stays none); one turning from not conducted to conducted takes the class's format. The class format is compared without regard to case ("online" in any case is Online, anything else Offline). The saved session answers sessionKind (null for a session not conducted and for those recorded before the field existed).
         Slice: features/conduction-create/ConductionCreate.cs; the rules in domain/ConductionRules.cs, the write in domain/ConductionWriter.cs. Event classes.session_recorded.
       security:
         - memberToken: []
@@ -377,7 +379,7 @@ paths:
       summary: The data of the new-record form
       description: |
         Active class (404), then sessions:create on it (403 "You do not have permission to manage this class"); no gender check.
-        lastSessionDate (the newest session, else the class start day), nextSessionDate (schedule rows of every state), futureDate (the next day when after today), latestTopics (newest non-blank per subject among held sessions), latestSurah, holyQuran.
+        lastSessionDate (the newest session, else the class start day), nextSessionDate (schedule rows of every state), futureDate (the next day when after today), latestTopics (newest non-blank per subject among held sessions), latestSurah, lastRecitation ({surah, surahName, verse} of the latest conducted session that records a surah, verse null when none; null when no session records a surah; added for the app), holyQuran. The class header carries format ("Online" or "Offline"; added for the app, it presets the session kind).
         Slice: features/conduction-new/ConductionNew.cs.
       security:
         - memberToken: []
@@ -385,7 +387,7 @@ paths:
         - {name: class_id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{class, lastSessionDate, nextSessionDate, futureDate, latestTopics, latestSurah, holyQuran}"
+          description: "{class, lastSessionDate, nextSessionDate, futureDate, latestTopics, latestSurah, lastRecitation, holyQuran}"
           content:
             application/json:
               schema: {type: object}
@@ -439,7 +441,7 @@ paths:
       operationId: updateClassConduction
       summary: Replace a record and its attendance (within ten days of its making)
       description: |
-        Active class (404), then sessions:update on it (403 "You do not have permission to manage this class"). The session must belong to the class (404), still be editable (403 "Session is not editable"); then the body as for the POST (422); another session on the new day is 409.
+        Active class (404), then sessions:update on it (403 "You do not have permission to manage this class"). The session must belong to the class (404), still be editable (403 "Session is not editable"); then the body as for the POST, sessionKind included (422); another session on the new day is 409.
         Slice: features/conduction-update/ConductionUpdate.cs. Event classes.session_updated. Teacher, author and creation time stay.
       security:
         - memberToken: []
@@ -504,7 +506,7 @@ paths:
       operationId: listClassStudents
       summary: A class's active roster
       description: |
-        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class.
+        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. birthYear (not in PHP, issue 410) is the extra student's year of birth, null unless the caller holds classes:update and the student is an extra student; the same key is on each student of every roster answer. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL; the app shows its remove control from it.
         Slice: features/class-students/ClassStudents.cs.
       security:
         - memberToken: []
@@ -512,7 +514,7 @@ paths:
         - {name: class_id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{students: [{token, name, email, mobile, joinedOn, notes, mcqAdmin, extraStudent}]}; extraStudent is true for a person who never signed in and has no real email (an extra student), shown even to a caller who may not see the email"
+          description: "{students: [{token, name, email, mobile, joinedOn, notes, mcqAdmin, extraStudent, birthYear}], canChangeStudents}; extraStudent is true for a person who never signed in and has no real email (an extra student), shown even to a caller who may not see the email"
           content:
             application/json:
               schema: {type: object}
@@ -523,7 +525,8 @@ paths:
       operationId: addClassStudent
       summary: Enrol one member in a class
       description: |
-        Body {token}. Active complete class (404), students:enrol on it (403), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
+        Body {token}. Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390, capabilities/teacher-enrol.md) (403), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
+        A teacher (not a holder of students:enrol) is limited to 30 adds an hour across their classes (429 "Too many students added. Please wait a while and try again.").
         Slice: features/class-student-add/ClassStudentAdd.cs. Event: classes.student_enrolled (source added).
       security:
         - memberToken: []
@@ -543,6 +546,7 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
   /classes/{class_id}/teachers:
     get:
       operationId: searchClassTeachers
@@ -681,7 +685,7 @@ paths:
       operationId: removeClassStudent
       summary: Take a student off a class
       description: |
-        Body {reason} (trimmed, 1 to 500 characters, 422). Active complete class (404), students:enrol on it (403), the member is on the active roster (404). Writes every enrolment row of the pair. Answers with the roster payload.
+        Body {reason} (trimmed, 1 to 500 characters, 422). Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390) (403), the member is on the active roster (404). Writes every enrolment row of the pair. Answers with the roster payload.
         Slice: features/class-student-remove/ClassStudentRemove.cs. Event: classes.student_removed.
       security:
         - memberToken: []
@@ -780,10 +784,10 @@ paths:
   /classes/{class_id}/students/bulk:
     post:
       operationId: bulkAddClassStudents
-      summary: Enrol a pasted list of names, each with an optional mobile
+      summary: Enrol a pasted list of names, each with an optional mobile and year of birth
       description: |
         Body {lines: [text], resolutions: {lineNumber: add|enrol|skip}}; no other field is read. Active complete class (404), students:enrol on the class (403), then the admin audit row for a privileged caller and a limit of 10 calls a minute per member (429 "Too many bulk adds. Please wait a minute and try again.", counted before the body is checked, so 422s count), then 422: lines a list of at most 200 texts of at most 300 characters (a NUL is refused) with one not blank; each resolution add, enrol or skip.
-        A line is "name" or "name, mobile" (name at most 100 characters; mobile digits, spaces, dashes, a leading plus, 7 to 15 digits). Each answered line has line (its position from 1, blank lines are skipped), name, status and, where it applies, reason or member {name} (first name and last initial only, never a token or number). Status: rejected (reason), duplicate_name, mobile_match (an existing member of the class's gender, or with none recorded, has that mobile on its last ten digits), ready, then added or enrolled once written. A flagged line without a usable answer (duplicate_name takes add or skip; mobile_match takes enrol, add or skip) holds the whole batch back: status "confirm", nothing written. Otherwise one transaction writes every wanted line (a new member, or an existing one enrolled with the gender checked again): status "added" with roster, "none" when nothing was left to write. A failure rolls everything back: 500 "Nothing was added. Please try again."
+        A line is "name", "name, mobile" or "name, mobile, year" (name at most 100 characters; mobile digits, spaces, dashes, a leading plus, 7 to 15 digits, and empty when only a year follows; the year of birth four digits from 1900 to the current year, stored only on a member the line creates). Each answered line has line (its position from 1, blank lines are skipped), name, status and, where it applies, reason or member {name} (first name and last initial only, never a token or number). Status: rejected (reason), duplicate_name, mobile_match (an existing member of the class's gender, or with none recorded, has that mobile on its last ten digits), ready, then added or enrolled once written. A flagged line without a usable answer (duplicate_name takes add or skip; mobile_match takes enrol, add or skip) holds the whole batch back: status "confirm", nothing written. Otherwise one transaction writes every wanted line (a new member, or an existing one enrolled with the gender checked again): status "added" with roster, "none" when nothing was left to write. A failure rolls everything back: 500 "Nothing was added. Please try again."
         Slice: features/class-students-bulk/ClassStudentsBulk.cs. Events: classes.student_enrolled (source bulk) per enrolled member, identity.member_created and membership.member_created per created member.
       security:
         - memberToken: []
@@ -808,9 +812,9 @@ paths:
   /classes/{class_id}/students/{token}:
     put:
       operationId: editClassStudent
-      summary: Edit a student's name, email, mobile and class note
+      summary: Edit a student's name, email, mobile, class note and, for an extra student, year of birth
       description: |
-        Body {name, email, mobile, notes}, each absent (empty) or text of at most 500 characters, trimmed; no other field is read. Active complete class (404), classes:update on the class (403), the member is on the active roster (404); an email that is another member's token address or malformed (422); a different email only for a member whose address is blank or their token address and who has no Firebase link (422). The name is written only when not "" or "0"; the mobile and the note are always written (an omitted one blanks it). A database refusal (a value too long) rolls everything back: 422 "Failed to update student". Answers with the roster payload.
+        Body {name, email, mobile, notes, birthYear}; the first four each absent (empty) or text of at most 500 characters, trimmed; no other field is read. birthYear (not in PHP, issue 410): absent keeps the stored year, null or "" clears it, a whole number from 1900 to the current year is stored, anything else is 422; a non-empty year for a student who is not an extra student is 422, and a refusal saves nothing. Active complete class (404), classes:update on the class (403), the member is on the active roster (404); an email that is another member's token address or malformed (422); a different email only for a member whose address is blank or their token address and who has no Firebase link (422). The name is written only when not "" or "0"; the mobile and the note are always written (an omitted one blanks it). A database refusal (a value too long) rolls everything back: 422 "Failed to update student". Answers with the roster payload.
         Slice: features/class-student-edit/ClassStudentEdit.cs. Events: identity.member_email_changed, membership.member_contact_changed, classes.student_edited.
       security:
         - memberToken: []
@@ -1567,6 +1571,24 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+  /admin/classes/missing-details:
+    get:
+      operationId: listClassesMissingDetails
+      summary: The active classes with a missing start date, language or city
+      description: |
+        The reach of classes:update (403 for a caller with none): every class, one gender's, or the assigned ones; a coordinator with no assigned class gets an empty list.
+        Answers {classes}: per active class that lacks a detail, {id, code, name, level, teacher, missing}; missing lists what is empty, in the order startDate, language, city (a city of spaces is empty); teacher is "" when none.
+        Ordered by code, at most 5000. New in this API (issue 389); PHP has no such route. Slice: features/admin-classes-missing-details/AdminClassesMissingDetails.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
   /admin/teachers:
     get:
       operationId: listAdminTeachers
@@ -1840,7 +1862,7 @@ paths:
       operationId: reportStudentMatrix
       summary: The Student Matrix, one row per brother per Abuzar or Salman class in the caller's reach
       description: |
-        reports:read with no target (403), then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
+        reports:read with no target (403), then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null, classId, conductionOpens}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
       security:
         - memberToken: []
       parameters:
@@ -1855,6 +1877,29 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "500": {$ref: "#/components/responses/Problem"}
+  /reports/student-matrix/{token}/rows:
+    get:
+      operationId: reportStudentMatrixRows
+      summary: The sessions, MCQs and sessions taught behind one student's figures on the Student Matrix
+      description: |
+        The guard and reach of GET /reports/student-matrix (403); class_id above 0, from and to days (default the 365 days to today in IST, at most 366; 422); a student the reach does not hold in that class is 404 "No record of this student in this class for these dates". countedFrom is the later of from and the joining day; sessions is one item per held, not deleted session from then; taught (from the from day, any class, held or not) is null without reports:read, when a session is out of reach, and when there is none; recited is null. GET /reports/student-matrix rows carry classId and conductionOpens. More than 1000 rows in a list is 422 "Choose a shorter period". Slice: features/report-student-matrix-rows/ReportStudentMatrixRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+        - {name: class_id, in: query, required: true, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string}}
+        - {name: to, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /reports/student-matrix/download:
     get:
       operationId: reportStudentMatrixDownload
@@ -2245,7 +2290,7 @@ paths:
       operationId: reportStudents
       summary: Every student of every class in reach with attendance, MCQ and recitation figures over a range of days
       description: |
-        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than 366 days is 422). Answers {gender, from, to, levels, classes[{class, level}], students[{token (text), name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance, recitation, recitationAvg (float), tsrScore}]}, best tsrScore first; percentages are whole numbers. Only students with an attendance mark of a held session in the range are listed, one row per class. The recitation is PHP's global leaderboard figure (every mark of the range, ranked, then limited to enrolments with status A in active classes, to members of the asked gender and, for an assigned-only caller, to the assigned classes; only the first 1000 rows by rank count, the rest are 0). Slice: features/report-students/ReportStudents.cs.
+        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than 366 days is 422). Answers {gender, from, to, levels, classes[{class, level}], students[{token (text), name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance, recitation, recitationAvg (float), tsrScore, classId, recitationOpens}]}, best tsrScore first; percentages are whole numbers. Only students with an attendance mark of a held session in the range are listed, one row per class. The recitation is PHP's global leaderboard figure (every mark of the range, ranked, then limited to enrolments with status A in active classes, to members of the asked gender and, for an assigned-only caller, to the assigned classes; only the first 1000 rows by rank count, the rest are 0). Slice: features/report-students/ReportStudents.cs.
       security:
         - memberToken: []
       parameters:
@@ -2260,6 +2305,30 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /reports/students/{token}/rows:
+    get:
+      operationId: reportStudentRows
+      summary: The sessions, MCQs and recitation behind one student's figures on the student performance report
+      description: |
+        reports:read for the gender (403); class_id above 0 and from and to as GET /reports/students (422); a student who is not on the roster of that class, or a class that is out of reach, closed or missing, is 404 "No record of this student in this class for these dates". New fields only on this API: GET /reports/students rows carry classId and recitationOpens (true when the figure is above 0 and every mark behind it is in a class whose session history the caller may open). a student with no attendance mark of a held session in the range, whom the report leaves out, is the same 404; a number two accounts hold is named with both names. sessions is one item per attendance mark of a held session; recited is null when the report figure is 0 as when a mark is out of reach (never an empty list); taught is null. More than 1000 rows in a list is 422 "Choose a shorter period". Slice: features/report-students-rows/ReportStudentsRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+        - {name: class_id, in: query, required: true, schema: {type: string}}
+        - {name: gender, in: query, required: false, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string}}
+        - {name: to, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
   /reports/mcq-summary:
     get:
@@ -2534,6 +2603,13 @@ components:
         startedOn: {type: [string, "null"], format: date}
         role: {type: [string, "null"], enum: [conducting, attending, managing, null]}
         joinUrl: {type: [string, "null"]}
+        lastRecitation:
+          type: [object, "null"]
+          description: "GET /classes/{class_id} only: where the recitation stopped; null unless the caller may conduct the class, or when no conducted session records a surah"
+          properties:
+            surah: {type: integer}
+            surahName: {type: [string, "null"]}
+            verse: {type: [integer, "null"]}
         mcqAdmin: {type: boolean, description: "GET /classes only, the last key: the caller attends the class and their own enrolment row has the MCQ-admin flag"}
         schedules:
           type: array

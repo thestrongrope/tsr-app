@@ -81,14 +81,14 @@ public sealed partial class TestReports2Tests
         await SeedMcqsAsync();
     }
 
-    // Standard MCQs per level; each of the classes 98101 to 98105 conducted one (98103's copy has no code, so it conducted none: 0 percent). 98101, 98103, 98104 and 98106 also hold an unpublished copy of a second MCQ (pending),
+    // Standard MCQs per level; each of the classes 98101 to 98105 conducted one (98103's copy carries a code that is no standard MCQ of its level, so it conducted none: 0 percent; a copy with a code is still a standard MCQ to the summary). 98101, 98103, 98104 and 98106 also hold an unpublished copy of a second MCQ (pending),
     // which is what a nudge reminds about. A quiz in March 2019 with one question and one answer per class, topic "Tp".
     private static async Task SeedMcqsAsync() => await TestDatabase.ExecuteAsync(
         "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name, sort_order, created_by) values "
         + "('T2A', 1, 3, 'Tp', 'S', 'L', 'Three A', 1, 921001), ('T2B', 1, 3, 'Tp', 'S', 'L', 'Three B', 2, 921001), ('T2C', 1, 2, 'Tp', 'S', 'L', 'Two A', 1, 921001), ('T2D', 1, 1, 'Tp', 'S', 'L', 'One A', 1, 921001), ('T2E', 1, 1, 'Tp', 'S', 'L', 'One B', 2, 921001); "
         + "insert into assessment.spot_quizzes (id, code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, topic, published_at, published_by, created_by) values "
         + "(1, 'T2Q1', 'T2A', 1, 3, 'q1', 98101, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921011, 921011), (2, 'T2Q2', 'T2C', 1, 2, 'q2', 98102, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921011, 921011), "
-        + "(3, 'T2Q3', null, 1, 1, 'q3', 98103, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921013, 921013), (4, 'T2Q4', 'T2A', 1, 3, 'q4', 98104, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921012, 921012), "
+        + "(3, 'T2Q3', 'T2X', 1, 1, 'q3', 98103, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921013, 921013), (4, 'T2Q4', 'T2A', 1, 3, 'q4', 98104, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921012, 921012), "
         + "(5, 'T2Q5', 'T2A', 1, 3, 'q5', 98105, 1, 'Tp', timestamptz '2019-03-10 10:00:00+00', 921011, 921011), "
         + "(6, 'T2Q6', 'T2B', 1, 3, 'q6', 98101, 1, null, null, null, 921011), (7, 'T2Q7', 'T2E', 1, 1, 'q7', 98103, 1, null, null, null, 921013), (8, 'T2Q8', 'T2B', 1, 3, 'q8', 98104, 1, null, null, null, 921012), "
         + "(9, 'T2Q9', 'T2B', 1, 3, 'q9', 98106, 1, null, null, null, 921014); "
@@ -140,6 +140,49 @@ public sealed partial class TestReports2Tests
         Assert.That(file.Disposition, Does.Contain("MCQ_summary_2019-03-01_to_2019-03-31.csv"), "the test server lets a line feed through; Kestrel refuses the header with a 500");
     }
 
+    private async Task<JsonNode> ClassAsync(int caller, string id)
+    {
+        var reply = await kit.SendAsync(caller, HttpMethod.Get, $"/reports/mcq-summary/{id}?{Range}");
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        return reply.Json!;
+    }
+
+    /// <summary>Issue 371: the summary counts live standard MCQs only. An own MCQ and a deactivated copy, both answered in the range, change nothing; a class that published only an own MCQ is not listed.</summary>
+    [Test]
+    public async Task TC_STDMCQ_R1_01_The_summary_counts_live_standard_MCQs_only()
+    {
+        var before = (await ClassAsync(OneClass, "98101")).ToJsonString();
+        var codes = await CodesAsync(Super, "/reports/mcq-summary?" + Range + "&gender=1");
+
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, topic, published_at, published_by, created_by, deactivated_at) values "
+            + "(20, 'T2Q20', null, 1, 3, 'own', 98101, 1, 'Own', timestamptz '2019-03-12 10:00:00+00', 921011, 921011, null), "
+            + "(21, 'T2Q21', 'T2B', 1, 3, 'off', 98101, 1, 'Off', timestamptz '2019-03-13 10:00:00+00', 921011, 921011, timestamptz '2019-03-14 10:00:00+00'), "
+            + "(22, 'T2Q22', null, 1, 3, 'own', 98106, 1, 'Own', timestamptz '2019-03-12 10:00:00+00', 921014, 921014, null); "
+            + "insert into assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer) values (20, 20, false, 'q', 'a', 'b', 1), (21, 21, false, 'q', 'a', 'b', 1), (22, 22, false, 'q', 'a', 'b', 1); "
+            + "insert into assessment.spot_quiz_responses (spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) values (20, 20, 921021, 'a', 'a', 1), (21, 21, 921021, 'a', 'a', 1)");
+
+        var after = await ClassAsync(OneClass, "98101");
+        Assert.That(after["mcqs"]!.GetValue<int>(), Is.EqualTo(1), "the standard MCQ only");
+        Assert.That(after.ToJsonString(), Is.EqualTo(before), "STDMCQ-R1, R6: the own MCQ, the deactivated copy and the answers to them are not counted");
+        Assert.That(await CodesAsync(Super, "/reports/mcq-summary?" + Range + "&gender=1"), Is.EqualTo(codes), "STDMCQ-R2: 98106 published only an own MCQ and is not listed");
+    }
+
+    /// <summary>Issue 371: two live copies of one standard MCQ in a class each count.</summary>
+    [Test]
+    public async Task TC_STDMCQ_R7_01_Two_live_copies_of_one_standard_MCQ_each_count()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, topic, published_at, published_by, created_by) values "
+            + "(23, 'T2Q23', 'T2A', 1, 3, 'again', 98101, 1, 'Tp', timestamptz '2019-03-15 10:00:00+00', 921011, 921011); "
+            + "insert into assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer) values (23, 23, false, 'q', 'a', 'b', 1)");
+
+        var body = await ClassAsync(OneClass, "98101");
+
+        Assert.That(body["mcqs"]!.GetValue<int>(), Is.EqualTo(2));
+        Assert.That(body["maxMarks"]!.GetValue<int>(), Is.EqualTo(2));
+    }
+
     /// <summary>MariaDB compares topics with PAD SPACE: "Tp " and "Tp" are one group in PHP's two GROUP BYs, shown as the first quiz's spelling; the maxima add up and the student's answers under both land on that one line.</summary>
     [Test]
     public async Task Summary_topics_that_differ_only_by_a_trailing_space_are_one_line()
@@ -176,13 +219,6 @@ public sealed partial class TestReports2Tests
     [Test]
     public async Task Summary_class_routes_answer_with_an_empty_class_outside_reach_and_zero_or_a_word_means_the_first_class_inside_reach()
     {
-        async Task<JsonNode> ClassAsync(int caller, string id)
-        {
-            var reply = await kit.SendAsync(caller, HttpMethod.Get, $"/reports/mcq-summary/{id}?{Range}");
-            Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
-            return reply.Json!;
-        }
-
         Assert.That((await ClassAsync(OneClass, "98101"))["students"]!.AsArray(), Has.Count.EqualTo(1));
         foreach (var outside in new[] { "98102", "98103", "98104", "98105", "99999999", "-1" })
         {

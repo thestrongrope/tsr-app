@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/search_result.dart';
 import '../providers/search_provider.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// One search for everything (#557): articles, videos and publications from the
 /// website, classes, teachers, guides, students and subscribers from our own
@@ -41,6 +42,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   final _controller = TextEditingController();
   Timer? _timer;
   String _query = '';
+
+  /// Whether this visit's search has been counted: once, not per keystroke.
+  bool _searchLogged = false;
   final _expanded = <SearchKind>{};
 
   @override
@@ -54,6 +58,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     _timer?.cancel();
     _timer = Timer(_debounce, () {
       if (mounted) {
+        if (!_searchLogged && text.trim().length >= 2) {
+          _searchLogged = true;
+          AppAnalytics.search();
+        }
         setState(() {
           _query = text.trim();
           _expanded.clear();

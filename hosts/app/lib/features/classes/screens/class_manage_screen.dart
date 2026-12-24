@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_classes.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
+import '../utils/student_copy_text.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../widgets/manage_common.dart';
 import '../widgets/manage_details_tab.dart';
@@ -142,25 +149,97 @@ class ClassManageScreen extends ConsumerWidget {
   }
 }
 
-/// A teacher's roster (class-students:read): who is in the class, to look at.
-/// Names only; contact details are for those who may edit the class.
+/// A teacher's roster (class-students:read): who is in the class. Names only;
+/// contact details are for those who may edit the class. Where the server says
+/// so (`canChangeStudents`: a teacher of an open level, or a coordinator), each
+/// row can remove its student and the bar offers adding one by token number
+/// (a teacher has no member search); the server decides again on every call.
 class ClassRosterScreen extends ConsumerWidget {
   final int classId;
 
   const ClassRosterScreen({super.key, required this.classId});
 
+  Future<void> _remove(
+    BuildContext context,
+    WidgetRef ref,
+    ManagedStudent student,
+  ) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => ManageReasonDialog(
+        title: 'Remove ${student.name}?',
+        confirm: 'Remove',
+        hint: 'Reason (required)',
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await ref
+          .read(classManageRepositoryProvider)
+          .removeStudent(classId, student.token, reason);
+      ref.invalidate(classRosterProvider(classId));
+      if (context.mounted) {
+        showManageMessage(context, '${student.name} removed');
+      }
+    } catch (e) {
+      if (context.mounted) showManageError(context, e);
+    }
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final token = await showDialog<int>(
+      context: context,
+      builder: (_) => const _AddByTokenDialog(),
+    );
+    if (token == null) return;
+    try {
+      await ref.read(classManageRepositoryProvider).addStudent(classId, token);
+      ref.invalidate(classRosterProvider(classId));
+      if (context.mounted) showManageMessage(context, 'Token $token added');
+    } catch (e) {
+      if (context.mounted) showManageError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final roster = ref.watch(classRosterProvider(classId));
+    final canChange = roster.value?.canChangeStudents ?? false;
+    final canOpenCard = ref
+        .watch(capabilitiesProvider)
+        .canOpenStudentCard(classId);
     return Scaffold(
-      appBar: AppBar(title: const Text('Class students')),
+      appBar: AppBar(
+        title: const Text('Class students'),
+        actions: [
+          if (roster.value?.students.isNotEmpty ?? false)
+            IconButton(
+              key: const Key('copy-all-students'),
+              tooltip: 'Copy all students',
+              icon: const Icon(Icons.copy_all_outlined),
+              onPressed: () => copyStudents(
+                context,
+                roster.value!.students,
+                withContacts: false,
+              ),
+            ),
+          if (canChange)
+            IconButton(
+              key: const Key('add-student'),
+              tooltip: 'Add a student',
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              onPressed: () => _add(context, ref),
+            ),
+        ],
+      ),
       body: roster.when(
         loading: () => const ClassLoadingSkeleton(),
         error: (e, _) => AppErrorView(
           error: e,
           onRetry: () => ref.invalidate(classRosterProvider(classId)),
         ),
-        data: (students) {
+        data: (roster) {
+          final students = roster.students;
           if (students.isEmpty) {
             return const Center(child: Text('No students in this class.'));
           }
@@ -173,10 +252,83 @@ class ClassRosterScreen extends ConsumerWidget {
                   : const Icon(Icons.person_outline),
               title: Text(students[i].name),
               subtitle: Text('Token ${students[i].token}'),
+              onTap: canOpenCard
+                  ? () => context.push(
+                      AppRoutes.studentCardPath(students[i].token),
+                    )
+                  : null,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: Key('copy-student-${students[i].token}'),
+                    tooltip: 'Copy ${students[i].name}',
+                    icon: const Icon(Icons.copy_rounded),
+                    onPressed: () => copyStudents(context, [
+                      students[i],
+                    ], withContacts: false),
+                  ),
+                  if (roster.canChangeStudents)
+                    IconButton(
+                      key: Key('remove-student-${students[i].token}'),
+                      tooltip: 'Remove ${students[i].name}',
+                      icon: const Icon(Icons.person_remove_outlined),
+                      onPressed: () => _remove(context, ref, students[i]),
+                    ),
+                ],
+              ),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+/// Asks for a member's token number (a whole number above 0) and pops it; null when cancelled.
+class _AddByTokenDialog extends StatefulWidget {
+  const _AddByTokenDialog();
+
+  @override
+  State<_AddByTokenDialog> createState() => _AddByTokenDialogState();
+}
+
+class _AddByTokenDialogState extends State<_AddByTokenDialog> {
+  final _token = TextEditingController();
+
+  @override
+  void dispose() {
+    _token.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parsed = int.tryParse(_token.text.trim());
+    final token = parsed != null && parsed > 0 ? parsed : null;
+    return AlertDialog(
+      title: const Text('Add a student'),
+      content: TextField(
+        controller: _token,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        maxLength: 9,
+        decoration: const InputDecoration(labelText: 'Token number'),
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: token == null
+              ? null
+              : () => Navigator.of(context).pop(token),
+          child: const Text('Add'),
+        ),
+      ],
     );
   }
 }

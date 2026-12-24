@@ -30,6 +30,8 @@ const _allowed = <String, String>{
   'features/classes/widgets/manage_details_tab.dart': 'calendar date picker',
   'features/classes/screens/class_student_figures_screen.dart': 'calendar date',
   'features/reports/models/unplaced_registrations.dart': 'calendar date',
+  'features/reports/screens/student_rows_screen.dart':
+      'calendar dates for the date picker',
   'features/grand_quiz/models/quiz_info.dart': 'sent with a zone',
   'features/admin/models/deactivated_classes.dart': 'sent with a Z',
   'features/admin/models/whatsapp_reminders.dart': 'sent with a Z',
@@ -37,6 +39,8 @@ const _allowed = <String, String>{
       'fallback after the helper',
   'features/calendar/calendar_repository.dart':
       'the Undo hold stamp this phone wrote itself, in UTC with a Z',
+  'features/event_calendar/event_calendar_models.dart':
+      'calendar dates, and the fetch stamp this phone wrote itself, with a Z',
   'features/classes/screens/scheduled_notifications_screen.dart':
       'send_at is a wall clock in the notification\'s own zone, shown as written; '
       'next_run is sent with an offset',

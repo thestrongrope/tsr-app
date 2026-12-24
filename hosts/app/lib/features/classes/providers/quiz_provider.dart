@@ -5,6 +5,7 @@ import 'package:riverpod/legacy.dart';
 import '../models/models.dart';
 import '../repositories/classes_repository.dart';
 import 'classes_provider.dart';
+import '../../../core/services/app_analytics.dart';
 
 // ============ Quiz List State with Pagination ============
 
@@ -397,6 +398,9 @@ class QuizTakingNotifier extends StateNotifier<QuizTakingState> {
           .toList();
 
       final result = await _repository.submitQuiz(state.quizId, responses);
+      AppAnalytics.quizSubmitted(
+        unansweredCount: state.questions.length - state.answers.length,
+      );
       state = state.copyWith(isSubmitting: false, result: result);
 
       // Invalidate quiz providers to refresh data

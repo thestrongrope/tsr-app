@@ -12,7 +12,7 @@ namespace Tsr.Assessment.Api.Features.ManageCopy;
 // PHP: routes/mcq_admin.php route_mcq_manage_copy (:369), McqModel copy (:94). Order: caller (401), quiz found and its class active (404), mcqs:copy on the SOURCE class (403 "You do not have permission to copy MCQs between these classes"),
 // body (422 "Invalid JSON body"), targetClassId (int) above 0 (422 "targetClassId is required"), target class active (404 "Class not found"), mcqs:copy on the target (the same 403), then ONE transaction.
 // Duplicate: a quiz of the TARGET class with the same name AND topic (the columns are case-insensitive; a null topic never matches) is 409 "A quiz with the same name & topic already exists in target class".
-// The copy is a draft carrying the source's name, topic and restrict_to_class, a new code (domain/NewQuiz.cs), created_by the caller; mcq_code is NOT copied (so the copy reports do not count it as a standard copy);
+// The copy is a draft carrying the source's name, topic and restrict_to_class, a new code (domain/NewQuiz.cs), created_by the caller; mcq_code is NOT copied (so the copy reports do not count it as a standard copy); copied_from is the source quiz's id (issue 373: the manager's list answers source "copied");
 // the questions come with their five options and answer but not is_arabic or option_display_order (a new order is made when the copy is published or printed). Event assessment.quiz_created {quizId, classId (the target), token, source: "copy"}.
 // DEVIATIONS: PHP checked both permissions a second time inside the model (answered 409 "Not authorized...") and returned "Copy failed: <exception text>" on a database error: not copied (the permissions were just checked, a failure is the host's generic 500).
 // The duplicate check is not locked, so two copies at the same moment can both pass, as in PHP. MariaDB's collation also ignored accents; citext only ignores case.
@@ -103,7 +103,7 @@ internal static class ManageCopySlice
         }
 
         var at = ManageAccess.NowToSecond(clock);
-        var id = await NewQuiz.InsertAsync(tx, new NewQuiz.Fields(targetClassId, original.Name ?? string.Empty, original.Topic, null, original.RestrictToClass, token), at, ct);
+        var id = await NewQuiz.InsertAsync(tx, new NewQuiz.Fields(targetClassId, original.Name ?? string.Empty, original.Topic, null, original.RestrictToClass, token, CopiedFrom: quizId), at, ct);
         await tx.ExecuteAsync(
             $"""
             insert into assessment.spot_quiz_questions (spot_quiz_id, question, option1, option2, option3, option4, option5, answer, created_at)

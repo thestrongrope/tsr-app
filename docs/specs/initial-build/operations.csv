@@ -61,6 +61,7 @@ POST,/classes/{class_id}/scheduled-events,notifications,create,built
 PATCH,/classes/{class_id}/scheduled-events/{event_id},notifications,create,built
 DELETE,/classes/{class_id}/scheduled-events/{event_id},notifications,create,built
 GET,/holy-quran,content,create,built
+GET,/calendar,content,create,built
 GET,/classes/{class_id}/conduction,classes,create,built
 GET,/classes/{class_id}/conduction/new,classes,create,built
 GET,/classes/{class_id}/conduction/check,classes,create,built
@@ -124,6 +125,7 @@ GET,/reports/summary,classes,create,built
 GET,/reports/summary/download,classes,create,built
 GET,/reports/students,classes,create,built
 GET,/reports/students/download,classes,create,built
+GET,/reports/students/{token}/rows,classes,create,built
 GET,/reports/tsr,classes,create,built
 GET,/reports/tsr/download,classes,create,built
 GET,/reports/pending,classes,create,built
@@ -146,6 +148,7 @@ GET,/reports/active-teachers,classes,create,built
 GET,/reports/active-teachers/download,classes,create,built
 GET,/reports/student-matrix,classes,create,built
 GET,/reports/student-matrix/download,classes,create,built
+GET,/reports/student-matrix/{token}/rows,classes,create,built
 GET,/reports/quran-leaderboard,classes,create,built
 GET,/reports/missing-conduction,classes,public,built
 GET,/reports/this-week,classes,create,built
@@ -186,6 +189,7 @@ GET,/claims/{code},classes,create,built
 POST,/claims/{code}/accept,classes,create,built
 GET,/admin/deactivated-classes,classes,create,built
 GET,/admin/deactivated-classes/candidates,classes,create,built
+GET,/admin/classes/missing-details,classes,create,built
 POST,/classes/{class_id}/deactivate,classes,create,built
 GET,/admin/whatsapp/reminders,notifications,create,built
 PUT,/admin/whatsapp/reminders/{reminder_id},notifications,create,built

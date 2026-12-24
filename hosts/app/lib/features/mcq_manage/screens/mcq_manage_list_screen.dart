@@ -439,7 +439,9 @@ class _McqQuizCard extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      await ref.read(mcqManageRepositoryProvider).publishQuiz(quiz.id);
+      await ref
+          .read(mcqManageRepositoryProvider)
+          .publishQuiz(quiz.id, source: quiz.source);
       if (!context.mounted) return;
       AppSnackBar.showSuccess(
         context,

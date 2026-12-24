@@ -93,4 +93,30 @@ public sealed class BulkAddTests
         Assert.That(await EventsAsync("identity.member_created"), Is.EqualTo(0));
         Assert.That(await EventsAsync("classes.student_enrolled"), Is.EqualTo(1));
     }
+
+    [Test]
+    public async Task A_line_with_a_year_creates_the_member_with_it_and_keeps_it_off_the_waiting_list_and_the_outbox()
+    {
+        var reply = await BulkAsync("""{"lines": ["Young One,, 2014", "Young Two, +910000099002, 2015", "Bad Year,, 1899"]}""");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(reply.Body, Does.Contain("The year of birth is not valid.").And.Contain("\"birthYear\":2014").And.Contain("\"birthYear\":2015"));
+        Assert.That(await MembershipTestKit.CountAsync("membership.member_profiles", "name = 'Young One' and mobile = '' and birth_year = 2014"), Is.EqualTo(1));
+        Assert.That(await MembershipTestKit.CountAsync("membership.member_profiles", "name = 'Young Two' and mobile = '+910000099002' and birth_year = 2015"), Is.EqualTo(1));
+        Assert.That(await MembershipTestKit.CountAsync("membership.member_profiles", "name = 'Bad Year'"), Is.Zero);
+        Assert.That(await MembershipTestKit.CountAsync("membership.class_registrations", "birth_year is not null or status <> 'Accepted'"), Is.Zero);
+        Assert.That(await MembershipTestKit.CountAsync("platform.outbox", "payload::text like '%2014%' or payload::text like '%2015%'"), Is.Zero);
+    }
+
+    [Test]
+    public async Task A_line_that_enrols_an_existing_member_leaves_their_year_alone()
+    {
+        await TestDatabase.ExecuteAsync($"update membership.member_profiles set birth_year = 1990 where user_id = (select id from identity.users where token = {Existing})");
+
+        var reply = await BulkAsync("""{"lines": ["Mobile Match, 0000091411, 2014"], "resolutions": {"1": "enrol"}}""");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await MembershipTestKit.CountAsync("membership.member_profiles", "birth_year = 1990"), Is.EqualTo(1));
+        Assert.That(await MembershipTestKit.CountAsync("membership.member_profiles", "birth_year = 2014"), Is.Zero);
+    }
 }

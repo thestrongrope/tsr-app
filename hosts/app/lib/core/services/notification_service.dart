@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../features/notifications/providers/notification_target.dart'
     show NotificationTapSource;
 import 'reminder_telemetry.dart';
+import 'app_analytics.dart';
 
 /// Top-level function to handle background messages
 /// Must be a top-level function (not a class method) for iOS/Android background handler
@@ -318,7 +319,10 @@ class NotificationService implements NotificationTapSource {
     try {
       final data = jsonDecode(payload) as Map<String, dynamic>;
       final type = data['type'];
-      if (type is String) ReminderTelemetry.logOpened(type);
+      if (type is String) {
+        ReminderTelemetry.logOpened(type);
+        _logPushOpened(type);
+      }
       _emitTap(
         NotificationTap(
           data: data,
@@ -331,6 +335,13 @@ class NotificationService implements NotificationTapSource {
     }
   }
 
+  /// A tapped push is a `notification_opened`. A local class reminder is not a
+  /// push and keeps its own event.
+  void _logPushOpened(String type) {
+    if (ReminderTelemetry.isReminderType(type)) return;
+    AppAnalytics.notificationOpened(type);
+  }
+
   /// Handle a push tapped from the background or a closed app.
   void _handleNotificationTap(RemoteMessage message) {
     debugPrint('👆 Notification tapped');
@@ -340,6 +351,7 @@ class NotificationService implements NotificationTapSource {
     if (type is String && ReminderTelemetry.isReminderType(type)) {
       ReminderTelemetry.logOpened(type);
     }
+    if (type is String) _logPushOpened(type);
     _emitTap(
       NotificationTap(
         data: message.data,

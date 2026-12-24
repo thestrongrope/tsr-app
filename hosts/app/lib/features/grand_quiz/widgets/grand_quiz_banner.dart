@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/quiz_info.dart';
 import '../providers/grand_quiz_provider.dart';
+import '../../../core/services/app_analytics.dart';
 
 /// A beautiful, modern banner widget for Grand/Mega Quiz events
 ///
@@ -96,6 +97,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   void _handleActionTap(QuizInfo quizInfo) {
     final preferredUrl = _resolvePreferredActionUrl(quizInfo);
     if (preferredUrl != null) {
+      AppAnalytics.grandQuizOpened();
       _launchUrl(preferredUrl);
     }
   }

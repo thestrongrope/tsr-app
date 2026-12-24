@@ -48,24 +48,46 @@ changes a route or a field must wait until no supported app build calls it (rule
 
 **Rolling back**: set `TSR_IMAGE_TAG=sha-<commit of the last good main>` in Dokploy and deploy. It suits a fault in the code,
 not a release that changed the stack file, and it does not undo a migration (`docs/deployment.md`, "Images built on GitHub").
+Before going back to an image that does not know `event-calendar-import`, remove that name from `TSR_WORKERS` (on the owner's word): an unknown name stops every worker, push included.
 
 ## A member app release (iOS and Android)
 
-1. **Raise the version** in `hosts/app/pubspec.yaml` (`<name>+<build>`; the build number only goes up) in a pull request,
-   and release it to `main` as above. The store builds are made from `main` only.
+1. **Raise the version** in `hosts/app/pubspec.yaml` (`<name>+<build>`; the build number only goes up) and rewrite
+   `hosts/app/release_notes.json`, the "What's new" text of both stores (at most 500 characters, Google Play's limit;
+   `hosts/app/test/release_notes_test.dart` checks it), in a pull request, and release it to `main` as above. The store
+   builds are made from `main` only. Nothing checks that the notes were rewritten: a release that leaves them shows the
+   last release's text.
 2. **Tag that commit of `main`** `app-v<the version line>`, for example `app-v2.0.1+28`, and push the tag. Codemagic starts
    both release workflows (`codemagic.yaml`). `tools/store-build-ref-check.sh` refuses a tag that names another version or a
    commit that is not on `main`; a GitHub ruleset lets only administrators create `app-v*` tags. A build can also be started
    by hand in Codemagic on `main`.
-3. **The builds publish nothing to members.** iOS goes to TestFlight and Android to Play's internal track as a draft. Each
-   release workflow fails when the compiled app does not call `https://api.thestrongrope.com`
-   (`tools/store-build-host-check.sh`).
-4. **Submit for review by hand, held for a manual release**: App Store Connect with "Manually release this version", Play
-   Console with managed publishing on. An approved build then waits; nothing reaches members.
-5. **Publish by hand** in each console when the owner says so.
+3. **Each finished build is submitted for review by its workflow, and goes live when approved** (the owner's decision,
+   19 Dec 2026): iOS to App Review with release after approval, Android as a production release at full rollout. So the
+   tag, or a build started by hand, is the approval to release to members; there is no later stop. Each release workflow
+   fails when the compiled app does not call `https://api.thestrongrope.com` (`tools/store-build-host-check.sh`).
+4. **Android goes live on approval only while managed publishing is off** in Play Console (turned off 19 Dec 2026). With it
+   on, an approved release waits for "Publish" there.
+5. **Still by hand in each console**: a new questionnaire or declaration, screenshots, the store description, and
+   withdrawing a submission.
 6. **Only after a build is live in its store**, raise `minimumBuild` or `recommendedBuild` and add the release entry in
    `domains/platform/app_versions.json`, then make a server release: the catalog is part of the API image. Raising it
    earlier shows reviewers and members an update that the store does not carry yet (the file's own comment says why).
+7. **The WhatsApp announcement**, sent by the owner only once the build is live in both stores and the catalog is on
+   production. It is the release's notes in a fixed frame: fill the version and copy the bullets word for word from the
+   newest entry of `releases` in `domains/platform/app_versions.json`, so the message, the startup prompt and the app's
+   release notes screen say the same thing. Name what teachers and members gain, not only the fixes.
+
+   ```text
+   *TSR app {version} is out* ✅
+
+   What's new:
+   •  {note 1}
+   •  {note 2}
+
+   Please update:
+   Android: https://play.google.com/store/apps/details?id=com.thestrongrope
+   iPhone: https://apps.apple.com/app/id6807232453
+   ```
 
 A build number that a store has already received cannot be sent again: a second tag for the same version fails at upload.
 
@@ -79,4 +101,9 @@ out with the next server release: the site is generated when the stack starts, a
 - No workflow runs the tests on a pull request; step 2 of a server release is done by hand.
 - The `v*` tag, its GitHub Release and the entry in `docs/status.md` are made by hand after the deploy.
 - The web app's load time and the store consoles are checked by hand.
-- The first build started by an `app-v` tag has not happened yet (12 Dec 2026): the two 2.0.0+27 builds were started by hand.
+- No build has been started by an `app-v` tag yet (19 Dec 2026). Until that day Codemagic had no webhook on this
+  repository, so neither the tag nor a release pull request started anything: 2.0.0+27 and 2.0.2+29 were started by hand,
+  and 2.0.1+28 was never built. The webhook was created on 19 Dec 2026 (Codemagic, the app's settings, "Webhooks"); the next
+  `app-v` tag proves it. If a tag starts nothing, look there first: "Recent deliveries" shows whether GitHub called.
+- The submission by the workflows has not run yet (19 Dec 2026): 2.0.2+29 was submitted by hand in both consoles. The first
+  release build proves it, including that Play's service account may release to production.

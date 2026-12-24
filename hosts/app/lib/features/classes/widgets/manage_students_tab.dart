@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
 import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
+import '../utils/birth_year.dart';
+import '../utils/student_copy_text.dart';
 import 'bulk_add_students_dialog.dart';
 import 'claim_link_section.dart';
 import 'legacy_extra_students_panel.dart';
@@ -15,6 +19,16 @@ import 'link_student_dialog.dart';
 import 'manage_common.dart';
 
 enum _StudentView { active, removed, quizTakers, transfers }
+
+/// What the edit dialog answers with. [birthYear] is null unless the year was
+/// changed in the dialog: nothing is said about it then.
+typedef _StudentEdit = ({
+  String name,
+  String email,
+  String mobile,
+  String notes,
+  ({int? year})? birthYear,
+});
 
 /// Students tab: the active and removed rosters and, for the super admin, the
 /// transfer history. Each action is offered only when the server said the
@@ -87,19 +101,28 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
             ],
           ),
         ),
-        if (can.enrol && _view == _StudentView.active)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.spacingMD,
-              ),
-              child: OutlinedButton.icon(
-                key: const Key('bulk-add-students'),
-                onPressed: () => _bulkAdd(notifier),
-                icon: const Icon(Icons.group_add),
-                label: const Text('Add several'),
-              ),
+        if (_view == _StudentView.active)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingMD),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppTheme.spacingSM,
+              children: [
+                if (roster.students.isNotEmpty)
+                  OutlinedButton.icon(
+                    key: const Key('copy-all-students'),
+                    onPressed: () => copyStudents(context, roster.students),
+                    icon: const Icon(Icons.copy_all_outlined),
+                    label: const Text('Copy all'),
+                  ),
+                if (can.enrol)
+                  OutlinedButton.icon(
+                    key: const Key('bulk-add-students'),
+                    onPressed: () => _bulkAdd(notifier),
+                    icon: const Icon(Icons.group_add),
+                    label: const Text('Add several'),
+                  ),
+              ],
             ),
           ),
         Expanded(
@@ -241,7 +264,7 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
     ManageCan can,
     ClassManageNotifier notifier,
   ) async {
-    final result = await showDialog<Map<String, String>>(
+    final result = await showDialog<_StudentEdit>(
       context: context,
       builder: (_) => _EditStudentDialog(
         student: s,
@@ -254,10 +277,11 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
     await _run(
       () => notifier.updateStudent(
         s.token,
-        name: result['name']!,
-        email: result['email']!,
-        mobile: result['mobile']!,
-        notes: result['notes']!,
+        name: result.name,
+        email: result.email,
+        mobile: result.mobile,
+        notes: result.notes,
+        birthYear: result.birthYear,
       ),
       'Saved',
     );
@@ -266,7 +290,7 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
   Future<void> _remove(ManagedStudent s, ClassManageNotifier notifier) async {
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => _ReasonDialog(
+      builder: (_) => ManageReasonDialog(
         title: 'Remove ${s.name}?',
         confirm: 'Remove',
         hint: 'Reason (required)',
@@ -334,13 +358,22 @@ class _ActiveList extends StatelessWidget {
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
         final s = students[i];
-        final contact = [s.mobile, s.email].whereType<String>().join(' · ');
+        final born = s.birthYear;
+        final contact = [
+          s.mobile,
+          s.email,
+          if (born != null) bornText(born, DateTime.now().year),
+        ].whereType<String>().join(' · ');
         return ListTile(
           title: Text(s.name),
           subtitle: Text(
             ['Token ${s.token}', if (contact.isNotEmpty) contact].join('\n'),
           ),
           isThreeLine: contact.isNotEmpty,
+          // The same two grants the server asks for before it shows the card.
+          onTap: can.update || can.setClassAdmin
+              ? () => context.push(AppRoutes.studentCardPath(s.token))
+              : null,
           leading: s.mcqAdmin
               ? Tooltip(
                   message: 'Class admin',
@@ -350,40 +383,57 @@ class _ActiveList extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.person_outline),
-          trailing: PopupMenuButton<String>(
-            onSelected: (action) {
-              switch (action) {
-                case 'edit':
-                  onEdit(s);
-                case 'admin':
-                  onClassAdmin(s, !s.mcqAdmin);
-                case 'transfer':
-                  onTransfer(s);
-                case 'remove':
-                  onRemove(s);
-                case 'add_parent':
-                  onAddParent(s);
-              }
-            },
-            itemBuilder: (_) => [
-              if (can.update)
-                const PopupMenuItem(value: 'edit', child: Text('Edit details')),
-              if (can.setClassAdmin)
-                PopupMenuItem(
-                  value: 'admin',
-                  child: Text(
-                    s.mcqAdmin ? 'Remove class admin' : 'Make class admin',
-                  ),
-                ),
-              if (can.transfer)
-                const PopupMenuItem(value: 'transfer', child: Text('Transfer')),
-              if (can.enrol)
-                const PopupMenuItem(value: 'remove', child: Text('Remove')),
-              if (canAddParent)
-                const PopupMenuItem(
-                  value: 'add_parent',
-                  child: Text('Add parent'),
-                ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: Key('copy-student-${s.token}'),
+                tooltip: 'Copy ${s.name}',
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () => copyStudents(context, [s]),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (action) {
+                  switch (action) {
+                    case 'edit':
+                      onEdit(s);
+                    case 'admin':
+                      onClassAdmin(s, !s.mcqAdmin);
+                    case 'transfer':
+                      onTransfer(s);
+                    case 'remove':
+                      onRemove(s);
+                    case 'add_parent':
+                      onAddParent(s);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (can.update)
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Edit details'),
+                    ),
+                  if (can.setClassAdmin)
+                    PopupMenuItem(
+                      value: 'admin',
+                      child: Text(
+                        s.mcqAdmin ? 'Remove class admin' : 'Make class admin',
+                      ),
+                    ),
+                  if (can.transfer)
+                    const PopupMenuItem(
+                      value: 'transfer',
+                      child: Text('Transfer'),
+                    ),
+                  if (can.enrol)
+                    const PopupMenuItem(value: 'remove', child: Text('Remove')),
+                  if (canAddParent)
+                    const PopupMenuItem(
+                      value: 'add_parent',
+                      child: Text('Add parent'),
+                    ),
+                ],
+              ),
             ],
           ),
         );
@@ -515,6 +565,10 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
   late final _email = TextEditingController(text: widget.student.email ?? '');
   late final _mobile = TextEditingController(text: widget.student.mobile ?? '');
   late final _notes = TextEditingController(text: widget.student.notes ?? '');
+  late final _birthYear = TextEditingController(
+    text: widget.student.birthYear?.toString() ?? '',
+  );
+  String? _birthYearError;
 
   @override
   void dispose() {
@@ -522,7 +576,28 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
     _email.dispose();
     _mobile.dispose();
     _notes.dispose();
+    _birthYear.dispose();
     super.dispose();
+  }
+
+  void _save() {
+    final born = _birthYear.text.trim();
+    // Sent only when changed here: an untouched field may be out of date.
+    final changed = born != (widget.student.birthYear?.toString() ?? '');
+    final error = changed
+        ? birthYearError(born, latestBirthYear(DateTime.now()))
+        : null;
+    if (error != null) {
+      setState(() => _birthYearError = error);
+      return;
+    }
+    Navigator.of(context).pop<_StudentEdit>((
+      name: _name.text.trim(),
+      email: _email.text.trim(),
+      mobile: _mobile.text.trim(),
+      notes: _notes.text.trim(),
+      birthYear: changed ? (year: int.tryParse(born)) : null,
+    ));
   }
 
   @override
@@ -537,100 +612,55 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
           ),
         );
     return AlertDialog(
+      // The title scrolls with the form: on a small phone with the keyboard up
+      // a fixed one leaves the form no room.
+      scrollable: true,
       title: const Text('Edit student'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            field('Name', _name),
-            field('Email', _email),
-            field('Mobile', _mobile),
-            field('Notes', _notes, lines: 3),
-            if (widget.onLink != null) ...[
-              OutlinedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  widget.onLink!(null);
-                },
-                child: const Text('Link to an existing member'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          field('Name', _name),
+          field('Email', _email),
+          field('Mobile', _mobile),
+          field('Notes', _notes, lines: 3),
+          if (widget.student.extraStudent && widget.student.birthYearSupported)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.spacingSM),
+              child: TextField(
+                key: const Key('student-birth-year'),
+                controller: _birthYear,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Year of birth (optional)',
+                  errorText: _birthYearError,
+                ),
               ),
-              const SizedBox(height: AppTheme.spacingSM),
-              ClaimLinkSection(
-                extraToken: widget.student.token,
-                onLinkMember: (memberToken) {
-                  Navigator.of(context).pop();
-                  widget.onLink!(memberToken);
-                },
-              ),
-            ],
+            ),
+          if (widget.onLink != null) ...[
+            OutlinedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                widget.onLink!(null);
+              },
+              child: const Text('Link to an existing member'),
+            ),
+            const SizedBox(height: AppTheme.spacingSM),
+            ClaimLinkSection(
+              extraToken: widget.student.token,
+              onLinkMember: (memberToken) {
+                Navigator.of(context).pop();
+                widget.onLink!(memberToken);
+              },
+            ),
           ],
-        ),
+        ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop({
-            'name': _name.text.trim(),
-            'email': _email.text.trim(),
-            'mobile': _mobile.text.trim(),
-            'notes': _notes.text.trim(),
-          }),
-          child: const Text('Save'),
-        ),
-      ],
-    );
-  }
-}
-
-class _ReasonDialog extends StatefulWidget {
-  final String title;
-  final String confirm;
-  final String hint;
-
-  const _ReasonDialog({
-    required this.title,
-    required this.confirm,
-    required this.hint,
-  });
-
-  @override
-  State<_ReasonDialog> createState() => _ReasonDialogState();
-}
-
-class _ReasonDialogState extends State<_ReasonDialog> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _reason,
-        autofocus: true,
-        maxLength: 500,
-        decoration: InputDecoration(labelText: widget.hint),
-        onChanged: (_) => setState(() {}),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _reason.text.trim().isEmpty
-              ? null
-              : () => Navigator.of(context).pop(_reason.text.trim()),
-          child: Text(widget.confirm),
-        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
       ],
     );
   }

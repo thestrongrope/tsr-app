@@ -2,7 +2,7 @@ name: the_strong_rope
 description: "The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content."
 publish_to: 'none'
 
-version: 2.0.2+29
+version: 2.0.3+30
 
 resolution: workspace
 
@@ -44,6 +44,9 @@ dependencies:
   # Internationalization utilities (date formatting)
   intl: ^0.20.2
 
+  # Month grid of the event calendar (issue 407)
+  table_calendar: 3.3.0
+
   # Timezone data for scheduled local notifications (TZDateTime)
   timezone: ^0.10.0
 
@@ -72,6 +75,7 @@ dependencies:
   connectivity_plus: ^7.3.1
   cached_network_image: ^4.0.5
   flutter_timezone: ^5.1.1
+  in_app_update: ^5.0.0
 
 dev_dependencies:
   flutter_test:

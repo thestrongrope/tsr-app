@@ -47,6 +47,18 @@ public sealed class LinkMoveTests
 
     private sealed record Pair(int Session1, int Session2, int Event1, int Event2);
 
+    // Issue 410: the member's own details stand, so the extra student's year of birth goes with their profile.
+    [Test]
+    public async Task The_extra_students_year_of_birth_is_not_carried_to_the_member_and_is_not_kept()
+    {
+        await TestDatabase.ExecuteAsync($"update membership.member_profiles set birth_year = 2014 where user_id = (select id from identity.users where token = {LinkKit.Extra})");
+
+        var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions());
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await MembershipTestKit.CountAsync("membership.member_profiles", "birth_year is not null"), Is.Zero);
+    }
+
     private Task<MembershipTestKit.Reply> LinkAsync(object extra, object member, string? json, int caller = LinkKit.Admin, MembershipTestKit? with = null) =>
         (with ?? kit).SendAsync(caller, HttpMethod.Post, LinkKit.Path(extra, member), json);
 

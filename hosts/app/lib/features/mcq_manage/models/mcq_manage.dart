@@ -7,6 +7,7 @@ library;
 
 import 'dart:convert';
 
+import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/api_datetime.dart';
 
 /// A quiz row in the management list.
@@ -26,6 +27,10 @@ class McqManageQuiz {
   /// The MCQ's shareable link; null until it is released (#864).
   final String? link;
 
+  /// Where the MCQ came from, as the server recorded it (issue 373). Unknown
+  /// when the server gives none: only analytics reads it.
+  final McqSource source;
+
   const McqManageQuiz({
     required this.id,
     required this.code,
@@ -39,6 +44,7 @@ class McqManageQuiz {
     this.questionCount = 0,
     this.submittedCount = 0,
     this.link,
+    this.source = McqSource.unknown,
   });
 
   factory McqManageQuiz.fromJson(Map<String, dynamic> json) {
@@ -55,6 +61,10 @@ class McqManageQuiz {
       questionCount: json['questionCount'] as int? ?? 0,
       submittedCount: json['submittedCount'] as int? ?? 0,
       link: json['link'] as String?,
+      source: McqSource.values.firstWhere(
+        (s) => s.name == json['source'],
+        orElse: () => McqSource.unknown,
+      ),
     );
   }
 

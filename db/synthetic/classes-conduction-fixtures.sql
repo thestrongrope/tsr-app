@@ -9,6 +9,7 @@
  *   900831, 900832 active in 9475   900841 active in 9478
  *   9471 READ: three sessions (a '1' flag and a 'Y' flag), extra students "Extra One" and "Extra Two", two live schedule slots (days 2 and 5) and a deleted one (day 7)
  *   9472 POST: no session; extra students "Seed Extra", "Second Extra"      9473 ladies, read by the POST file (an other-gender token)
+ *   9479 SESSION KIND (new API only, session-kind-new-api.hurl): an Online class of 900801 with student 900841 and one session recorded before the kind existed (NULL)
  *   9474 READ: one schedule slot (Monday), a session on Monday 2025-10-13 and one far in the future (Monday 2099-01-05)
  *   9475 PUT: three sessions (two editable, one made 30 days ago)          9476 READ: no session, started 2025-10-01, no schedule      9478 POST on the new API only (NUL, lengths)
  */
@@ -40,7 +41,8 @@ INSERT INTO classes.classes (id, code, language_id, link, name, class_level_id, 
   (9474, 'CD-G-074', 1, 'cdlnk9474', 'Cd Week Class', 3, DATE '2025-09-01', 900801, 1, 'Offline', 'Mumbai', 'India', 'Cd Hall', 'A', 900315, NULL),
   (9475, 'CD-G-075', 1, 'cdlnk9475', 'Cd Put Class', 3, DATE '2025-09-01', 900804, 1, 'Offline', 'Mumbai', 'India', 'Cd Hall', 'A', 900315, 'Put Extra'),
   (9476, 'CD-G-076', 1, 'cdlnk9476', 'Cd Empty Class', 3, DATE '2025-10-01', 900801, 1, 'Offline', 'Mumbai', 'India', 'Cd Hall', 'A', 900315, NULL),
-  (9478, 'CD-G-078', 1, 'cdlnk9478', 'Cd Limits Class', 3, DATE '2025-09-01', 900801, 1, 'Offline', 'Mumbai', 'India', 'Cd Hall', 'A', 900315, NULL);
+  (9478, 'CD-G-078', 1, 'cdlnk9478', 'Cd Limits Class', 3, DATE '2025-09-01', 900801, 1, 'Offline', 'Mumbai', 'India', 'Cd Hall', 'A', 900315, NULL),
+  (9479, 'CD-G-079', 1, 'cdlnk9479', 'Cd Online Class', 3, DATE '2025-09-01', 900801, 1, 'Online', 'Mumbai', 'India', 'Cd Hall', 'A', 900315, NULL);
 
 INSERT INTO classes.class_schedules (id, class_id, day, hour, minute, timezone, created_by, deleted_at, deleted_by) VALUES
   (9471, 9471, 2, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
@@ -58,7 +60,8 @@ INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin
   (9477, 9473, 900825, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (9478, 9475, 900831, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (9479, 9475, 900832, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
-  (9480, 9478, 900841, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A');
+  (9480, 9478, 900841, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (9481, 9479, 900841, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A');
 UPDATE classes.class_students SET created_at = joined_on + TIME '08:00' AT TIME ZONE 'UTC' WHERE class_id BETWEEN 9471 AND 9489;
 
 INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, non_conduction_reason, duration, attendance, quran_recitation_surah, quran_recitation_verse,
@@ -70,7 +73,8 @@ INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conduct
   (947402, 9474, 900801, DATE '2099-01-05', 1, NULL, 20, 1, NULL, NULL, 'N', '1', 'N', 'N', 'N', NULL, 'Future Seed', NULL, 900801, now() - interval '1 day'),
   (947501, 9475, 900804, DATE '2025-11-03', 1, NULL, 40, 1, NULL, NULL, 'N', '1', 'N', 'N', 'N', NULL, 'Put Seed', NULL, 900804, now() - interval '1 day'),
   (947502, 9475, 900804, DATE '2025-11-04', 0, 'Put seed reason', NULL, NULL, NULL, NULL, 'N', 'N', 'N', 'N', 'N', NULL, NULL, NULL, 900804, now() - interval '1 day'),
-  (947503, 9475, 900804, DATE '2025-11-05', 1, NULL, 40, 1, NULL, NULL, 'N', '1', 'N', 'N', 'N', NULL, 'Old Seed', NULL, 900804, now() - interval '30 days');
+  (947503, 9475, 900804, DATE '2025-11-05', 1, NULL, 40, 1, NULL, NULL, 'N', '1', 'N', 'N', 'N', NULL, 'Old Seed', NULL, 900804, now() - interval '30 days'),
+  (947901, 9479, 900801, DATE '2025-10-06', 1, NULL, 30, 1, NULL, NULL, 'N', '1', 'N', 'N', 'N', NULL, 'Online Seed', NULL, 900801, now() - interval '1 day');
 INSERT INTO classes.class_attendance (id, session_id, token, name, extra_student, present, recitation) VALUES
   (947101, 947101, 900811, NULL, 0, 1, 3), (947102, 947101, 900812, NULL, 0, 1, 0),
   (947103, 947103, 900811, NULL, 0, 1, 5), (947104, 947103, 900812, NULL, 0, 0, 0), (947105, 947103, 1, 'Extra One', 1, 1, 0), (947106, 947103, 900813, NULL, 0, 1, 2),

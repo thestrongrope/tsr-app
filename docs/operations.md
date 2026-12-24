@@ -59,6 +59,9 @@ library-search-feed,search-feed,push-drain,class-schedules,whatsapp-reminders
 | `class-schedules` | queues the scheduled class notifications and reminders | no class reminder |
 | `whatsapp-reminders` | sends the weekly WhatsApp reminders to teachers through the gateway | no WhatsApp reminder |
 
+Not on that list yet: `event-calendar-import` (hourly read of the event calendar's source). It is added only after the
+release that knows the name is deployed, on the owner's word (`docs/deployment.md`, "Settings").
+
 A change of the line takes effect only after **Deploy** on the `app` stack. An unknown name stops the container.
 
 ## After every deploy of the `app` stack
@@ -81,12 +84,31 @@ The API is replaced in about a minute. Then:
 | Search in the app finds no class, person or guide | the `workers` log line | `search-feed` missing from `TSR_WORKERS`: "The workers" above |
 | No push notifications | the `workers` log for `PushDrain` warnings | A warning that the sender is not configured means the Firebase service account setting is missing: the owner's to set |
 | WhatsApp reminders stopped | the `notifier` log; the WhatsApp admin screen of the app | Disconnected: the owner or a super admin links the device again by QR code in the app (`docs/deployment.md`, "The WhatsApp device") |
+| The event calendar is empty or out of date | the `workers` log for `Event calendar import: kept the last list: <cause>`; the row of `content.event_calendar` | The import is failing when `last_failure_at` is later than `accepted_at` (or `accepted_at` is empty); `last_failure_cause` says why. No row at all: the worker has not run; check the `Worker mode: running ...` line. The last good list stays on screen. The fix is in the calendar's source. If the corrected list is then refused as "under half ... of the last list", see "A wrong calendar list was accepted". Nothing alerts anyone |
 | The MCQ video answers "not found" | was there a deploy? | step 2 of "After every deploy" |
 | The website or a Library screen is empty | `https://thestrongrope.com/api/v1/articles` | Not JSON: the `site` or `api` container; Deploy on the `app` stack |
 | Data looks wrong or lost | do not change anything | Call the owner. The backups are in the volume `db-backups` on the server, one a day, 14 days; restoring is `docs/deployment.md`, "Backups", and is done only on the owner's word |
 
 Going back to PHP is not possible once members have written to the new side (`docs/specs/cutover/plan.md`, decision 6):
 problems are fixed forward.
+
+## A wrong calendar list was accepted
+
+A list with far too many events or month starts can pass every rule. The corrected list is then under half of it and is
+refused at every read, so members keep the wrong one. **This writes to production: do it only on the owner's word.** In
+this order:
+
+1. Fix the calendar's source.
+2. Confirm that the live file (`https://calendar.thestrongrope.com/events.json`) is right.
+3. On production's database, set the stored list aside:
+
+   ```sql
+   update content.event_calendar set document = null where id = 1;
+   ```
+
+4. Restart the `workers` container of the `app` stack at once: the import runs at start. From step 3 until it succeeds,
+   members get an empty calendar list.
+5. Check the `workers` log and the row: `accepted_at` is new and `document` is filled.
 
 ## Known on 13 Dec 2026
 

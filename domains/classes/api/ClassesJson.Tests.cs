@@ -47,6 +47,22 @@ internal sealed class ClassesJsonTests
         Assert.That(linked, Is.EqualTo("""{"fromToken":916401,"toToken":916402,"classIds":[1,2],"linkedBy":916400}"""));
         Assert.That(changed, Does.StartWith("""{"detail":"The records changed.","code":"records_changed","preview":{"member":{"token":916402"""));
     }
+    [Test]
+    public void The_student_rows_answer_writes_without_reflection()
+    {
+        var answer = new StudentRows.Answer(
+            "916401", "Member", 1, "A", "SALMAN", "2026-11-01", "2026-11-30", "2026-11-03", new StudentRows.Summary(1, 1, 100, 1, 0, 0, 0, 2, null),
+            [new("2026-11-03", true, 4)], [new(7, "Quiz", "Topic", "2026-11-04", false, 0, 2)], [new("2026-11-03", "A", 4)], null);
+
+        var json = JsonSerializer.Serialize(answer, ClassesJson.Answers.ReportStudentRows);
+
+        const string expected =
+            """"
+            {"token":"916401","name":"Member","classId":1,"class":"A","level":"SALMAN","from":"2026-11-01","to":"2026-11-30","countedFrom":"2026-11-03","summary":{"sessions":1,"present":1,"attendance":100,"mcqs":1,"mcqsAnswered":0,"mcqAttempted":0,"correct":0,"questions":2,"mcqScore":null},"sessions":[{"date":"2026-11-03","present":true,"recitation":4}],"mcqs":[{"quizId":7,"name":"Quiz","topic":"Topic","publishedOn":"2026-11-04","answered":false,"correct":0,"questions":2}],"recited":[{"date":"2026-11-03","class":"A","recitation":4}],"taught":null}
+            """";
+        Assert.That(json, Is.EqualTo(expected));
+    }
+
     // TC-CLAIM-X-03
     [Test]
     public void The_claim_answers_and_events_write_without_reflection()
