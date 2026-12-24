@@ -11,10 +11,10 @@ namespace Tsr.Classes.Api.Domain;
 /// </summary>
 internal static class StudentRows
 {
-    /// <summary>One student, one class and at most a year: a list longer than this is refused, never cut.</summary>
+    /// <summary>One student and one class: a list longer than this is refused, never cut.</summary>
     public const int MaxRows = 1000;
 
-    public const string TooMany = "Choose a shorter period";
+    public const string TooMany = "There are more than 1000 rows. Choose a shorter period";
     public const string NoStudent = "No record of this student in this class for these dates";
     public const string NoClass = "class_id must be a class";
 

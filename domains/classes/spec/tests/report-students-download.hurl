@@ -27,12 +27,6 @@ HTTP 422
 [Asserts]
 jsonpath "$.detail" == "from and to must be dates as YYYY-MM-DD, from not after to"
 
-GET {{base_url}}/reports/students/download?format=xlsx&from=2023-01-01&to=2025-10-01
-Authorization: {{auth_rc_coord}}
-HTTP 422
-[Asserts]
-jsonpath "$.detail" == "The range can cover at most a year"
-
 # 3. xlsx and pdf: the name carries the gender and the dates
 GET {{base_url}}/reports/students/download?format=xlsx&from=2025-10-01&to=2025-11-30
 Authorization: {{auth_rc_coord}}

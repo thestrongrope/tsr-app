@@ -12,7 +12,7 @@ internal static partial class ReportDates
     public const string NotDates = "from and to must be dates as YYYY-MM-DD, from not after to";
     public const string TooLong = "The range can cover at most a year";
 
-    private const int MostDays = 366;
+    private const int DaysInYear = 366;
 
     // [0-9], not \d: .NET's \d also matches other scripts' digits. $ also matches before a final newline, as PHP's does.
     [GeneratedRegex("^([0-9]{4})-([0-9]{2})-([0-9]{2})$")]
@@ -37,9 +37,9 @@ internal static partial class ReportDates
 
     /// <summary>
     /// The range or PHP's refusal: <c>to</c> defaults to today, <c>from</c> to <paramref name="defaultDays"/> before <c>to</c> (PHP counts back from the to it was given); both must be real days, from not after to (compared as text, as PHP does),
-    /// and at most 366 days apart. A default from before year 1 is PHP's "0000-..." text, which is not a date.
+    /// and at most <paramref name="mostYears"/> times 366 days apart. A default from before year 1 is PHP's "0000-..." text, which is not a date.
     /// </summary>
-    public static (DateRange? Range, string? Refusal) Check(string? from, string? to, DateOnly today, int defaultDays)
+    public static (DateRange? Range, string? Refusal) Check(string? from, string? to, DateOnly today, int defaultDays, int mostYears = 1)
     {
         to ??= today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var toDay = ParseDay(to);
@@ -60,9 +60,12 @@ internal static partial class ReportDates
             return (null, NotDates);
         }
 
-        return toDay.Value.DayNumber - fromDay.Value.DayNumber > MostDays
-            ? (null, TooLong)
-            : (new DateRange(from, to, fromDay.Value, toDay.Value), null);
+        if (toDay.Value.DayNumber - fromDay.Value.DayNumber > mostYears * DaysInYear)
+        {
+            return (null, mostYears == 1 ? TooLong : $"The range can cover at most {mostYears} years");
+        }
+
+        return (new DateRange(from, to, fromDay.Value, toDay.Value), null);
     }
 
     private static DateOnly? DefaultFrom(DateOnly to, int days) => to.DayNumber - days < DateOnly.MinValue.DayNumber ? null : to.AddDays(-days);

@@ -137,12 +137,6 @@ HTTP 422
 [Asserts]
 jsonpath "$.detail" == "from and to must be dates as YYYY-MM-DD, from not after to"
 
-GET {{base_url}}/reports/students?from=2024-01-01&to=2025-11-04
-Authorization: {{auth_rc_coord}}
-HTTP 422
-[Asserts]
-jsonpath "$.detail" == "The range can cover at most a year"
-
 GET {{base_url}}/reports/students?to=2025-11-04
 Authorization: {{auth_rc_coord}}
 HTTP 200

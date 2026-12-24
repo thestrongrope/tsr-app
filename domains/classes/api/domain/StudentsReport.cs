@@ -20,6 +20,10 @@ namespace Tsr.Classes.Api.Domain;
 internal static class StudentsReport
 {
     private const int DefaultDays = 30;
+
+    // A student's whole time with TSR (issue 434). PHP allows a year.
+    private const int MostYears = 10;
+
     private const int LeaderboardRows = 1000;
     private const int MaxStudents = 20000;
     private const int MostAccounts = 20;
@@ -45,7 +49,7 @@ internal static class StudentsReport
             return (null, refusal);
         }
 
-        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays);
+        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays, MostYears);
         if (invalid is not null)
         {
             return (null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, invalid));
@@ -82,7 +86,7 @@ internal static class StudentsReport
             return (null, StudentRows.Invalid(StudentRows.NoClass));
         }
 
-        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays);
+        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays, MostYears);
         if (invalid is not null)
         {
             return (null, StudentRows.Invalid(invalid));
