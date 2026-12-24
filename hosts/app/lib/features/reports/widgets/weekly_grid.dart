@@ -38,9 +38,10 @@ const double _headerHeight = 32;
 const double _rowHeight = 40;
 
 /// The rows scroll within this share of the window's height (at least eight
-/// rows), so that only those in sight are built: 160 classes by 53 weeks is too
+/// rows): with the filters above them, the sideways bar then still shows on a
+/// 1280 by 800 window. Only the rows in sight are built: 160 classes by 53 weeks is too
 /// much to lay out on every letter typed in the search.
-const double _rowsShare = 0.6;
+const double _rowsShare = 0.5;
 const int _fewestRows = 8;
 
 /// Every week of the range for every class, as the web page's wide grid: the
