@@ -118,6 +118,7 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
               if (i.key != item.key) i,
           ]);
           ref.invalidate(conductionSessionsProvider);
+          ref.invalidate(classDetailProvider);
         } catch (e) {
           if (!ref.mounted) return;
           _waited.addAll(state.map((i) => i.key));

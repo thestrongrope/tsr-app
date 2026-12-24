@@ -27,6 +27,21 @@ class _Repository extends ClassesRepository {
   bool reachable = false;
   ApiException? refusal;
   int attempts = 0;
+  int detailFetches = 0;
+
+  @override
+  Future<ClassModel> getClassDetail(int classId) async {
+    detailFetches++;
+    return ClassModel(
+      id: classId,
+      code: 'MK5',
+      name: 'Miqdad 5',
+      level: 3,
+      gender: 1,
+      status: 'A',
+      role: 'conducting',
+    );
+  }
 
   @override
   Future<ConductionSession> addConduction(
@@ -84,6 +99,24 @@ void main() {
 
     expect(repo.attempts, 2);
     expect(container.read(conductionQueueProvider), isEmpty);
+    container.dispose();
+  });
+
+  testWidgets('a waiting record that is sent has the class detail fetched '
+      'again', (tester) async {
+    container.listen(classDetailProvider(7), (_, _) {});
+    await tester.pump();
+    expect(repo.detailFetches, 1);
+    repo.reachable = true;
+    final queue = container.read(conductionQueueProvider.notifier);
+    await queue.enqueue(7, payload());
+
+    await queue.replay();
+    expect(container.read(conductionQueueProvider), isEmpty);
+    // Riverpod fetches again on a timer of zero length.
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(repo.detailFetches, 2);
     container.dispose();
   });
 

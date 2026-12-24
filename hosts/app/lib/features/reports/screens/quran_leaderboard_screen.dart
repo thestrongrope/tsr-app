@@ -12,6 +12,7 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../models/quran_leaderboard.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/level_filter.dart';
+import '../widgets/report_failure.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
 String _date(DateTime d) =>
@@ -175,8 +176,13 @@ class _QuranLeaderboardScreenState
                 child: Center(child: CircularProgressIndicator()),
               ),
             ],
-            error: (_, _) => [
-              const Text('The leaderboard could not be loaded.'),
+            error: (error, _) => [
+              Text(
+                reportFailure(
+                  error,
+                  fallback: 'The leaderboard could not be loaded.',
+                ),
+              ),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,

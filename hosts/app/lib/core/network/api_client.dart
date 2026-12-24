@@ -498,7 +498,7 @@ class ApiClient {
   }
 
   /// Register device for push notifications
-  Future<void> registerDevice(String fcmToken) async {
+  Future<bool> registerDevice(String fcmToken) async {
     try {
       debugPrint(
         '🔵 Registering device with FCM token: ${fcmToken.substring(0, 20)}...',
@@ -508,14 +508,17 @@ class ApiClient {
         data: {'fcmToken': fcmToken, 'platform': 'mobile'},
       );
       debugPrint('🟢 Device registration successful: ${response.statusCode}');
+      return true;
     } on DioException catch (e) {
       // Don't throw error for device registration failures
       debugPrint(
         '🔴 Failed to register device: ${e.response?.statusCode} - ${e.message}',
       );
       debugPrint('🔴 Error response: ${e.response?.data}');
+      return false;
     } catch (e) {
       debugPrint('🔴 Unexpected error registering device: $e');
+      return false;
     }
   }
 

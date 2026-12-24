@@ -112,6 +112,10 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 
 final _routerRefreshNotifier = _RouterRefreshNotifier();
 
+/// The app's route table. A test swaps in plain pages and keeps the router.
+@visibleForTesting
+final routeTableProvider = Provider((_) => buildRoutes);
+
 /// Main router provider with deep linking and auth guard support.
 ///
 /// Features:
@@ -138,6 +142,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.splash,
+    // A phone's launch link is opened from pendingDeepLinkProvider. Left to the
+    // platform, every new router would open it again, over any later link.
+    overridePlatformDefaultLocation: !ref.read(isWebBuildProvider),
     debugLogDiagnostics: kDebugMode,
     // Records a screen_view in Firebase Analytics on each navigation. Without
     // an observer Analytics only reports lifecycle events like first_open and
@@ -159,7 +166,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         state,
       );
     },
-    routes: buildRoutes(recentActionsObserver),
+    routes: ref.read(routeTableProvider)(recentActionsObserver),
     errorBuilder: _buildErrorPage,
   );
 });
@@ -194,7 +201,7 @@ String? _handleRedirect(
 ) {
   final authStatus = authState.status;
   final currentLocation = state.matchedLocation;
-  final fullUri = state.uri.toString();
+  final fullUri = pathAndQuery(state.uri);
   final permsState = permissionsState;
 
   debugPrint(
@@ -248,6 +255,7 @@ String? _handleRedirect(
         (permsState.payload == null || currentLocation == AppRoutes.splash)) {
       debugPrint('⏳ Permissions loading, staying on splash');
       if (currentLocation != AppRoutes.splash) {
+        _keepAppLink(ref, state);
         return AppRoutes.splash;
       }
       return null;
@@ -261,6 +269,7 @@ String? _handleRedirect(
       debugPrint('🔄 Loading permissions from cache...');
       _loadPermissionsFromCache(ref);
       if (currentLocation != AppRoutes.splash) {
+        _keepAppLink(ref, state);
         return AppRoutes.splash;
       }
       return null;
@@ -603,7 +612,7 @@ String? _handleRedirect(
       // The app was opened by a Classes, MCQ, parent-invite, claim or guide
       // link: ask for sign-in, which restores it.
       if (pending != null &&
-          (AppRoutes.isClassesLink(pending) ||
+          (AppRoutes.isClassesLink(Uri.parse(pending).path) ||
               AppRoutes.isMcqLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
@@ -642,6 +651,15 @@ String? _handleRedirect(
 bool _keepsStartAddress(Ref ref, String location) {
   if (AppRoutes.isAppLink(location)) return true;
   return ref.read(isWebBuildProvider) && location != AppRoutes.login;
+}
+
+/// Keeps an app link that arrives while a member's permissions load, so the
+/// splash screen restores it.
+void _keepAppLink(Ref ref, GoRouterState state) {
+  if (!AppRoutes.isAppLink(state.matchedLocation)) return;
+  ref
+      .read(pendingDeepLinkProvider.notifier)
+      .setPendingLink(pathAndQuery(state.uri));
 }
 
 /// The public routes and the tabs a guest may open.

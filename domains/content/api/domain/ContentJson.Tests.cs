@@ -69,6 +69,16 @@ public sealed class ContentJsonTests
         Assert.That(answered.Body, Is.Not.Empty);
     }
 
+    [Test]
+    public void The_saved_videos_are_written_and_read_with_reflection_off()
+    {
+        IReadOnlyList<FeedVideo> videos = [new("vid01", Awkward, string.Empty, "https://img.example.invalid/1.jpg", "2026-11-01T08:00:00+00:00", 10)];
+
+        var stored = JsonSerializer.Serialize(videos, ContentJson.Default.VideoList);
+
+        Assert.That(JsonSerializer.Deserialize(stored, ContentJson.Default.VideoList), Is.EqualTo(videos));
+    }
+
     [TestCase("""{"version":1,"calendars":[]}""")]
     [TestCase("""{"version":1,"calendars":[],"events":null}""")]
     public void A_list_with_a_missing_or_null_member_is_not_read(string list) =>

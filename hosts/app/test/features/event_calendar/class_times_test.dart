@@ -20,7 +20,7 @@ ClassModel _class(int id, String? role) => ClassModel(
 ShownClass _at(int day, int hour, {String? zone = 'Asia/Kolkata'}) =>
     ShownClass(
       id: 1,
-      name: 'Class 1',
+      code: 'C1',
       schedules: [
         ClassSchedule(day: day, hour: hour, minute: 0, timezone: zone),
       ],
@@ -47,7 +47,7 @@ void main() {
       _class(4, null),
     ]);
     expect(shown.map((c) => c.id), [1, 2, 4]);
-    expect(shown.first.name, 'Class 1');
+    expect(shown.first.code, 'C1');
     expect(shown.first.schedules.single.hour, 20);
   });
 

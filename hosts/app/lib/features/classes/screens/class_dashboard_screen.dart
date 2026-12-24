@@ -57,6 +57,8 @@ class _ClassDashboardScreenState extends ConsumerState<ClassDashboardScreen> {
   /// Pull-down: ask the server. If it cannot be reached the list stays as it
   /// was, and the member is told, rather than shown old classes as refreshed.
   Future<void> _pullToRefresh() async {
+    // The page of an only class reads its last recitation from the detail.
+    ref.invalidate(classDetailProvider);
     await ref.read(classesProvider.notifier).refresh();
     if (!mounted || ref.read(classesProvider).error == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
