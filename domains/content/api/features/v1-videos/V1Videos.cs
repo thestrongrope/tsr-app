@@ -10,12 +10,13 @@ using Tsr.Shared.Api;
 namespace Tsr.Content.Api.Features.V1Videos;
 
 // Slice: GET /api/v1/youtube -> the channel's latest videos, newest first as the feed orders them, in the answer shape supported app builds read from today's website (shared/api/WebsiteV1.cs).
-// Public: no caller, no permission, no database. The videos come from domain/LatestVideos.cs (the feed, kept in memory for 30 minutes, the last good list when the feed fails).
+// Public: no caller, no permission, no database. The videos come from domain/LatestVideos.cs (the feed, kept in memory for 30 minutes, the last good list when the feed fails, which is then asked again after 1 minute).
 // A port of tsr-web web/src/app/api/v1/youtube/route.ts; that code is the rule, quirks kept:
 //   - "limit" 1 to 50 (10), "offset" from 0; at most the 50 newest videos are ever kept.
 //   - the totals ("data.meta.total", "pagination.total") are the size of the slice taken (limit + offset, or fewer), not the channel's count, so "hasMore" is never true.
 //   - "views" is null when the feed gives none or 0; "intro" is the first 200 characters of the description, trimmed, then "...".
 //   - an ETag is sent but never compared: no 304.
+// Not tsr-web's: an empty list may be kept by a browser for 1 minute, not an hour, so a feed that failed is not remembered long after it works again.
 // "channelId" is the channel in the code, as in tsr-web, unless the setting TSR_YOUTUBE_CHANNEL_ID names another (empty: none); the channel's name and address are tsr-web's constants.
 // Every value is text of the feed sent as JSON text; nothing here is HTML.
 // Contract: spec/api.yaml. Behaviour: db/tests/LatestVideosTests.cs (a fake feed); spec/tests/v1-videos.hurl (the test stacks have no channel: the empty list).
@@ -25,6 +26,8 @@ internal static class V1VideosSlice
     private const int MaxAgeSeconds = 3600;
 
     private const int StaleWhileRevalidateSeconds = 7200;
+
+    private const int EmptyMaxAgeSeconds = 60;
 
     private const int DefaultLimit = 10;
 
@@ -54,8 +57,8 @@ internal static class V1VideosSlice
 
         return WebsiteV1.OkAlways(
             json => Write(json, page, taken, channelId),
-            MaxAgeSeconds,
-            StaleWhileRevalidateSeconds,
+            total > 0 ? MaxAgeSeconds : EmptyMaxAgeSeconds,
+            total > 0 ? StaleWhileRevalidateSeconds : 0,
             new WebsiteV1.Pagination(total, limit, offset, HasMore: end < total));
     }
 

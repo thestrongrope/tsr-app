@@ -305,12 +305,12 @@ paths:
       operationId: v1ListLatestVideos
       summary: The channel's latest videos, newest first
       description: |
-        Public: no sign-in. Read from the channel's public feed and kept in memory for 30 minutes; at most the 50 newest.
+        Public: no sign-in. Read from the channel's public feed and kept in memory for 30 minutes (1 minute after a failed or empty read); at most the 50 newest.
         When the feed cannot be read, the last list that was read is sent, and an empty list when none ever was: never an error.
         The totals (data.meta.total, pagination.total) are the size of the slice taken (limit + offset, or fewer), not the
         channel's count, so hasMore is never true; a client pages by "got a full page".
         The channel is in the code; the setting TSR_YOUTUBE_CHANNEL_ID names another. Set to nothing (every test stack), no feed is asked and the list is empty.
-        Sends Cache-Control (public, max-age=3600, stale-while-revalidate=7200), ETag, Vary: Accept-Encoding and
+        Sends Cache-Control (public, max-age=3600, stale-while-revalidate=7200; public, max-age=60 for an empty list), ETag, Vary: Accept-Encoding and
         Access-Control-Allow-Origin: *. The ETag is never compared: there is no 304.
         Slice: features/v1-videos/V1Videos.cs. Behaviour: db/tests/LatestVideosTests.cs (a fake feed), tests/v1-videos.hurl.
       security: []
@@ -351,7 +351,7 @@ paths:
                           channelName: {type: string}
                           channelUrl: {type: string}
                           lastUpdated: {type: string, description: "When the feed was last asked, UTC with milliseconds and Z."}
-                          cacheHit: {type: boolean, description: "False on the answer that asked the feed (even when the feed failed and the kept list is sent), true for the 30 minutes after."}
+                          cacheHit: {type: boolean, description: "False on the answer that asked the feed (even when the feed failed and the kept list is sent), true while that read is kept."}
                   meta:
                     $ref: "#/components/schemas/V1Meta"
                   pagination:
