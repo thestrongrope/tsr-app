@@ -38,8 +38,8 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
   String _search = '';
   bool _sharing = false;
 
-  /// The week on show; null until the report arrives, then the current week
-  /// (or the last one when the range is in the past).
+  /// The week on show; null for the current week (or the last one when the
+  /// range is in the past).
   int? _weekIndex;
 
   WeeklyQuery get _query => (gender: _gender, from: _from, to: _to);
@@ -47,7 +47,8 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
   void _setFrom(String month) => setState(() {
     _from = month;
     if (monthKey(_to) < monthKey(month)) _to = month;
-    _weekIndex = null;
+    // Shows the month just chosen; this month opens on the current week.
+    _weekIndex = month == _months.first ? null : 0;
   });
 
   void _setTo(String month) => setState(() {
@@ -129,7 +130,6 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
               onSelectionChanged: (choice) => setState(() {
                 _gender = choice.first;
                 _level = null;
-                _weekIndex = null;
               }),
             ),
             const SizedBox(height: 12),
