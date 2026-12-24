@@ -87,6 +87,8 @@ void main() {
       expect(heading.left, tester.getRect(_cell(1, first)).left);
       expect(heading.right, tester.getRect(_cell(1, last)).right);
       expect(find.text(month), findsOneWidget);
+      // "Dec-2026" is 56 wide in the app's font; the test font is wider.
+      expect(tester.getSize(find.text(month)).width, greaterThanOrEqualTo(56));
     }
     final row = tester.getCenter(_cell(1, 0)).dy;
     for (final text in ['CR-G-101', 'LEVEL-1', 'Teacher 1']) {
@@ -138,7 +140,10 @@ void main() {
       (2, 'Not Conducted'),
       (3, 'Not filled'),
     ]) {
-      expect(tester.getSemantics(_cell(1, week)).label, label);
+      expect(
+        tester.getSemantics(_cell(1, week)).label,
+        'CR-G-101, Oct-2026 Wk ${week + 1}: $label',
+      );
     }
     expect(
       find.descendant(of: _cell(1, 1), matching: find.text('2')),

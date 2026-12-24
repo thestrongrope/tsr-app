@@ -39,3 +39,4 @@ A coordinator or admin sees how each student in reach is doing over a period: at
 
 ## 9. Known limitations, gaps and open questions
 - Recitation is read from the first 1,000 ranks of the leaderboard; at most 284 students of one gender had any over all years (24 Dec 2026).
+- A student's MCQ figures count every MCQ of the class in the period, those published before they joined too, as PHP does. Over years this weighs on the MCQ percentage and TSR score of anyone who joined late.

@@ -31,7 +31,9 @@ import '../models/weekly_report.dart';
 const double _codeWidth = 112;
 const double _levelWidth = 96;
 const double _teacherWidth = 176;
-const double _weekWidth = 56;
+
+// As wide as a month heading ("Dec-2026"), which may stand over one week only.
+const double _weekWidth = 76;
 const double _headerHeight = 32;
 const double _rowHeight = 40;
 
@@ -178,7 +180,10 @@ class _WeeklyGridState extends State<WeeklyGrid> {
           context,
           _weekWidth,
           _headerHeight,
-          Center(child: Text(week.label, style: _bold(context))),
+          Tooltip(
+            message: '${week.from} to ${week.to}',
+            child: Center(child: Text(week.label, style: _bold(context))),
+          ),
         ),
     ],
   );
@@ -195,6 +200,9 @@ class _WeeklyGridState extends State<WeeklyGrid> {
           _Cell(
             key: ValueKey('${c.classId}-$i'),
             cell: i < c.weeks.length ? c.weeks[i] : null,
+            place:
+                '${c.className}, ${widget.weeks[i].month} '
+                '${widget.weeks[i].label}',
           ),
         ),
     ],
@@ -301,9 +309,12 @@ List<(String, int)> _months(List<WeeklyWeek> weeks) {
 /// One class in one week: an icon, the count when held more than once, and the
 /// words for a screen reader.
 class _Cell extends StatelessWidget {
-  const _Cell({super.key, required this.cell});
+  const _Cell({super.key, required this.cell, required this.place});
 
   final WeeklyCell? cell;
+
+  /// The class and week, for a screen reader, which does not see the headings.
+  final String place;
 
   @override
   Widget build(BuildContext context) {
@@ -313,7 +324,7 @@ class _Cell extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: look.label,
+      label: '$place: ${look.label}',
       excludeSemantics: true,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,

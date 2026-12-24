@@ -280,16 +280,26 @@ public sealed class StudentRowsTests
             "insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, created_by) "
             + $"select 101, {Coach}, date '2022-01-03' + n, 1, {Super} from generate_series(1, 600) n; "
             + $"insert into classes.class_attendance (session_id, token, present, recitation) select id, {Seven}, 1, 1 from classes.class_sessions where conducted_on < date '2024-01-01'");
+        var quiz = await QuizAsync(101, "2022-02-01 10:00:00", 1);
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, published_at, published_by, created_by, created_at) "
+            + "select code || '-' || n, mcq_code, language_id, level_id, name, class_id, restrict_to_class, published_at + n * interval '1 day', published_by, created_by, created_at "
+            + $"from assessment.spot_quizzes, generate_series(1, 599) n where id = {quiz}");
         const string years = "gender=1&from=2022-01-01&to=2026-11-30";
 
         var student = (await OkAsync(Super, $"/reports/students?{years}"))["students"]!.AsArray().Single(s => (string?)s!["token"] == N(Seven))!;
         var page = await OkAsync(Super, $"/reports/students/{Seven}/rows?class_id=101&{years}");
-        var file = await kit.SendAsync(Super, HttpMethod.Get, $"/reports/students/download?format=xlsx&{years}");
+        var file = await kit.DownloadAsync(Super, $"/reports/students/download?format=xlsx&{years}");
 
         Assert.That(((int)student["sessions"]!, (int)student["recitation"]!), Is.EqualTo((611, 707)), "600 sessions of 1 from 2022, 10 of November (recitation 5, and 2 of the one not held) and 31 October (100)");
         Assert.That(page["sessions"]!.AsArray(), Has.Count.EqualTo(611));
         Assert.That(page["recited"]!.AsArray().Sum(m => (int)m!["recitation"]!), Is.EqualTo(707));
-        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((int)student["totalMcqs"]!, Is.GreaterThan(600));
+        Assert.That(page["mcqs"]!.AsArray(), Has.Count.EqualTo((int)student["totalMcqs"]!));
+        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK), file.Text);
+        using var book = file.Workbook();
+        var row = book.Worksheet(1).RowsUsed().Single(r => r.Cells().Any(c => c.GetString() == N(Seven)));
+        Assert.That(row.Cells().Select(c => c.GetString()), Does.Contain("707"), "the file counts the same years");
     }
 
     [Test]

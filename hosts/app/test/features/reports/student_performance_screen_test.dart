@@ -267,8 +267,10 @@ void main() {
   testWidgets('a period the server refuses says why', (tester) async {
     await tester.pumpWidget(
       _wrap(
-        (_) async =>
-            throw const ApiException('The range can cover at most 10 years', 422),
+        (_) async => throw const ApiException(
+          'The range can cover at most 10 years',
+          422,
+        ),
       ),
     );
     await tester.pumpAndSettle();

@@ -2338,7 +2338,7 @@ paths:
       operationId: reportMcqSummary
       summary: Per class, how many MCQs were published in a range and how many students are listed
       description: |
-        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than ten years is 422). Answers {gender, from, to, levels, classes[{classId, class, level, teacher (null when none), mcqs, students}]}: only classes that published an MCQ in the range (midnight of from to midnight of to), in class order. Slice: features/report-mcq-summary/ReportMcqSummary.cs.
+        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than 366 days is 422). Answers {gender, from, to, levels, classes[{classId, class, level, teacher (null when none), mcqs, students}]}: only classes that published an MCQ in the range (midnight of from to midnight of to), in class order. Slice: features/report-mcq-summary/ReportMcqSummary.cs.
       security:
         - memberToken: []
       parameters:
