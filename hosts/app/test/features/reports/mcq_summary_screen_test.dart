@@ -216,6 +216,19 @@ void main() {
     },
   );
 
+  testWidgets('a period the server refuses says why', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        (_) async =>
+            throw const ApiException('The range can cover at most a year', 422),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('The range can cover at most a year'), findsOneWidget);
+    expect(find.text('The report could not be loaded.'), findsNothing);
+  });
+
   testWidgets('a failure offers Try again, which asks again', (tester) async {
     var requests = 0;
     await tester.pumpWidget(

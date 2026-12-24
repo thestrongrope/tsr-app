@@ -101,9 +101,7 @@ out with the next server release: the site is generated when the stack starts, a
 - No workflow runs the tests on a pull request; step 2 of a server release is done by hand.
 - The `v*` tag, its GitHub Release and the entry in `docs/status.md` are made by hand after the deploy.
 - The web app's load time and the store consoles are checked by hand.
-- No build has been started by an `app-v` tag yet (19 Dec 2026). Until that day Codemagic had no webhook on this
-  repository, so neither the tag nor a release pull request started anything: 2.0.0+27 and 2.0.2+29 were started by hand,
-  and 2.0.1+28 was never built. The webhook was created on 19 Dec 2026 (Codemagic, the app's settings, "Webhooks"); the next
-  `app-v` tag proves it. If a tag starts nothing, look there first: "Recent deliveries" shows whether GitHub called.
-- The submission by the workflows has not run yet (19 Dec 2026): 2.0.2+29 was submitted by hand in both consoles. The first
-  release build proves it, including that Play's service account may release to production.
+- Proven on 24 Dec 2026 with `app-v2.0.3+30`: a pushed tag starts both release workflows (one after the other), and each
+  submits its build. If a tag starts nothing, look at the webhook's "Recent deliveries" on GitHub first. For Android, the Play
+  account `codemagic-play-publisher` needs "Release to production" on the app (Play Console, "Users and permissions");
+  without it the build fails at its last step, and can be started again by hand from the same tag, with the same build number.

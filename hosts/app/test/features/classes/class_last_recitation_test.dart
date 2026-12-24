@@ -42,6 +42,12 @@ class _FakeClassesNotifier extends StateNotifier<ClassesState>
   _FakeClassesNotifier(super.state);
 
   @override
+  Future<void> loadClasses({bool allowSaved = true}) async {}
+
+  @override
+  Future<void> refresh() async {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -114,6 +120,39 @@ void main() {
     );
 
     expect(line, findsNothing);
+  });
+
+  testWidgets('pulling down the page of an only class asks for the verse again', (
+    tester,
+  ) async {
+    var detail = _class(last: last);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          permissionsProvider.overrideWith(
+            (ref) => _FixedPermissions(_mayConduct),
+          ),
+          classesProvider.overrideWith(
+            (ref) => _FakeClassesNotifier(ClassesState(classes: [_class()])),
+          ),
+          classDetailProvider(10).overrideWith((ref) async => detail),
+        ],
+        child: const MaterialApp(home: ClassDashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(line).data, 'Last recited: Al-Baqara, verse 5');
+
+    detail = _class(
+      last: const LastRecitation(surah: 2, surahName: 'Al-Baqara', verse: 9),
+    );
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, 400),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Text>(line).data, 'Last recited: Al-Baqara, verse 9');
   });
 
   test('the surah number stands in for a missing name, and no verse is left out', () {

@@ -30,7 +30,7 @@ void main() {
     expect(inside(_panel, 'Occasion'), findsOneWidget);
     expect(inside(_panel, 'Example occasion C'), findsOneWidget);
     expect(inside(_panel, 'Class'), findsWidgets);
-    expect(inside(_panel, 'Example class'), findsOneWidget);
+    expect(inside(_panel, 'EX1'), findsOneWidget);
     expect(
       find.descendant(of: byKey(_panel), matching: find.byType(Icon)),
       findsNWidgets(2),
@@ -50,7 +50,7 @@ void main() {
     expect(inside(agenda, 'Example occasion C'), findsNWidgets(1));
     expect(inside(agenda, 'Example quiz A'), findsOneWidget);
     expect(inside(agenda, 'Quiz'), findsWidgets);
-    expect(inside(agenda, 'Example class'), findsNWidgets(5));
+    expect(inside(agenda, 'EX1'), findsNWidgets(5));
     expect(byKey(_panel), findsNothing);
   });
 
@@ -63,7 +63,7 @@ void main() {
       find.bySemanticsLabel(
         RegExp(
           'Tuesday, June 15, 2027.*10 Muharram 1449.*Occasion: Example '
-          'occasion C.*Class: Example class',
+          'occasion C.*Class: EX1',
           dotAll: true,
         ),
       ),
@@ -430,7 +430,7 @@ void main() {
     await pumpCalendar(tester, repository: FakeRepository(empty));
 
     expect(find.textContaining('not published'), findsOneWidget);
-    expect(inside(_panel, 'Example class'), findsOneWidget);
+    expect(inside(_panel, 'EX1'), findsOneWidget);
     expect(byKey('event_calendar_my_calendars'), findsNothing);
     expect(find.textContaining('Hijri date'), findsNothing);
   });

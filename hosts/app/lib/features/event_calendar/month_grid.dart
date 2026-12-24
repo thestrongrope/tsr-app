@@ -86,7 +86,7 @@ class MonthGrid extends StatelessWidget {
       for (final shown in events[day] ?? const <ShownEvent>[])
         '${kindOf(shown.event.kind).label}: ${shown.event.title}',
       for (final time in classes[day] ?? const <ClassTime>[])
-        '${classKind.label}: ${time.name}',
+        '${classKind.label}: ${time.code}',
     ].join(', ');
   }
 

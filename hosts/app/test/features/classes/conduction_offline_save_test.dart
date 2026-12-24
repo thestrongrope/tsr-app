@@ -27,6 +27,22 @@ class _Repository extends ClassesRepository {
   /// What the server says about the form's default date.
   var dateTaken = false;
 
+  var detailFetches = 0;
+
+  @override
+  Future<ClassModel> getClassDetail(int classId) async {
+    detailFetches++;
+    return ClassModel(
+      id: classId,
+      code: 'MK5',
+      name: 'Miqdad 5',
+      level: 3,
+      gender: 1,
+      status: 'A',
+      role: 'conducting',
+    );
+  }
+
   @override
   Future<ConductionSession> addConduction(
     int classId,
@@ -291,6 +307,20 @@ void main() {
     await container.read(conductionFormDataProvider(_classId).future);
 
     expect(formFetches, greaterThan(1));
+    await close(tester, container);
+  });
+
+  testWidgets('after a save the class detail is fetched again, so the class '
+      'page behind the form shows the verse just recorded', (tester) async {
+    final (container, repo, router) = await open(tester, null);
+    // The class page stays open behind the form.
+    container.listen(classDetailProvider(_classId), (_, _) {});
+    await tester.pumpAndSettle();
+    expect(repo.detailFetches, 1);
+
+    await saveNotConducted(tester, router);
+
+    expect(repo.detailFetches, 2);
     await close(tester, container);
   });
 }
