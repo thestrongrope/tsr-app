@@ -157,6 +157,9 @@ Future<void> searchClassList(PatrolIntegrationTester $, String text) async {
       .jumpTo(0);
   await $.tester.pump();
   await $.tester.enterText(find.byType(TextField).first, text);
+  // On iOS a focused box animates its cursor almost without a break, so a
+  // settle ends only by luck while the box has the focus.
+  FocusManager.instance.primaryFocus?.unfocus();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 }
 
