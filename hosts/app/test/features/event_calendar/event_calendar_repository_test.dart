@@ -97,7 +97,7 @@ void main() {
     expect(box.keys, ['event_calendar:7']);
     expect(fresh.fetchedAt, now);
     expect(fresh.events, hasLength(8));
-    expect(fresh.classes.single.name, 'Class 5');
+    expect(fresh.classes.single.code, 'C5');
     expect(repository(owner: 8).read(), isNull);
   });
 

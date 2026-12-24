@@ -126,7 +126,8 @@ void main() {
     await tester.tap(find.text('Class announcement'));
     await tester.pumpAndSettle();
     expect(find.text('Class announcement: which class?'), findsOneWidget);
-    await tester.tap(find.text('Beta'));
+    expect(find.text('Beta'), findsNothing);
+    await tester.tap(find.text('C2'));
     await tester.pumpAndSettle();
     expect(find.text('announce 2'), findsOneWidget);
   });
@@ -218,7 +219,8 @@ void main() {
     await tester.tap(find.text('Record conduction'));
     await tester.pumpAndSettle();
     notifier.state = ClassesState(classes: [_class(1, 'Alpha')]);
-    await tester.tap(find.text('Beta'));
+    expect(find.text('Beta'), findsNothing);
+    await tester.tap(find.text('C2'));
     await tester.pumpAndSettle();
     expect(
       find.text('That class is no longer available for this action.'),
