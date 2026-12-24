@@ -5,7 +5,8 @@ namespace Tsr.Content.Api;
 
 /// <summary>
 /// content's tables, schema "content". The articles the public site shows, the surah list (PHP holy_quran) and the copy of the
-/// published content files the Library reads answer from (published_articles, categories, publications, refresh_state), and the event calendar as last accepted (event_calendar).
+/// published content files the Library reads answer from (published_articles, categories, publications, refresh_state), the event calendar as last accepted (event_calendar)
+/// and the channel's last read videos (latest_videos).
 /// </summary>
 internal sealed class ContentContext(DbContextOptions<ContentContext> options) : TsrDbContext(options, SchemaName)
 {
@@ -26,6 +27,8 @@ internal sealed class ContentContext(DbContextOptions<ContentContext> options) :
     public DbSet<RefreshState> RefreshStates => Set<RefreshState>();
 
     public DbSet<EventCalendarState> EventCalendars => Set<EventCalendarState>();
+
+    public DbSet<SavedVideos> SavedVideos => Set<SavedVideos>();
 
     protected override void Configure(ModelBuilder modelBuilder)
     {
@@ -52,6 +55,15 @@ internal sealed class ContentContext(DbContextOptions<ContentContext> options) :
             calendar.Property(c => c.Id).ValueGeneratedNever();
             calendar.Property(c => c.Document).HasColumnType("jsonb");
             calendar.Property(c => c.LastFailureCause).HasMaxLength(200);
+        });
+
+        // One row (Id 1): the last read of the channel's feed that gave videos, as one document, so it is swapped whole.
+        modelBuilder.Entity<SavedVideos>(saved =>
+        {
+            saved.ToTable("latest_videos");
+            saved.Property(s => s.Id).ValueGeneratedNever();
+            saved.Property(s => s.ChannelId).HasMaxLength(100);
+            saved.Property(s => s.Videos).HasColumnType("jsonb");
         });
 
         ConfigureLibrary(modelBuilder);
@@ -174,4 +186,17 @@ internal sealed class EventCalendarState
     public DateTimeOffset? LastFailureAt { get; set; }
 
     public string? LastFailureCause { get; set; }
+}
+
+/// <summary>The one row (Id 1) of the latest videos: the last list the channel's feed gave, served after a restart while the feed cannot be read.</summary>
+internal sealed class SavedVideos
+{
+    public int Id { get; set; }
+
+    /// <summary>The channel the list was read from; a list of another channel is not served.</summary>
+    public string ChannelId { get; set; } = string.Empty;
+
+    public string Videos { get; set; } = string.Empty;
+
+    public DateTimeOffset SavedAt { get; set; }
 }

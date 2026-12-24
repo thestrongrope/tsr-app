@@ -13,8 +13,8 @@ ones into `content`'s tables and the reads answer from that copy.
 ## 2. Actors and scope
 - **Actors:** a reader (member or guest, never signed in on these routes); an editor (changes the content files); the
   operator (reads the worker's log and `content.refresh_state`); the system (the `content-refresh` worker).
-- **In scope:** the six public `GET` routes under `/api/v1/` (section 6), the `content-refresh` worker, the in-memory
-  copy of the channel's feed.
+- **In scope:** the six public `GET` routes under `/api/v1/` (section 6), the `content-refresh` worker, the kept copy of
+  the channel's feed (in memory, and saved for a restart).
 - **Out of scope:** search of articles and lectures; the public pages; redirects, PDFs and other files of the website;
   the address that lists one category's articles (no app build calls it); the stub `GET /articles` and its table
   `content.articles`, which are separate from everything here (`domains/content/CLAUDE.md`).
@@ -97,9 +97,10 @@ in `api/tests/`: `GT` = `ContentGuardTests.cs`, `GR` = `RepositoryContentTests.c
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
 | LIB-R16 | WHEN a reader asks for the latest videos THEN the system SHALL return the channel's videos newest first, 10 to a page unless `limit` asks for 1 to 50, starting at `offset`, from the 50 newest at most | watch a recent lecture | Must | Test: `DV` `Videos_page_newest_first`, `The_totals_are_the_size_of_the_slice_taken`; `HV` case 2 (the clamps, on an empty list) |
-| LIB-R17 | IF the channel's feed cannot be read and a list was read earlier THEN the system SHALL return that list with status 200 | the home screen must not break | Must | Test: `DV` `A_failed_feed_serves_the_kept_list`, `A_feed_that_throws_anything_serves_the_kept_list_and_is_not_asked_again_for_1_minute` |
-| LIB-R18 | IF the channel's feed cannot be read and no list was ever read, or no channel is configured, THEN the system SHALL return an empty list with status 200 | the first read after a start must not break the home screen | Must | Test: `DV` `A_feed_never_read_gives_an_empty_list`, `Without_a_channel_the_real_reader_calls_nothing_and_the_list_is_empty`; `HV` case 1 |
+| LIB-R17 | IF the channel's feed cannot be read and the running API read a list earlier THEN the system SHALL return that list with status 200 | the home screen must not break | Must | Test: `DV` `A_failed_feed_serves_the_kept_list`, `A_feed_that_throws_anything_serves_the_kept_list_and_is_not_asked_again_for_1_minute` |
+| LIB-R18 | IF the channel's feed cannot be read and no list of this channel was read or saved, or no channel is configured, THEN the system SHALL return an empty list with status 200 | the first read after a start must not break the home screen | Must | Test: `DV` `A_feed_never_read_gives_an_empty_list`, `Without_a_channel_the_real_reader_calls_nothing_and_the_list_is_empty`; `HV` case 1 |
 | LIB-R43 | IF a read of the channel's feed fails or gives no video THEN the system SHALL ask the feed again at the first request 1 minute or more later, and SHALL let a browser keep an empty list for 1 minute at most | YouTube's feed fails for minutes at a time; one failure must not hide the videos for half an hour | Must | Test: `DV` `After_a_failed_or_empty_read_the_feed_is_asked_again_after_1_minute`; `HV` case 1 |
+| LIB-R44 | WHEN a read of the channel's feed gives videos THEN the system SHALL save that list in place of the saved one; IF a read fails and the running API has no list THEN it SHALL return the list saved for the configured channel, as it returns a kept list. A database fault SHALL NOT fail the read or lose a list just read, and one save or load SHALL take 2 seconds at most | the feed can fail for an hour; a restart in that time must not empty the videos | Must | Test: `DV` `After_a_restart_a_failing_feed_serves_the_saved_list_and_is_asked_again_after_1_minute`, `A_newer_read_replaces_the_saved_list_and_an_empty_one_does_not`, `A_list_saved_for_another_channel_is_not_served`, `With_the_channel_set_to_nothing_no_saved_list_is_served`, `A_database_fault_on_saving_neither_fails_the_route_nor_loses_the_list`, `A_database_fault_on_reading_the_saved_list_gives_an_empty_list`, `A_saved_row_that_cannot_be_read_gives_an_empty_list`, `A_database_that_hangs_holds_the_answer_for_about_2_seconds_at_most` |
 
 **The refresh**
 
@@ -120,7 +121,7 @@ in `api/tests/`: `GT` = `ContentGuardTests.cs`, `GR` = `RepositoryContentTests.c
 
 ## 5. Rules and permissions
 No sign-in, no permission, no scope: every route is a public read (`security: []` in `spec/api.yaml`). The article,
-category, tag and publication routes read only tables that hold published content; the videos route reads a public feed.
+category, tag and publication routes read only tables that hold published content; the videos route reads a public feed and the saved copy of its list.
 Every answer carries `Access-Control-Allow-Origin: *` and `X-Content-Type-Options: nosniff`.
 
 The content files are untrusted input. One refresh reads at most 20,000 files, 5 MB a file, 200 MB in all, 64 KB of
@@ -141,16 +142,17 @@ read, never truncates it (LIB-R24). A failure's cause is a fixed phrase and a fi
 - **Events:** none.
 
 ## 7. Data
-Tables in schema `content`, replaced whole by each refresh in one transaction, never written by a route:
+Tables in schema `content`. These are replaced whole by each refresh in one transaction, never written by a route:
 `published_articles` (one row a published article: slug as written, decoded slug, Markdown, HTML, dates, categories,
 tags), `categories`, `publications`, and `refresh_state` (one row: the hash and count of the last copy, when it was
-made, and the time and cause of the last failure). The latest videos have no table. No PII: everything is published
+made, and the time and cause of the last failure). `latest_videos` (one row: the channel's id, the last list its feed gave, and when it was saved) is written by the videos
+route after a read that gave videos; no refresh touches it. No PII: everything is published
 website content. Nothing to erase on account deletion.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |
 |---|---|---|
-| LIB-D1 | The content files in git stay the source; the `content-refresh` worker copies them and nothing in the API writes content | one place to write articles |
+| LIB-D1 | The content files in git stay the source; the `content-refresh` worker copies them and nothing in the API writes the Library's content | one place to write articles |
 | LIB-D2 | The same `/api/v1` addresses and the `{success, data, meta, pagination}` shape as the website, with its failure shape: the named exception to root rule 7's `{"detail"}` | supported app builds read this shape |
 | LIB-D3 | `rawContent` (the article's Markdown) is not sent | the app does not read it and it carries the file's raw HTML |
 | LIB-D4 | Raw HTML in the Markdown is dropped, and a link or image address whose scheme is not `http`, `https` or `mailto` is emptied, in a table cell and a footnote as anywhere else (`DF` `Raw_html_in_a_footnote_or_a_table_cell_is_dropped`, `A_bare_address_with_another_scheme_in_a_table_cell_keeps_its_text_and_has_no_address`) | the HTML is put in a page; the website's renderer sanitises too |
@@ -158,7 +160,7 @@ website content. Nothing to erase on account deletion.
 | LIB-D6 | Drafts are never copied: only `status` `publish` or `published` leaves the files. The publish date is not checked, so a future-dated article is shown | a draft that is not stored cannot leak; the website does not check the date either |
 | LIB-D7 | A percent-encoded slug opens: the path is matched against the decoded slug, and the answer's `slug` is the file's own text | the website never finds these articles; no live address changes |
 | LIB-D8 | The feed's text is sent decoded (the website sends it still XML-escaped) | the feed is read as XML, so the text is the text |
-| LIB-D9 | The videos are kept in memory, per process: one read of the feed is believed for 30 minutes (1 minute when it failed or gave no video), and the last good list is served when a read fails | the website's behaviour; no outside call per request |
+| LIB-D9 | The videos are kept in memory, per process: one read of the feed is believed for 30 minutes (1 minute when it failed or gave no video), and the last good list is served when a read fails. That list is also saved as one row, read only when a read fails and the process has none | the website's behaviour; no outside call per request; a restart during a feed outage keeps the videos. No age limit: an old list is better than an empty one |
 | LIB-D10 | The 33 PDFs the publications page links are held in this repository (`content/downloads/`, plain git, 187 MB, decided by the owner 16 Nov 2026). The site image carries them; the API image does not (`The_api_image_carries_the_text_content_and_not_the_files`). The three PDFs of the website that no entry links stay out | the files must ship with a release and the repository is the source of a release; the API never reads them |
 | LIB-D11 | Known faults of the website's answers are kept: a comma-joined filter matches nothing, every list item says `readingTime` 1, a missing `id` is 0, the videos' totals are the size of the slice taken (so `hasMore` is never true), related articles are filled up with articles that share nothing | each fix is its own later change |
 | LIB-D12 | The `ETag` is an MD5 over `data` and `pagination` only, never `meta` | `meta.timestamp` changes on every answer |
@@ -185,6 +187,6 @@ website content. Nothing to erase on account deletion.
 - **Not verified against a real service:** the channel's feed in the automated tests (a fake at the boundary; the real
   feed was read once in the parity run).
 - **Limits:** no rate limit and no shared cache stand in front of these routes, and each request reads its tables.
-  The videos' copy is per process. `TSR_YOUTUBE_FEED_URL` is in no compose file. Where production gets the content files is not decided (the folder `content/` exists, but nothing reads it yet), and production is not wired.
+  The videos' copy in memory is per process; the saved row is shared, and the last process to read the feed wins. `TSR_YOUTUBE_FEED_URL` is in no compose file. Where production gets the content files is not decided (the folder `content/` exists, but nothing reads it yet), and production is not wired.
 - **Open questions:** whether 10 minutes, 300 ms and "fewer than half" are the right numbers; whether a future-dated
   article should wait for its date; which app build is the floor for "supported".

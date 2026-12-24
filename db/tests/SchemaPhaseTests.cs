@@ -15,12 +15,13 @@ public sealed class SchemaPhaseTests
 
     /// <summary>
     /// Tables that exist in PostgreSQL but never in PHP: platform's outbox, the articles, the profile split off <c>users</c>, the role tables,
-    /// content's copy of the website's published content files (the Library reads) and its event calendar.
+    /// content's copy of the website's published content files (the Library reads), its event calendar and its saved latest videos.
     /// </summary>
     private static readonly string[] NotFromPhp =
     [
         "platform.outbox", "content.articles", "membership.member_profiles", "access.roles", "access.user_roles", "assessment.quiz_state",
         "content.published_articles", "content.categories", "content.publications", "content.refresh_state", "content.event_calendar",
+        "content.latest_videos",
     ];
 
     private const string History = "__ef_migrations_history";

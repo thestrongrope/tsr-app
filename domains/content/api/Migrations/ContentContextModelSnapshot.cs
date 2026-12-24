@@ -395,6 +395,35 @@ namespace Tsr.Content.Api.Migrations
                             t.HasCheckConstraint("ck_refresh_state_last_failure_cause_length", "char_length(\"last_failure_cause\") <= 200");
                         });
                 });
+
+            modelBuilder.Entity("Tsr.Content.Api.SavedVideos", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChannelId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("channel_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.Property<string>("Videos")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("videos");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("latest_videos", "content", t =>
+                        {
+                            t.HasCheckConstraint("ck_latest_videos_channel_id_length", "char_length(\"channel_id\") <= 100");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

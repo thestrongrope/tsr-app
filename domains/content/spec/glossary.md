@@ -28,7 +28,7 @@ The six rows above are the stub's (`GET /articles`, table `articles`). The Libra
 | **Category** | A subject an article is filed under, named by its slug (its file name). A child category names its parent. | table `categories`; `Category` |
 | **Tag** | A theme an article carries, named by its exact text. Its slug is made from the name on each answer. | `tags` |
 | **Publication** | One entry of the publications page: a book or booklet with a download link, a read-online link, or both. | table `publications`; `Publication` |
-| **Latest videos** | The newest videos of the channel's public feed, at most 50, kept in memory. | `LatestVideos`; `GET /api/v1/youtube` |
+| **Latest videos** | The newest videos of the channel's public feed, at most 50, kept in memory; the last list is also saved for a restart. | `LatestVideos`; `GET /api/v1/youtube` |
 | **Feed** | The channel's public list of videos, read over HTTP. | `IVideoFeed`, `YouTubeFeed` |
 | **Refresh** | One copy of the published content files into the Library tables, replacing them whole. | `ContentRefresh`; worker `content-refresh` |
 | **Last complete set** | What the last successful refresh copied; kept when a refresh fails. | `refresh_state` |
