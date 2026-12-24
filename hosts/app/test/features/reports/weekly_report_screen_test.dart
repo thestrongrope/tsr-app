@@ -11,6 +11,7 @@ import 'package:the_strong_rope/features/reports/models/weekly_report.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
 import 'package:the_strong_rope/features/reports/screens/weekly_report_screen.dart';
 import 'package:the_strong_rope/features/reports/widgets/month_range.dart';
+import 'package:the_strong_rope/features/reports/widgets/weekly_grid.dart';
 
 import 'card_columns_expect.dart';
 
@@ -413,18 +414,106 @@ void main() {
     expect(find.text('No classes match your search.'), findsOneWidget);
   });
 
-  group('on a wide window', () {
-    final first = find.text('A1 · AMMAR');
-    final second = find.text('B1 · BILAL');
+  testWidgets('TC-WEEKLY-R5-01 the table shows the classes the one-week view '
+      'shows for the same months, level, search and gender', (tester) async {
+    final months = lastMonths(12);
+    // A class for each level, and one more only when an older month is asked.
+    Future<WeeklyReport> load(WeeklyQuery query) async {
+      final g = query.gender == 2 ? 'L' : 'G';
+      WeeklyClass of(int id, String level, String teacher) => WeeklyClass(
+        classId: id,
+        level: level,
+        className: 'CR-$g-$id',
+        teacher: teacher,
+        weeks: [_cell(WeekStatus.held, 1), _cell(WeekStatus.held, 1)],
+      );
+      return _report(
+        classes: [
+          of(101, 'AMMAR', 'Teacher One'),
+          of(102, 'BILAL', 'Teacher Two'),
+          of(103, 'BILAL', 'Teacher Three'),
+          if (query.from != months.first) of(104, 'BILAL', 'Teacher Two'),
+        ],
+      );
+    }
 
-    testWidgets('the classes sit side by side', (tester) async {
+    /// The classes on screen after each choice.
+    Future<List<Set<String>>> choices({required bool wide}) async {
+      useDesktopWindow(tester);
+      await tester.pumpWidget(
+        _wrap(load, permissions: ['reports:read:all'], widePlatform: wide),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WeeklyGrid), wide ? findsOneWidget : findsNothing);
+      final shown = <Set<String>>[];
+      Future<void> record() async {
+        await tester.pumpAndSettle();
+        shown.add({
+          for (final text in tester.widgetList<Text>(
+            find.textContaining(RegExp(r'^CR-')),
+          ))
+            text.data!.split(' ').first,
+        });
+      }
+
+      await record();
+      await tester.tap(find.byKey(ValueKey('From-${months.first}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(monthLabel(months[2])).last);
+      await record();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'BILAL'));
+      await record();
+      await tester.enterText(find.byType(TextField), 'teacher two');
+      await record();
+      await tester.tap(find.text('Ladies'));
+      await record();
+      return shown;
+    }
+
+    final table = await choices(wide: true);
+    expect(table, [
+      {'CR-G-101', 'CR-G-102', 'CR-G-103'},
+      {'CR-G-101', 'CR-G-102', 'CR-G-103', 'CR-G-104'},
+      {'CR-G-102', 'CR-G-103', 'CR-G-104'},
+      {'CR-G-102', 'CR-G-104'},
+      {'CR-L-102', 'CR-L-104'},
+    ]);
+    expect(await choices(wide: false), table);
+  });
+
+  testWidgets('TC-WEEKLY-R6-01 a phone and a web window under 1200 wide show '
+      'the week stepper and cards, and no table', (tester) async {
+    for (final (size, web) in const [
+      (Size(402, 874), false),
+      (Size(1199, 900), true),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_wrap((_) async => _report(), widePlatform: web));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WeeklyGrid), findsNothing);
+      expect(find.byTooltip('Previous week'), findsOneWidget);
+      expect(find.text('A1 · AMMAR'), findsOneWidget);
+      expect(find.text('Conducted (2)'), findsOneWidget);
+    }
+  });
+
+  group('on a wide window', () {
+    testWidgets('the table takes the place of the week stepper and cards', (
+      tester,
+    ) async {
       useDesktopWindow(tester);
       await tester.pumpWidget(
         _wrap((_) async => _report(), widePlatform: true),
       );
       await tester.pumpAndSettle();
 
-      expectSideBySide(tester, first, second);
+      expect(find.byType(WeeklyGrid), findsOneWidget);
+      expect(find.byTooltip('Previous week'), findsNothing);
+      expect(find.byType(Card), findsNothing);
+      expect(find.widgetWithText(ChoiceChip, 'BILAL'), findsOneWidget);
     });
 
     testWidgets('a tablet keeps the classes in one column', (tester) async {
@@ -432,7 +521,7 @@ void main() {
       await tester.pumpWidget(_wrap((_) async => _report()));
       await tester.pumpAndSettle();
 
-      expectStacked(tester, first, second);
+      expectStacked(tester, find.text('A1 · AMMAR'), find.text('B1 · BILAL'));
     });
   });
 }

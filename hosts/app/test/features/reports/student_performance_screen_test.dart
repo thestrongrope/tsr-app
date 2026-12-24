@@ -140,6 +140,47 @@ void main() {
     expect(find.text('2026-09-13 to 2026-10-13'), findsOneWidget);
   });
 
+  testWidgets('TC-PERF-R1-03 the period from 1 November 2021 to today is asked '
+      'for and shows its students', (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final queries = <StudentsQuery>[];
+    await tester.pumpWidget(
+      _wrap((query) async {
+        queries.add(query);
+        return _report();
+      }),
+    );
+    await tester.pumpAndSettle();
+    final today = DateTime.now();
+
+    await tester.tap(find.byIcon(Icons.date_range));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(DateRangePickerDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, '11/01/2021');
+    await tester.enterText(
+      fields.last,
+      '${today.month}/${today.day}/${today.year}',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    String two(int n) => n.toString().padLeft(2, '0');
+    expect(find.byType(DateRangePickerDialog), findsNothing);
+    expect(queries.last.from, '2021-11-01');
+    expect(
+      queries.last.to,
+      '${today.year}-${two(today.month)}-${two(today.day)}',
+    );
+    expect(_order(tester), ['Bob Test', 'Ann Test', 'Cy Test']);
+  });
+
   testWidgets('a level chip then a class narrows the students', (tester) async {
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
@@ -227,12 +268,12 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         (_) async =>
-            throw const ApiException('The range can cover at most a year', 422),
+            throw const ApiException('The range can cover at most 10 years', 422),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('The range can cover at most a year'), findsOneWidget);
+    expect(find.text('The range can cover at most 10 years'), findsOneWidget);
     expect(find.text('The report could not be loaded.'), findsNothing);
   });
 
