@@ -38,8 +38,9 @@ class _StartupLinksState extends ConsumerState<StartupLinks>
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
     final uri = routeInformation.uri;
     if (AppRoutes.isAppLink(uri.path)) {
-      final link = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
-      ref.read(pendingDeepLinkProvider.notifier).setPendingLink(link);
+      ref
+          .read(pendingDeepLinkProvider.notifier)
+          .setPendingLink(pathAndQuery(uri));
     }
     return Future.value(true);
   }

@@ -1,5 +1,22 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:riverpod/legacy.dart';
+
+import '../version/store_links.dart';
+import 'route_config.dart';
+
+/// A link as the router keeps it: path and query, without scheme and host.
+String pathAndQuery(Uri uri) =>
+    uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
+
+/// The app link a phone was launched with, or null. Android names it here; the
+/// web keeps its address in main.dart, and iOS sends the link after launch.
+String? _launchAppLink() {
+  // The binding, not PlatformDispatcher.instance, so a test can set the address.
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  final uri = Uri.tryParse(binding.platformDispatcher.defaultRouteName);
+  if (uri == null || !AppRoutes.isAppLink(uri.path)) return null;
+  return pathAndQuery(uri);
+}
 
 /// Provider to store the intended destination when an unauthenticated user
 /// tries to access a protected route.
@@ -12,13 +29,18 @@ import 'package:riverpod/legacy.dart';
 /// 5. If set, redirects to stored path and clears the provider
 ///
 /// This enables the "redirect back to intended destination" pattern.
+///
+/// It starts out holding the launch link, so that link opens once and any later
+/// one replaces it.
 final pendingDeepLinkProvider =
     StateNotifierProvider<PendingDeepLinkNotifier, String?>((ref) {
-      return PendingDeepLinkNotifier();
+      return PendingDeepLinkNotifier(
+        ref.read(isWebBuildProvider) ? null : _launchAppLink(),
+      );
     });
 
 class PendingDeepLinkNotifier extends StateNotifier<String?> {
-  PendingDeepLinkNotifier() : super(null);
+  PendingDeepLinkNotifier([super.launchLink]);
 
   /// Store a pending deep link path.
   void setPendingLink(String path) {

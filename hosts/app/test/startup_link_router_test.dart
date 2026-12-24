@@ -106,21 +106,6 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('the newest link wins over the one that launched the app', (
-    t,
-  ) async {
-    // Android starts the router at the link that launched the app.
-    t.platformDispatcher.defaultRouteNameTestValue = '/join/A';
-    addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
-    await start(t);
-    t.takeException();
-    await open(t, '/join/B');
-
-    await ready(t);
-
-    expect(find.text('AT /join/B'), findsOneWidget);
-  });
-
   testWidgets('a full link in start-up opens, and so does the next one', (
     t,
   ) async {

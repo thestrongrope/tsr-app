@@ -20,7 +20,10 @@ void main() {
         requestPermission: () => dialog.future,
         onGranted: () {},
         getToken: () async => 'device-token',
-        register: (token) async => registered.add(token),
+        register: (token) async {
+          registered.add(token);
+          return true;
+        },
         isCurrent: () => true,
       ).then((value) => granted = value),
     );
@@ -42,7 +45,10 @@ void main() {
       requestPermission: () async => AuthorizationStatus.denied,
       onGranted: () {},
       getToken: () async => 'device-token',
-      register: (token) async => registered.add(token),
+      register: (token) async {
+        registered.add(token);
+        return true;
+      },
       isCurrent: () => true,
     );
 
@@ -57,7 +63,10 @@ void main() {
       requestPermission: () async => AuthorizationStatus.provisional,
       onGranted: () {},
       getToken: () async => 'device-token',
-      register: (token) async => registered.add(token),
+      register: (token) async {
+        registered.add(token);
+        return true;
+      },
       isCurrent: () => true,
     );
 
@@ -77,7 +86,10 @@ void main() {
       requestPermission: () async => AuthorizationStatus.authorized,
       onGranted: () {},
       getToken: () => token.future,
-      register: (token) async => registered.add(token),
+      register: (token) async {
+        registered.add(token);
+        return true;
+      },
       isCurrent: () => !signedOut,
     );
     await tester.pump();
@@ -91,7 +103,7 @@ void main() {
   testWidgets('taps are handled before the server has answered', (
     tester,
   ) async {
-    final answer = Completer<void>();
+    final answer = Completer<bool>();
     var handling = false;
 
     final done = enablePush(
@@ -104,7 +116,7 @@ void main() {
     await tester.pump();
 
     expect(handling, isTrue);
-    answer.complete();
+    answer.complete(true);
     expect(await done, isTrue);
   });
 }

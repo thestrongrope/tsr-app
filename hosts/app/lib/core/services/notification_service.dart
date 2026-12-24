@@ -38,7 +38,7 @@ class NotificationTap {
 }
 
 /// Asks for push permission and, once it is granted, registers this device's
-/// token with the server. Returns whether push is allowed.
+/// token with the server. Returns whether the server took it.
 ///
 /// [onGranted] runs before the token is fetched and sent, so a slow network
 /// does not hold up the handling of a tapped notification.
@@ -51,7 +51,7 @@ Future<bool> enablePush({
   required Future<AuthorizationStatus> Function() requestPermission,
   required void Function() onGranted,
   required Future<String?> Function() getToken,
-  required Future<void> Function(String token) register,
+  required Future<bool> Function(String token) register,
   required bool Function() isCurrent,
 }) async {
   final status = await requestPermission();
@@ -62,9 +62,8 @@ Future<bool> enablePush({
   if (!isCurrent()) return false;
   onGranted();
   final token = await getToken();
-  if (!isCurrent()) return false;
-  if (token != null) await register(token);
-  return true;
+  if (token == null || !isCurrent()) return false;
+  return register(token);
 }
 
 /// Payload keys a local notification uses to carry its own text.
@@ -133,7 +132,7 @@ class NotificationService implements NotificationTapSource {
 
   bool _isInitialized = false;
   bool _pushHandlersStarted = false;
-  Future<void>? _pushSetup;
+  Future<bool>? _pushSetup;
 
   /// Counts sign-outs, so a setup begun before one does not finish after it.
   int _session = 0;
@@ -155,7 +154,10 @@ class NotificationService implements NotificationTapSource {
   /// with the server. Once the member has answered, iOS and Android return the
   /// answer without showing the prompt again, so calling it each time is how
   /// the server keeps the current token for whoever is signed in.
-  Future<void> initialize({bool requestPermission = true}) async {
+  ///
+  /// Returns whether this device is registered with the server. Nothing is
+  /// thrown: start-up awaits this.
+  Future<bool> initialize({bool requestPermission = true}) async {
     try {
       if (!_isInitialized) {
         await _initializeLocalPlugin();
@@ -164,36 +166,40 @@ class NotificationService implements NotificationTapSource {
 
       if (!requestPermission) {
         debugPrint('🔔 Local plugin ready; OS prompt deferred to opt-in');
-        return;
+        return false;
       }
 
       // Calls that overlap share one request, so the OS never sees a second
       // prompt while the first is still on screen.
       final setup = _pushSetup ??= _setUpPush();
       try {
-        await setup;
+        return await setup;
       } finally {
         if (identical(_pushSetup, setup)) _pushSetup = null;
       }
     } catch (e) {
       debugPrint('❌ Error initializing NotificationService: $e');
+      return false;
     }
   }
 
-  Future<void> _setUpPush() async {
+  Future<bool> _setUpPush() async {
     final session = _session;
-    final granted = await enablePush(
+    final registered = await enablePush(
       requestPermission: _requestPermission,
       onGranted: _startPushHandlersOnce,
       getToken: _getFCMToken,
       register: ApiClient().registerDevice,
       isCurrent: () => session == _session,
     );
-    if (!granted) {
-      debugPrint('🔔 Push not set up: no permission, or signed out');
-      return;
+    if (!registered) {
+      debugPrint(
+        '🔔 Push not set up: no permission or token, signed out, or refused',
+      );
+      return false;
     }
     debugPrint('✅ NotificationService initialized successfully');
+    return true;
   }
 
   Future<AuthorizationStatus> _requestPermission() async {

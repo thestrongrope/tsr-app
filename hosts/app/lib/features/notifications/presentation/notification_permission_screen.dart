@@ -63,13 +63,17 @@ class _NotificationPermissionScreenState
         debugPrint('✅ User granted notification permissions');
 
         // Sets up the handlers and registers this device with the server.
-        await NotificationService().initialize();
+        final registered = await NotificationService().initialize();
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Notifications enabled successfully!'),
-              backgroundColor: Colors.green,
+            SnackBar(
+              content: Text(
+                registered
+                    ? 'Notifications enabled successfully!'
+                    : 'Could not enable notifications. Please try again later.',
+              ),
+              backgroundColor: registered ? Colors.green : Colors.red,
             ),
           );
           context.go('/home');
