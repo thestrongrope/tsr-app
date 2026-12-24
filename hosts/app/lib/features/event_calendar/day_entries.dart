@@ -76,7 +76,7 @@ class DayEntries extends StatelessWidget {
             ),
             icon: classKind.icon,
             kind: classKind.label,
-            title: time.name,
+            title: time.code,
             details: [DateFormat('h:mm a').format(time.at)],
           ),
       ],

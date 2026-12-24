@@ -36,10 +36,10 @@ class GuideScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final guide = ref.watch(classGuideProvider(classId));
-    final className = ref.watch(
+    final classCode = ref.watch(
       classesProvider.select(
         (state) =>
-            state.classes?.where((c) => c.id == classId).firstOrNull?.name,
+            state.classes?.where((c) => c.id == classId).firstOrNull?.code,
       ),
     );
 
@@ -65,7 +65,7 @@ class GuideScreen extends ConsumerWidget {
           data: (data) {
             final html = data.guide;
             if (html == null) {
-              return _NoGuide(className: className, levelName: data.levelName);
+              return _NoGuide(classCode: classCode, levelName: data.levelName);
             }
             return GuideBody(html: html, launch: launch);
           },
@@ -78,17 +78,17 @@ class GuideScreen extends ConsumerWidget {
 /// A level with no guide: names the class and its level so the teacher can
 /// tell the screen opened for the right class.
 class _NoGuide extends StatelessWidget {
-  const _NoGuide({required this.className, required this.levelName});
+  const _NoGuide({required this.classCode, required this.levelName});
 
-  final String? className;
+  final String? classCode;
   final String levelName;
 
   String get _message {
     final level = levelName.isEmpty ? null : levelName;
-    if (className != null && level != null) {
-      return '$className ($level) has no guide yet.';
+    if (classCode != null && level != null) {
+      return '$classCode ($level) has no guide yet.';
     }
-    if (className != null) return '$className has no guide yet.';
+    if (classCode != null) return '$classCode has no guide yet.';
     if (level != null) return 'The $level level has no guide yet.';
     return 'There is no guide for this level yet.';
   }
