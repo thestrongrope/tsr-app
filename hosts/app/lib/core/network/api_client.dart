@@ -727,8 +727,17 @@ class ApiException implements Exception {
   bool get isClientError => statusCode >= 400 && statusCode < 500;
 }
 
-/// The debug log of every response body, except the WhatsApp link's QR code
-/// (#693): it is a live credential and must never reach a log.
+/// Whether the answer of [path] holds a credential (the WhatsApp link's QR
+/// code, #693, or a claim) or member data, which must never reach a log.
+@visibleForTesting
+bool hasPrivateBody(String path) =>
+    path == AppConstants.adminWhatsappLinkQrEndpoint ||
+    path.startsWith(AppConstants.adminMembersPrefix) ||
+    path.startsWith(AppConstants.adminExtraStudentsPrefix) ||
+    path.startsWith(AppConstants.claimsPrefix) ||
+    path.startsWith(AppConstants.reportsRegistrationsEndpoint);
+
+/// The debug log of every response body, except those [hasPrivateBody].
 class _QrSafeLogInterceptor extends LogInterceptor {
   _QrSafeLogInterceptor({
     super.requestBody,
@@ -738,11 +747,7 @@ class _QrSafeLogInterceptor extends LogInterceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    final path = response.requestOptions.path;
-    if (path == AppConstants.adminWhatsappLinkQrEndpoint ||
-        path.startsWith(AppConstants.adminMembersPrefix) ||
-        path.startsWith(AppConstants.adminExtraStudentsPrefix) ||
-        path.startsWith(AppConstants.claimsPrefix)) {
+    if (hasPrivateBody(response.requestOptions.path)) {
       handler.next(response);
       return;
     }

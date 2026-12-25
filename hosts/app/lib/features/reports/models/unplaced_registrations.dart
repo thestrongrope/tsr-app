@@ -165,6 +165,7 @@ class UnplacedRegistrations {
   const UnplacedRegistrations({
     required this.gender,
     required this.registrants,
+    this.complete = true,
   });
 
   /// 1 gents, 2 ladies: the gender the server answered for.
@@ -172,6 +173,9 @@ class UnplacedRegistrations {
 
   /// Newest first.
   final List<Registrant> registrants;
+
+  /// False when the server left older ones out.
+  final bool complete;
 
   /// Throws [FormatException] when [body] is not this report.
   factory UnplacedRegistrations.fromJson(dynamic body) {
@@ -184,6 +188,7 @@ class UnplacedRegistrations {
         for (final r in body['registrants'] as List)
           if (r is Map<String, dynamic>) Registrant.fromJson(r),
       ],
+      complete: body['complete'] as bool? ?? true,
     );
   }
 }

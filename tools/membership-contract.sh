@@ -10,6 +10,7 @@
 #     new API, tools/parity-php/membership-fixtures.sh for PHP (which also refuses a fixture that touches a class). The files change
 #     rows (accept an invite, revoke a link, save a profile), so run this script, or --prepare, before each run;
 #   - loads the B4b fixtures (db/synthetic/membership-b4b-fixtures.sql, tools/parity-php/membership-b4b-fixtures.sql: tokens 9011xx, classes 9561 to 9563, they touch classes);
+#   - on the new API only, the fixtures of the student card (membership-card-fixtures.sql) and of the Registrations categories (membership-regcat-fixtures.sql);
 #   - loads the geo rows (db/synthetic/geo-fixtures.sql) that PATCH /me checks a country and postal code against;
 #   - signs each fixture member in at that side's Auth emulator and writes build/<side>/membership.vars (auth_<alias>=Bearer ...).
 # Only the tsr-app-dev, tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
@@ -94,6 +95,9 @@ case "$SIDE" in
     # New API only (student-card-new-api.hurl); PHP has no parity copy.
     dev_sql < db/synthetic/membership-card-fixtures.sql
     MEMBERS+=("card_teacher=card.901201@example.invalid" "card_classmate=card.901202@example.invalid")
+    # New API only (report-registrations-{new,removed}*-new-api.hurl, issue 391).
+    dev_sql < db/synthetic/membership-regcat-fixtures.sql
+    MEMBERS+=("regcat_admin=regcat.906101@example.invalid" "regcat_gents_admin=regcat.906102@example.invalid" "regcat_ladies_admin=regcat.906103@example.invalid" "regcat_coord=regcat.906104@example.invalid" "regcat_plain=regcat.906106@example.invalid")
 
     { echo "set search_path = platform, public;"; cat db/synthetic/geo-fixtures.sql; } | dev_sql
     MINT="tools/dev-auth/mint-token.sh"

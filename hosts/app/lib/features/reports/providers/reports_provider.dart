@@ -17,6 +17,7 @@ import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
 import '../models/summary_report.dart';
 import '../models/this_week.dart';
+import '../models/removed_registrations.dart';
 import '../models/unplaced_registrations.dart';
 import '../models/weekly_report.dart';
 import '../repositories/reports_repository.dart';
@@ -598,6 +599,21 @@ final registrationsProvider = FutureProvider.autoDispose
       retry: (retryCount, error) => null,
     );
 
+/// As [registrationsProvider], for those of them never in a class.
+final newlyRegisteredProvider = FutureProvider.autoDispose
+    .family<UnplacedRegistrations, int?>(
+      (ref, gender) => ReportsRepository().getNewlyRegistered(gender: gender),
+      retry: (retryCount, error) => null,
+    );
+
+/// The people removed from a class and in none now, for a gender.
+final removedRegistrationsProvider = FutureProvider.autoDispose
+    .family<RemovedRegistrations, int?>(
+      (ref, gender) =>
+          ReportsRepository().getRemovedRegistrations(gender: gender),
+      retry: (retryCount, error) => null,
+    );
+
 /// The classes a waiting registration could be placed in, by registration id.
 final registrationClassesProvider = FutureProvider.autoDispose
     .family<List<PlacementClass>, int>(
@@ -658,6 +674,34 @@ final shareAllocatedRegistrationsProvider = Provider<ShareRegistrations>(
       Report.registrations,
       bytes,
       'Registrations-placed.${format.name}',
+    );
+  },
+);
+
+final shareNewlyRegisteredProvider = Provider<ShareRegistrations>(
+  (ref) => (gender, format) async {
+    final bytes = await ReportsRepository().downloadNewlyRegistered(
+      format: format.name,
+      gender: gender,
+    );
+    await _shareReport(
+      Report.registrations,
+      bytes,
+      'Registrations-new.${format.name}',
+    );
+  },
+);
+
+final shareRemovedRegistrationsProvider = Provider<ShareRegistrations>(
+  (ref) => (gender, format) async {
+    final bytes = await ReportsRepository().downloadRemovedRegistrations(
+      format: format.name,
+      gender: gender,
+    );
+    await _shareReport(
+      Report.registrations,
+      bytes,
+      'Registrations-removed.${format.name}',
     );
   },
 );
