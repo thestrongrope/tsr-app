@@ -530,7 +530,10 @@ Future<void> expectReportsOnlyAdmin(
   await admin.pendingReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.pendingReportTitle.waitUntilVisible();
-  await $(DropdownButtonFormField<String>).first.waitUntilVisible();
+  // The period counted, on its button.
+  await $(
+    RegExp(r'^\d{1,2} [A-Z][a-z]{2} to \d{1,2} [A-Z][a-z]{2}$'),
+  ).waitUntilVisible();
   for (final code in mustNotSee) {
     expect(
       $(code),
