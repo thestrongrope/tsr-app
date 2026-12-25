@@ -10,6 +10,11 @@ databases). It is built only from tsr-account's `tools/synthetic-data` (emails e
 another database. Nothing else of tsr-account's stack is used, changed or restarted, and its `.env` is never read.
 `parity.env` holds local-only placeholders; put no real secret, key or URL in it.
 
+**Not runnable by default since 25 Dec 2026.** PHP is stopped and the tsr-account checkout is no longer kept on the owner's machine.
+To compare with PHP again, clone the archived private repository `thestrongrope/tsr-account` to `~/Projects/tsr-account` first. Patrol and
+the reviewer load do not need it: they use only this project's `db`, and their fixtures are in `db/synthetic/cohort-source/`. They do need the volume
+`tsr-parity_parity_db`, which holds the synthetic `tsr_synth_s2`: keep it, because rebuilding that database needs the clone.
+
 The PHP source is the tsr-account checkout itself (`TSR_ACCOUNT_DIR`, default `~/Projects/tsr-account`), mounted read-only:
 no copy, and a run tests what is checked out there, so check its branch and commit first. The folders PHP writes to
 (`logs`, `cache`, `state`, `web/score/log.txt`) stay inside the container.

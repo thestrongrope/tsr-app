@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the store reviewer's data set (tsr-account's reviewer demo cohort: one invented teacher, ten invented students, classes
+# Puts the store reviewer's data set (the reviewer demo cohort, db/synthetic/cohort-source/reviewer-demo-cohort.sql: one invented teacher, ten invented students, classes
 # AYD1 and AYD2, all @demo.invalid) into a PostgreSQL that holds the migrated schemas and no members, so a reviewer can sign in
 # to the app and walk it. Cut-over check 10 (docs/specs/cutover/plan.md). It TRUNCATES the target's load tables first
 # (tools/data-load/load.sh --truncate), so every guard below runs before anything is written.
@@ -17,7 +17,7 @@
 # the target is not migrated; or it holds any identity.users row whose email does not end in @demo.invalid (a count is printed, never a value).
 # The reviewer's real Firebase uid is written to the one row of appreview@demo.invalid after the load; it is read from the environment
 # only: not printed, not written to a file. Re-runnable: a second run empties the load tables and loads the same cohort again.
-# Needs: docker (the parity MariaDB), a tsr-account checkout (TSR_ACCOUNT_DIR, default ~/Projects/tsr-account), and psql or its container.
+# Needs: docker (the parity MariaDB) and psql or its container.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -29,9 +29,8 @@ die() { echo "reviewer-load: $*" >&2; exit 1; }
 [ -n "${TSR_REVIEWER_FIREBASE_UID:-}" ] || die "set TSR_REVIEWER_FIREBASE_UID (the uid of the reviewer's Firebase account)"
 [[ "$TSR_REVIEWER_FIREBASE_UID" =~ ^[A-Za-z0-9_-]{1,128}$ ]] || die "TSR_REVIEWER_FIREBASE_UID is not a Firebase uid (1 to 128 letters, digits, - or _)"
 
-ACCOUNT_DIR="${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}"
-COHORT="$ACCOUNT_DIR/migrations/2026_09_06_reviewer_demo_cohort.sql"
-[ -f "$COHORT" ] || die "cohort file not found: $COHORT (set TSR_ACCOUNT_DIR)"
+COHORT="db/synthetic/cohort-source/reviewer-demo-cohort.sql"
+[ -f "$COHORT" ] || die "cohort file not found: $COHORT"
 SOURCE_DB=tsr_reviewer_load
 REVIEWER=appreview@demo.invalid
 
