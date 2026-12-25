@@ -47,29 +47,29 @@ public sealed class ClassRowsTests
     }
 
     /// <summary>
-    /// November 2025 is counted over 26 Oct to 6 Dec, six weeks. Days: 1 Sunday, 2 Monday, 5 Thursday.
+    /// November 2025 is counted over 26 Oct to 6 Dec, six weeks. Schedule days: 1 Monday, 4 Thursday, 7 Sunday.
     /// 101 began on Wednesday 12 Nov; 102 has two sessions in one week; 103 has more sessions than slots; 104 has closed subject flags, a session not held with flags and marks, durations 0, null and above 0, and a deleted session; 105 has a deleted schedule.
     /// </summary>
     private static async Task WorldAsync()
     {
-        await ClassWithSlotsAsync(101, "2025-11-12", 2);
+        await ClassWithSlotsAsync(101, "2025-11-12", 1);
         await RecordAsync(101, "2025-11-03");
         await RecordAsync(101, "2025-11-17", duration: 30);
 
-        await ClassWithSlotsAsync(102, "2025-01-06", 2, 5);
+        await ClassWithSlotsAsync(102, "2025-01-06", 1, 4);
         await RecordAsync(102, "2025-11-03", duration: 40, flags: "11111");
         await RecordAsync(102, "2025-11-04", duration: 50, flags: "YNYNY");
         await RecordAsync(102, "2025-11-27", held: false);
         await RecordAsync(102, "2025-10-25");
         await RecordAsync(102, "2025-12-07");
 
-        await ClassWithSlotsAsync(103, "2025-01-06", 2);
+        await ClassWithSlotsAsync(103, "2025-01-06", 1);
         foreach (var day in new[] { 3, 4, 10, 11, 17, 18, 24, 25 })
         {
             await RecordAsync(103, $"2025-11-{day:00}");
         }
 
-        await ClassWithSlotsAsync(104, "2025-01-06", 2);
+        await ClassWithSlotsAsync(104, "2025-01-06", 1);
         var held = await RecordAsync(104, "2025-11-03", duration: 0, flags: "NNNNN");
         var missed = await RecordAsync(104, "2025-11-10", held: false, duration: 90, flags: "11111");
         await RecordAsync(104, "2025-11-17", duration: 45, flags: "N1NNN");
@@ -78,8 +78,8 @@ public sealed class ClassRowsTests
         await TestDatabase.ExecuteAsync(
             $"insert into classes.class_attendance (session_id, token, present) values ({held}, 929081, 1), ({held}, 929082, 0), ({held}, 929083, 1), ({missed}, 929081, 1)");
 
-        await ClassWithSlotsAsync(105, "2025-01-06", 2, 5);
-        await TestDatabase.ExecuteAsync("update classes.class_schedules set deleted_at = now() where class_id = 105 and day = 5");
+        await ClassWithSlotsAsync(105, "2025-01-06", 1, 4);
+        await TestDatabase.ExecuteAsync("update classes.class_schedules set deleted_at = now() where class_id = 105 and day = 4");
         await RecordAsync(105, "2025-11-06");
     }
 
@@ -141,9 +141,30 @@ public sealed class ClassRowsTests
     }
 
     [Test]
+    public async Task TC_FIG_R9_01_A_class_on_any_day_of_the_week_is_expected_on_that_day_and_counted_as_often()
+    {
+        await using var source = NpgsqlDataSource.Create(TestDatabase.OwnerConnection);
+        var today = new DateOnly(2025, 12, 31);
+
+        // Wednesday 5 November to Tuesday 11 November holds each weekday once and cuts two weeks.
+        for (var day = 1; day <= 7; day++)
+        {
+            await ClassWithSlotsAsync(100 + day, "2025-01-06", day);
+            var slots = await SummaryRows.SlotsAsync(source, 100 + day, Day("2025-11-05"), Day("2025-11-11"), today, CancellationToken.None);
+            var row = (await SummaryRows.ForDaysAsync(source, [100 + day], Day("2025-11-05"), Day("2025-11-11"), today, CancellationToken.None)).Single();
+            Assert.That(slots.Select(d => d.DayOfWeek), Is.EqualTo(new[] { (DayOfWeek)(day % 7) }), day.ToString(CultureInfo.InvariantCulture));
+            Assert.That(row.Expected, Is.EqualTo(1), day.ToString(CultureInfo.InvariantCulture));
+        }
+
+        // A range of one Monday expects the Monday class only.
+        Assert.That(await SummaryRows.ForDaysAsync(source, [101, 102, 107], Day("2025-11-10"), Day("2025-11-10"), today, CancellationToken.None), Has.Count.EqualTo(1));
+        Assert.That(await SummaryRows.SlotsAsync(source, 101, Day("2025-11-10"), Day("2025-11-10"), today, CancellationToken.None), Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public async Task TC_FIG_R1_12_No_slot_is_expected_before_the_school_started()
     {
-        await ClassWithSlotsAsync(101, "2021-01-04", 1, 2);
+        await ClassWithSlotsAsync(101, "2021-01-04", 7, 1);
 
         var summary = await OkAsync(Super, "/reports/summary?from=11-2021&to=11-2021");
         var history = await OkAsync(Super, History(101, (string)summary["periodFrom"]!, (string)summary["periodTo"]!));
@@ -157,9 +178,9 @@ public sealed class ClassRowsTests
     [Test]
     public async Task TC_FIG_R1_19_No_slot_is_expected_in_a_week_that_is_not_over_or_ends_after_the_class_did()
     {
-        await ClassWithSlotsAsync(101, "2025-01-06", 2);
-        await ClassWithSlotsAsync(102, "2025-01-06", 2);
-        await ClassWithSlotsAsync(103, "2025-01-06", 2);
+        await ClassWithSlotsAsync(101, "2025-01-06", 1);
+        await ClassWithSlotsAsync(102, "2025-01-06", 1);
+        await ClassWithSlotsAsync(103, "2025-01-06", 1);
         await TestDatabase.ExecuteAsync(
             "update classes.classes set shutdown_on = date '2025-11-19' where id = 101; update classes.classes set completed_on = date '2025-11-22' where id = 102");
         await using var source = NpgsqlDataSource.Create(TestDatabase.OwnerConnection);
@@ -215,7 +236,7 @@ public sealed class ClassRowsTests
     public async Task TC_FIG_R6_10_A_class_out_of_reach_answers_as_a_missing_one_with_dates()
     {
         await WorldAsync();
-        await ClassWithSlotsAsync(106, "2025-01-06", 2, city: "Crother");
+        await ClassWithSlotsAsync(106, "2025-01-06", 1, city: "Crother");
         await RecordAsync(106, "2025-11-03");
         var id = await MembershipTestKit.AddMemberAsync(Coordinator, "Cr Coordinator", "1");
         await TestDatabase.ExecuteAsync(

@@ -6,6 +6,7 @@ namespace Tsr.Classes.Api.Domain;
 /// <summary>
 /// PHP <c>MisModel::summary</c>'s query, the summary report's: per class over a range of days, the sums the figures are made of.
 /// Only classes with a schedule slot in a finished week are listed (inner join on the expected slots); the expected slots count from 2021-11-01.
+/// A schedule's day is 1 for Monday to 7 for Sunday, so <c>day % 7</c> is PostgreSQL's <c>dow</c>. PHP read 1 as Sunday here: its whole weeks hold as many slots, its cut weeks can differ.
 /// </summary>
 internal static class SummaryRows
 {
@@ -47,13 +48,13 @@ internal static class SummaryRows
         return await db.ListAsync(
             $"""
                 with wk as (select min_dt, max_dt from unnest({mins}::date[], {maxs}::date[]) as w(min_dt, max_dt))
-                select wk.min_dt + (cs.day - extract(dow from wk.min_dt)::int - 1) as "Day"
+                select wk.min_dt + (cs.day % 7 - extract(dow from wk.min_dt)::int) as "Day"
                 from classes.classes c
                 join classes.class_schedules cs on cs.class_id = c.id and cs.deleted_at is null
                 join wk on wk.min_dt >= greatest(coalesce(c.started_on, {schoolStart}), {start})
                        and wk.max_dt <= least({today}, coalesce(c.shutdown_on, {today}), coalesce(c.completed_on, {today}), {end})
                 where c.id = {classId}
-                  and extract(dow from wk.min_dt)::int + 1 <= cs.day and extract(dow from wk.max_dt)::int + 1 >= cs.day
+                  and extract(dow from wk.min_dt)::int <= cs.day % 7 and extract(dow from wk.max_dt)::int >= cs.day % 7
                 order by 1
                 limit {MaxSlots}
                 """,
@@ -78,7 +79,7 @@ internal static class SummaryRows
                     join wk on wk.min_dt >= greatest(coalesce(c.started_on, {schoolStart}), {start})
                            and wk.max_dt <= least({today}, coalesce(c.shutdown_on, {today}), coalesce(c.completed_on, {today}), {end})
                     where c.id = any({ids})
-                      and extract(dow from wk.min_dt)::int + 1 <= cs.day and extract(dow from wk.max_dt)::int + 1 >= cs.day
+                      and extract(dow from wk.min_dt)::int <= cs.day % 7 and extract(dow from wk.max_dt)::int >= cs.day % 7
                     group by c.id),
                 a as (
                     select s.class_id as id, count(s.id)::int as submitted, coalesce(sum(s.conducted), 0)::int as conducted,

@@ -50,15 +50,15 @@ SELECT 9586, 'AYD1', 1, 'rplnk9586', 'Rp Demo Class', 3, DATE '2025-01-06', 9014
 WHERE NOT EXISTS (SELECT 1 FROM classes.classes WHERE code = 'AYD1');
 
 INSERT INTO classes.class_schedules (id, class_id, day, hour, minute, timezone, created_by, deleted_at, deleted_by) VALUES
-  (958101, 9581, 2, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
-  (958102, 9581, 5, 19, 0, 'Asia/Kolkata', 900315, NULL, NULL),
+  (958101, 9581, 1, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
+  (958102, 9581, 4, 19, 0, 'Asia/Kolkata', 900315, NULL, NULL),
   (958103, 9581, 7, 11, 0, 'Asia/Kolkata', 900315, TIMESTAMPTZ '2025-10-01 00:00:00+00', 900315),
-  (958104, 9582, 3, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
+  (958104, 9582, 2, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
   (958105, 9583, 4, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
-  (958106, 9584, 2, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
-  (958107, 9585, 2, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL);
+  (958106, 9584, 1, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL),
+  (958107, 9585, 1, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL);
 INSERT INTO classes.class_schedules (id, class_id, day, hour, minute, timezone, created_by, deleted_at, deleted_by)
-SELECT 958108, 9586, 2, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL WHERE EXISTS (SELECT 1 FROM classes.classes WHERE id = 9586);
+SELECT 958108, 9586, 1, 18, 0, 'Asia/Kolkata', 900315, NULL, NULL WHERE EXISTS (SELECT 1 FROM classes.classes WHERE id = 9586);
 
 INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin, removed_at, removed_reason, removed_by, status) VALUES
   (958101, 9581, 901421, DATE '2025-01-06', 0, NULL, NULL, NULL, 'A'),
