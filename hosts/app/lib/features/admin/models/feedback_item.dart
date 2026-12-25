@@ -32,6 +32,9 @@ class FeedbackItem {
     required this.isHandled,
     this.handledAt,
     this.handledBy,
+    this.toldAt,
+    this.toldNote,
+    this.senderHasAccount = true,
   });
 
   final int id;
@@ -41,6 +44,15 @@ class FeedbackItem {
   final bool isHandled;
   final DateTime? handledAt;
   final int? handledBy;
+
+  /// When the sender was told that their feedback is handled (#437). It stays
+  /// when the item is marked unhandled: nobody is told twice.
+  final DateTime? toldAt;
+  final String? toldNote;
+
+  /// Whether a message can reach the sender. A blank name also reads "Former
+  /// member", so this cannot be taken from [sender].
+  final bool senderHasAccount;
 
   FeedbackItem copyWith({
     int? id,
@@ -60,6 +72,9 @@ class FeedbackItem {
       isHandled: isHandled ?? this.isHandled,
       handledAt: clearHandled ? null : handledAt ?? this.handledAt,
       handledBy: clearHandled ? null : handledBy ?? this.handledBy,
+      toldAt: toldAt,
+      toldNote: toldNote,
+      senderHasAccount: senderHasAccount,
     );
   }
 
@@ -76,8 +91,40 @@ class FeedbackItem {
       isHandled: json['isHandled'] as bool? ?? false,
       handledAt: parseApiDateTime(handledAtRaw),
       handledBy: json['handledBy'] as int?,
+      toldAt: parseApiDateTime(json['toldAt'] as String?),
+      toldNote: json['toldNote'] as String?,
+      senderHasAccount: json['senderHasAccount'] as bool? ?? true,
     );
   }
+}
+
+/// What the server did about telling the sender (`tellResult`).
+enum TellResult {
+  notAsked('not_asked'),
+  alreadyHandled('already_handled'),
+  alreadyTold('already_told'),
+  noAccount('no_account'),
+  told('told');
+
+  const TellResult(this.wire);
+
+  final String wire;
+
+  static TellResult? fromWire(Object? value) {
+    for (final result in values) {
+      if (result.wire == value) return result;
+    }
+    return null;
+  }
+}
+
+/// The answer to marking an item handled. [tellResult] is null when the server
+/// does not say.
+class HandledFeedback {
+  const HandledFeedback(this.item, this.tellResult);
+
+  final FeedbackItem item;
+  final TellResult? tellResult;
 }
 
 /// One page of the queue as the server sends it, with the size of the whole queue.

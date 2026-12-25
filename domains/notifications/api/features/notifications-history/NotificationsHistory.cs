@@ -12,7 +12,7 @@ namespace Tsr.Notifications.Api.Features.NotificationsHistory;
 // PHP: routes/notifications.php route_notifications_history, MobileNotificationsModel::history and describe. notifications:broadcast (403 "Only super administrators can view notification history"),
 // the admin audit row, limit (default 50) and offset (default 0) whole numbers or 422 "Invalid limit" / "Invalid offset". The sender is joined through the member's token, which is not unique:
 // a sender whose token is shared by two accounts appears once per account (PHP's flaw, kept). Each item carries the decoded criteria (an empty one as [], as PHP), the audience in words
-// (domain/AudienceWords.cs) and how many inbox rows it has. Deviation: limit is cut to 200 (PHP has no cap); the echoed limit stays what was asked.
+// (domain/AudienceWords.cs) and how many inbox rows it has. Deviations: answers to one member's feedback are left out, because they quote private words and this right can be granted without feedback:review; limit is cut to 200 (PHP has no cap); the echoed limit stays what was asked.
 
 internal static class NotificationsHistorySlice
 {
@@ -72,6 +72,7 @@ internal static class NotificationsHistorySlice
                 from notifications.notifications n
                 left join identity.v_users u on n.created_by = u.token and u.token > 0
                 left join membership.v_members m on m.user_id = u.id
+                where not starts_with(n.target_audience_criteria::text, {FeedbackNoticeSupply.CriteriaStart})
                 order by n.sent_at desc, n.notification_id desc
                 limit {take} offset {skip}
                 """,

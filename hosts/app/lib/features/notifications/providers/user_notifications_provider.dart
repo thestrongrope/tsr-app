@@ -145,10 +145,24 @@ class UserNotificationsNotifier extends Notifier<UserNotificationsState> {
     }
   }
 
-  /// Fetch notifications from backend
-  Future<void> fetchNotifications({bool refresh = false}) async {
-    if (state.isLoading) return;
+  /// A refresh was asked for while another load was running.
+  bool _refreshAsked = false;
 
+  /// Fetch notifications from backend. A refresh asked for during another load
+  /// runs after it: that load may have started before the newest message came.
+  Future<void> fetchNotifications({bool refresh = false}) async {
+    if (state.isLoading) {
+      _refreshAsked = _refreshAsked || refresh;
+      return;
+    }
+    await _load(refresh: refresh);
+    if (_refreshAsked) {
+      _refreshAsked = false;
+      await fetchNotifications(refresh: true);
+    }
+  }
+
+  Future<void> _load({required bool refresh}) async {
     final offset = refresh ? 0 : state.currentOffset;
 
     state = state.copyWith(

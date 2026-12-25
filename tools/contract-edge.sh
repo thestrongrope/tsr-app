@@ -41,6 +41,7 @@ FILES=(
   domains/search/spec/tests/search-new-api.hurl
   domains/search/spec/tests/search-php-only.hurl
   domains/platform/spec/tests/feedback-review.hurl
+  domains/platform/spec/tests/feedback-told-new-api.hurl
 )
 
 # alias=email: the fixture members (Hurl variable auth_edge_<alias>); the tokens are in db/synthetic/edge-fixtures.sql.
@@ -56,6 +57,7 @@ MEMBERS=(
   "search=edge.927012@example.invalid"
   "fb_admin=edge.927013@example.invalid"
   "fb_named=edge.927014@example.invalid"
+  "fb_sender=edge.927017@example.invalid"
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
@@ -119,4 +121,5 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+# One file at a time, in the order above: hurl runs test files side by side, and the two feedback files share one queue.
+hurl --test --jobs 1 --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"

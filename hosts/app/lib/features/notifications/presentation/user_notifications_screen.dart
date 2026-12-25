@@ -28,9 +28,12 @@ class _UserNotificationsScreenState
   @override
   void initState() {
     super.initState();
-    // Fetch notifications on screen load
+    // From the first page: Home may have loaded it before the newest message
+    // arrived, and a plain fetch would only ask for the page after it.
     Future.microtask(() {
-      ref.read(userNotificationsProvider.notifier).fetchNotifications();
+      ref
+          .read(userNotificationsProvider.notifier)
+          .fetchNotifications(refresh: true);
     });
   }
 

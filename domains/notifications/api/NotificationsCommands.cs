@@ -14,6 +14,7 @@ namespace Tsr.Notifications.Api;
 /// (default <c>{type, action_link, title, body}</c>; the caller states the type itself), <paramref name="ReuseExisting"/> false makes a new notification on every call instead of finding one with the same text,
 /// <paramref name="CountsFromQueue"/> true keeps on the notification the rows the queue accepted as the successes and the refused devices as the failures (default: every device a success),
 /// and <paramref name="SkipDemoDevices"/> true leaves out the devices of the demo members among <paramref name="Tokens"/> (a null <paramref name="Tokens"/> already leaves the demo cohort out; PHP PendingNudgeModel::deviceIds).
+/// <paramref name="PushBody"/> is the push's own, shorter text (default: the inbox's <paramref name="Body"/>).
 /// </summary>
 public sealed record Announcement(
     string Title,
@@ -27,7 +28,8 @@ public sealed record Announcement(
     IReadOnlyDictionary<string, string>? Data = null,
     bool ReuseExisting = true,
     bool CountsFromQueue = false,
-    bool SkipDemoDevices = false);
+    bool SkipDemoDevices = false,
+    string? PushBody = null);
 
 /// <summary>What an announcement did: the devices it found and the push rows the queue accepted (a repeat of the same dedupe key accepts none).</summary>
 public sealed record AnnounceResult(int Devices, int Queued);
@@ -91,7 +93,7 @@ public static class NotificationsCommands
 
     /// <summary>The push's JSON: <c>{title, body, data}</c>, the data being the caller's or the default four fields.</summary>
     internal static string PushPayload(Announcement announcement) =>
-        JsonSerializer.Serialize(new QueuedPush(announcement.Title, announcement.Body, PushData(announcement)), NotificationsJson.Default.QueuedPush);
+        JsonSerializer.Serialize(new QueuedPush(announcement.Title, announcement.PushBody ?? announcement.Body, PushData(announcement)), NotificationsJson.Default.QueuedPush);
 
     private static IReadOnlyDictionary<string, string?> PushData(Announcement a)
     {
