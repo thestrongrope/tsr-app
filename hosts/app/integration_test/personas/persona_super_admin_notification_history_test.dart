@@ -33,10 +33,11 @@ void main() {
     );
 
     await $(_systemMessage).tap();
-    await $('SENT BY').scrollTo(view: find.byType(ListView).last);
     final sheet = find.byType(DraggableScrollableSheet);
     await $(
       find.descendant(of: sheet, matching: find.text('No sender name')),
-    ).waitUntilVisible(timeout: slow);
+    ).scrollTo(
+      view: find.descendant(of: sheet, matching: find.byType(ListView)),
+    );
   });
 }
