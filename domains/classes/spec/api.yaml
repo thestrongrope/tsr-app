@@ -507,7 +507,7 @@ paths:
       operationId: listClassStudents
       summary: A class's active roster
       description: |
-        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. birthYear (not in PHP, issue 410) is the extra student's year of birth, null unless the caller holds classes:update and the student is an extra student; the same key is on each student of every roster answer. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL; the app shows its remove control from it.
+        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. birthYear (not in PHP, issue 410) is the extra student's year of birth, null unless the caller holds classes:update and the student is an extra student; the same key is on each student of every roster answer. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it (a teacher's right to do it, issue 390, is switched off); the app shows its remove control from it.
         Slice: features/class-students/ClassStudents.cs.
       security:
         - memberToken: []
@@ -526,8 +526,7 @@ paths:
       operationId: addClassStudent
       summary: Enrol one member in a class
       description: |
-        Body {token}. Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390, capabilities/teacher-enrol.md) (403), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
-        A teacher (not a holder of students:enrol) is limited to 30 adds an hour across their classes (429 "Too many students added. Please wait a while and try again.").
+        Body {token}. Active complete class (404), students:enrol on it (403; a teacher's right, issue 390, is switched off: capabilities/teacher-enrol.md), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
         Slice: features/class-student-add/ClassStudentAdd.cs. Event: classes.student_enrolled (source added).
       security:
         - memberToken: []
@@ -686,7 +685,7 @@ paths:
       operationId: removeClassStudent
       summary: Take a student off a class
       description: |
-        Body {reason} (trimmed, 1 to 500 characters, 422). Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390) (403), the member is on the active roster (404). Writes every enrolment row of the pair. Answers with the roster payload.
+        Body {reason} (trimmed, 1 to 500 characters, 422). Active complete class (404), students:enrol on it (403; a teacher's right, issue 390, is switched off: capabilities/teacher-enrol.md), the member is on the active roster (404). Writes every enrolment row of the pair. Answers with the roster payload.
         Slice: features/class-student-remove/ClassStudentRemove.cs. Event: classes.student_removed.
       security:
         - memberToken: []
