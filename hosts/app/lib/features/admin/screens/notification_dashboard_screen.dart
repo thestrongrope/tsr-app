@@ -110,17 +110,12 @@ class _NotificationDashboardScreenState
     }
   }
 
-  /// The server sends the sender's name and email as null when the sender has
-  /// no user row, and the model wants strings. A row that still cannot be read
-  /// is left out of the preview rather than breaking the dashboard.
+  /// A row that cannot be read is left out of the preview rather than breaking
+  /// the dashboard.
   NotificationHistory? _parseHistory(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;
     try {
-      return NotificationHistory.fromJson({
-        ...raw,
-        'sender_name': raw['sender_name'] ?? '',
-        'sender_email': raw['sender_email'] ?? '',
-      });
+      return NotificationHistory.fromJson(raw);
     } catch (_) {
       return null;
     }

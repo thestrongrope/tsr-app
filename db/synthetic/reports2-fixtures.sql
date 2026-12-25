@@ -52,7 +52,7 @@ INSERT INTO access.class_access_rule_conditions (rule_id, field, negate, value) 
 -- What a nudge run wrote, reset here so the 24 hour rule starts clean.
 DELETE FROM platform.outbound_messages WHERE recipient LIKE 'r2-dev-%';
 DELETE FROM notifications.user_notifications WHERE user_token BETWEEN 921000 AND 921999;
-DELETE FROM notifications.notifications WHERE created_by BETWEEN 921000 AND 921999 OR (target_audience_criteria::text::jsonb ->> 'type' = 'CC_NUDGE' AND (target_audience_criteria::text::jsonb ->> 'teacher')::int BETWEEN 921000 AND 921999);
+DELETE FROM notifications.notifications WHERE created_by BETWEEN 921000 AND 921999 OR target_audience_criteria::text ~ '^\{"type":"CC_NUDGE","teacher":921[0-9]{3}[,}]';
 DELETE FROM platform.outbox WHERE event_type = 'classes.teacher_nudged' AND payload::text ~ '"[tT]eacherToken": ?921[0-9]{3}';
 DELETE FROM notifications.user_devices WHERE id BETWEEN 9710801 AND 9710809 OR token BETWEEN 921000 AND 921999;
 INSERT INTO notifications.user_devices (id, token, device_id, registered_at, last_accessed_at) VALUES
