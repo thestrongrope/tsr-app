@@ -44,15 +44,16 @@ public static class NotificationsCommands
 
     /// <summary>
     /// The newest notification of the class coordinators' reminder (criteria type <c>CC_NUDGE</c>) to this teacher sent within the last <paramref name="windowHours"/> hours, or null. PHP PendingNudgeModel::lastReminded.
-    /// Read on the caller's transaction, so it sees what that transaction wrote.
+    /// Read on the caller's transaction, so it sees what that transaction wrote. The stored text is matched, as ReportPendingNudge writes it: a <c>jsonb</c> cast fails on some JSON the column accepts (<c>\u0000</c>),
+    /// and one such broadcast would then stop the reminders to every teacher.
     /// </summary>
     public static async Task<DateTimeOffset?> LastNudgeAsync(DbTx tx, int teacher, int windowHours, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
+        var toTeacher = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{{\"type\":\"CC_NUDGE\",\"teacher\":{teacher}");
         return await tx.ScalarAsync<DateTimeOffset>($"""
             select max(sent_at) from notifications.notifications
-            where target_audience_criteria::text::jsonb ->> 'type' = 'CC_NUDGE'
-              and target_audience_criteria::text::jsonb ->> 'teacher' = {teacher.ToString(System.Globalization.CultureInfo.InvariantCulture)}
+            where (starts_with(target_audience_criteria::text, {toTeacher + ","}) or target_audience_criteria::text = {toTeacher + "}"})
               and sent_at > now() - make_interval(hours => {windowHours})
             having max(sent_at) is not null
             """, ct);

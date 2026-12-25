@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$NotificationHistory {
 
-@JsonKey(name: 'notification_id') int get notificationId; String get title; String get body;@JsonKey(name: 'target_audience_criteria') TargetAudienceCriteria get targetAudienceCriteria;@JsonKey(name: 'device_count') int get deviceCount;@JsonKey(name: 'success_count') int get successCount;@JsonKey(name: 'failure_count') int get failureCount;@JsonKey(name: 'sent_at') String get sentAt;@JsonKey(name: 'sender_name') String get senderName;@JsonKey(name: 'sender_email') String get senderEmail;/// Where the notification opens in the app, when it has a link.
+@JsonKey(name: 'notification_id') int get notificationId; String get title; String get body;@JsonKey(name: 'target_audience_criteria', fromJson: _criteria) TargetAudienceCriteria get targetAudienceCriteria;@JsonKey(name: 'device_count') int get deviceCount;@JsonKey(name: 'success_count') int get successCount;@JsonKey(name: 'failure_count') int get failureCount;@JsonKey(name: 'sent_at') String get sentAt;/// Empty when the system sent it, or the sender has no name or account now.
+@JsonKey(name: 'sender_name') String get senderName;@JsonKey(name: 'sender_email') String get senderEmail;/// Where the notification opens in the app, when it has a link.
 @JsonKey(name: 'action_link') String? get actionLink;/// Who it went to, in words ("Students of a class"), then the classes,
 /// levels or teacher by name. Empty when an older server does not send it.
 @JsonKey(name: 'audience_summary') String get audienceSummary;@JsonKey(name: 'audience_items') List<String> get audienceItems;/// How many people have it in their inbox.
@@ -52,7 +53,7 @@ abstract mixin class $NotificationHistoryCopyWith<$Res>  {
   factory $NotificationHistoryCopyWith(NotificationHistory value, $Res Function(NotificationHistory) _then) = _$NotificationHistoryCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'notification_id') int notificationId, String title, String body,@JsonKey(name: 'target_audience_criteria') TargetAudienceCriteria targetAudienceCriteria,@JsonKey(name: 'device_count') int deviceCount,@JsonKey(name: 'success_count') int successCount,@JsonKey(name: 'failure_count') int failureCount,@JsonKey(name: 'sent_at') String sentAt,@JsonKey(name: 'sender_name') String senderName,@JsonKey(name: 'sender_email') String senderEmail,@JsonKey(name: 'action_link') String? actionLink,@JsonKey(name: 'audience_summary') String audienceSummary,@JsonKey(name: 'audience_items') List<String> audienceItems,@JsonKey(name: 'recipient_count') int recipientCount
+@JsonKey(name: 'notification_id') int notificationId, String title, String body,@JsonKey(name: 'target_audience_criteria', fromJson: _criteria) TargetAudienceCriteria targetAudienceCriteria,@JsonKey(name: 'device_count') int deviceCount,@JsonKey(name: 'success_count') int successCount,@JsonKey(name: 'failure_count') int failureCount,@JsonKey(name: 'sent_at') String sentAt,@JsonKey(name: 'sender_name') String senderName,@JsonKey(name: 'sender_email') String senderEmail,@JsonKey(name: 'action_link') String? actionLink,@JsonKey(name: 'audience_summary') String audienceSummary,@JsonKey(name: 'audience_items') List<String> audienceItems,@JsonKey(name: 'recipient_count') int recipientCount
 });
 
 
@@ -176,7 +177,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'notification_id')  int notificationId,  String title,  String body, @JsonKey(name: 'target_audience_criteria')  TargetAudienceCriteria targetAudienceCriteria, @JsonKey(name: 'device_count')  int deviceCount, @JsonKey(name: 'success_count')  int successCount, @JsonKey(name: 'failure_count')  int failureCount, @JsonKey(name: 'sent_at')  String sentAt, @JsonKey(name: 'sender_name')  String senderName, @JsonKey(name: 'sender_email')  String senderEmail, @JsonKey(name: 'action_link')  String? actionLink, @JsonKey(name: 'audience_summary')  String audienceSummary, @JsonKey(name: 'audience_items')  List<String> audienceItems, @JsonKey(name: 'recipient_count')  int recipientCount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'notification_id')  int notificationId,  String title,  String body, @JsonKey(name: 'target_audience_criteria', fromJson: _criteria)  TargetAudienceCriteria targetAudienceCriteria, @JsonKey(name: 'device_count')  int deviceCount, @JsonKey(name: 'success_count')  int successCount, @JsonKey(name: 'failure_count')  int failureCount, @JsonKey(name: 'sent_at')  String sentAt, @JsonKey(name: 'sender_name')  String senderName, @JsonKey(name: 'sender_email')  String senderEmail, @JsonKey(name: 'action_link')  String? actionLink, @JsonKey(name: 'audience_summary')  String audienceSummary, @JsonKey(name: 'audience_items')  List<String> audienceItems, @JsonKey(name: 'recipient_count')  int recipientCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _NotificationHistory() when $default != null:
 return $default(_that.notificationId,_that.title,_that.body,_that.targetAudienceCriteria,_that.deviceCount,_that.successCount,_that.failureCount,_that.sentAt,_that.senderName,_that.senderEmail,_that.actionLink,_that.audienceSummary,_that.audienceItems,_that.recipientCount);case _:
@@ -197,7 +198,7 @@ return $default(_that.notificationId,_that.title,_that.body,_that.targetAudience
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'notification_id')  int notificationId,  String title,  String body, @JsonKey(name: 'target_audience_criteria')  TargetAudienceCriteria targetAudienceCriteria, @JsonKey(name: 'device_count')  int deviceCount, @JsonKey(name: 'success_count')  int successCount, @JsonKey(name: 'failure_count')  int failureCount, @JsonKey(name: 'sent_at')  String sentAt, @JsonKey(name: 'sender_name')  String senderName, @JsonKey(name: 'sender_email')  String senderEmail, @JsonKey(name: 'action_link')  String? actionLink, @JsonKey(name: 'audience_summary')  String audienceSummary, @JsonKey(name: 'audience_items')  List<String> audienceItems, @JsonKey(name: 'recipient_count')  int recipientCount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'notification_id')  int notificationId,  String title,  String body, @JsonKey(name: 'target_audience_criteria', fromJson: _criteria)  TargetAudienceCriteria targetAudienceCriteria, @JsonKey(name: 'device_count')  int deviceCount, @JsonKey(name: 'success_count')  int successCount, @JsonKey(name: 'failure_count')  int failureCount, @JsonKey(name: 'sent_at')  String sentAt, @JsonKey(name: 'sender_name')  String senderName, @JsonKey(name: 'sender_email')  String senderEmail, @JsonKey(name: 'action_link')  String? actionLink, @JsonKey(name: 'audience_summary')  String audienceSummary, @JsonKey(name: 'audience_items')  List<String> audienceItems, @JsonKey(name: 'recipient_count')  int recipientCount)  $default,) {final _that = this;
 switch (_that) {
 case _NotificationHistory():
 return $default(_that.notificationId,_that.title,_that.body,_that.targetAudienceCriteria,_that.deviceCount,_that.successCount,_that.failureCount,_that.sentAt,_that.senderName,_that.senderEmail,_that.actionLink,_that.audienceSummary,_that.audienceItems,_that.recipientCount);}
@@ -214,7 +215,7 @@ return $default(_that.notificationId,_that.title,_that.body,_that.targetAudience
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'notification_id')  int notificationId,  String title,  String body, @JsonKey(name: 'target_audience_criteria')  TargetAudienceCriteria targetAudienceCriteria, @JsonKey(name: 'device_count')  int deviceCount, @JsonKey(name: 'success_count')  int successCount, @JsonKey(name: 'failure_count')  int failureCount, @JsonKey(name: 'sent_at')  String sentAt, @JsonKey(name: 'sender_name')  String senderName, @JsonKey(name: 'sender_email')  String senderEmail, @JsonKey(name: 'action_link')  String? actionLink, @JsonKey(name: 'audience_summary')  String audienceSummary, @JsonKey(name: 'audience_items')  List<String> audienceItems, @JsonKey(name: 'recipient_count')  int recipientCount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'notification_id')  int notificationId,  String title,  String body, @JsonKey(name: 'target_audience_criteria', fromJson: _criteria)  TargetAudienceCriteria targetAudienceCriteria, @JsonKey(name: 'device_count')  int deviceCount, @JsonKey(name: 'success_count')  int successCount, @JsonKey(name: 'failure_count')  int failureCount, @JsonKey(name: 'sent_at')  String sentAt, @JsonKey(name: 'sender_name')  String senderName, @JsonKey(name: 'sender_email')  String senderEmail, @JsonKey(name: 'action_link')  String? actionLink, @JsonKey(name: 'audience_summary')  String audienceSummary, @JsonKey(name: 'audience_items')  List<String> audienceItems, @JsonKey(name: 'recipient_count')  int recipientCount)?  $default,) {final _that = this;
 switch (_that) {
 case _NotificationHistory() when $default != null:
 return $default(_that.notificationId,_that.title,_that.body,_that.targetAudienceCriteria,_that.deviceCount,_that.successCount,_that.failureCount,_that.sentAt,_that.senderName,_that.senderEmail,_that.actionLink,_that.audienceSummary,_that.audienceItems,_that.recipientCount);case _:
@@ -229,17 +230,18 @@ return $default(_that.notificationId,_that.title,_that.body,_that.targetAudience
 @JsonSerializable()
 
 class _NotificationHistory implements NotificationHistory {
-  const _NotificationHistory({@JsonKey(name: 'notification_id') required this.notificationId, required this.title, required this.body, @JsonKey(name: 'target_audience_criteria') required this.targetAudienceCriteria, @JsonKey(name: 'device_count') required this.deviceCount, @JsonKey(name: 'success_count') required this.successCount, @JsonKey(name: 'failure_count') required this.failureCount, @JsonKey(name: 'sent_at') required this.sentAt, @JsonKey(name: 'sender_name') required this.senderName, @JsonKey(name: 'sender_email') required this.senderEmail, @JsonKey(name: 'action_link') this.actionLink, @JsonKey(name: 'audience_summary') this.audienceSummary = '', @JsonKey(name: 'audience_items') final  List<String> audienceItems = const [], @JsonKey(name: 'recipient_count') this.recipientCount = 0}): _audienceItems = audienceItems;
+  const _NotificationHistory({@JsonKey(name: 'notification_id') required this.notificationId, required this.title, required this.body, @JsonKey(name: 'target_audience_criteria', fromJson: _criteria) required this.targetAudienceCriteria, @JsonKey(name: 'device_count') required this.deviceCount, @JsonKey(name: 'success_count') required this.successCount, @JsonKey(name: 'failure_count') required this.failureCount, @JsonKey(name: 'sent_at') required this.sentAt, @JsonKey(name: 'sender_name') this.senderName = '', @JsonKey(name: 'sender_email') this.senderEmail = '', @JsonKey(name: 'action_link') this.actionLink, @JsonKey(name: 'audience_summary') this.audienceSummary = '', @JsonKey(name: 'audience_items') final  List<String> audienceItems = const [], @JsonKey(name: 'recipient_count') this.recipientCount = 0}): _audienceItems = audienceItems;
   factory _NotificationHistory.fromJson(Map<String, dynamic> json) => _$NotificationHistoryFromJson(json);
 
 @override@JsonKey(name: 'notification_id') final  int notificationId;
 @override final  String title;
 @override final  String body;
-@override@JsonKey(name: 'target_audience_criteria') final  TargetAudienceCriteria targetAudienceCriteria;
+@override@JsonKey(name: 'target_audience_criteria', fromJson: _criteria) final  TargetAudienceCriteria targetAudienceCriteria;
 @override@JsonKey(name: 'device_count') final  int deviceCount;
 @override@JsonKey(name: 'success_count') final  int successCount;
 @override@JsonKey(name: 'failure_count') final  int failureCount;
 @override@JsonKey(name: 'sent_at') final  String sentAt;
+/// Empty when the system sent it, or the sender has no name or account now.
 @override@JsonKey(name: 'sender_name') final  String senderName;
 @override@JsonKey(name: 'sender_email') final  String senderEmail;
 /// Where the notification opens in the app, when it has a link.
@@ -290,7 +292,7 @@ abstract mixin class _$NotificationHistoryCopyWith<$Res> implements $Notificatio
   factory _$NotificationHistoryCopyWith(_NotificationHistory value, $Res Function(_NotificationHistory) _then) = __$NotificationHistoryCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'notification_id') int notificationId, String title, String body,@JsonKey(name: 'target_audience_criteria') TargetAudienceCriteria targetAudienceCriteria,@JsonKey(name: 'device_count') int deviceCount,@JsonKey(name: 'success_count') int successCount,@JsonKey(name: 'failure_count') int failureCount,@JsonKey(name: 'sent_at') String sentAt,@JsonKey(name: 'sender_name') String senderName,@JsonKey(name: 'sender_email') String senderEmail,@JsonKey(name: 'action_link') String? actionLink,@JsonKey(name: 'audience_summary') String audienceSummary,@JsonKey(name: 'audience_items') List<String> audienceItems,@JsonKey(name: 'recipient_count') int recipientCount
+@JsonKey(name: 'notification_id') int notificationId, String title, String body,@JsonKey(name: 'target_audience_criteria', fromJson: _criteria) TargetAudienceCriteria targetAudienceCriteria,@JsonKey(name: 'device_count') int deviceCount,@JsonKey(name: 'success_count') int successCount,@JsonKey(name: 'failure_count') int failureCount,@JsonKey(name: 'sent_at') String sentAt,@JsonKey(name: 'sender_name') String senderName,@JsonKey(name: 'sender_email') String senderEmail,@JsonKey(name: 'action_link') String? actionLink,@JsonKey(name: 'audience_summary') String audienceSummary,@JsonKey(name: 'audience_items') List<String> audienceItems,@JsonKey(name: 'recipient_count') int recipientCount
 });
 
 
