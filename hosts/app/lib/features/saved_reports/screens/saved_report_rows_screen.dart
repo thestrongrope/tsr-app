@@ -14,10 +14,19 @@ SavedRowsQuery? savedRowsQueryOf(GoRouterState state) {
   final id = int.tryParse(state.pathParameters['id'] ?? '');
   final figure = state.uri.queryParameters['figure'];
   final gender = int.tryParse(state.uri.queryParameters['gender'] ?? '');
+  final from = state.uri.queryParameters['from'];
+  final to = state.uri.queryParameters['to'];
   if (key == null || id == null || figure == null || gender == null) {
     return null;
   }
-  return (reportKey: key, id: id, figure: figure, gender: gender);
+  return (
+    reportKey: key,
+    id: id,
+    figure: figure,
+    gender: gender,
+    from: from,
+    to: to,
+  );
 }
 
 /// The rows behind one figure of a saved report.

@@ -8,6 +8,7 @@ import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../feedback/models/feedback_state.dart';
 import '../models/feedback_item.dart';
 import '../providers/feedback_provider.dart';
 import '../widgets/handle_feedback_dialog.dart';
@@ -252,6 +253,12 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
         .markUnhandled(widget.item.id),
   );
 
+  Future<void> _setStarted(bool started) => _update(
+    (_) => ref
+        .read(feedbackNotifierProvider.notifier)
+        .setStarted(widget.item.id, started: started),
+  );
+
   /// Worded from what the server did, not from what was asked.
   String? _toldMessage(HandledFeedback? answer) => switch (answer?.tellResult) {
     TellResult.told => 'Marked handled. The sender has been told.',
@@ -365,10 +372,34 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                 ),
               const SizedBox(height: AppTheme.spacingSM),
             ],
+            if (item.state == FeedbackState.inProgress) ...[
+              Text(
+                FeedbackState.inProgress.label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppTheme.primaryGreen,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppTheme.spacingSM),
+            ],
             Align(
               alignment: Alignment.centerRight,
-              child: item.isHandled
-                  ? OutlinedButton.icon(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AppTheme.spacingSM,
+                runSpacing: AppTheme.spacingSM,
+                children: [
+                  if (!item.isHandled)
+                    TextButton(
+                      onPressed: _isUpdating
+                          ? null
+                          : () => _setStarted(!item.isStarted),
+                      child: Text(
+                        item.isStarted ? 'Back to received' : 'Start work',
+                      ),
+                    ),
+                  if (item.isHandled)
+                    OutlinedButton.icon(
                       icon: _isUpdating
                           ? const SizedBox(
                               width: 14,
@@ -379,7 +410,8 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                       label: const Text('Mark unhandled'),
                       onPressed: _isUpdating ? null : _unhandle,
                     )
-                  : ElevatedButton.icon(
+                  else
+                    ElevatedButton.icon(
                       icon: _isUpdating
                           ? const SizedBox(
                               width: 14,
@@ -393,6 +425,8 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                       label: const Text('Mark handled'),
                       onPressed: _isUpdating ? null : _handle,
                     ),
+                ],
+              ),
             ),
           ],
         ),

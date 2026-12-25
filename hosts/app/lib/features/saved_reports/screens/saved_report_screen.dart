@@ -12,6 +12,7 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 import '../../reports/providers/reports_provider.dart';
 import '../../reports/widgets/level_filter.dart';
+import '../../reports/widgets/report_dates.dart';
 import '../../reports/widgets/report_search.dart';
 import '../models/saved_report.dart';
 import '../providers/saved_reports_provider.dart';
@@ -24,7 +25,10 @@ const _searchPause = Duration(milliseconds: 500);
 /// One saved report (452): it draws what the server describes, and the
 /// server applies the filters.
 class SavedReportScreen extends ConsumerStatefulWidget {
-  const SavedReportScreen({super.key, required this.reportKey});
+  /// Keyed by the report, so that going from one to another starts afresh:
+  /// their filters and dates are not each other's.
+  SavedReportScreen({required this.reportKey})
+    : super(key: ValueKey(reportKey));
 
   final String reportKey;
 
@@ -35,6 +39,11 @@ class SavedReportScreen extends ConsumerStatefulWidget {
 class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
   int? _gender;
   String? _level;
+  String? _country;
+  String? _city;
+  // The days chosen; none asks for the server's own.
+  String? _from;
+  String? _to;
   String _search = '';
   Timer? _typing;
   bool _sharing = false;
@@ -49,6 +58,10 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
     gender: _gender,
     level: _level,
     search: _search,
+    country: _country,
+    city: _city,
+    from: _from,
+    to: _to,
   );
 
   @override
@@ -62,6 +75,15 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
     _typing = Timer(_searchPause, () => setState(() => _search = value.trim()));
   }
 
+  Future<void> _pickDates(SavedPeriod shown) async {
+    final days = await pickReportDates(context, shown.from, shown.to);
+    if (days == null || !mounted) return;
+    setState(() {
+      _from = days.from;
+      _to = days.to;
+    });
+  }
+
   /// Shares the file with the filters of the answer on screen.
   Future<void> _share(SavedReport report, ReportFormat format) async {
     setState(() => _sharing = true);
@@ -72,6 +94,10 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
           gender: report.filters.gender,
           level: report.filters.level,
           search: report.filters.search ?? '',
+          country: report.filters.country.value,
+          city: report.filters.city.value,
+          from: _changeable(report.filters)?.from,
+          to: _changeable(report.filters)?.to,
         ),
         report.title,
         format,
@@ -132,7 +158,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ..._controls(),
+            ..._controls(_periodInForce(shown)),
             ...report.when(
               loading: () => [
                 const Padding(
@@ -155,8 +181,18 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
     );
   }
 
+  /// The answer's period. While one loads or is refused: the days picked, so
+  /// they can still be changed, else the last answer's.
+  SavedPeriod? _periodInForce(SavedReport? shown) {
+    if (shown != null) return shown.filters.period;
+    final from = _from;
+    final to = _to;
+    if (from == null || to == null) return _choices?.period;
+    return SavedPeriod(from: from, to: to, canChange: true);
+  }
+
   /// Keyed, so the search box keeps its state when choices appear above it.
-  List<Widget> _controls() {
+  List<Widget> _controls(SavedPeriod? period) {
     final choices = _choices;
     return [
       if (choices != null && choices.genderChoices.length > 1)
@@ -173,6 +209,8 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
             onSelectionChanged: (choice) => setState(() {
               _gender = choice.first;
               _level = null;
+              _country = null;
+              _city = null;
             }),
           ),
         ),
@@ -186,6 +224,29 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
             onChanged: (level) => setState(() => _level = level),
           ),
         ),
+      if (period != null)
+        Padding(
+          key: const ValueKey('period'),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _periodControl(period),
+          ),
+        ),
+      if (choices != null && choices.country.choices.isNotEmpty)
+        _placeFilter(
+          'Country',
+          choices.country.choices,
+          _country,
+          (country) => setState(() => _country = country),
+        ),
+      if (choices != null && choices.city.choices.isNotEmpty)
+        _placeFilter(
+          'City',
+          choices.city.choices,
+          _city,
+          (city) => setState(() => _city = city),
+        ),
       Padding(
         key: const ValueKey('search'),
         padding: const EdgeInsets.only(bottom: 12),
@@ -193,6 +254,44 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
       ),
     ];
   }
+
+  /// A button where the days may be changed, otherwise the days as text.
+  Widget _periodControl(SavedPeriod period) {
+    final days =
+        '${formatSavedDay(period.from)} to ${formatSavedDay(period.to)}';
+    if (!period.canChange) return Text(days);
+    return Tooltip(
+      message: 'Change the dates',
+      child: OutlinedButton.icon(
+        onPressed: () => _pickDates(period),
+        icon: const Icon(Icons.date_range),
+        label: Text(days),
+      ),
+    );
+  }
+
+  Widget _placeFilter(
+    String label,
+    List<String> choices,
+    String? selected,
+    ValueChanged<String?> onChanged,
+  ) => Padding(
+    key: ValueKey(label),
+    padding: const EdgeInsets.only(bottom: 12),
+    child: DropdownButtonFormField<String?>(
+      initialValue: selected,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        const DropdownMenuItem(child: Text('All')),
+        // A later answer may no longer offer the choice in force; a dropdown
+        // must still hold it.
+        for (final choice in {...choices, ?selected})
+          DropdownMenuItem(value: choice, child: Text(choice)),
+      ],
+      onChanged: onChanged,
+    ),
+  );
 
   List<Widget> _body(SavedReport report) {
     final filters = report.filters;
@@ -203,6 +302,8 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
     final inForce = [
       _genderName(filters.gender),
       filters.level ?? 'All levels',
+      ?filters.country.value,
+      ?filters.city.value,
       if (filters.search != null) 'search "${filters.search}"',
     ].join(' · ');
 
@@ -237,6 +338,8 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
               report.rows[row].id,
               figure: column.key,
               gender: filters.gender,
+              from: _changeable(filters)?.from,
+              to: _changeable(filters)?.to,
             ),
           ),
         ),
@@ -273,6 +376,12 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
       ),
     );
   }
+}
+
+/// The period to send with the rows and the file: none for a fixed one.
+SavedPeriod? _changeable(SavedFilters filters) {
+  final period = filters.period;
+  return period != null && period.canChange ? period : null;
 }
 
 /// As the server reads it: 2 is ladies, anything else gents.

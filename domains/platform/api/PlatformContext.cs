@@ -201,6 +201,8 @@ internal sealed class Feedback
 
     public DateTimeOffset? HandledAt { get; set; }
 
+    public DateTimeOffset? StartedAt { get; set; }
+
     public int? HandledBy { get; set; }
 
     /// <summary>When the sender was told that it is handled; stays when the item is marked unhandled, so nobody is told twice.</summary>

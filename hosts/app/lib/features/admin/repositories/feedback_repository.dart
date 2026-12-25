@@ -45,10 +45,18 @@ class FeedbackRepository {
   }
 
   /// Marks a feedback item unhandled.
-  Future<FeedbackItem> markUnhandled(int id) async {
-    final body = await _apiClient.post<dynamic>(
-      AppConstants.adminFeedbackUnhandleEndpoint(id),
-    );
+  Future<FeedbackItem> markUnhandled(int id) =>
+      _mark(AppConstants.adminFeedbackUnhandleEndpoint(id));
+
+  /// Marks an open item in progress, or puts it back to received (#459).
+  Future<FeedbackItem> setStarted(int id, {required bool started}) => _mark(
+    started
+        ? AppConstants.adminFeedbackStartEndpoint(id)
+        : AppConstants.adminFeedbackUnstartEndpoint(id),
+  );
+
+  Future<FeedbackItem> _mark(String endpoint) async {
+    final body = await _apiClient.post<dynamic>(endpoint);
     if (body is! Map<String, dynamic> ||
         body['item'] is! Map<String, dynamic>) {
       throw const FormatException('Expected item object in response');

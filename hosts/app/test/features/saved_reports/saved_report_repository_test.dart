@@ -144,4 +144,113 @@ void main() {
     expect(text(SavedColumnKind.text, 'SM2'), 'SM2');
     expect(text(SavedColumnKind.text, null), '—');
   });
+
+  test('TC-REP-R45 the country, city and dates are sent by the run, the rows '
+      'and the file', () async {
+    final run = _AnsweringApi(_body());
+    await SavedReportsRepository(apiClient: run).run(
+      'k',
+      country: 'India',
+      city: 'Mumbai',
+      from: '2026-12-01',
+      to: '2026-12-10',
+    );
+    const places = {
+      'country': 'India',
+      'city': 'Mumbai',
+      'from': '2026-12-01',
+      'to': '2026-12-10',
+    };
+    expect(run.asked.single.$2, places);
+
+    final rows = _AnsweringApi({
+      'title': 'SM2',
+      'figure': 'B',
+      'columns': <dynamic>[],
+      'rows': <dynamic>[],
+    });
+    await SavedReportsRepository(apiClient: rows).rows(
+      'k',
+      7,
+      figure: 'b',
+      gender: 2,
+      from: '2026-12-01',
+      to: '2026-12-10',
+    );
+    expect(rows.asked.single.$2, {
+      'figure': 'b',
+      'gender': 2,
+      'from': '2026-12-01',
+      'to': '2026-12-10',
+    });
+
+    final file = _AnsweringApi(<int>[1]);
+    await SavedReportsRepository(apiClient: file).download(
+      'k',
+      format: 'xlsx',
+      country: 'India',
+      city: 'Mumbai',
+      from: '2026-12-01',
+      to: '2026-12-10',
+    );
+    expect(file.asked.single.$2, {'format': 'xlsx', ...places});
+  });
+
+  test('TC-REP-R10-03 the period, country, city and date kind are read', () {
+    final body = _body();
+    body['filters'] = <String, dynamic>{
+      ...body['filters'] as Map<String, dynamic>,
+      'country': {
+        'value': 'India',
+        'choices': ['India'],
+      },
+      'city': {
+        'value': null,
+        'choices': ['Mumbai'],
+      },
+      'period': {'from': '2026-11-27', 'to': '2026-12-24', 'canChange': true},
+    };
+    (body['columns'] as List).add({
+      'key': 'd',
+      'label': 'D',
+      'kind': 'date',
+      'rule': null,
+      'opens': false,
+    });
+
+    final report = SavedReport.fromJson(body);
+
+    expect(report.filters.country.value, 'India');
+    expect(report.filters.city.value, isNull);
+    expect(report.filters.city.choices, ['Mumbai']);
+    expect(report.filters.period?.from, '2026-11-27');
+    expect(report.filters.period?.to, '2026-12-24');
+    expect(report.filters.period?.canChange, isTrue);
+    expect(report.columns.last.format('2026-12-03'), '3 Dec 2026');
+    expect(report.columns.last.format('soon'), 'soon');
+    expect(report.columns.last.format(null), '—');
+  });
+
+  test('an answer without the new fields is still a report', () {
+    final filters = SavedReport.fromJson(_body()).filters;
+
+    expect(filters.period, isNull);
+    expect(filters.country.choices, isEmpty);
+    expect(filters.city.choices, isEmpty);
+  });
+
+  test('a filter or period that is there but wrong is refused', () {
+    for (final (name, value) in <(String, Object)>[
+      ('country', 'India'),
+      ('city', {'value': null}),
+      ('period', {'from': '2026-11-27', 'canChange': true}),
+    ]) {
+      final body = _body();
+      body['filters'] = <String, dynamic>{
+        ...body['filters'] as Map<String, dynamic>,
+        name: value,
+      };
+      expect(() => SavedReport.fromJson(body), throwsFormatException);
+    }
+  });
 }

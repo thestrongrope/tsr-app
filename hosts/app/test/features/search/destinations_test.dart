@@ -116,6 +116,12 @@ void main() {
       AppRoutes.adminMcqSummary,
       AppRoutes.adminMcqAdherence,
       AppRoutes.adminSavedMcqAdherence,
+      AppRoutes.adminSavedFormsNotFilled,
+      AppRoutes.adminSavedFormsLate,
+      AppRoutes.adminSavedClassesNotHeld,
+      AppRoutes.adminSavedSubjectsNotTaught,
+      AppRoutes.adminSavedLowAttendance,
+      AppRoutes.adminSavedPendingWork,
       AppRoutes.adminActiveTeachers,
       AppRoutes.adminQuranLeaderboard,
       AppRoutes.adminRegistrations,
@@ -127,6 +133,7 @@ void main() {
       AppRoutes.accreditation,
       AppRoutes.contact,
       AppRoutes.sendFeedback,
+      AppRoutes.myFeedback,
       AppConstants.donateUrl,
     };
 
@@ -140,13 +147,36 @@ void main() {
     );
   });
 
+  test(
+    'TC-REP-R44-01 search finds the six weekly checks, for reports only',
+    () {
+      const weekly = {
+        'Forms not filled': AppRoutes.adminSavedFormsNotFilled,
+        'Forms filled late': AppRoutes.adminSavedFormsLate,
+        'Classes not held': AppRoutes.adminSavedClassesNotHeld,
+        'Subjects not taught': AppRoutes.adminSavedSubjectsNotTaught,
+        'Low attendance': AppRoutes.adminSavedLowAttendance,
+        'Pending work (new)': AppRoutes.adminSavedPendingWork,
+      };
+      for (final entry in weekly.entries) {
+        final found = _find(entry.key, _holds(['reports:read:gender']));
+        expect(_titles(found), [entry.key]);
+        expect(found.single.target, entry.value);
+        expect(_find(entry.key, _holds(const [])), isEmpty);
+      }
+    },
+  );
+
   test('a member with no admin permission finds the Me screens', () {
     final member = _holds(const []);
 
     final feedback = _find('feedback', member);
-    expect(_titles(feedback), ['Send feedback']);
-    expect(feedback.single.subtitle, 'Me');
-    expect(feedback.single.target, AppRoutes.sendFeedback);
+    expect(_titles(feedback), ['Send feedback', 'My feedback']);
+    expect(feedback.map((d) => d.subtitle), everyElement('Me'));
+    expect(feedback.map((d) => d.target), [
+      AppRoutes.sendFeedback,
+      AppRoutes.myFeedback,
+    ]);
 
     expect(_titles(_find('profile', member)), ['Profile']);
     expect(_titles(_find('children', member)), ['My Children']);

@@ -5,13 +5,14 @@ namespace Tsr.Reporting.Api.Domain;
 internal sealed record ColumnAnswer(string Key, string Label, string Kind, string? Rule, bool Opens)
 {
     public static ColumnAnswer Of(ReportColumn column) =>
-        new(column.Key, column.Label, KindName(column.Kind), column.Rule, column.Statuses.Count > 0);
+        new(column.Key, column.Label, KindName(column.Kind), column.Rule, column.Behind is not null);
 
     public static string KindName(ColumnKind kind) => kind switch
     {
         ColumnKind.Text => "text",
         ColumnKind.Number => "number",
         ColumnKind.Percent => "percent",
+        ColumnKind.Date => "date",
         _ => throw new InvalidOperationException("Unknown column kind: " + kind),
     };
 }

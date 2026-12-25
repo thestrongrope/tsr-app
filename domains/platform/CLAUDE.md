@@ -13,6 +13,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 | `health` | `GET /health` | built; process is up, does not check the DB |
 | `submit-feedback` | `POST /feedback` | built; mirrors the PHP route in tsr-account |
 | `admin-feedback-list`, `admin-feedback-mark` | `GET /admin/feedback`, `POST /admin/feedback/{id}/handle` and `/unhandle` | built (issue 168); `feedback:review`; mirrors PHP `feedback_admin.php`; shared reads and rules `api/domain/FeedbackReview.cs`. Handle can tell the sender (issue 437, not PHP): texts `api/domain/FeedbackReply.cs`, delivery through the port `IFeedbackNotice` |
+| `admin-feedback-start`, `my-feedback` | `POST /admin/feedback/{id}/start` and `/unstart`, `GET /feedback` | built (issue 459, not PHP); the state of an item (`api/domain/FeedbackState.cs`: worked out, never stored) and a member's own list; tests `db/tests/FeedbackStateTests.cs`, `spec/tests/feedback-state-new-api.hurl` |
 | `app-version` | `GET /app-version` | built; public; reads a JSON file, fails open; same answers as PHP |
 | `release-notes` | `GET /release-notes` | built; public; same file and rules |
 | `geo-countries`, `geo-postal`, `geo-cities` | `GET /geo/countries`, `POST /geo/postal`, `POST /geo/cities` | built; signed in, rate limited |

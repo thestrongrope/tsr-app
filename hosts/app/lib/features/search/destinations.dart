@@ -287,6 +287,42 @@ final List<SearchDestination> searchDestinations = [
     allowed: _reports,
   ),
   SearchDestination(
+    title: 'Forms not filled',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedFormsNotFilled,
+    allowed: _reports,
+  ),
+  SearchDestination(
+    title: 'Forms filled late',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedFormsLate,
+    allowed: _reports,
+  ),
+  SearchDestination(
+    title: 'Classes not held',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedClassesNotHeld,
+    allowed: _reports,
+  ),
+  SearchDestination(
+    title: 'Subjects not taught',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedSubjectsNotTaught,
+    allowed: _reports,
+  ),
+  SearchDestination(
+    title: 'Low attendance',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedLowAttendance,
+    allowed: _reports,
+  ),
+  SearchDestination(
+    title: 'Pending work (new)',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedPendingWork,
+    allowed: _reports,
+  ),
+  SearchDestination(
     title: 'Active Teachers',
     subtitle: 'Report',
     route: AppRoutes.adminActiveTeachers,
@@ -367,6 +403,14 @@ final List<SearchDestination> searchDestinations = [
     allowed: _everyone,
     signedInOnly: true,
     keywords: const ['suggestion', 'bug', 'problem', 'report an issue'],
+  ),
+  SearchDestination(
+    title: 'My feedback',
+    subtitle: 'Me',
+    route: AppRoutes.myFeedback,
+    allowed: _everyone,
+    signedInOnly: true,
+    keywords: const ['my requests', 'my suggestions', 'reply'],
   ),
   SearchDestination(
     title: 'Donate',

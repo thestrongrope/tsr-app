@@ -1,3 +1,5 @@
+using Tsr.Classes.Api;
+
 namespace Tsr.Reporting.Api.Domain;
 
 // A saved report as data: which columns it shows, what each figure counts and how the rows are ordered. Only records: ReportRunner reads them.
@@ -8,44 +10,63 @@ internal enum ColumnKind
     Text,
     Number,
     Percent,
+    Date,
 }
 
-/// <summary>A field of the class a column shows as it is.</summary>
+/// <summary>A field of the class a column shows as it is. <see cref="Finding"/> is what the source says of the class, in words.</summary>
 internal enum ClassField
 {
     Code,
     Level,
     Teacher,
+    Finding,
 }
 
-/// <summary>A field of one MCQ behind a figure.</summary>
-internal enum McqField
+/// <summary>A field of one item behind a figure.</summary>
+internal enum DetailField
 {
     Topic,
-    Subject,
+    McqSubject,
     Lesson,
     Name,
     Status,
+    Date,
+    Until,
+    Days,
+    Subject,
+    Present,
+    Marked,
+}
+
+/// <summary>Whether a report has a period, and whether the reader chooses it.</summary>
+internal enum PeriodKind
+{
+    None,
+    Last28Days,
+    LastCompletedWeek,
 }
 
 internal abstract record ColumnValue;
 
 internal sealed record FieldValue(ClassField Field) : ColumnValue;
 
-/// <summary>Every row of the class.</summary>
-internal sealed record CountAll : ColumnValue;
-
-/// <summary>The rows of the class with this status.</summary>
-internal sealed record CountStatus(string Status) : ColumnValue;
+/// <summary>The class's items whose status the column's <see cref="Behind"/> names, so the list behind a count cannot differ from it.</summary>
+internal sealed record Count : ColumnValue;
 
 /// <summary>One count column as a percentage of another, to one decimal; 0 when the whole is 0. Both are column keys.</summary>
 internal sealed record PercentOf(string Part, string Whole) : ColumnValue;
 
-/// <summary><paramref name="Rule"/> is the figure's rule in one sentence (null for a field); <paramref name="Statuses"/> are the statuses of the rows behind a figure, empty when it has none.</summary>
-internal sealed record ReportColumn(string Key, string Label, ColumnKind Kind, ColumnValue Value, string? Rule, IReadOnlyList<string> Statuses);
+internal sealed record DetailColumn(string Key, string Label, DetailField Field);
 
-internal sealed record DetailColumn(string Key, string Label, McqField Field);
+/// <summary>What opens under a figure: the items with these statuses, in these columns.</summary>
+internal sealed record Behind(IReadOnlyList<string> Statuses, IReadOnlyList<DetailColumn> Columns);
 
-/// <summary>Rows are ordered by the column <paramref name="Order"/>, ascending, then in the dataset's class order.</summary>
+/// <summary><paramref name="Rule"/> is the figure's rule in one sentence (null for a field of the class); <paramref name="Behind"/> is null when nothing opens.</summary>
+internal sealed record ReportColumn(string Key, string Label, ColumnKind Kind, ColumnValue Value, string? Rule, Behind? Behind = null);
+
+/// <summary>
+/// Rows are ordered by the column <paramref name="Order"/>, ascending, then in the source's order; null keeps the source's order.
+/// With <paramref name="LevelsFromRows"/> the level choices are those of the report's rows; else every level the reader may see.
+/// </summary>
 internal sealed record ReportDefinition(
-    string Key, int Version, string Title, string Description, IReadOnlyList<ReportColumn> Columns, string Order, IReadOnlyList<DetailColumn> DetailColumns);
+    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false);

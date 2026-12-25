@@ -1,4 +1,5 @@
 import '../../../core/utils/api_datetime.dart';
+import '../../feedback/models/feedback_state.dart';
 
 // A submitted feedback item in the reviewer queue (#891, #892, #893).
 
@@ -30,6 +31,7 @@ class FeedbackItem {
     required this.createdAt,
     required this.sender,
     required this.isHandled,
+    this.isStarted = false,
     this.handledAt,
     this.handledBy,
     this.toldAt,
@@ -42,6 +44,10 @@ class FeedbackItem {
   final DateTime createdAt;
   final FeedbackSender sender;
   final bool isHandled;
+
+  /// Whether work had started (#459). It says nothing once [isHandled]; read
+  /// [state] instead.
+  final bool isStarted;
   final DateTime? handledAt;
   final int? handledBy;
 
@@ -54,12 +60,18 @@ class FeedbackItem {
   /// member", so this cannot be taken from [sender].
   final bool senderHasAccount;
 
+  FeedbackState get state {
+    if (isHandled) return FeedbackState.closed;
+    return isStarted ? FeedbackState.inProgress : FeedbackState.received;
+  }
+
   FeedbackItem copyWith({
     int? id,
     String? text,
     DateTime? createdAt,
     FeedbackSender? sender,
     bool? isHandled,
+    bool? isStarted,
     DateTime? handledAt,
     int? handledBy,
     bool clearHandled = false,
@@ -70,6 +82,7 @@ class FeedbackItem {
       createdAt: createdAt ?? this.createdAt,
       sender: sender ?? this.sender,
       isHandled: isHandled ?? this.isHandled,
+      isStarted: isStarted ?? this.isStarted,
       handledAt: clearHandled ? null : handledAt ?? this.handledAt,
       handledBy: clearHandled ? null : handledBy ?? this.handledBy,
       toldAt: toldAt,
@@ -89,6 +102,8 @@ class FeedbackItem {
       createdAt: parseApiDateTime(createdAtRaw) ?? DateTime.now(),
       sender: FeedbackSender.fromJson(senderJson),
       isHandled: json['isHandled'] as bool? ?? false,
+      isStarted:
+          FeedbackState.fromWire(json['state']) == FeedbackState.inProgress,
       handledAt: parseApiDateTime(handledAtRaw),
       handledBy: json['handledBy'] as int?,
       toldAt: parseApiDateTime(json['toldAt'] as String?),

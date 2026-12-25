@@ -29,6 +29,7 @@ abstract class AppRoutes {
   static const accreditation = '/accreditation';
   static const contact = '/contact';
   static const sendFeedback = '/send-feedback';
+  static const myFeedback = '/my-feedback';
 
   // Tab starting screens. Library is public; Classes and Me invite a guest to
   // sign in in place of a member's content.
@@ -209,6 +210,15 @@ abstract class AppRoutes {
   static const adminSavedReports = '/admin/reports/saved';
   static const adminSavedMcqAdherence = '$adminSavedReports/mcq-adherence';
 
+  // The weekly check (458).
+  static const adminSavedFormsNotFilled = '$adminSavedReports/forms-not-filled';
+  static const adminSavedFormsLate = '$adminSavedReports/forms-late';
+  static const adminSavedClassesNotHeld = '$adminSavedReports/classes-not-held';
+  static const adminSavedSubjectsNotTaught =
+      '$adminSavedReports/subjects-not-taught';
+  static const adminSavedLowAttendance = '$adminSavedReports/low-attendance';
+  static const adminSavedPendingWork = '$adminSavedReports/pending-work';
+
   /// The rows behind one figure. Everything is in the address, so a reload in
   /// the browser keeps it.
   static String adminSavedReportRows(
@@ -216,9 +226,16 @@ abstract class AppRoutes {
     int id, {
     required String figure,
     required int gender,
+    String? from,
+    String? to,
   }) => Uri(
     path: '$adminSavedReports/$key/rows/$id',
-    queryParameters: {'figure': figure, 'gender': '$gender'},
+    queryParameters: {
+      'figure': figure,
+      'gender': '$gender',
+      'from': ?from,
+      'to': ?to,
+    },
   ).toString();
   static const adminActiveTeachers = '/admin/reports/active-teachers';
   static const adminQuranLeaderboard = '/admin/reports/quran-leaderboard';
@@ -307,6 +324,7 @@ abstract class AppRoutes {
     accreditation,
     contact,
     sendFeedback,
+    myFeedback,
   };
 
   /// A person card (#557) sits outside the tab shell; every other screen search
@@ -500,6 +518,7 @@ abstract class RouteNames {
   static const accreditation = 'accreditation';
   static const contact = 'contact';
   static const sendFeedback = 'sendFeedback';
+  static const myFeedback = 'myFeedback';
   static const library = 'library';
   static const me = 'me';
   static const profile = 'profile';

@@ -97,10 +97,10 @@ HTTP 200
 [Asserts]
 jsonpath "$.filters.gender.value" == 1
 jsonpath "$.filters.gender.choices" count == 1
-jsonpath "$.rows[*].id" contains 98101
-jsonpath "$.rows[*].id" contains 98103
-jsonpath "$.rows[*].id" not contains 98104
-jsonpath "$.rows[*].id" not contains 98105
+jsonpath "$.rows[?(@.id == 98101)]" exists
+jsonpath "$.rows[?(@.id == 98103)]" exists
+jsonpath "$.rows[?(@.id == 98104)]" not exists
+jsonpath "$.rows[?(@.id == 98105)]" not exists
 
 GET {{base_url}}/saved-reports/mcq-adherence?gender=1
 Authorization: {{auth_r2_ladmin}}
@@ -108,8 +108,8 @@ HTTP 200
 [Asserts]
 jsonpath "$.filters.gender.value" == 2
 jsonpath "$.filters.gender.choices" count == 1
-jsonpath "$.rows[*].id" contains 98104
-jsonpath "$.rows[*].id" not contains 98101
+jsonpath "$.rows[?(@.id == 98104)]" exists
+jsonpath "$.rows[?(@.id == 98101)]" not exists
 
 GET {{base_url}}/saved-reports/mcq-adherence?gender=2
 Authorization: {{auth_r2_super}}
@@ -117,7 +117,7 @@ HTTP 200
 [Asserts]
 jsonpath "$.filters.gender.value" == 2
 jsonpath "$.filters.gender.choices" count == 2
-jsonpath "$.rows[*].id" contains 98104
+jsonpath "$.rows[?(@.id == 98104)]" exists
 
 # 5. TC-REP-R3-02: a level and a search narrow the classes and keep every level choice; an unknown level is 422
 GET {{base_url}}/saved-reports/mcq-adherence?level=MIQDAD

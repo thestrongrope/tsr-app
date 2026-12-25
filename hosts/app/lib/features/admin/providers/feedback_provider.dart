@@ -74,8 +74,17 @@ class FeedbackNotifier extends AsyncNotifier<FeedbackQueue> {
 
   Future<FeedbackItem?> markUnhandled(int id) => _save(
     id,
-    (item) => item.copyWith(isHandled: false, clearHandled: true),
+    (item) =>
+        item.copyWith(isHandled: false, isStarted: false, clearHandled: true),
     (repo) => repo.markUnhandled(id),
+    (item) => item,
+  );
+
+  /// Says that work on an open item has started, or puts it back to received.
+  Future<FeedbackItem?> setStarted(int id, {required bool started}) => _save(
+    id,
+    (item) => item.copyWith(isStarted: started),
+    (repo) => repo.setStarted(id, started: started),
     (item) => item,
   );
 
@@ -96,10 +105,11 @@ class FeedbackNotifier extends AsyncNotifier<FeedbackQueue> {
     _replace(expected(original));
     try {
       final answer = await save(ref.read(feedbackRepositoryProvider));
-      _replace(itemOf(answer));
+      // The reviewer may have left the screen: it is saved all the same.
+      if (ref.mounted) _replace(itemOf(answer));
       return answer;
     } catch (_) {
-      _replace(original);
+      if (ref.mounted) _replace(original);
       rethrow;
     }
   }
