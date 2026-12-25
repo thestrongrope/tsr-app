@@ -145,7 +145,7 @@ paths:
       description: |
         Any signed-in member (401 without). The classes are the caller's own, taught or class admin of (the MCQ flag), each allowing sessions:create; a member with none gets an
         empty list, never another class's figures. A form is pending by the rule of GET /reports/pending (the slots a class had minus the sessions recorded) over the 15 days before
-        today (UTC); today is not counted. Only classes with something pending are listed, in the report's class order.
+        today (UTC); today is not counted. Only classes with something pending are listed, in the order of GET /classes.
         mcqs lists, for the same classes, each live MCQ published from the start of the day 7 days before today until now that some current students (the roster's: not removed, status A,
         a member with a profile) have not attempted (no submission and no response), newest published first, at most 50; notAttempted is always at least 1. Slice: features/me-pending-forms/MePendingForms.cs.
       security:
@@ -214,7 +214,7 @@ paths:
       operationId: listMyClasses
       summary: The caller's active classes (taught, attended, and with include=managed the ones their reach covers)
       description: |
-        Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first, then newest id first.
+        Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first; each part by level, then the number at the end of the code (a code without one first), then the code.
         role is conducting, attending or managing; studentCount only for managing; joinUrl is the public join page (TSR_PUBLIC_WEB_BASE plus /join/<the class link>) for the teacher and whoever reaches the class, null for a student, without a link or when the setting is not set (also on GET /classes/{id} and in the manage payload).
         Each item ends with mcqAdmin: true when the caller attends the class (role attending) and their own active enrolment row has the MCQ-admin flag, false otherwise (PHP's list has no such key).
         Slice: features/classes-list/ClassesList.cs.
@@ -1067,7 +1067,7 @@ paths:
       operationId: listChildClasses
       summary: Every class a linked child is or was enrolled in
       description: |
-        children-performance:read (403); an active guardian link to the child (404 "Child not found"). No status filter. Slice: features/child-classes/ChildClasses.cs.
+        children-performance:read (403); an active guardian link to the child (404 "Child not found"). No status filter; by level, then the number at the end of the code, then the code. Slice: features/child-classes/ChildClasses.cs.
       security:
         - memberToken: []
       parameters:
