@@ -118,7 +118,7 @@ class MonthGrid extends StatelessWidget {
       key: ValueKey('event_calendar_day_${isoDate(day)}'),
       margin: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: chosen ? AppTheme.dividerColor : null,
+        color: chosen ? AppTheme.selectedDay : null,
         borderRadius: BorderRadius.circular(AppTheme.radiusSM),
         border: chosen
             ? Border.all(color: AppTheme.mediumText, width: 2)

@@ -59,7 +59,10 @@ class _CalendarState extends ConsumerState<_Calendar> {
   @override
   void initState() {
     super.initState();
-    ref.read(eventCalendarProvider.notifier).opened();
+    // Not while the tree is being built: it may change the provider.
+    Future.microtask(() {
+      if (mounted) ref.read(eventCalendarProvider.notifier).opened();
+    });
   }
 
   @override
@@ -139,14 +142,16 @@ class _CalendarState extends ConsumerState<_Calendar> {
       DateTime.utc(selected.year, selected.month, -6),
       DateTime.utc(selected.year, selected.month + 1, 7),
     );
-    Widget day(DateTime date, {VoidCallback? onDayTap}) => DayEntries(
-      data: data,
-      day: date,
-      events: events[date] ?? const [],
-      classes: classes[date] ?? const [],
-      onEventTap: _openEvent,
-      onDayTap: onDayTap,
-    );
+    Widget day(DateTime date, {VoidCallback? onDayTap, bool? selected}) =>
+        DayEntries(
+          data: data,
+          day: date,
+          events: events[date] ?? const [],
+          classes: classes[date] ?? const [],
+          onEventTap: _openEvent,
+          onDayTap: onDayTap,
+          selected: selected,
+        );
     final panel = KeyedSubtree(
       key: const ValueKey('event_calendar_day_panel'),
       child: day(selected),
@@ -160,10 +165,19 @@ class _CalendarState extends ConsumerState<_Calendar> {
             key: ValueKey('event_calendar_week_${isoDate(date)}'),
             padding: const EdgeInsets.all(AppTheme.spacingSM),
             decoration: BoxDecoration(
-              color: date == selected ? AppTheme.dividerColor : null,
+              color: date == selected ? AppTheme.selectedDay : null,
+              border: date == selected
+                  ? Border.all(color: AppTheme.mediumText, width: 2)
+                  : null,
               borderRadius: BorderRadius.circular(AppTheme.radiusSM),
             ),
-            child: day(date, onDayTap: () => _select(date)),
+            child: day(
+              date,
+              onDayTap: date.isBefore(first) || date.isAfter(last)
+                  ? null
+                  : () => _select(date),
+              selected: date == selected,
+            ),
           ),
       ],
       CalendarView.month => [

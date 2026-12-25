@@ -17,6 +17,24 @@ void main() {
     return monthsToAdjust(one, calendar.events, shifts, today);
   }
 
+  test('TC-CAL-R61-02 offers a calendar only when none followed has a date and '
+      'another has', () {
+    List<String> offers(List<String> followed, DateTime month) => [
+      for (final c in CalendarSnapshot(
+        calendar,
+        CalendarChoices(followed: followed, main: null, shifts: const []),
+      ).offersFor(month))
+        c.id,
+    ];
+    final june = DateTime.utc(2027, 6);
+
+    expect(offers(['example-three'], june), ['example-one', 'example-two']);
+    expect(offers(['example-one'], june), isEmpty);
+    expect(offers(['example-one', 'example-three'], june), isEmpty);
+    expect(offers(['tsr'], june), isEmpty);
+    expect(offers(['example-three'], DateTime.utc(2030, 6)), isEmpty);
+  });
+
   test('lists months with a start or an occasion from the current one on', () {
     expect(months(DateTime.utc(2027, 6, 15)), [
       (1449, 1),

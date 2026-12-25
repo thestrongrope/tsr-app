@@ -21,6 +21,18 @@ List<String> movedNotes(ShownEvent shown) => [
                 '${DateFormat('d MMM').format(source.printed)}, moved by you',
 ];
 
+/// Whose date it is, the occasion's own Hijri date, and why either may differ
+/// from the day's.
+List<String> entryNotes(CalendarSnapshot data, ShownEvent shown) {
+  final own = shown.event.hijri;
+  return [
+    shown.sources.map((s) => s.calendar.name).join(', '),
+    if (own != null) hijriText(own.year, own.month, own.day),
+    if (data.differsOn(shown.date, own)) calendarsDiffer,
+    ...movedNotes(shown),
+  ];
+}
+
 /// One day's Hijri date (or why there is none), events and class times, as
 /// text.
 class DayEntries extends StatelessWidget {
@@ -32,6 +44,7 @@ class DayEntries extends StatelessWidget {
     required this.classes,
     required this.onEventTap,
     this.onDayTap,
+    this.selected,
   });
 
   final CalendarSnapshot data;
@@ -42,6 +55,9 @@ class DayEntries extends StatelessWidget {
 
   /// Makes the heading a button.
   final VoidCallback? onDayTap;
+
+  /// Said to a screen reader where one of several days is selected.
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -56,9 +72,16 @@ class DayEntries extends StatelessWidget {
         Semantics(
           header: true,
           button: onDayTap != null,
+          selected: selected,
           child: InkWell(
             onTap: onDayTap,
-            child: Text(dayHeading(day), style: textTheme.titleLarge),
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: onDayTap == null ? 0 : kMinInteractiveDimension,
+              ),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(dayHeading(day), style: textTheme.titleLarge),
+            ),
           ),
         ),
         if (hijriLine != null) Text(hijriLine, style: textTheme.bodyMedium),
@@ -72,7 +95,7 @@ class DayEntries extends StatelessWidget {
             ),
             look: lookOf(shown.event),
             title: shown.event.title,
-            details: _details(shown),
+            details: entryNotes(data, shown),
             onTap: () => onEventTap(shown),
           ),
         for (final time in classes)
@@ -87,16 +110,6 @@ class DayEntries extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  List<String> _details(ShownEvent shown) {
-    final own = shown.event.hijri;
-    return [
-      shown.sources.map((s) => s.calendar.name).join(', '),
-      if (own != null) hijriText(own.year, own.month, own.day),
-      if (data.differsOn(shown.date, own)) calendarsDiffer,
-      ...movedNotes(shown),
-    ];
   }
 }
 

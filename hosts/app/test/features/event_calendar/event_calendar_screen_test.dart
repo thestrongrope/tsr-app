@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +76,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(repository.fetched, 2);
+  });
+
+  testWidgets('a failure Home met earlier is not shown while the screen '
+      'fetches', (tester) async {
+    final repository = FakeRepository(screenCalendar())
+      ..failure = StateError('offline');
+    await pumpCalendar(tester, repository: repository);
+    final context = tester.element(find.byType(EventCalendarScreen));
+    repository
+      ..failure = null
+      ..hold = Completer();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const EventCalendarScreen()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Retry'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    repository.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(inside(_panel, 'Example occasion C'), findsOneWidget);
   });
 
   testWidgets('TC-CAL-R1-01 the selected day lists events and class times, '
@@ -627,6 +650,29 @@ void _views() {
     expect(inside(_panel, 'Friday 18 June 2027'), findsOneWidget);
   });
 
+  testWidgets('a day of the week says it is selected, and is easy to tap', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpCalendar(tester);
+    await tapKey(tester, 'event_calendar_view_week');
+    for (final (day, selected) in [
+      ('Tuesday 15 June 2027', true),
+      ('Friday 18 June 2027', false),
+    ]) {
+      final heading = find.ancestor(
+        of: find.text(day),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getSize(heading.first).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSemantics(find.text(day)),
+        isSemantics(isHeader: true, isButton: true, isSelected: selected),
+      );
+    }
+    handle.dispose();
+  });
+
   testWidgets('TC-CAL-R48-01 Day shows the one day in full', (tester) async {
     await pumpCalendar(tester);
     await tapKey(tester, 'event_calendar_view_day');
@@ -683,6 +729,18 @@ void _views() {
     await tapKey(tester, 'event_calendar_view_week');
     await tapKey(tester, 'event_calendar_next_month');
     expect(_title(tester), '30 Dec 2029 to 5 Jan 2030');
+
+    // A day after the last cannot be selected.
+    await tester.tap(find.text('Thursday 3 January 2030'));
+    await tester.pumpAndSettle();
+    expect(
+      (tester
+                  .widget<Container>(byKey('event_calendar_week_2029-12-31'))
+                  .decoration!
+              as BoxDecoration)
+          .color,
+      AppTheme.selectedDay,
+    );
 
     IconButton next() => tester.widget(byKey('event_calendar_next_month'));
     expect(next().onPressed, isNull);

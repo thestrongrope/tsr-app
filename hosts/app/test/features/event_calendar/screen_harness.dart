@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +65,7 @@ class FakeRepository implements EventCalendarRepository {
   EventCalendar? calendar;
   Object? failure;
   int fetched = 0;
+  Completer<void>? hold;
 
   @override
   int get owner => 1;
@@ -73,6 +76,7 @@ class FakeRepository implements EventCalendarRepository {
   @override
   Future<EventCalendar> refresh() async {
     fetched++;
+    await hold?.future;
     if (failure case final error?) throw error;
     return calendar!;
   }

@@ -18,6 +18,10 @@ class AppTheme {
   static const Color errorRed = Color(0xFFD32F2F);
   static const Color successGreen = Color(0xFF388E3C);
 
+  /// Behind the selected day of the event calendar: light enough for
+  /// [mediumText] on it.
+  static const Color selectedDay = Color(0xFFF2F2F5);
+
   /// A day of celebration in the event calendar, and nothing else there.
   static const Color celebrationGreen = Color(0xFF2E7D32);
 

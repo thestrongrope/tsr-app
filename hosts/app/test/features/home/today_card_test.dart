@@ -149,9 +149,30 @@ void main() {
       );
     await _pump(tester, choices: choices);
 
-    expect(find.textContaining('10 Muharram 1449'), findsOneWidget);
+    expect(find.textContaining('10 Muharram 1449'), findsWidgets);
     expect(find.text('Example occasion C'), findsOneWidget);
     expect(find.text('Printed 15 Jun, moved by you'), findsOneWidget);
+  });
+
+  testWidgets('TC-CAL-R56-02 an occasion two followed calendars date apart '
+      'names whose date it is, and says they differ', (tester) async {
+    _now = DateTime(2027, 6, 16, 12);
+    final choices = FakeChoices()
+      ..saved = const CalendarChoices(
+        followed: ['example-one', 'example-two'],
+        main: 'example-one',
+        shifts: [],
+      );
+    await _pump(tester, choices: choices);
+
+    expect(
+      find.text('11 Muharram 1449 (Example calendar one)'),
+      findsOneWidget,
+    );
+    expect(find.text('Example occasion C'), findsOneWidget);
+    expect(find.text('Example calendar two'), findsOneWidget);
+    expect(find.text('10 Muharram 1449'), findsOneWidget);
+    expect(find.text('Calendars can differ by a day'), findsOneWidget);
   });
 
   testWidgets('TC-CAL-R57-01 a tap opens the calendar on today, also after '
@@ -174,12 +195,15 @@ void main() {
     tester,
   ) async {
     _now = DateTime(2027, 6, 16, 12);
-    await _pump(tester);
+    final answer = answerWith([
+      occasion('coming', '2027-06-24', mark: 'mourning'),
+    ]);
+    await _pump(tester, repository: FakeRepository(_fetched(answer: answer)));
     expect(find.text('Nothing today'), findsOneWidget);
-    expect(
-      find.textContaining(RegExp('^Next: Example occasion')),
-      findsOneWidget,
-    );
+    expect(find.text('Next: 24 Jun 2027'), findsOneWidget);
+    expect(find.text('Example coming'), findsOneWidget);
+    expect(find.text('Occasion, mourning'), findsOneWidget);
+    expect(markIcon(Icons.flag, AppTheme.mourningBlack), findsOneWidget);
     expect(find.textContaining('quiz'), findsNothing);
   });
 

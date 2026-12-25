@@ -118,7 +118,7 @@ class _TodayCardState extends ConsumerState<TodayCard> {
         _TodayRow(
           look: lookOf(shown.event),
           title: shown.event.title,
-          notes: movedNotes(shown),
+          notes: entryNotes(data, shown),
         ),
       for (final time in classes)
         _TodayRow(
@@ -129,8 +129,11 @@ class _TodayCardState extends ConsumerState<TodayCard> {
         const Text('Open the calendar')
       else if (events.isEmpty && classes.isEmpty)
         const Text('Nothing today'),
-      if (next != null)
-        Text('Next: ${next.event.title}, ${shortDate(next.date)}'),
+      if (next != null) ...[
+        const SizedBox(height: AppTheme.spacingSM),
+        Text('Next: ${shortDate(next.date)}'),
+        _TodayRow(look: lookOf(next.event), title: next.event.title),
+      ],
       if (updated != today)
         Text(
           'Last updated ${shortDate(updated)}',

@@ -77,7 +77,10 @@ class EventCalendarNotifier extends Notifier<AsyncValue<EventCalendar?>> {
   /// The calendar's screen opened: fetches, unless the first load is still to
   /// start or a fetch is running.
   void opened() {
-    if (_started && !_refreshing) refresh();
+    if (!_started || _refreshing) return;
+    // An error Home met earlier is not this screen's answer yet.
+    if (state.hasError) state = const AsyncLoading();
+    refresh();
   }
 
   /// A call made while a fetch is running fetches once more after it.
