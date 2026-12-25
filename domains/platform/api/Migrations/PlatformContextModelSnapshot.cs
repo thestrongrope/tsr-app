@@ -145,6 +145,10 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("message");
 
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
                     b.Property<DateTimeOffset?>("ToldAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("told_at");

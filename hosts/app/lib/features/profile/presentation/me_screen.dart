@@ -103,6 +103,11 @@ class MeScreen extends ConsumerWidget {
               onTap: () => context.push(AppRoutes.sendFeedback),
             ),
             _MeTile(
+              icon: Icons.fact_check_outlined,
+              label: 'My feedback',
+              onTap: () => context.push(AppRoutes.myFeedback),
+            ),
+            _MeTile(
               icon: Icons.volunteer_activism_outlined,
               label: 'Donate',
               onTap: () => _openDonate(context),
