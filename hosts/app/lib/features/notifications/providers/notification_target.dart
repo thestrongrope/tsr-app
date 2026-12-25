@@ -16,6 +16,7 @@ import '../../classes/providers/classes_provider.dart';
 import '../../grand_quiz/providers/grand_quiz_provider.dart';
 import '../../wordpress/providers/tsr_providers.dart';
 import '../models/user_notification.dart';
+import 'user_notifications_provider.dart';
 
 /// Whether the class or quiz a notification was about can be opened (#800).
 enum NotificationTarget { open, gone, noAccess }
@@ -483,6 +484,14 @@ final notificationTapProvider = Provider<void>((ref) {
         return;
       }
       final destination = pushDestination(tap.data);
+      // The inbox may still be open in its tab, where it would not load again.
+      if (destination.link == AppRoutes.notifications) {
+        unawaited(
+          ref
+              .read(userNotificationsProvider.notifier)
+              .fetchNotifications(refresh: true),
+        );
+      }
       await openNotificationTarget(
         context,
         check: ref.read(notificationTargetCheckerProvider),

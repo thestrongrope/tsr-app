@@ -10,11 +10,13 @@ import '../../../core/widgets/app_surface_card.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 import '../models/feedback_item.dart';
 import '../providers/feedback_provider.dart';
+import '../widgets/handle_feedback_dialog.dart';
 
 /// Review queue for member feedback (#891, #892, #893).
 ///
 /// Shows unhandled messages first, then handled ones.
-/// Toggling handled status updates the list optimistically and reverts on error.
+/// Marking an item handled asks whether to tell its sender (#437).
+/// A mark updates the list optimistically and reverts on error.
 class FeedbackReviewScreen extends ConsumerWidget {
   const FeedbackReviewScreen({super.key});
 
@@ -204,8 +206,9 @@ class _SectionHeader extends StatelessWidget {
         const SizedBox(width: AppTheme.spacingSM),
         Text(
           title,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -224,12 +227,51 @@ class _FeedbackCard extends ConsumerStatefulWidget {
 class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
   bool _isUpdating = false;
 
-  Future<void> _toggle() async {
+  /// Asks whether to tell the sender (#437), then marks the item handled.
+  Future<void> _handle() async {
+    final choice = await showHandleFeedbackDialog(context, widget.item);
+    if (choice == null || !mounted) return;
+    await _update(() async {
+      final answer = await ref
+          .read(feedbackNotifierProvider.notifier)
+          .markHandled(
+            widget.item.id,
+            tellSender: choice.tellSender,
+            note: choice.note,
+          );
+      final message = _toldMessage(answer);
+      if (message != null && mounted) {
+        AppSnackBar.showInfo(context, message: message);
+      }
+    });
+  }
+
+  Future<void> _unhandle() => _update(
+    () => ref
+        .read(feedbackNotifierProvider.notifier)
+        .markUnhandled(widget.item.id),
+  );
+
+  /// Worded from what the server did, not from what was asked.
+  String? _toldMessage(HandledFeedback? answer) => switch (answer?.tellResult) {
+    TellResult.told => 'Marked handled. The sender has been told.',
+    TellResult.noAccount =>
+      'Marked handled. The sender has no account any more, '
+          'so nothing was sent.',
+    TellResult.alreadyTold =>
+      'Marked handled. The sender was told before, '
+          'so nothing more was sent.',
+    TellResult.alreadyHandled =>
+      answer!.item.toldAt != null
+          ? 'This was already marked handled. The sender has been told.'
+          : 'This was already marked handled. The sender was not told.',
+    TellResult.notAsked || null => null,
+  };
+
+  Future<void> _update(Future<void> Function() save) async {
     setState(() => _isUpdating = true);
     try {
-      await ref
-          .read(feedbackNotifierProvider.notifier)
-          .toggleHandled(widget.item.id);
+      await save();
     } catch (_) {
       if (mounted) {
         AppSnackBar.showError(context, message: 'Changes could not be saved');
@@ -268,8 +310,9 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                 ),
                 Text(
                   dateSentStr,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AppTheme.mediumText),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
                 ),
               ],
             ),
@@ -299,6 +342,22 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                   ),
                 ],
               ),
+              const SizedBox(height: AppTheme.spacingXS),
+              Text(
+                item.toldAt == null
+                    ? 'Sender not told'
+                    : 'Sender told on ${DateFormat.yMMMd().add_jm().format(item.toldAt!.toLocal())}',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+              ),
+              if (item.toldNote != null)
+                Text(
+                  'Note: ${item.toldNote}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+                ),
               const SizedBox(height: AppTheme.spacingSM),
             ],
             Align(
@@ -313,7 +372,7 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                             )
                           : const Icon(Icons.undo, size: 16),
                       label: const Text('Mark unhandled'),
-                      onPressed: _isUpdating ? null : _toggle,
+                      onPressed: _isUpdating ? null : _unhandle,
                     )
                   : ElevatedButton.icon(
                       icon: _isUpdating
@@ -327,7 +386,7 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                             )
                           : const Icon(Icons.check, size: 16),
                       label: const Text('Mark handled'),
-                      onPressed: _isUpdating ? null : _toggle,
+                      onPressed: _isUpdating ? null : _handle,
                     ),
             ),
           ],

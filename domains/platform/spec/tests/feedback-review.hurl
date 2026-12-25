@@ -24,7 +24,7 @@ HTTP 401
 [Asserts]
 jsonpath "$.detail" exists
 
-# 2. The page fields: the newest unhandled item first, nothing else in an item than these seven fields
+# 2. The page fields: the newest unhandled item first
 GET {{base_url}}/admin/feedback
 Authorization: {{auth_edge_fb_admin}}
 HTTP 200
@@ -39,7 +39,6 @@ jsonpath "$.items[0].handledAt" == null
 jsonpath "$.items[0].handledBy" == null
 jsonpath "$.items[0].sender.name" == "Edge Member 927002"
 jsonpath "$.items[0].sender.token" == 927002
-jsonpath "$.items[0].*" count == 7
 jsonpath "$.items[0].sender.*" count == 2
 jsonpath "$.items[1].id" == 927001
 jsonpath "$.items[1].text" == "zorvath feedback 1 & more"

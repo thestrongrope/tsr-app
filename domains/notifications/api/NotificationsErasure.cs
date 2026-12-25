@@ -1,3 +1,4 @@
+using System.Globalization;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api;
@@ -27,5 +28,20 @@ public static class NotificationsErasure
         ArgumentNullException.ThrowIfNull(tx);
         return await tx.ExecuteAsync(
             $"delete from notifications.member_event_settings where user_id in (select id from identity.v_users where token = {token})", ct);
+    }
+
+    /// <summary>
+    /// Deletes the messages that told the member their feedback was handled (<see cref="FeedbackNoticeSupply"/>): they quote the member's own words. The inbox rows go with them. Call it after
+    /// <c>PlatformCommands.EraseFeedbackAsync</c>, which waits for a mark in progress. Run inside the caller's transaction.
+    /// </summary>
+    public static async Task<int> EraseFeedbackNoticesAsync(DbTx tx, int token, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        return await tx.ExecuteAsync(
+            $"""
+            delete from notifications.notifications
+            where target_audience_criteria::text::jsonb ->> 'type' = {FeedbackNoticeSupply.CriteriaType}
+              and target_audience_criteria::text::jsonb ->> 'member' = {token.ToString(CultureInfo.InvariantCulture)}
+            """, ct);
     }
 }

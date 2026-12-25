@@ -145,6 +145,15 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("message");
 
+                    b.Property<DateTimeOffset?>("ToldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("told_at");
+
+                    b.Property<string>("ToldNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("citext")
+                        .HasColumnName("told_note");
+
                     b.Property<int?>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");
@@ -161,6 +170,8 @@ namespace Tsr.Platform.Api.Migrations
                     b.ToTable("feedback", "platform", t =>
                         {
                             t.HasCheckConstraint("ck_feedback_client_id_length", "char_length(\"client_id\") <= 36");
+
+                            t.HasCheckConstraint("ck_feedback_told_note_length", "char_length(\"told_note\") <= 500");
                         });
                 });
 

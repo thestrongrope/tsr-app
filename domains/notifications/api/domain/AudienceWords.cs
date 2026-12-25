@@ -60,6 +60,8 @@ internal static class AudienceWords
             case "CC_NUDGE":
                 var teacher = Present(criteria!.Value, "teacher", out var value) ? Id(value) : 0;
                 return new AudienceDescription("Reminder to one teacher", [names.Teachers.GetValueOrDefault(teacher) ?? "Teacher " + teacher.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            case FeedbackNoticeSupply.CriteriaType:
+                return new AudienceDescription("Answer to one member's feedback", []);
             default:
                 return new AudienceDescription(type.Length > 0 ? type : "Unknown", []);
         }

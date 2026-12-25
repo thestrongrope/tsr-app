@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
@@ -8,13 +9,19 @@ namespace Tsr.Platform.Api.Domain;
 
 internal sealed record FeedbackSender(string Name, int? Token);
 
-internal sealed record FeedbackReviewItem(int Id, string Text, string CreatedAt, bool IsHandled, string? HandledAt, int? HandledBy, FeedbackSender Sender);
+/// <summary>One item as the review answers it. <c>AccountToken</c> (not in the answer) is the member number a message can go to: set for a member with an account even when a blank name makes them read "Former member".</summary>
+internal sealed record FeedbackReviewItem(
+    int Id, string Text, string CreatedAt, bool IsHandled, string? HandledAt, int? HandledBy, FeedbackSender Sender, string? ToldAt, string? ToldNote, [property: JsonIgnore] int? AccountToken)
+{
+    public bool SenderHasAccount => AccountToken is not null;
+}
 
 internal sealed record FeedbackCounts(int Unhandled, int Handled);
 
 internal sealed record FeedbackPage(IReadOnlyList<FeedbackReviewItem> Items, FeedbackCounts Counts, long Page, int PageSize);
 
-internal sealed record FeedbackItemAnswer(FeedbackReviewItem Item);
+/// <summary>The answer of both marks. <c>TellResult</c> is one of <see cref="Domain.TellResult"/>; null when unhandling.</summary>
+internal sealed record FeedbackItemAnswer(FeedbackReviewItem Item, string? TellResult);
 
 /// <summary>
 /// The feedback review queue (GET /admin/feedback and the two marks). PHP: models/feedback.php (listPage, markHandled, markUnhandled, formatItem) and routes/feedback_admin.php.
@@ -88,7 +95,10 @@ internal static partial class FeedbackReview
         ArgumentNullException.ThrowIfNull(row);
         var token = row.IntOrNull("member_token");
         var name = row.TextOrNull("member_name");
-        var former = IsFormerMember(row.IntOrNull("user_id"), token, name, row.Bool("member_deleted"));
+        var userId = row.IntOrNull("user_id");
+        var deleted = row.Bool("member_deleted");
+        var former = IsFormerMember(userId, token, name, deleted);
+        var hasAccount = userId is > 0 && token is > 0 && !deleted;
         var sender = former ? new FeedbackSender(FormerMember, null) : new FeedbackSender(PhpText.HtmlDecode(name!), token);
         var handledAt = row.InstantOrNull("handled_at");
         return new FeedbackReviewItem(
@@ -98,14 +108,17 @@ internal static partial class FeedbackReview
             handledAt is not null,
             Stamp(handledAt),
             row.IntOrNull("handled_by"),
-            sender);
+            sender,
+            Stamp(row.InstantOrNull("told_at")),
+            row.TextOrNull("told_note"),
+            hasAccount ? token : null);
     }
 
     // PHP's ORDER BY, whole: unhandled first (newest sent first), then handled (newest handled first), then newest sent, then the higher id.
     public static async Task<IReadOnlyList<FeedbackReviewItem>> PageAsync(NpgsqlDataSource source, long offset, int limit, CancellationToken ct) =>
         await source.ListAsync(
             $"""
-            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.user_id,
+            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.told_at, f.told_note::text as told_note, f.user_id,
                    m.token as member_token, m.name::text as member_name,
                    exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted
             from platform.feedback f
@@ -125,7 +138,7 @@ internal static partial class FeedbackReview
         ArgumentNullException.ThrowIfNull(tx);
         var rows = await tx.ListAsync(
             $"""
-            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.user_id,
+            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.told_at, f.told_note::text as told_note, f.user_id,
                    m.token as member_token, m.name::text as member_name,
                    exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted
             from platform.feedback f
