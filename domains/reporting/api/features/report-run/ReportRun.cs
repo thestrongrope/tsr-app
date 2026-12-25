@@ -72,7 +72,13 @@ internal static class ReportRunSlice
         }
 
         var by = report.By;
-        var rows = await RowsAsync(db, definition, report.Lines, ct);
+        var (rows, outOfTime) = await ReportOpening.InTimeAsync<IReadOnlyList<RunRow>>(
+            context, definition, limits, async within => (await RowsAsync(db, definition, report.Lines, within), null), ct);
+        if (rows is null)
+        {
+            return outOfTime!;
+        }
+
         var filters = new Filters(
             new GenderFilter(report.Data.Gender, report.Data.GenderChoices), new LevelFilter(by.Level, report.Table.Levels), by.Search,
             new PlaceFilter(by.Country, report.Table.Countries), new PlaceFilter(by.City, report.Table.Cities), PeriodOf(definition, report.Data));

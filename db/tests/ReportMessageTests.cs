@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using NUnit.Framework;
 using Tsr.Platform.Api;
+using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
 using static Tsr.Db.Tests.SavedWeeklyWorld;
 
@@ -114,6 +115,27 @@ public sealed class ReportMessageTests
         var shown = await MessageAsync(Super, "pending-work", 98601, open: false);
 
         Assert.That(shown["text"]!.GetValue<string>(), Is.EqualTo(Message("WK-1", "Pending C Form(s): 1", date.ToString("d MMM", CultureInfo.InvariantCulture), "Pending MCQ(s): 1")));
+    }
+
+    [Test]
+    public async Task TC_REP_R24_01_the_message_counts_the_period_the_reader_chose()
+    {
+        var behind = await kit.SendAsync(Super, HttpMethod.Get, "/saved-reports/forms-late/rows/98611?figure=late");
+        var day = behind.Json!["rows"]!.AsArray().Select(r => r!["cells"]![0]!.GetValue<string>()).Order(StringComparer.Ordinal).First();
+
+        var reply = await kit.SendRawAsync(Super, HttpMethod.Post, Route("forms-late", 98611), $$"""{"open": false, "from": "{{day}}", "to": "{{day}}"}""");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(JsonNode.Parse(reply.Body)!["text"]!.GetValue<string>(), Is.EqualTo(Message("WK-11", "C Form(s) filled more than 3 days after class: 1")));
+    }
+
+    [Test]
+    public async Task TC_REP_R25_01_a_ladies_class_is_found_only_when_ladies_are_asked_for()
+    {
+        var shown = await MessageAsync(Super, "classes-not-held", 98608, open: false, gender: 2);
+
+        Assert.That(shown["text"]!.GetValue<string>(), Is.EqualTo(Message("WK-L-8", "No class for 4 weeks")));
+        await RefusedAsync(Super, "classes-not-held", 98608, open: true, HttpStatusCode.NotFound, "Class not found");
     }
 
     // ---- TC-REP-R25-01: only a class in the reader's report now ----
@@ -325,6 +347,21 @@ public sealed class ReportMessageTests
         await TestDatabase.ExecuteAsync($"update classes.classes set teacher = {TeacherBa} where id = 98602");
         await TestDatabase.ExecuteAsync("update platform.report_messages set created_at = created_at - interval '8 days'");
         Assert.That((await RowMessageAsync(Super, "forms-not-filled", 98602))["openedBy"], Is.Null, "older than 7 days");
+    }
+
+    [Test]
+    public async Task A_record_that_cannot_be_read_in_time_makes_the_report_say_so()
+    {
+        using var limited = Kit(clock, services => services.AddSingleton(ReportLimits.Default with { Time = TimeSpan.FromSeconds(3) }));
+        await limited.SendAsync(Plain, HttpMethod.Get, "/saved-reports/forms-not-filled");
+        await using var blocker = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await blocker.OpenAsync();
+        await using var hold = new NpgsqlCommand("begin; lock table platform.report_messages in access exclusive mode", blocker);
+        await hold.ExecuteNonQueryAsync();
+
+        var reply = await limited.SendAsync(Super, HttpMethod.Get, "/saved-reports/forms-not-filled");
+
+        Assert.That((reply.Status, reply.Detail), Is.EqualTo((HttpStatusCode.ServiceUnavailable, "The report could not be prepared in time. Please try again.")), reply.Body);
     }
 
     // ---- TC-REP-R47-01: account deletion ----
