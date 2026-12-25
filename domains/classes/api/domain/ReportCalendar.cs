@@ -91,6 +91,14 @@ internal static class ReportCalendar
         return (week.Year, week.Number);
     }
 
+    /// <summary>The last completed week of the This Week pages, whole: Sunday to Saturday of the week of seven days ago. Not the calendar table's week, which New Year cuts in two (a deviation from PHP).</summary>
+    public static (DateOnly Min, DateOnly Max) LastWhole(DateOnly today)
+    {
+        var day = today.AddDays(-7);
+        var sunday = day.AddDays(-(int)day.DayOfWeek);
+        return (sunday, sunday.AddDays(6));
+    }
+
     /// <summary>
     /// PHP <c>weekNeighbours</c>: the weeks either side, found one day outside the week. A week with no row steps from the epoch (PHP's <c>strtotime(null)</c>), so it has none. The next is
     /// null once it would pass the last completed week.

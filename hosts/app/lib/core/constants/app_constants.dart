@@ -145,6 +145,14 @@ class AppConstants {
       '/reports/registrations/download';
   static const String reportsAllocatedRegistrationsDownloadEndpoint =
       '/reports/registrations/allocated/download';
+  static const String reportsNewRegistrationsEndpoint =
+      '/reports/registrations/newly-registered';
+  static const String reportsNewRegistrationsDownloadEndpoint =
+      '/reports/registrations/newly-registered/download';
+  static const String reportsRemovedRegistrationsEndpoint =
+      '/reports/registrations/removed';
+  static const String reportsRemovedRegistrationsDownloadEndpoint =
+      '/reports/registrations/removed/download';
   static const String registrationsEndpoint = '/registrations';
   static const String reportsQuranLeaderboardEndpoint =
       '/reports/quran-leaderboard';

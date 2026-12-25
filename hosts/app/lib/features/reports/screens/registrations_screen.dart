@@ -8,17 +8,37 @@ import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../classes/screens/create_class_screen.dart';
+import '../models/removed_registrations.dart';
 import '../models/unplaced_registrations.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/registrant_details.dart';
 import '../widgets/registration_actions.dart';
+import '../widgets/removed_card.dart';
+import '../widgets/report_failure.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
-/// The people who have registered and are waiting to be placed in a class
-/// (#605, #614), the mobile counterpart of the web's registrations page: every
-/// detail the page shows, placing in a class, rejecting with a reason, and the
-/// list as a file. The server decides which gender the user may see and what
-/// they may do.
+/// Who the page lists (issue 391).
+enum _Category {
+  waiting('Waiting list'),
+  newly('Newly registered'),
+  removed('Removed from a class');
+
+  const _Category(this.label);
+
+  final String label;
+}
+
+/// What one category shows: the gender the server answered for, whether there
+/// is anyone, and the widgets listing them.
+typedef _Listing = ({int gender, bool empty, List<Widget> body});
+
+const int _pageSize = 100;
+
+/// The registrations page (#605, #614, issue 391): who is waiting to be placed
+/// (every detail the web's page showed, placing and rejecting), who is newly
+/// registered, and who was removed from a class; each list also as a file. The
+/// server decides which gender the user may see and what they may do.
 class RegistrationsScreen extends ConsumerStatefulWidget {
   const RegistrationsScreen({super.key});
 
@@ -31,10 +51,18 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
   int? _gender;
   String _search = '';
   RegistrationPeriod _period = RegistrationPeriod.all;
+  _Category _category = _Category.waiting;
+  int _limit = _pageSize;
   bool _sharing = false;
 
-  Future<void> _share(ReportFormat format) =>
-      _shareFile(ref.read(shareRegistrationsProvider), format);
+  Future<void> _share(ReportFormat format) => _shareFile(
+    ref.read(switch (_category) {
+      _Category.waiting => shareRegistrationsProvider,
+      _Category.newly => shareNewlyRegisteredProvider,
+      _Category.removed => shareRemovedRegistrationsProvider,
+    }),
+    format,
+  );
 
   Future<void> _shareAllocated(ReportFormat format) =>
       _shareFile(ref.read(shareAllocatedRegistrationsProvider), format);
@@ -43,11 +71,14 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
     setState(() => _sharing = true);
     try {
       await share(_gender, format);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         AppSnackBar.showError(
           context,
-          message: 'The file could not be prepared. Please try again.',
+          message: reportFailure(
+            error,
+            fallback: 'The file could not be prepared. Please try again.',
+          ),
         );
       }
     } finally {
@@ -95,12 +126,31 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
     _handled(outcome);
   }
 
+  /// A new filter starts the list at its first page again.
+  void _filter(VoidCallback change) => setState(() {
+    change();
+    _limit = _pageSize;
+  });
+
+  AsyncValue<_Listing> _watch() => switch (_category) {
+    _Category.waiting =>
+      ref.watch(registrationsProvider(_gender)).whenData(_waiting),
+    _Category.newly =>
+      ref.watch(newlyRegisteredProvider(_gender)).whenData(_newly),
+    _Category.removed =>
+      ref.watch(removedRegistrationsProvider(_gender)).whenData(_removed),
+  };
+
+  void _reload() => ref.invalidate(switch (_category) {
+    _Category.waiting => registrationsProvider(_gender),
+    _Category.newly => newlyRegisteredProvider(_gender),
+    _Category.removed => removedRegistrationsProvider(_gender),
+  });
+
   @override
   Widget build(BuildContext context) {
     final capabilities = ref.watch(capabilitiesProvider);
-    // Only someone who reaches both genders chooses; everyone else is pinned.
-    final choosesGender = capabilities.choosesRegistrationsGender;
-    final waiting = ref.watch(registrationsProvider(_gender));
+    final listing = _watch();
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -113,9 +163,7 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
               icon: const Icon(Icons.add),
               onPressed: _newClass,
             ),
-          if (waiting.asData case AsyncData(
-            :final value,
-          ) when value.registrants.isNotEmpty)
+          if (listing.asData case AsyncData(:final value) when !value.empty)
             PopupMenuButton<ReportFormat>(
               tooltip: 'Share',
               icon: const Icon(Icons.ios_share),
@@ -153,37 +201,12 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
       body: ListView(
         padding: withTabBarInset(context, const EdgeInsets.all(16)),
         children: [
-          if (choosesGender) ...[
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 1, label: Text('Gents')),
-                ButtonSegment(value: 2, label: Text('Ladies')),
-              ],
-              selected: {_gender ?? waiting.asData?.value.gender ?? 1},
-              onSelectionChanged: (choice) =>
-                  setState(() => _gender = choice.first),
-            ),
-            const SizedBox(height: 12),
-          ],
-          // As on the web, the period is set aside while searching.
-          if (_search.trim().isEmpty) ...[
-            DropdownButtonFormField<RegistrationPeriod>(
-              initialValue: _period,
-              decoration: const InputDecoration(labelText: 'Registered'),
-              items: [
-                for (final p in RegistrationPeriod.values)
-                  DropdownMenuItem(value: p, child: Text(p.label)),
-              ],
-              onChanged: (p) => setState(() => _period = p ?? _period),
-            ),
-            const SizedBox(height: 12),
-          ],
-          ReportSearchField(
-            hint: 'Search by name or place',
-            onChanged: (value) => setState(() => _search = value),
+          _filters(
+            // Only someone who reaches both genders chooses one.
+            choosesGender: capabilities.choosesRegistrationsGender,
+            answered: listing.asData?.value.gender,
           ),
-          const SizedBox(height: 12),
-          ...waiting.when(
+          ...listing.when(
             loading: () => [
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -196,23 +219,100 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: ElevatedButton(
-                  onPressed: () =>
-                      ref.invalidate(registrationsProvider(_gender)),
+                  onPressed: _reload,
                   child: const Text('Try again'),
                 ),
               ),
             ],
-            data: _body,
+            data: (value) => value.body,
           ),
         ],
       ),
     );
   }
 
-  List<Widget> _body(UnplacedRegistrations data) {
-    if (data.registrants.isEmpty) {
-      return [const Text('Nobody is waiting to be placed.')];
-    }
+  /// One column, so the search field keeps its text when the period menu above
+  /// it comes and goes.
+  Widget _filters({required bool choosesGender, required int? answered}) {
+    // As on the web, the period is set aside while searching; a removal has
+    // no registration period.
+    final hasPeriod = _category != _Category.removed && _search.trim().isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (choosesGender) ...[
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 1, label: Text('Gents')),
+              ButtonSegment(value: 2, label: Text('Ladies')),
+            ],
+            selected: {_gender ?? answered ?? 1},
+            onSelectionChanged: (choice) =>
+                _filter(() => _gender = choice.first),
+          ),
+          const SizedBox(height: 12),
+        ],
+        DropdownButtonFormField<_Category>(
+          key: const Key('registration-category'),
+          initialValue: _category,
+          decoration: const InputDecoration(labelText: 'Show'),
+          items: [
+            for (final c in _Category.values)
+              DropdownMenuItem(value: c, child: Text(c.label)),
+          ],
+          onChanged: (c) => _filter(() => _category = c ?? _category),
+        ),
+        const SizedBox(height: 12),
+        if (hasPeriod) ...[
+          DropdownButtonFormField<RegistrationPeriod>(
+            key: const ValueKey('registration-period'),
+            initialValue: _period,
+            decoration: const InputDecoration(labelText: 'Registered'),
+            items: [
+              for (final p in RegistrationPeriod.values)
+                DropdownMenuItem(value: p, child: Text(p.label)),
+            ],
+            onChanged: (p) => _filter(() => _period = p ?? _period),
+          ),
+          const SizedBox(height: 12),
+        ],
+        ReportSearchField(
+          key: const ValueKey('registration-search'),
+          hint: _category == _Category.removed
+              ? 'Search by name, place or class'
+              : 'Search by name or place',
+          onChanged: (value) => _filter(() => _search = value),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  _Listing _waiting(UnplacedRegistrations data) => _registrants(
+    data,
+    what: 'waiting to be placed',
+    none: 'Nobody is waiting to be placed.',
+    card: (r) => _RegistrantCard(
+      registrant: r,
+      canReject: ref.watch(capabilitiesProvider).canRejectRegistrations,
+      onPlace: () => _place(r),
+      onReject: () => _reject(r),
+    ),
+  );
+
+  _Listing _newly(UnplacedRegistrations data) => _registrants(
+    data,
+    what: 'newly registered',
+    none: 'Nobody is newly registered.',
+    card: (r) => _RegistrantCard(registrant: r),
+  );
+
+  _Listing _registrants(
+    UnplacedRegistrations data, {
+    required String what,
+    required String none,
+    required Widget Function(Registrant) card,
+  }) {
     final searching = _search.trim().isNotEmpty;
     final now = DateTime.now();
     final shown = [
@@ -222,33 +322,77 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
             : _period.includes(r.registeredOn, now))
           r,
     ];
+    return (
+      gender: data.gender,
+      empty: data.registrants.isEmpty,
+      body: data.registrants.isEmpty
+          ? [Text(none)]
+          : _list(
+              total: data.registrants.length,
+              found: shown.length,
+              what: what,
+              complete: data.complete,
+              // The waiting list has always shown everyone at once.
+              cards: [
+                for (final r
+                    in _category == _Category.waiting
+                        ? shown
+                        : shown.take(_limit))
+                  card(r),
+              ],
+            ),
+    );
+  }
 
+  _Listing _removed(RemovedRegistrations data) {
+    final shown = [
+      for (final p in data.people)
+        if (matchesSearch(_search, [
+          p.details.name,
+          p.details.city,
+          p.details.country,
+          p.left.classCode ?? '',
+        ]))
+          p,
+    ];
+    return (
+      gender: data.gender,
+      empty: data.people.isEmpty,
+      body: data.people.isEmpty
+          ? [const Text('Nobody has been removed from a class.')]
+          : _list(
+              total: data.people.length,
+              found: shown.length,
+              what: 'removed from a class',
+              complete: data.complete,
+              cards: [
+                for (final p in shown.take(_limit))
+                  RemovedCard(key: ValueKey(p.details.token), person: p),
+              ],
+            ),
+    );
+  }
+
+  /// The count, then the cards of those [found], with more on request.
+  List<Widget> _list({
+    required int total,
+    required int found,
+    required String what,
+    required bool complete,
+    required List<Widget> cards,
+  }) {
+    final none = _search.trim().isNotEmpty
+        ? 'No one matches your search.'
+        : 'No one registered in this period.';
     return [
-      Text(
-        shown.length == data.registrants.length
-            ? '${data.registrants.length} waiting to be placed'
-            : '${shown.length} of ${data.registrants.length} waiting to be placed',
-      ),
+      Text(found == total ? '$total $what' : '$found of $total $what'),
+      if (!complete) const Text('Showing the 5000 most recent only.'),
       const SizedBox(height: 12),
-      if (shown.isEmpty)
-        Text(
-          searching
-              ? 'No one matches your search.'
-              : 'No one registered in this period.',
-        )
-      else
-        CardColumns(
-          children: [
-            for (final r in shown)
-              _RegistrantCard(
-                registrant: r,
-                canReject: ref
-                    .watch(capabilitiesProvider)
-                    .canRejectRegistrations,
-                onPlace: () => _place(r),
-                onReject: () => _reject(r),
-              ),
-          ],
+      if (found == 0) Text(none) else CardColumns(children: cards),
+      if (cards.length < found)
+        TextButton(
+          onPressed: () => setState(() => _limit += _pageSize),
+          child: const Text('Show more'),
         ),
     ];
   }
@@ -257,15 +401,17 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
 class _RegistrantCard extends StatefulWidget {
   const _RegistrantCard({
     required this.registrant,
-    required this.canReject,
-    required this.onPlace,
-    required this.onReject,
+    this.canReject = false,
+    this.onPlace,
+    this.onReject,
   });
 
   final Registrant registrant;
   final bool canReject;
-  final VoidCallback onPlace;
-  final VoidCallback onReject;
+
+  /// Null where the card only lists the person.
+  final VoidCallback? onPlace;
+  final VoidCallback? onReject;
 
   @override
   State<_RegistrantCard> createState() => _RegistrantCardState();
@@ -273,35 +419,6 @@ class _RegistrantCard extends StatefulWidget {
 
 class _RegistrantCardState extends State<_RegistrantCard> {
   bool _expanded = false;
-
-  /// The details panel's rows, in the web's order, leaving out what they did
-  /// not say.
-  List<(String, String)> _details() {
-    final r = widget.registrant;
-    final age = r.ageIn(DateTime.now());
-    final interests = r.interestList.join(', ');
-    return [
-      ('Token', r.token == 0 ? '' : '${r.token}'),
-      ('For class', r.requestedClass),
-      ('Email', r.email),
-      ('Mobile', r.mobile),
-      ('Residence', r.residenceLocation),
-      ('Location', r.preferredLocation),
-      ('Work', r.workLocation),
-      ('Birth year / age', r.birthYear == null ? '' : '${r.birthYear} / $age'),
-      ('Level', r.classLevel),
-      ('Class', r.classNumber),
-      ('Profession', r.profession),
-      (
-        'Islamic study',
-        r.islamicStudyYears.isEmpty ? '' : '${r.islamicStudyYears} yrs',
-      ),
-      ('Interests', interests),
-      ('City', r.city),
-      ('Country', r.country),
-      ('Pincode', r.zip),
-    ].where((row) => row.$2.isNotEmpty).toList();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -339,20 +456,7 @@ class _RegistrantCardState extends State<_RegistrantCard> {
               '${registrant.status} · registered ${registrant.registeredOn}',
               style: muted,
             ),
-            if (_expanded) ...[
-              const SizedBox(height: 8),
-              for (final (label, value) in _details())
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 120, child: Text(label, style: muted)),
-                      Expanded(child: SelectableText(value)),
-                    ],
-                  ),
-                ),
-            ],
+            if (_expanded) RegistrantDetails(registrant),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -361,10 +465,11 @@ class _RegistrantCardState extends State<_RegistrantCard> {
                   onPressed: () => setState(() => _expanded = !_expanded),
                   child: Text(_expanded ? 'Hide details' : 'Details'),
                 ),
-                FilledButton(
-                  onPressed: widget.onPlace,
-                  child: const Text('Place'),
-                ),
+                if (widget.onPlace != null)
+                  FilledButton(
+                    onPressed: widget.onPlace,
+                    child: const Text('Place'),
+                  ),
                 if (widget.canReject)
                   OutlinedButton(
                     onPressed: widget.onReject,

@@ -157,6 +157,10 @@ GET,/reports/this-week/class/{class_id},classes,create,built
 GET,/reports/registrations,membership,create,built
 GET,/reports/registrations/download,membership,create,built
 GET,/reports/registrations/allocated/download,membership,create,built
+GET,/reports/registrations/newly-registered,membership,create,built
+GET,/reports/registrations/newly-registered/download,membership,create,built
+GET,/reports/registrations/removed,membership,create,built
+GET,/reports/registrations/removed/download,membership,create,built
 GET,/registrations/{registration_id}/classes,classes,create,built
 POST,/registrations/{registration_id}/place,classes,create,built
 POST,/registrations/{registration_id}/reject,membership,create,built
