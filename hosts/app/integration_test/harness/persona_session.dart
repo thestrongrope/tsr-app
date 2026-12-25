@@ -383,8 +383,8 @@ Future<void> expectReportsOnlyAdmin(
   await admin.reportsCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.reportsTitle.waitUntilVisible();
-  await admin.conductionReportCard.scrollTo();
   // The list searches: a name narrows it, and clearing brings the rest back.
+  // Before any scrolling, which would take the search box off the screen.
   await $(TextField).enterText('summary');
   await $.pumpAndSettle();
   await admin.summaryReportCard.scrollTo();
