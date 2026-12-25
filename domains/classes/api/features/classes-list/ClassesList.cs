@@ -13,11 +13,13 @@ namespace Tsr.Classes.Api.Features.ClassesList;
 // PHP: routes/classes.php route_classes_list (classes.php:178), ClassesModel::listForUser / listingDetails / getSchedulesForClasses. Guard: classes:read (403), no gender needed.
 // Copied quirks: q is a LIKE %q% on code or name with % and _ unescaped, and q "0" counts as empty (PHP empty()); level and language are (int) casts; studentCount counts every
 // enrolment row without a removed_at (any status) plus the lines of extra_students, and is given only to role "managing". mcqAdmin (not in PHP's answer, added last) is true on an attended class where the caller's own enrolment row has the MCQ-admin flag, false elsewhere. joinUrl (domain/ClassCards.cs JoinUrl) goes to the teacher and to whoever reaches the class, never to a student.
+// formDates (issue 381, not in PHP's answer) lists, for a class the caller teaches, the days YYYY-MM-DD from yesterday on that have a record, ascending; empty for any other.
 // Order (issue 386, not PHP's newest id first): the taught classes, then the others; each by level, the number at the end of the code (none first), the code. ChildClasses and MePendingForms order the same way.
 
 internal static class ClassesListSlice
 {
     private const int MaxClasses = 5000;
+    private const int MaxFormDates = 50000;
 
     internal sealed record Listing(int Id, string? City, string? Country, int Students, string? ExtraStudents);
 
@@ -29,7 +31,7 @@ internal static class ClassesListSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(HttpContext context, NpgsqlDataSource source, Permissions permissions, IConfiguration configuration, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(HttpContext context, NpgsqlDataSource source, Permissions permissions, IConfiguration configuration, TimeProvider clock, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -51,6 +53,9 @@ internal static class ClassesListSlice
         var details = await DetailsAsync(source, ids, ct);
         var tags = await TagsAsync(source, ids, ct);
         var mcqAdminOf = await McqAdminClassesAsync(source, caller.Token, ids, ct);
+        var taughtIds = rows.Where(r => r.Role == "conducting").Select(r => r.Id).ToArray();
+        var yesterday = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-1);
+        var formDates = await FormDatesAsync(source, taughtIds, yesterday, ct);
 
         var body = rows.Select(r =>
         {
@@ -62,6 +67,7 @@ internal static class ClassesListSlice
             card["studentCount"] = r.Role == "managing" && detail is not null ? StudentCount(detail) : null;
             card["schedules"] = slots[r.Id].Select(ClassCards.ToSchedule).ToList();
             card["mcqAdmin"] = r.Role == "attending" && mcqAdminOf.Contains(r.Id);
+            card["formDates"] = formDates[r.Id].Select(PendingForms.Day).ToList();
             return card;
         }).ToList();
         return Results.Json(body, ClassesJson.Answers.AnswerList);
@@ -156,6 +162,21 @@ internal static class ClassesListSlice
             row => row.Int("ClassId"),
             ct);
         return rows.ToHashSet();
+    }
+
+    // The days from yesterday on with a record not deleted: the app shows no after-class notification for them (the form takes days up to a week ahead).
+    private static async Task<ILookup<int, DateOnly>> FormDatesAsync(NpgsqlDataSource source, int[] ids, DateOnly from, CancellationToken ct)
+    {
+        var rows = await source.ListAsync(
+            $"""
+                select distinct s.class_id as "ClassId", s.conducted_on as "On" from classes.class_sessions s
+                where s.class_id = any({ids}) and s.conducted_on >= {from} and s.deleted_at is null
+                order by 2
+                limit {MaxFormDates}
+                """,
+            row => (ClassId: row.Int("ClassId"), On: row.Date("On")),
+            ct);
+        return rows.ToLookup(r => r.ClassId, r => r.On);
     }
 
     private static async Task<ILookup<int, string>> TagsAsync(NpgsqlDataSource source, int[] ids, CancellationToken ct)

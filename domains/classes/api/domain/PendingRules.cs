@@ -7,22 +7,23 @@ internal static class PendingRules
 
     internal sealed record Mcq(int Expected, int Conducted, int Pending);
 
-    internal sealed record PendingClass(int ClassId, string Level, string Class, int NotFilled, int McqPending, int McqConducted, int McqExpected);
+    /// <summary><see cref="NotFilled"/> is the number of <see cref="Dates"/> ('YYYY-MM-DD', oldest first).</summary>
+    internal sealed record PendingClass(int ClassId, string Level, string Class, int NotFilled, int McqPending, int McqConducted, int McqExpected, IReadOnlyList<string> Dates);
 
     internal sealed record PendingTeacher(int TeacherToken, string Teacher, int NotFilled, int McqPending, IReadOnlyList<PendingClass> Classes);
 
-    public static List<PendingTeacher> Group(IReadOnlyList<ClassRow> classes, IReadOnlyDictionary<int, int> notFilled, IReadOnlyDictionary<int, Mcq> mcqs)
+    public static List<PendingTeacher> Group(IReadOnlyList<ClassRow> classes, IReadOnlyDictionary<int, IReadOnlyList<DateOnly>> pendingDates, IReadOnlyDictionary<int, Mcq> mcqs)
     {
         ArgumentNullException.ThrowIfNull(classes);
-        ArgumentNullException.ThrowIfNull(notFilled);
+        ArgumentNullException.ThrowIfNull(pendingDates);
         ArgumentNullException.ThrowIfNull(mcqs);
         var order = new List<int>();
         var byTeacher = new Dictionary<int, (string Name, List<PendingClass> Classes)>();
         foreach (var c in classes)
         {
-            var forms = notFilled.GetValueOrDefault(c.Id);
+            string[] dates = [.. pendingDates.GetValueOrDefault(c.Id, []).Select(PendingForms.Day)];
             var mcq = mcqs.GetValueOrDefault(c.Id) ?? new Mcq(0, 0, 0);
-            if (forms <= 0 && mcq.Pending <= 0)
+            if (dates.Length == 0 && mcq.Pending <= 0)
             {
                 continue;
             }
@@ -34,7 +35,7 @@ internal static class PendingRules
                 order.Add(c.Teacher);
             }
 
-            entry.Classes.Add(new PendingClass(c.Id, c.Level, c.Code, Math.Max(forms, 0), mcq.Pending, mcq.Conducted, mcq.Expected));
+            entry.Classes.Add(new PendingClass(c.Id, c.Level, c.Code, dates.Length, mcq.Pending, mcq.Conducted, mcq.Expected, dates));
         }
 
         var teachers = order.Select(token => Total(token, byTeacher[token].Name, byTeacher[token].Classes));

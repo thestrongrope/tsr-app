@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
@@ -48,6 +50,22 @@ void main() {
 
       expect(exception.deletionStatus, isNull);
       expect(exception.message, 'Forbidden');
+    });
+
+    test('reads the reason of a refused download, which arrives as bytes', () {
+      final exception = ApiException.fromDioException(
+        _badResponse(422, utf8.encode('{"detail":"Too long a period"}')),
+      );
+
+      expect(exception.message, 'Too long a period');
+    });
+
+    test('bytes that are not JSON keep the general message', () {
+      final exception = ApiException.fromDioException(
+        _badResponse(502, utf8.encode('<html>')),
+      );
+
+      expect(exception.message, 'Server error occurred');
     });
 
     test('reports no deletion status when there is no response at all', () {

@@ -7,18 +7,29 @@ import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/models/class_schedule.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
-/// Records what `rescheduleAll` asks the platform plugin to schedule.
+/// Records what `rescheduleAll` asks the platform plugin to schedule, and
+/// keeps what is pending. Every call yields, so overlapping runs interleave.
 class _RecordingPlugin implements FlutterLocalNotificationsPlugin {
   final scheduledIds = <int>[];
   final scheduledTexts = <String>[];
+  final pending = <int, ({tz.TZDateTime at, DateTimeComponents? repeat})>{};
 
   @override
-  Future<List<PendingNotificationRequest>>
-  pendingNotificationRequests() async => [];
+  Future<List<PendingNotificationRequest>> pendingNotificationRequests() async {
+    await Future<void>.delayed(Duration.zero);
+    return [
+      for (final id in pending.keys)
+        PendingNotificationRequest(id, null, null, null),
+    ];
+  }
 
   @override
-  Future<void> cancel(int id, {String? tag}) async {}
+  Future<void> cancel(int id, {String? tag}) async {
+    await Future<void>.delayed(Duration.zero);
+    pending.remove(id);
+  }
 
   @override
   T? resolvePlatformSpecificImplementation<
@@ -28,11 +39,18 @@ class _RecordingPlugin implements FlutterLocalNotificationsPlugin {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #zonedSchedule) {
-      scheduledIds.add(invocation.positionalArguments[0] as int);
+      final id = invocation.positionalArguments[0] as int;
+      scheduledIds.add(id);
       scheduledTexts
         ..add(invocation.positionalArguments[1] as String)
         ..add(invocation.positionalArguments[2] as String);
-      return Future<void>.value();
+      pending[id] = (
+        at: invocation.positionalArguments[3] as tz.TZDateTime,
+        repeat:
+            invocation.namedArguments[#matchDateTimeComponents]
+                as DateTimeComponents?,
+      );
+      return Future<void>.delayed(Duration.zero);
     }
     return super.noSuchMethod(invocation);
   }
@@ -95,6 +113,7 @@ void main() {
       conductionReminderEnabled: true,
       remindsConduction: (cls) =>
           remindsConductionFor(_capabilities(permissions), cls),
+      formFilled: (_, _) => false,
     );
     return plugin.scheduledIds;
   }
@@ -155,6 +174,7 @@ void main() {
         conductionReminderEnabled: true,
         remindsConduction: (cls) =>
             remindsConductionFor(_capabilities(permissions), cls),
+        formFilled: (_, _) => false,
       );
       expect(counts.classReminders, 2);
       expect(counts.conductionReminders, 1);
@@ -251,7 +271,130 @@ void main() {
       classReminderEnabled: true,
       conductionReminderEnabled: false,
       remindsConduction: (_) => true,
+      formFilled: (_, _) => false,
     );
     expect(plugin.scheduledIds, [_classReminderId(10)]);
+  });
+
+  group('a filled form (PCF-R5)', () {
+    const zone = 'Asia/Kolkata';
+
+    ClassModel cls({
+      int day = 3,
+      int hour = 19,
+      int minute = 0,
+      String timezone = zone,
+    }) => _class(10, role: 'conducting').copyWith(
+      schedules: [
+        ClassSchedule(day: day, hour: hour, minute: minute, timezone: timezone),
+      ],
+    );
+
+    tz.TZDateTime at(int y, int m, int d, int h, int min, [String? name]) =>
+        tz.TZDateTime(tz.getLocation(name ?? zone), y, m, d, h, min);
+
+    final weekly = _conductionReminderId(10);
+
+    Future<({int classReminders, int conductionReminders})> run(
+      ClassModel c,
+      tz.TZDateTime clock,
+      Set<String> filled,
+    ) => ScheduledNotificationService.instance.rescheduleAll(
+      classes: [c],
+      classReminderEnabled: false,
+      conductionReminderEnabled: true,
+      remindsConduction: (_) => true,
+      formFilled: (_, day) =>
+          filled.contains(day.toIso8601String().substring(0, 10)),
+      clock: clock,
+    );
+
+    List<tz.TZDateTime> due() =>
+        [for (final p in plugin.pending.values) p.at]..sort();
+
+    // Wednesday 23 Dec 2026, before the class.
+    test(
+      'TC-PCF-R5-01 none today, one in each of the next four weeks',
+      () async {
+        final counts = await run(cls(), at(2026, 12, 23, 12, 0), {
+          '2026-12-23',
+        });
+
+        expect(due(), [
+          at(2026, 12, 30, 19, 45),
+          at(2027, 1, 6, 19, 45),
+          at(2027, 1, 13, 19, 45),
+          at(2027, 1, 20, 19, 45),
+        ]);
+        expect(
+          plugin.pending.values.map((p) => p.repeat),
+          everyElement(isNull),
+        );
+        expect(plugin.pending.keys, isNot(contains(weekly)));
+        expect(counts.conductionReminders, 1);
+      },
+    );
+
+    test('TC-PCF-R5-02 not filled: the weekly one, as before', () async {
+      await run(cls(), at(2026, 12, 23, 12, 0), {'2026-12-16'});
+
+      expect(plugin.pending.keys, [weekly]);
+      expect(plugin.pending[weekly]!.at, at(2026, 12, 23, 19, 45));
+      expect(
+        plugin.pending[weekly]!.repeat,
+        DateTimeComponents.dayOfWeekAndTime,
+      );
+    });
+
+    test(
+      'the class day is the schedule\'s day, not the day it fires',
+      () async {
+        // Wednesday 23:30 notifies on Thursday at 00:15.
+        await run(cls(hour: 23, minute: 30), at(2026, 12, 24, 0, 0), {
+          '2026-12-23',
+        });
+
+        expect(due().first, at(2026, 12, 31, 0, 15));
+        expect(due(), hasLength(4));
+      },
+    );
+
+    test('a later week already filled gets none', () async {
+      await run(cls(), at(2026, 12, 23, 12, 0), {'2026-12-23', '2026-12-30'});
+
+      expect(due().first, at(2027, 1, 6, 19, 45));
+      expect(due(), hasLength(3));
+    });
+
+    test('the four keep the local time over a clock change', () async {
+      const chicago = 'America/Chicago';
+      await run(cls(timezone: chicago), at(2026, 10, 28, 12, 0, chicago), {
+        '2026-10-28',
+      });
+
+      expect(due().first, at(2026, 11, 4, 19, 45, chicago));
+    });
+
+    test(
+      'overlapping reschedules leave only the last one\'s reminders',
+      () async {
+        final clock = at(2026, 12, 23, 12, 0);
+        await Future.wait([
+          run(cls(), clock, const {}),
+          run(cls(), clock, {'2026-12-23'}),
+        ]);
+
+        expect(plugin.pending.keys, isNot(contains(weekly)));
+        expect(plugin.pending, hasLength(4));
+      },
+    );
+
+    test('a class reschedule restores the weekly one', () async {
+      final clock = at(2026, 12, 23, 12, 0);
+      await run(cls(), clock, {'2026-12-23'});
+      await run(cls(), clock, const {});
+
+      expect(plugin.pending.keys, [weekly]);
+    });
   });
 }

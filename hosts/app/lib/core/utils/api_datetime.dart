@@ -11,6 +11,8 @@
 /// use `DateTime.parse` directly and carry the same latent bug.
 library;
 
+import 'package:intl/intl.dart';
+
 /// Matches a trailing `Z` or a numeric offset such as `+05:30` or `-0530`.
 final RegExp _timeZoneDesignator = RegExp(r'(Z|[+-]\d{2}:?\d{2})$');
 
@@ -56,3 +58,21 @@ String formatApiLocalDateTime(String? value) {
   return '${local.year}-${two(local.month)}-${two(local.day)} '
       '${two(local.hour)}:${two(local.minute)}';
 }
+
+/// A calendar day as the API sends it, `YYYY-MM-DD`: no time, so no zone to
+/// convert. Null for null and unparseable input.
+DateTime? parseApiDay(String? value) => DateTime.tryParse(value ?? '');
+
+/// The days of a `["YYYY-MM-DD"]` list from the API, in its order. Empty when
+/// there is no list; an entry that is not a date is left out.
+List<DateTime> parseApiDays(Object? value) => [
+  if (value is List)
+    for (final day in value) ?parseApiDay('$day'),
+];
+
+/// A calendar day as "2 Dec".
+String formatDayMonth(DateTime day) => DateFormat('d MMM').format(day);
+
+/// A calendar day as `YYYY-MM-DD`, the API's form.
+String isoDay(DateTime day) =>
+    '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';

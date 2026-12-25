@@ -7,6 +7,7 @@ import '../providers/permissions_provider.dart';
 import 'scheduled_notification_service.dart';
 import '../../features/classes/repositories/classes_repository.dart';
 import '../../features/classes/services/conduction_queue_store.dart';
+import '../../features/classes/providers/filled_forms_provider.dart';
 import '../../features/feedback/services/feedback_queue_store.dart';
 import '../../features/grand_quiz/repositories/grand_quiz_repository.dart';
 import '../../features/home/services/recent_actions_store.dart';
@@ -23,7 +24,8 @@ import 'form_draft_store.dart';
 /// - `settings_box` (theme, notification and reminder settings: per device),
 ///   except its `recent_actions:<token>` keys (Home's Jump back in) and its
 ///   `conduction_queue:<token>` keys (unsent conduction records) and its
-///   `form_draft:<token>:...` keys (unfinished forms), cleared below
+///   `form_draft:<token>:...` keys (unfinished forms) and its
+///   `filled_forms:<token>` keys (class days with a filled form), cleared below
 /// - the syllabus and WordPress content caches in `cache_box` (public content)
 /// Deliberately NOT cleared although per-user: `calendar_choices:<token>` in
 /// `settings_box` (the calendars followed, the main one and the month shifts).
@@ -58,6 +60,7 @@ Future<List<String>> clearPerUserLocalData() async {
   await step('unsent conduction', () => ConductionQueueStore().clearAll());
   await step('unsent feedback', () => FeedbackQueueStore().clearAll());
   await step('unfinished forms', () => FormDraftStore().clearAll());
+  await step('filled forms', () => FilledFormsStore().clearAll());
   await step('permissions', PermissionsNotifier.deleteSaved);
   await step('calendar and unsent settings', CalendarRepository.clearAll);
   await step('saved event calendar', EventCalendarRepository.clearAll);

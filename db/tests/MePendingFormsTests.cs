@@ -4,8 +4,9 @@ using NUnit.Framework;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// GET /me/pending-forms (issue 329, HOME-R5 to R13): the conduction forms a member's own classes have pending, for Home. The window is the 15 days before today (today itself is not counted);
-/// every class below meets every day of the week, so each day of the window is one expected form and a new class with no record has 15 pending. Dates are relative to today (UTC), so the file never goes stale.
+/// GET /me/pending-forms (issue 329, HOME-R5 to R13): the conduction forms a member's own classes have pending, for Home. The window is the 28 days before today (today itself is not counted);
+/// every class below meets every day of the week, so each day of the window is one expected form and a new class with no record has 28 pending.
+/// The records filed here are "not held, no reason", which cover their own day only, so the counts are the same on every weekday (the week rules are in <c>PendingDatesTests</c>). Dates are relative to today (UTC), so the file never goes stale.
 /// </summary>
 public sealed class MePendingFormsTests
 {
@@ -59,7 +60,7 @@ public sealed class MePendingFormsTests
     }
 
     private static Task FileAsync(int classId, string day) =>
-        TestDatabase.ExecuteAsync($"insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, created_by) select {classId}, teacher, {Today} - {day}, 1, {Admin} from classes.classes where id = {classId}");
+        TestDatabase.ExecuteAsync($"insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, created_by) select {classId}, teacher, {Today} - {day}, 0, {Admin} from classes.classes where id = {classId}");
 
     private async Task<System.Text.Json.Nodes.JsonArray> ItemsAsync(int caller) => await ListAsync(caller, "items");
 
@@ -95,7 +96,8 @@ public sealed class MePendingFormsTests
         Assert.That(items[0]!["classId"]!.GetValue<int>(), Is.EqualTo(Taught));
         Assert.That(items[0]!["code"]!.GetValue<string>(), Is.EqualTo("PF-1"));
         Assert.That(items[0]!["levelName"]!.GetValue<string>(), Is.EqualTo("MIQDAD"));
-        Assert.That(items[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(13));
+        Assert.That(items[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(26));
+        Assert.That(items[0]!["dates"]!.AsArray(), Has.Count.EqualTo(26));
     }
 
     [Test]
@@ -105,7 +107,7 @@ public sealed class MePendingFormsTests
 
         Assert.That(items, Has.Count.EqualTo(1));
         Assert.That(items[0]!["classId"]!.GetValue<int>(), Is.EqualTo(FlaggedClass));
-        Assert.That(items[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(15));
+        Assert.That(items[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(28));
     }
 
     [TestCase(Student)]
@@ -126,23 +128,23 @@ public sealed class MePendingFormsTests
     }
 
     [Test]
-    public async Task HOME_R8_the_window_is_the_fifteen_days_before_today()
+    public async Task HOME_R8_the_window_is_the_28_days_before_today()
     {
-        await FileAsync(Taught, "16");
+        await FileAsync(Taught, "29");
         await FileAsync(Taught, "0");
-        Assert.That((await ItemsAsync(Teacher))[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(15), "a record 16 days ago and one today are outside the window");
+        Assert.That((await ItemsAsync(Teacher))[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(28), "a record 29 days ago and one today are outside the window");
 
-        await FileAsync(Taught, "15");
-        Assert.That((await ItemsAsync(Teacher))[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(14), "a record 15 days ago is inside it");
+        await FileAsync(Taught, "28");
+        Assert.That((await ItemsAsync(Teacher))[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(27), "a record 28 days ago is inside it");
 
         await FileAsync(Taught, "1");
-        Assert.That((await ItemsAsync(Teacher))[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(13), "yesterday is the last day of it");
+        Assert.That((await ItemsAsync(Teacher))[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(26), "yesterday is the last day of it");
     }
 
     [Test]
     public async Task HOME_R10_nothing_pending_gives_an_empty_list()
     {
-        for (var day = 1; day <= 15; day++)
+        for (var day = 1; day <= 28; day++)
         {
             await FileAsync(Taught, day.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
@@ -275,13 +277,13 @@ public sealed class MePendingFormsTests
         var items = await ItemsAsync(Teacher);
 
         Assert.That(items, Has.Count.EqualTo(1));
-        Assert.That(items[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(15));
+        Assert.That(items[0]!["formsPending"]!.GetValue<int>(), Is.EqualTo(28));
     }
 
     [Test]
     public async Task HOME_R11_a_class_with_an_mcq_but_no_form_pending_still_lists_the_mcq()
     {
-        for (var day = 1; day <= 15; day++)
+        for (var day = 1; day <= 28; day++)
         {
             await FileAsync(Taught, day.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
