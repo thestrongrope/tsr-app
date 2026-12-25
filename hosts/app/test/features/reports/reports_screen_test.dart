@@ -21,6 +21,23 @@ class _FixedPermissions extends PermissionsNotifier {
   }
 }
 
+/// The weekly check (458), in its order.
+const _weekly = {
+  'Forms not filled': AppRoutes.adminSavedFormsNotFilled,
+  'Forms filled late': AppRoutes.adminSavedFormsLate,
+  'Classes not held': AppRoutes.adminSavedClassesNotHeld,
+  'Subjects not taught': AppRoutes.adminSavedSubjectsNotTaught,
+  'Low attendance': AppRoutes.adminSavedLowAttendance,
+  'Pending work (new)': AppRoutes.adminSavedPendingWork,
+};
+
+/// Tall enough that the list builds every entry.
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 Widget _app({List<String> permissions = const ['reports:read:gender']}) =>
     ProviderScope(
       key: UniqueKey(),
@@ -38,6 +55,7 @@ Widget _app({List<String> permissions = const ['reports:read:gender']}) =>
               AppRoutes.adminWeeklyReport,
               AppRoutes.adminSummaryReport,
               AppRoutes.adminSavedMcqAdherence,
+              ..._weekly.values,
             ])
               GoRoute(path: path, builder: (_, _) => Text('opened $path')),
           ],
@@ -58,7 +76,51 @@ void main() {
     });
   });
 
+  testWidgets('TC-REP-R44-01 the weekly check stands above the other reports, '
+      'in its order, and each opens', (tester) async {
+    _tall(tester);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    final order = ['Weekly check (new)', ..._weekly.keys, 'Conduction Report'];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i - 1]), lessThan(top(order[i])), reason: order[i]);
+    }
+    expect(
+      tester.getSemantics(find.text('Weekly check (new)')),
+      isSemantics(isHeader: true),
+    );
+
+    for (final entry in _weekly.entries) {
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      expect(find.text('opened ${entry.value}'), findsOneWidget);
+      GoRouter.of(tester.element(find.text('opened ${entry.value}'))).pop();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('TC-REP-R44-01 the search covers both groups', (tester) async {
+    _tall(tester);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'low attendance');
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly check (new)'), findsOneWidget);
+    expect(find.text('Low attendance'), findsWidgets);
+    expect(find.text('Conduction Report'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'class summary');
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly check (new)'), findsNothing);
+    expect(find.text('Class Summary'), findsOneWidget);
+    expect(find.text('No reports match your search.'), findsNothing);
+  });
+
   testWidgets('lists every report with its description', (tester) async {
+    _tall(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -148,6 +210,7 @@ void main() {
   testWidgets('searching narrows the list by name or description', (
     tester,
   ) async {
+    _tall(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -175,6 +238,7 @@ void main() {
   });
 
   testWidgets('tapping a report opens it', (tester) async {
+    _tall(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 

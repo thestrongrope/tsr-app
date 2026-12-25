@@ -6,12 +6,17 @@ import '../../reports/providers/reports_provider.dart';
 import '../models/saved_report.dart';
 import '../repositories/saved_reports_repository.dart';
 
-/// What the report screen asks for. A null gender or level is not sent.
+/// What the report screen asks for. A null value is not sent; [from] and [to]
+/// are set only where the reader chose them.
 typedef SavedReportQuery = ({
   String reportKey,
   int? gender,
   String? level,
   String search,
+  String? country,
+  String? city,
+  String? from,
+  String? to,
 });
 
 /// The rows behind one figure of one row.
@@ -20,6 +25,8 @@ typedef SavedRowsQuery = ({
   int id,
   String figure,
   int gender,
+  String? from,
+  String? to,
 });
 
 /// No automatic retry: the screen shows why it failed and offers one.
@@ -30,6 +37,10 @@ final savedReportProvider = FutureProvider.autoDispose
         gender: query.gender,
         level: query.level,
         search: query.search,
+        country: query.country,
+        city: query.city,
+        from: query.from,
+        to: query.to,
       ),
       retry: (retryCount, error) => null,
     );
@@ -41,6 +52,8 @@ final savedReportRowsProvider = FutureProvider.autoDispose
         query.id,
         figure: query.figure,
         gender: query.gender,
+        from: query.from,
+        to: query.to,
       ),
       retry: (retryCount, error) => null,
     );
@@ -62,6 +75,10 @@ final shareSavedReportProvider = Provider<ShareSavedReport>(
       gender: query.gender,
       level: query.level,
       search: query.search,
+      country: query.country,
+      city: query.city,
+      from: query.from,
+      to: query.to,
     );
     // The title comes from the server: nothing but letters and digits reaches
     // the file name.

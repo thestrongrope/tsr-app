@@ -54,7 +54,9 @@ class SavedTable extends ConsumerWidget {
         for (final c in columns)
           DataColumn(
             label: Text(c.label),
-            numeric: c.kind != SavedColumnKind.text,
+            numeric:
+                c.kind == SavedColumnKind.number ||
+                c.kind == SavedColumnKind.percent,
           ),
       ],
       rows: [

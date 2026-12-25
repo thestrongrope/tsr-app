@@ -209,6 +209,15 @@ abstract class AppRoutes {
   static const adminSavedReports = '/admin/reports/saved';
   static const adminSavedMcqAdherence = '$adminSavedReports/mcq-adherence';
 
+  // The weekly check (458).
+  static const adminSavedFormsNotFilled = '$adminSavedReports/forms-not-filled';
+  static const adminSavedFormsLate = '$adminSavedReports/forms-late';
+  static const adminSavedClassesNotHeld = '$adminSavedReports/classes-not-held';
+  static const adminSavedSubjectsNotTaught =
+      '$adminSavedReports/subjects-not-taught';
+  static const adminSavedLowAttendance = '$adminSavedReports/low-attendance';
+  static const adminSavedPendingWork = '$adminSavedReports/pending-work';
+
   /// The rows behind one figure. Everything is in the address, so a reload in
   /// the browser keeps it.
   static String adminSavedReportRows(
@@ -216,9 +225,16 @@ abstract class AppRoutes {
     int id, {
     required String figure,
     required int gender,
+    String? from,
+    String? to,
   }) => Uri(
     path: '$adminSavedReports/$key/rows/$id',
-    queryParameters: {'figure': figure, 'gender': '$gender'},
+    queryParameters: {
+      'figure': figure,
+      'gender': '$gender',
+      'from': ?from,
+      'to': ?to,
+    },
   ).toString();
   static const adminActiveTeachers = '/admin/reports/active-teachers';
   static const adminQuranLeaderboard = '/admin/reports/quran-leaderboard';

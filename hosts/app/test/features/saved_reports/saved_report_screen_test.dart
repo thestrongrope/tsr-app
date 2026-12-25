@@ -59,6 +59,11 @@ SavedReport _report({
   String? level,
   String? search,
   bool empty = false,
+  SavedChoice country = const SavedChoice(),
+  SavedChoice city = const SavedChoice(),
+  SavedPeriod? period,
+  List<SavedColumn> columns = _columns,
+  List<SavedRow>? rows,
 }) => SavedReport(
   title: 'Room use',
   scopeNote: 'Covers only your rooms.',
@@ -68,13 +73,17 @@ SavedReport _report({
     level: level,
     levelChoices: const ['AMMAR', 'BILAL'],
     search: search,
+    country: country,
+    city: city,
+    period: period,
   ),
-  columns: _columns,
+  columns: columns,
   rows: empty
       ? const []
-      : const [
-          SavedRow(id: 7, cells: ['SM2', 12, 33.3]),
-        ],
+      : rows ??
+            const [
+              SavedRow(id: 7, cells: ['SM2', 12, 33.3]),
+            ],
 );
 
 const _rows = SavedRows(
@@ -120,7 +129,7 @@ Widget _wrap(
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => const SavedReportScreen(reportKey: 'rooms'),
+          builder: (_, _) => SavedReportScreen(reportKey: 'rooms'),
         ),
         GoRoute(
           path: '${AppRoutes.adminSavedReports}/:key/rows/:id',
@@ -164,6 +173,10 @@ void main() {
       gender: null,
       level: null,
       search: '',
+      country: null,
+      city: null,
+      from: null,
+      to: null,
     ));
     expect(find.text('Room use'), findsOneWidget);
 
@@ -187,6 +200,10 @@ void main() {
       gender: 2,
       level: null,
       search: 'sm',
+      country: null,
+      city: null,
+      from: null,
+      to: null,
     ));
   });
 
@@ -223,6 +240,8 @@ void main() {
       id: 7,
       figure: 'chairs',
       gender: 1,
+      from: null,
+      to: null,
     ));
     expect(find.text('SM2'), findsOneWidget);
     expect(find.text('Red chair'), findsOneWidget);
@@ -363,6 +382,10 @@ void main() {
       gender: 2,
       level: 'AMMAR',
       search: 'sm',
+      country: null,
+      city: null,
+      from: null,
+      to: null,
     ));
     expect(shared.single.$2, 'Room use');
     expect(shared.single.$3, ReportFormat.xlsx);
@@ -403,5 +426,326 @@ void main() {
 
     expect(find.text('Class not found'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
+  });
+
+  for (final wide in [false, true]) {
+    testWidgets('TC-REP-R4-03 picked dates are sent, to the rows and the file '
+        'too (${wide ? 'wide' : 'narrow'})', (tester) async {
+      if (wide) useDesktopWindow(tester);
+      final asked = <SavedReportQuery>[];
+      final opened = <SavedRowsQuery>[];
+      final shared = <SavedReportQuery>[];
+      await tester.pumpWidget(
+        _wrap(
+          (q) async => _report(
+            // The server's days, which need not be the ones picked.
+            period: SavedPeriod(
+              from: q.from == null ? '2026-11-27' : '2026-12-01',
+              to: q.to == null ? '2026-12-24' : '2026-12-10',
+              canChange: true,
+            ),
+          ),
+          asked: asked,
+          rows: (q) async {
+            opened.add(q);
+            return _rows;
+          },
+          share: (query, _, _) async => shared.add(query),
+          wide: wide,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(asked.single.from, isNull);
+
+      await tester.tap(find.text('27 Nov 2026 to 24 Dec 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(DateRangePickerDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, '12/01/2026');
+      await tester.enterText(fields.last, '12/15/2026');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(asked.last.from, '2026-12-01');
+      expect(asked.last.to, '2026-12-15');
+      expect(find.text('1 Dec 2026 to 10 Dec 2026'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Share'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share as Excel'));
+      await tester.pumpAndSettle();
+      expect(
+        (shared.single.from, shared.single.to),
+        ('2026-12-01', '2026-12-10'),
+      );
+
+      await tester.tap(find.text(wide ? '12' : 'Chairs: 12'));
+      await tester.pumpAndSettle();
+      expect(
+        (opened.single.from, opened.single.to),
+        ('2026-12-01', '2026-12-10'),
+      );
+    });
+  }
+
+  testWidgets('TC-REP-R4-03 a fixed period is text, and is never sent', (
+    tester,
+  ) async {
+    final opened = <SavedRowsQuery>[];
+    final shared = <SavedReportQuery>[];
+    await tester.pumpWidget(
+      _wrap(
+        (_) async => _report(
+          period: const SavedPeriod(
+            from: '2026-12-13',
+            to: '2026-12-19',
+            canChange: false,
+          ),
+        ),
+        rows: (q) async {
+          opened.add(q);
+          return _rows;
+        },
+        share: (query, _, _) async => shared.add(query),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('13 Dec 2026 to 19 Dec 2026'), findsOneWidget);
+    expect(find.byIcon(Icons.date_range), findsNothing);
+
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share as PDF'));
+    await tester.pumpAndSettle();
+    expect((shared.single.from, shared.single.to), (null, null));
+
+    await tester.tap(find.text('Chairs: 12'));
+    await tester.pumpAndSettle();
+    expect((opened.single.from, opened.single.to), (null, null));
+  });
+
+  testWidgets('TC-REP-R4-03 refused dates can still be changed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap((q) async {
+        if (q.from != null) throw const ApiException('Too long.', 422);
+        return _report(
+          period: const SavedPeriod(
+            from: '2026-11-27',
+            to: '2026-12-24',
+            canChange: true,
+          ),
+        );
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.date_range));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(DateRangePickerDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, '12/01/2026');
+    await tester.enterText(fields.last, '12/15/2026');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Too long.'), findsOneWidget);
+    expect(find.text('1 Dec 2026 to 15 Dec 2026'), findsOneWidget);
+  });
+
+  for (final wide in [false, true]) {
+    testWidgets('TC-REP-R45 country and city are offered, shown and sent, and '
+        'a change of gender clears them (${wide ? 'wide' : 'narrow'})', (
+      tester,
+    ) async {
+      if (wide) useDesktopWindow(tester);
+      final asked = <SavedReportQuery>[];
+      final opened = <SavedRowsQuery>[];
+      final shared = <SavedReportQuery>[];
+      await tester.pumpWidget(
+        _wrap(
+          (q) async => _report(
+            gender: q.gender ?? 1,
+            genders: const [1, 2],
+            level: q.level,
+            country: SavedChoice(
+              value: q.country,
+              choices: const ['India', 'Kenya'],
+            ),
+            city: SavedChoice(
+              value: q.city,
+              choices: const ['Mumbai', 'Nairobi'],
+            ),
+          ),
+          asked: asked,
+          rows: (q) async {
+            opened.add(q);
+            return _rows;
+          },
+          share: (query, _, _) async => shared.add(query),
+          wide: wide,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Country'), findsOneWidget);
+      expect(find.text('City'), findsOneWidget);
+      expect(find.text('Gents · All levels'), findsOneWidget);
+
+      Future<void> choose(String label, String value) async {
+        await tester.tap(
+          find.widgetWithText(DropdownButtonFormField<String?>, label),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(value).last);
+        await tester.pumpAndSettle();
+      }
+
+      await choose('Country', 'India');
+      await choose('City', 'Mumbai');
+      expect((asked.last.country, asked.last.city), ('India', 'Mumbai'));
+      expect(find.text('Gents · All levels · India · Mumbai'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Share'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share as Excel'));
+      await tester.pumpAndSettle();
+      expect((shared.single.country, shared.single.city), ('India', 'Mumbai'));
+
+      await tester.tap(find.text('Ladies'));
+      await tester.pumpAndSettle();
+      expect((asked.last.country, asked.last.city), (null, null));
+      expect(find.text('India'), findsNothing);
+      expect(find.text('Mumbai'), findsNothing);
+      expect(find.text('All'), findsNWidgets(3));
+
+      await choose('City', 'Nairobi');
+      await choose('City', 'All');
+      expect(asked.last.city, isNull);
+    });
+  }
+
+  for (final wide in [false, true]) {
+    testWidgets('dates and a long finding are written out '
+        '(${wide ? 'wide' : 'narrow'})', (tester) async {
+      if (wide) {
+        useDesktopWindow(tester);
+      } else {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
+      const finding =
+          'Arabic: not taught for 2 weeks; Aqaed: not taught for 3 weeks; '
+          'Akhlaq: not taught for 4 weeks';
+      await tester.pumpWidget(
+        _wrap(
+          (_) async => _report(
+            columns: const [
+              SavedColumn(
+                key: 'a',
+                label: 'Class',
+                kind: SavedColumnKind.text,
+                rule: null,
+                opens: false,
+              ),
+              SavedColumn(
+                key: 'b',
+                label: 'Held on',
+                kind: SavedColumnKind.date,
+                rule: null,
+                opens: false,
+              ),
+              SavedColumn(
+                key: 'c',
+                label: 'Finding',
+                kind: SavedColumnKind.text,
+                rule: null,
+                opens: false,
+              ),
+            ],
+            rows: const [
+              SavedRow(id: 1, cells: ['SM2', '2026-12-03', finding]),
+            ],
+          ),
+          wide: wide,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(wide ? '3 Dec 2026' : 'Held on: 3 Dec 2026'),
+        findsOneWidget,
+      );
+      expect(find.text(wide ? finding : 'Finding: $finding'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (wide) {
+        final table = tester.widget<DataTable>(find.byType(DataTable));
+        expect(table.columns[1].numeric, isFalse);
+      }
+    });
+  }
+
+  testWidgets('an answer without the new fields shows none of them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap((_) async => _report()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Country'), findsNothing);
+    expect(find.text('City'), findsNothing);
+    expect(find.byIcon(Icons.date_range), findsNothing);
+    expect(find.text('Gents · All levels'), findsOneWidget);
+    expect(find.text('Chairs: 12'), findsOneWidget);
+  });
+
+  testWidgets('another report starts with no filters of the last one', (
+    tester,
+  ) async {
+    final asked = <SavedReportQuery>[];
+    final router = GoRouter(
+      initialLocation: '/rooms',
+      routes: [
+        GoRoute(
+          path: '/:key',
+          builder: (_, state) =>
+              SavedReportScreen(reportKey: state.pathParameters['key']!),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          permissionsProvider.overrideWith(
+            (ref) => _FixedPermissions(const ['reports:read:all']),
+          ),
+          savedReportProvider.overrideWith((ref, query) {
+            asked.add(query);
+            return _report(level: query.level);
+          }),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'BILAL'));
+    await _type(tester, 'sm');
+    await _settle(tester);
+    expect((asked.last.level, asked.last.search), ('BILAL', 'sm'));
+
+    router.go('/chairs');
+    await tester.pumpAndSettle();
+
+    expect(asked.last.reportKey, 'chairs');
+    expect((asked.last.level, asked.last.search), (null, ''));
+    expect(find.text('sm'), findsNothing);
   });
 }
