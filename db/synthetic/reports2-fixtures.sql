@@ -6,6 +6,7 @@
  *
  * Callers: 921001 super admin (role 1)   921002 gents admin (3)   921003 ladies admin (4)   921004 coordinator "r2_coord" (role 5; gents R2solo and R2ville classes and ladies R2ville classes: 98101 98102 98104 98106 98107)
  *   921005 coordinator "r2_one" (gents class 98101 only)   921006 plain member   921007 holder of the named grant quran-leaderboard:read:all only   921008 coordinator "r2_grant" (role 5 + that grant; class 98101 only)
+ * 921036 a student of 98106 with the MCQ flag (the saved reports refuse them; only the new API's fixtures hold this member).
  * Teachers: 921011 (gents, 98101 98102 98105 98107; two devices)   921012 (gents, 98103, outside r2_coord's reach; one device)   921013 (ladies member, 98104; no device)   98106's teacher 921099 has NO member row.
  * Classes (level 1 SALMAN, 2 ABUZAR, 3 MIQDAD): 98101 gents MIQDAD city R2solo   98102 gents ABUZAR R2ville   98103 gents SALMAN R2elsewhere   98104 LADIES MIQDAD R2ville   98105 gents MIQDAD R2elsewhere CLOSED
  *   98106 gents MIQDAD R2ville (teacher without a member row)   98107 gents ABUZAR R2ville.
@@ -19,7 +20,7 @@
 INSERT INTO identity.users (token, email)
 SELECT v.token, 'r2.' || v.token || '@example.invalid' FROM (VALUES
   (921001), (921002), (921003), (921004), (921005), (921006), (921007), (921008), (921011), (921012), (921013),
-  (921021), (921022), (921023), (921024), (921025), (921026), (921027), (921028), (921029), (921030), (921031), (921032), (921033), (921034), (921035)
+  (921021), (921022), (921023), (921024), (921025), (921026), (921027), (921028), (921029), (921030), (921031), (921032), (921033), (921034), (921035), (921036)
 ) AS v (token)
 WHERE NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.token = v.token);
 
@@ -28,7 +29,7 @@ UPDATE identity.users u SET email = 'r2.' || u.token || '@example.invalid' WHERE
 INSERT INTO membership.member_profiles (user_id, name, gender, mobile)
 SELECT u.id, 'R2 Member ' || v.token, CASE WHEN v.token IN (921003, 921013, 921025) THEN '2' ELSE '1' END, '+91000092' || right(v.token::text, 4) FROM (VALUES
   (921001), (921002), (921003), (921004), (921005), (921006), (921007), (921008), (921011), (921012), (921013),
-  (921021), (921022), (921023), (921024), (921025), (921026), (921027), (921028), (921029), (921030), (921031), (921032), (921033), (921034), (921035)
+  (921021), (921022), (921023), (921024), (921025), (921026), (921027), (921028), (921029), (921030), (921031), (921032), (921033), (921034), (921035), (921036)
 ) AS v (token)
 JOIN identity.users u ON u.token = v.token
 ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile;
@@ -102,7 +103,8 @@ INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin
   (9710515, 98104, 921025, DATE '2019-01-07', 0, NULL, NULL, NULL, 'A'),
   (9710516, 98104, 921029, DATE '2019-01-07', 0, NULL, NULL, NULL, 'A'),
   (9710517, 98105, 921027, DATE '2019-01-07', 0, NULL, NULL, NULL, 'A'),
-  (9710518, 98107, 921035, DATE '2019-01-07', 0, TIMESTAMPTZ '2019-02-10 00:00:00+00', 'R2 left', 900315, 'I');
+  (9710518, 98107, 921035, DATE '2019-01-07', 0, TIMESTAMPTZ '2019-02-10 00:00:00+00', 'R2 left', 900315, 'I'),
+  (9710519, 98106, 921036, DATE '2019-01-07', 1, NULL, NULL, NULL, 'A');
 UPDATE classes.class_students SET created_at = joined_on + TIME '08:00' AT TIME ZONE 'UTC' WHERE class_id BETWEEN 98101 AND 98107;
 
 INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, non_conduction_reason, duration, attendance, created_by, created_at) VALUES

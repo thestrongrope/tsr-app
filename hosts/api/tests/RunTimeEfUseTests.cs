@@ -32,6 +32,8 @@ public sealed partial class RunTimeEfUseTests
             "domains/assessment/api/AssessmentContext.cs", "domains/assessment/api/Tsr.Assessment.Api.csproj", []),
         new("classes", "domains/classes/api/ClassesModule.cs", "services.AddDomainContext<ClassesContext>(ClassesContext.SchemaName);",
             "domains/classes/api/ClassesContext.cs", "domains/classes/api/Tsr.Classes.Api.csproj", []),
+        // Reporting owns no table, as search.
+        new("reporting", null, null, null, "domains/reporting/api/Tsr.Reporting.Api.csproj", []),
     ];
 
     [GeneratedRegex("""<Using\s[^>]*Include\s*=\s*"[^"]*EntityFramework""")]

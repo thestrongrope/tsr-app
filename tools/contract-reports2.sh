@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the reports2 lane's Hurl contract files (MCQ summary, MCQ adherence, Quran leaderboard, pending nudge) against one side.
+# Run the reports2 lane's Hurl contract files (MCQ summary, MCQ adherence, Quran leaderboard, pending nudge; on the new API also the saved reports of domains/reporting) against one side.
 # Usage: tools/contract-reports2.sh test|parity [--prepare] [extra hurl args]
 #   test    the new API on the synthetic TEST stack (TSR_STACK=n: tools/test-stack.sh up); never the dev stack (real data)
 #   parity  the PHP API on the shared parity stack (http://127.0.0.1:18091); takes the parity lock; loads only this lane's rows
@@ -50,6 +50,9 @@ case "$SIDE" in
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/reports2-fixtures.sql
     MINT="tools/dev-auth/mint-token.sh"
+    # The saved reports are not in PHP. A teacher and a student with the MCQ flag, whom they refuse.
+    FILES+=(domains/reporting/spec/tests/*.hurl)
+    MEMBERS+=("r2_teacher=r2.921011@example.invalid" "r2_mcq=r2.921036@example.invalid")
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/reports2.vars" ;;
   parity)

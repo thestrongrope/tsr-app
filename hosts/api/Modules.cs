@@ -7,6 +7,7 @@ using Tsr.Identity.Api;
 using Tsr.Membership.Api;
 using Tsr.Notifications.Api;
 using Tsr.Platform.Api;
+using Tsr.Reporting.Api;
 using Tsr.Search.Api;
 
 namespace Tsr.Host.Api;
@@ -32,5 +33,6 @@ public static class Modules
         new("assessment", AssessmentModule.Dependencies, typeof(AssessmentModule).Assembly),
         new("notifications", NotificationsModule.Dependencies, typeof(NotificationsModule).Assembly),
         new("search", SearchModule.Dependencies, typeof(SearchModule).Assembly),
+        new("reporting", ReportingModule.Dependencies, typeof(ReportingModule).Assembly),
     ];
 }

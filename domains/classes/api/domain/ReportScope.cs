@@ -26,11 +26,17 @@ internal sealed record ReportScope(int Gender, bool All, bool HasGenderLimit, in
     public static async Task<(ReportScope? Scope, IResult? Refusal)> OpenAsync(HttpContext context, Permissions permissions, Caller caller, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var asked = context.Request.Query["gender"];
+        return await OpenAsync(asked.Count == 0 ? null : asked[^1], permissions, caller, ct);
+    }
+
+    /// <summary>The same for a gender already read from the request (null: none asked), for the dataset classes publishes.</summary>
+    public static async Task<(ReportScope? Scope, IResult? Refusal)> OpenAsync(string? asked, Permissions permissions, Caller caller, CancellationToken ct)
+    {
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(caller);
         var reach = await permissions.ReachAsync(caller, "reports:read", ct);
-        var asked = context.Request.Query["gender"];
-        var gender = GenderOf(reach.GenderLock, asked.Count == 0 ? null : asked[^1]);
+        var gender = GenderOf(reach.GenderLock, asked);
         if (!await permissions.CanAsync(caller, "reports:read", AccessTarget.ForGender(gender), ct))
         {
             return (null, Refusals.NotPermitted());

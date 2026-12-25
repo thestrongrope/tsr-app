@@ -38,5 +38,6 @@
     <ProjectReference Include="../../domains/assessment/api/Tsr.Assessment.Api.csproj" />
     <ProjectReference Include="../../domains/notifications/api/Tsr.Notifications.Api.csproj" />
     <ProjectReference Include="../../domains/search/api/Tsr.Search.Api.csproj" />
+    <ProjectReference Include="../../domains/reporting/api/Tsr.Reporting.Api.csproj" />
   </ItemGroup>
 </Project>

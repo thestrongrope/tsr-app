@@ -24,6 +24,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 ## What it owns
 
 - Tables `feedback`, `geo_countries`, `geo_postal_codes`, `geo_cities`, `lookups` (the 7 class request lists, 72 options, seeded from PHP), in schema `platform` (`api/PlatformContext.cs`; migrations in `api/Migrations/`).
+- Table `report_runs` (migration `AddReportRuns`): append only, one row per saved report that answered (user id, report key and version, kind, gender, level, searched, rows, time; never the search text). Written and erased through the commands below; `domains/reporting` is its caller.
 - Permissions `feedback:create:self`, `feedback:review:all` (seeded by access's first migration; the catalog itself belongs to `access`). `feedback:review` also counts for the Manage tab (`PermissionsSnapshot.AdminModulePermissions`, PHP does not have it).
 - As platform tables with no domain: `outbox`, `outbound_messages`, `admin_access_log` (PHP's `schema_migrations` is not ported: EF's history tables replace it). `outbox` holds domain events and is written inside the caller's transaction by `shared/api/Outbox.cs`; `outbound_messages` is the delivery queue (push, WhatsApp, search), its `payload` JSON kept as text.
 - `genders` and `languages` are their own tables here, not rows of `lookups`: other tables store their ids, so a straight copy is simpler (design decision 5).
@@ -52,6 +53,7 @@ memory, per process); `GeoGate` supplies the limit and the wording.
 Static methods of `PlatformCommands`; the doc comment of each states its SQL and PHP source.
 
 - `RecordAdminAccessAsync(httpContext, userId, token, roleId, ct)` (`api/PlatformCommands.cs`): PHP's `api_log_admin_action`. One `admin_access_log` row for a caller whose role is 1, 3, 4, 5 or 7. It finds the `NpgsqlDataSource` in the request's services and commits at once on its own pooled connection, so it is never part of the caller's transaction. A failed write is logged (Warning, no request values) and never fails the request; a cancelled one is not caught. Used by `classes` and `notifications`; proved by `db/tests/AdminAuditTests.cs`.
+- `RecordReportRunAsync(httpContext, ReportRun, ct)`: one `report_runs` row, committed at once as the audit row; a failed write is logged without values and never fails the report. Used by `reporting`. `EraseReportRunsAsync(tx, userId, ct)`: account deletion (`identity`). Proved by `db/tests/SavedReportTests.cs`.
 - `QueueMessagesAsync` (queues `outbound_messages` rows, sends nothing; used by `notifications`), `EraseFeedbackAsync` (also empties the pushes that quote the feedback) and `RedactRecipientsAsync` (account deletion; used by `identity`): same file.
 - `ClaimMessagesAsync`, `MarkSentAsync`, `MarkFailedAsync`, `ReleaseMessageAsync`, `MarkDeadAsync` (`api/PlatformCommands.Queue.cs`): the delivery queue, below. Used by `notifications` (the push drain); proved by `db/tests/TestPushDrainTests.cs`.
 

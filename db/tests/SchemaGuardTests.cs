@@ -61,7 +61,7 @@ public sealed class SchemaGuardTests
     };
 
     /// <summary>Domains that own no table (routes only), so no context.</summary>
-    private static readonly HashSet<string> DomainsWithoutTables = ["search"];
+    private static readonly HashSet<string> DomainsWithoutTables = ["search", "reporting"];
 
     /// <summary>Foreign keys that may cross schemas. Empty: platform's two into identity.users were dropped by its DropIdentityForeignKeys migration.</summary>
     private static readonly HashSet<string> CrossSchemaForeignKeys = [];

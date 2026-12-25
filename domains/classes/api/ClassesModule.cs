@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Notifications.Api.Domain;
 using Tsr.Classes.Api.Features.AdminClassesMissingDetails;
@@ -143,6 +144,7 @@ public static class ClassesModule
         services.Replace(ServiceDescriptor.Scoped<IConductionReport, ConductionReportSupply>());
         services.TryAddSingleton<MemberRateLimit>();
         ReportApiKey.AddReportApiKey(services);
+        services.AddScoped(provider => new McqSyllabusDataset(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<Permissions>()));
         return services;
     }
 

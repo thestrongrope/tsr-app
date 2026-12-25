@@ -1,0 +1,177 @@
+openapi: 3.1.0
+info:
+  title: TSR reporting
+  version: 0.1.0
+  description: |
+    Saved reports. Forward compatible: a store-live app keeps calling it, so add fields freely but never remove or change one without
+    the release process. Every error body is {"detail": "..."}. A first sign-in creates the member's row, as the other reports.
+servers:
+  - url: https://gateway.tsr-app-dev.orb.local
+    description: Local dev stack (gateway)
+paths:
+  /saved-reports/{key}:
+    get:
+      operationId: savedReportRun
+      summary: Run a saved report
+      description: |
+        Guards in order: sign-in (401), the report (404 "Report not found"), access (reports:read for the gender; 403), size and time (422 "This report is too large to show.
+        Choose a level or search for a class.": more than 10,000 rows, or reading and calculating took over 10 seconds), level (422 "Unknown level"). Other query
+        parameters are ignored. When a parameter is given twice the last value is read. A reader locked to one gender gets it whatever is asked; else only "2" is ladies.
+        Rows are ordered by the report's order, then gender, level order and class id. Slice: features/report-run/ReportRun.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+        - {$ref: "#/components/parameters/Gender"}
+        - {$ref: "#/components/parameters/Level"}
+        - {$ref: "#/components/parameters/Search"}
+      responses:
+        "200":
+          description: The report as data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, version, title, description, scopeNote, filters, columns, rows]
+                properties:
+                  key: {type: string}
+                  version: {type: integer}
+                  title: {type: string}
+                  description: {type: string}
+                  scopeNote: {type: string}
+                  filters:
+                    type: object
+                    required: [gender, level, search]
+                    properties:
+                      gender:
+                        type: object
+                        required: [value, choices]
+                        properties:
+                          value: {type: integer}
+                          choices: {type: array, items: {type: integer}}
+                      level:
+                        type: object
+                        required: [value, choices]
+                        properties:
+                          value: {type: [string, "null"]}
+                          choices:
+                            type: array
+                            items: {type: string}
+                            description: The levels of the reader's classes in the report's order, before level and search apply.
+                      search: {type: [string, "null"]}
+                  columns:
+                    type: array
+                    items: {$ref: "#/components/schemas/Column"}
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, cells]
+                      properties:
+                        id: {type: integer, description: The class id}
+                        cells: {$ref: "#/components/schemas/Cells"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /saved-reports/{key}/rows/{id}:
+    get:
+      operationId: savedReportRows
+      summary: The rows behind one figure of one class
+      description: |
+        Guards in order: sign-in (401), the report (404), access (403), size and time (422), figure (422 "Unknown figure": not a column that opens), the class (404 "Class
+        not found": not in the reader's report). The level and search filters do not apply. Slice: features/report-detail/ReportDetail.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: figure, in: query, required: true, description: The key of a column whose opens is true, schema: {type: string}}
+        - {$ref: "#/components/parameters/Gender"}
+      responses:
+        "200":
+          description: title is the class code, figure the column's label
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [title, figure, columns, rows]
+                properties:
+                  title: {type: string}
+                  figure: {type: string}
+                  columns:
+                    type: array
+                    items: {$ref: "#/components/schemas/Column"}
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [cells]
+                      properties:
+                        cells: {$ref: "#/components/schemas/Cells"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /saved-reports/{key}/download:
+    get:
+      operationId: savedReportDownload
+      summary: The report as an Excel or PDF file
+      description: |
+        Guards in order: format (422, before the sign-in), sign-in (401), the report (404), access (403), size and time (422: more than 50,000 rows in the file), level (422).
+        503 when the PDF renderer is down. Section 1: the classes as on screen under the scope note and the filters. Section 2, Excel only, "Standard MCQs": a row per MCQ of
+        those classes with the 16 columns of MCQ_adherence.csv. Named MCQ-adherence.xlsx or .pdf. Slice: features/report-download/ReportDownload.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
+        - {$ref: "#/components/parameters/Gender"}
+        - {$ref: "#/components/parameters/Level"}
+        - {$ref: "#/components/parameters/Search"}
+      responses:
+        "200":
+          description: The file (attachment)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}
+            application/pdf: {schema: {type: string, format: binary}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+components:
+  securitySchemes:
+    memberToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID token
+  parameters:
+    Key: {name: key, in: path, required: true, description: mcq-adherence, schema: {type: string}}
+    Gender: {name: gender, in: query, required: false, schema: {type: string}}
+    Level: {name: level, in: query, required: false, description: A level name from filters.level.choices, ignoring case, schema: {type: string}}
+    Search: {name: search, in: query, required: false, description: Class code or teacher contains this, ignoring case, schema: {type: string}}
+  schemas:
+    Column:
+      type: object
+      required: [key, label, kind, rule, opens]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        kind: {type: string, enum: [text, number, percent]}
+        rule: {type: [string, "null"], description: The figure's rule in one sentence; null for a column that is not a figure}
+        opens: {type: boolean, description: Whether the figure has rows behind it}
+    Cells:
+      type: array
+      description: One cell per column, in column order.
+      items: {type: [string, integer, number, "null"]}
+  responses:
+    Problem:
+      description: A refusal
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail: {type: string}

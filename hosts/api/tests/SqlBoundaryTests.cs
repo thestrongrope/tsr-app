@@ -13,7 +13,7 @@ namespace Tsr.Host.Api.Tests;
 public sealed partial class SqlBoundaryTests
 {
     private static readonly string[] Schemas =
-        ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications", "search"];
+        ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications", "search", "reporting"];
 
     /// <summary>Applied migrations that name another schema's table (foreign keys). A new entry needs a reason; the list never grows.</summary>
     private static readonly string[] Frozen =
@@ -23,7 +23,7 @@ public sealed partial class SqlBoundaryTests
         "domains/platform/api/Migrations/20261110122813_DropIdentityForeignKeys.cs",
     ];
 
-    [GeneratedRegex("""(?<![\w."])"?(identity|access|platform|membership|content|classes|assessment|notifications|search)"?\."?([a-z_][a-z0-9_]*)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("""(?<![\w."])"?(identity|access|platform|membership|content|classes|assessment|notifications|search|reporting)"?\."?([a-z_][a-z0-9_]*)""", RegexOptions.IgnoreCase)]
     private static partial Regex Qualified();
 
     [GeneratedRegex(@"\b(select|insert|update|delete|from|join|into|references|alter|create|drop|truncate)\b", RegexOptions.IgnoreCase)]

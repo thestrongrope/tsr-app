@@ -1,0 +1,21 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Tsr.Reporting.Api.Features.ReportDetail;
+using Tsr.Reporting.Api.Features.ReportRun;
+using Tsr.Shared.Api;
+
+namespace Tsr.Reporting.Api.Domain;
+
+/// <summary>What reporting writes as JSON, without reflection. The types a cell can hold are listed, because a cell is an <c>object</c>.</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(ReportRunSlice.Answer), TypeInfoPropertyName = "RunAnswer")]
+[JsonSerializable(typeof(ReportDetailSlice.Answer), TypeInfoPropertyName = "DetailAnswer")]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(int))]
+[JsonSerializable(typeof(PhpFloat))]
+internal sealed partial class ReportingJson : JsonSerializerContext
+{
+    /// <summary>For the answer: the host's own options (web defaults and the relaxed encoder, so '+' and non-ASCII text stay as written).</summary>
+    public static ReportingJson Answers { get; } = new(new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+}

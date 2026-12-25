@@ -23,7 +23,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | Part | State |
 |---|---|
 | Schema `classes`, 19 tables: `classes`, `class_levels`, `tags`, `class_tags`, `class_schedules`, `topics`, `class_schedule_topics`, `class_sessions`, `class_attendance`, `class_students` (enrolment), `student_transfers`, `class_audit_log`, `teachers`, `teachers_history`, `syllabus`, `guides`, `class_events`, `class_events_registration`, `student_claims` (the claim links; migration `StudentClaims`) | built; migration `Initial` |
-| Port `IClassScopes` (access), supplied from `api/ClassScopes.cs` (`Services.Replace`, because `AddAccess` registers first) | built; `IClassEnrolments` (membership) not yet: membership uses its default. No other public interface yet |
+| Port `IClassScopes` (access), supplied from `api/ClassScopes.cs` (`Services.Replace`, because `AddAccess` registers first) | built; `IClassEnrolments` (membership) not yet: membership uses its default. The other public interface: `McqSyllabusDataset`, below |
 | PHP's trigger on `classes` (the share `link`) | not ported as a trigger: `POST /classes` draws the link (ten random base-36 characters) |
 
 ## Owns
@@ -57,6 +57,10 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | `AssessmentCommands.MoveQuizRecordsAsync` | assessment | the extra-student link |
 | `NotificationsCommands.DeleteInboxAsync` | notifications | the extra-student link |
 | `AccessCommands.RemoveRoleAsync` | access | the extra-student link |
+
+## Published interface
+
+`McqSyllabusDataset` (`api/McqSyllabusDataset.cs`; `McqSyllabusData`, `McqSyllabusRow`): the standard MCQs of every class a reader's `reports:read` reaches, in the MCQ adherence report's class and MCQ order. `reporting` runs its saved report over it; the access rule stays here.
 
 ## Rules specific to this domain
 
@@ -110,7 +114,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | The extra-student link: who is an extra student, the reach, the people and the check, the conflicts, the preview | `api/domain/ExtraStudent.cs`, `LinkReach.cs`, `StudentLink.cs`, `LinkConflicts.cs`, `LinkPreview.cs`; `LinkResolutions.cs`, `MemberLock.cs`; slices `features/admin-extra-student-link-preview/` and `features/admin-extra-student-link/`; database tests `db/tests/LinkPreviewTests.cs`, `LinkRosterTests.cs`, `LinkMoveTests.cs`, `LinkCommandsTests.cs`, `LinkSearchTests.cs` |
 | Reports: reach, months, weeks (PHP's `calendar_table` without the table), dates, CSV, figures | `api/domain/ReportScope.cs` (also `KeepAssignedAsync`), `ReportMonths.cs`, `ReportCalendar.cs`, `ReportDates.cs`, `ReportCsv.cs`, `ReportFigures.cs`, `NaturalCompare.cs` (PHP `strnatcmp`) |
 | One report's query and rules | `api/domain/<Name>Report.cs` with its `*Rules`, `*Figures`, `*Weeks` or `*Grid` file; also `ActiveTeachers`, `ClassSessionHistory`, `SyllabusCatalogue`, `TeacherView`; `PendingForms` (the pending dates: Home, the pending report, its download and the reminder; the rule is `MissingConductionRules`), `SummaryRows` is the Class summary's |
-| MCQ reports and the leaderboard | `api/domain/McqSummaryReport.cs`, `McqAdherenceReport.cs`, `McqAdherence.cs` (the pending report's MCQ query too), `ReportClasses.cs`, `AskedClassIds.cs`, `QuranLeaderboard.cs` (shared with the students report) |
+| MCQ reports and the leaderboard | `api/McqSyllabusDataset.cs` (the dataset for `reporting`), `api/domain/McqSummaryReport.cs`, `McqAdherenceReport.cs`, `McqAdherence.cs` (the pending report's MCQ query too), `ReportClasses.cs`, `AskedClassIds.cs`, `QuranLeaderboard.cs` (shared with the students report) |
 | Fixtures: which file, its tokens and ids, what resets | the header of `tools/classes-contract.sh` and of each `db/synthetic/classes-*-fixtures.sql` (PHP side: `tools/parity-php/classes-*-fixtures.sql`); `classes-bulk-cleanup.sql` first deletes the members a bulk add created |
 | The claim link: the claim's rules and reads, the move the link and the accept share | `api/domain/StudentClaims.cs` (+ `.Tests.cs`), `LinkMove.cs`; slices `features/admin-extra-student-claim-share/`, `admin-extra-student-claim-state/`, `claim-inspect/`, `claim-accept/`; database tests `db/tests/ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs`, `ClaimFailureTests.cs`, `ClaimTableTests.cs`, `LinkClaimsTests.cs`; Hurl `spec/tests/admin-extra-student-claim-share.hurl`, `admin-extra-student-claim-state.hurl`, `claim-inspect.hurl`, `claim-accept.hurl` (fixtures: tokens 902670 to 902698 in the link fixtures, claims C11 to C33) |
 | The extra-student link's contract: Hurl `spec/tests/extra-student-link.hurl` (one file, both sides: a super admin, a gender admin and coordinators within their reach); fixtures `db/synthetic/classes-link-fixtures.sql` and `tools/parity-php/classes-link-fixtures.sql` (tokens 902601 to 902699, classes 9811 to 9829, reset every run); what each member holds afterwards: `classes-link-holdings.sql` on each side |

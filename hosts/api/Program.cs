@@ -7,6 +7,7 @@ using Tsr.Identity.Api;
 using Tsr.Membership.Api;
 using Tsr.Notifications.Api;
 using Tsr.Platform.Api;
+using Tsr.Reporting.Api;
 using Tsr.Search.Api;
 using Tsr.Shared.Api;
 
@@ -107,6 +108,7 @@ app.MapClasses();
 app.MapAssessment();
 app.MapNotifications();
 app.MapSearch();
+app.MapReporting();
 
 await DatabaseWarmUp.RunAsync(app.Services, CancellationToken.None);
 app.Run();
