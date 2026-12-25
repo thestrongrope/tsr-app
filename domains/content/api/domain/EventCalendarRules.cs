@@ -12,6 +12,7 @@ internal static class EventCalendarRules
     // For a calendar's name and an event's title.
     private const int MaxTitleLength = 300;
 
+    // For a kind and an event's mark.
     private const int MaxKindLength = 20;
 
     // Ten years of months: the app works through every start of a followed calendar.
@@ -139,6 +140,7 @@ internal static class EventCalendarRules
         one.Id.Length <= MaxEventIdLength && !HasUnsafeCharacter(one.Id)
         && IsText(one.Title, MaxTitleLength)
         && IsText(one.Kind, MaxKindLength)
+        && (one.Mark is null || IsText(one.Mark, MaxKindLength))
         && AreDates(one.Dates, kinds)
         && IsHijri(one, kinds);
 

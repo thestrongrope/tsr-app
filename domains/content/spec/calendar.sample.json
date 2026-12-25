@@ -36,6 +36,7 @@
       "id": "example-occasion-a",
       "title": "Example occasion A",
       "kind": "occasion",
+      "mark": "celebration",
       "hijri": {"year": 1448, "month": 11, "day": 13},
       "dates": [
         {"calendar": "example-one", "date": "2027-04-20"},
@@ -53,6 +54,7 @@
       "id": "example-occasion-c",
       "title": "Example occasion C",
       "kind": "occasion",
+      "mark": "mourning",
       "hijri": {"year": 1449, "month": 1, "day": 10},
       "dates": [
         {"calendar": "example-one", "date": "2027-06-15"},

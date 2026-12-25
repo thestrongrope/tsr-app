@@ -50,7 +50,7 @@ class EventDetailScreen extends ConsumerWidget {
     List<ShownEvent> shown,
   ) {
     final event = shown.first.event;
-    final kind = kindOf(event.kind);
+    final look = lookOf(event);
     final textTheme = Theme.of(context).textTheme;
     final hijri = event.hijri ?? data.hijriOf(shown.first.date);
     final noHijri = data.noHijriReason(shown.first.date);
@@ -59,9 +59,9 @@ class EventDetailScreen extends ConsumerWidget {
       const SizedBox(height: AppTheme.spacingSM),
       Row(
         children: [
-          Icon(kind.icon, color: AppTheme.primaryGreen),
+          Icon(look.icon, color: look.color),
           const SizedBox(width: AppTheme.spacingSM),
-          Expanded(child: Text(kind.label)),
+          Expanded(child: Text(look.label)),
         ],
       ),
       const SizedBox(height: AppTheme.spacingMD),

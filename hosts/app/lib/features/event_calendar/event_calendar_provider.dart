@@ -17,8 +17,9 @@ final eventCalendarClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
-/// The calendar on screen; null for a guest. It lives while the screen does,
-/// so opening the screen fetches. Pull-down calls
+/// The calendar on Home and on its own screen; null for a guest. It lives
+/// while either does. Opening the screen fetches
+/// ([EventCalendarNotifier.opened]); pull-down calls
 /// [EventCalendarNotifier.refresh].
 final eventCalendarProvider =
     NotifierProvider.autoDispose<
@@ -31,6 +32,7 @@ class EventCalendarNotifier extends Notifier<AsyncValue<EventCalendar?>> {
 
   EventCalendarRepository? _repository;
   DateTime? _lastRefresh;
+  bool _started = false;
   bool _refreshing = false;
   bool _refreshQueued = false;
   int _generation = 0;
@@ -44,6 +46,7 @@ class EventCalendarNotifier extends Notifier<AsyncValue<EventCalendar?>> {
         : ref.read(eventCalendarRepositoryFactoryProvider)(owner);
     _repository = repository;
     _lastRefresh = null;
+    _started = false;
     _refreshing = false;
     _refreshQueued = false;
     ref.onDispose(() => _generation++);
@@ -57,6 +60,7 @@ class EventCalendarNotifier extends Notifier<AsyncValue<EventCalendar?>> {
     if (repository == null) return const AsyncData(null);
     Future.microtask(() async {
       if (generation != _generation) return;
+      _started = true;
       final saved = repository.read();
       if (saved != null) state = AsyncData(saved);
       await refresh();
@@ -68,6 +72,12 @@ class EventCalendarNotifier extends Notifier<AsyncValue<EventCalendar?>> {
     final last = _lastRefresh;
     final now = ref.read(eventCalendarClockProvider)();
     if (last == null || now.difference(last) >= _resumeAfter) await refresh();
+  }
+
+  /// The calendar's screen opened: fetches, unless the first load is still to
+  /// start or a fetch is running.
+  void opened() {
+    if (_started && !_refreshing) refresh();
   }
 
   /// A call made while a fetch is running fetches once more after it.

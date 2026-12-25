@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'calendar_choices_store.dart';
 import 'class_times.dart';
 import 'event_calendar_models.dart';
@@ -41,15 +42,59 @@ String isoDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
 DateTime plainDay(DateTime moment) =>
     DateTime.utc(moment.year, moment.month, moment.day);
 
+/// The first day of [day]'s week, a Sunday as in the month grid.
+DateTime weekStart(DateTime day) =>
+    DateTime.utc(day.year, day.month, day.day - day.weekday % 7);
+
+/// "13 to 19 Jun 2027", naming the first day's month and year where they
+/// differ.
+String weekTitle(DateTime start) {
+  final end = DateTime.utc(start.year, start.month, start.day + 6);
+  final from = start.year != end.year
+      ? shortDate(start)
+      : DateFormat(start.month != end.month ? 'd MMM' : 'd').format(start);
+  return '$from to ${shortDate(end)}';
+}
+
 bool sameMonth(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month;
 
-const classKind = (label: 'Class', icon: Icons.school_outlined);
+/// How a kind of entry is drawn and named. Green and black are kept for
+/// celebration and mourning.
+typedef EntryLook = ({String label, IconData icon, Color color});
 
-({String label, IconData icon}) kindOf(EventKind kind) => switch (kind) {
-  EventKind.occasion => (label: 'Occasion', icon: Icons.mosque_outlined),
-  EventKind.quiz => (label: 'Quiz', icon: Icons.quiz_outlined),
-  EventKind.event => (label: 'Event', icon: Icons.event_outlined),
+const EntryLook classLook = (
+  label: 'Class',
+  icon: Icons.school_outlined,
+  color: AppTheme.mediumText,
+);
+
+EntryLook lookOf(ListedEvent event) => switch ((event.kind, event.mark)) {
+  (EventKind.occasion, EventMark.celebration) => (
+    label: 'Occasion, celebration',
+    icon: Icons.star,
+    color: AppTheme.celebrationGreen,
+  ),
+  (EventKind.occasion, EventMark.mourning) => (
+    label: 'Occasion, mourning',
+    icon: Icons.flag,
+    color: AppTheme.mourningBlack,
+  ),
+  (EventKind.occasion, null) => (
+    label: 'Occasion',
+    icon: Icons.mosque_outlined,
+    color: AppTheme.mediumText,
+  ),
+  (EventKind.quiz, _) => (
+    label: 'Quiz',
+    icon: Icons.quiz_outlined,
+    color: AppTheme.mediumText,
+  ),
+  (EventKind.event, _) => (
+    label: 'Event',
+    icon: Icons.event_outlined,
+    color: AppTheme.mediumText,
+  ),
 };
 
 /// The calendar as this member sees it.
@@ -69,6 +114,16 @@ class CalendarSnapshot {
     calendar.calendars,
     choices,
   );
+
+  late final Map<DateTime, List<ShownEvent>> byDay = _byDay();
+
+  Map<DateTime, List<ShownEvent>> _byDay() {
+    final days = <DateTime, List<ShownEvent>>{};
+    for (final event in shown) {
+      days.putIfAbsent(event.date, () => []).add(event);
+    }
+    return days;
+  }
 
   OfferedCalendar? get main =>
       calendar.calendars.where((c) => c.id == choices.main).firstOrNull;
@@ -112,6 +167,26 @@ class CalendarSnapshot {
       ))
         c,
   ];
+
+  /// The printed calendars to offer for [month]: those not followed that have
+  /// a date in it, when no followed printed calendar has.
+  List<OfferedCalendar> offersFor(DateTime month) {
+    final printed = followedPrinted;
+    if (printed.isEmpty || withoutDatesIn(month).length < printed.length) {
+      return const [];
+    }
+    return [
+      for (final c in calendar.calendars)
+        if (c.kind == CalendarKind.printed &&
+            !choices.followed.contains(c.id) &&
+            calendar.events.any(
+              (e) => e.dates.any(
+                (d) => d.calendar == c.id && sameMonth(d.date, month),
+              ),
+            ))
+          c,
+    ];
+  }
 
   /// The member's shifts that move something in [month].
   List<MonthShift> shiftsIn(DateTime month) => [

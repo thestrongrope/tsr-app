@@ -17,6 +17,12 @@ class AppTheme {
   static const Color mediaScrim = Color(0x2E000000);
   static const Color errorRed = Color(0xFFD32F2F);
   static const Color successGreen = Color(0xFF388E3C);
+
+  /// A day of celebration in the event calendar, and nothing else there.
+  static const Color celebrationGreen = Color(0xFF2E7D32);
+
+  /// A day of mourning in the event calendar.
+  static const Color mourningBlack = Color(0xFF000000);
   static const Color warningOrange = Color(0xFFF57C00);
 
   /// Warning as an icon or rim: 3:1 or better on its own light tint.
