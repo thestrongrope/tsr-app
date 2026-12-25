@@ -9,8 +9,8 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Reporting.Api.Features.ReportDownload;
 
-// Slice: GET /saved-reports/{key}/download?format=xlsx|pdf&gender&level&search -> the screen's classes as a file; the Excel file adds "Standard MCQs", a row per MCQ of those classes with the 16 columns
-// of MCQ_adherence.csv. Contract: spec/api.yaml. Order: format (422, before the sign-in), sign-in (401), the report (404), access (403), size and time (422), level (422).
+// Slice: GET /saved-reports/{key}/download?format=xlsx|pdf&gender&level&search&country&city&from&to -> the screen's classes as a file; the MCQ adherence report's Excel file adds "Standard MCQs", a row per MCQ of those classes with the 16 columns
+// of MCQ_adherence.csv. Contract: spec/api.yaml. Order: format (422, before the sign-in), sign-in (401), the report (404), access (403), dates (422), size and time (422), level, country, city (422).
 
 internal static class ReportDownloadSlice
 {
@@ -26,7 +26,7 @@ internal static class ReportDownloadSlice
     }
 
     private static async Task<IResult> HandleAsync(
-        string key, HttpContext context, McqSyllabusDataset dataset, ReportExport export, ReportLimits limits, CancellationToken ct)
+        string key, HttpContext context, ClassReports reports, ReportExport export, ReportLimits limits, CancellationToken ct)
     {
         if (!ReportExport.TryGetFormat(context, out var format))
         {
@@ -45,14 +45,14 @@ internal static class ReportDownloadSlice
             return ReportOpening.UnknownReport();
         }
 
-        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, dataset, caller, definition, limits, ct);
+        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, limits, ct);
         if (report is null)
         {
             return refusal!;
         }
 
-        var mcqs = report.Data.Rows.ToLookup(r => r.ClassId);
-        var withMcqs = format == ReportFormat.Xlsx;
+        var mcqs = report.Data.Items.ToLookup(i => i.ClassId);
+        var withMcqs = format == ReportFormat.Xlsx && definition.Source == ClassReportSource.McqSyllabus;
         var rows = report.Lines.Count + (withMcqs ? report.Lines.Sum(l => mcqs[l.ClassId].Count()) : 0);
         if (!limits.AllowsFile(rows))
         {
@@ -69,8 +69,8 @@ internal static class ReportDownloadSlice
         // The renderer was down: an answer, but not a run.
         if (file is not IStatusCodeHttpResult { StatusCode: >= StatusCodes.Status400BadRequest })
         {
-            var kind = withMcqs ? "xlsx" : "pdf";
-            await ReportOpening.RecordAsync(context, caller, definition, kind, report.Data.Gender, report.Level, report.Search is not null, rows, ct);
+            var kind = format == ReportFormat.Xlsx ? "xlsx" : "pdf";
+            await ReportOpening.RecordAsync(context, caller, definition, kind, report.Data.Gender, report.By.Level, report.By.Search is not null, rows, ct);
         }
 
         return file;
@@ -80,16 +80,23 @@ internal static class ReportDownloadSlice
     private static ReportSection Classes(ReportDefinition definition, FilteredReport report)
     {
         var gender = report.Data.Gender == 2 ? "ladies" : "gents";
-        var heading = $"{ReportOpening.ScopeNote}. Gender: {gender}. Level: {report.Level ?? "all"}. Search: {report.Search ?? "none"}";
+        var by = report.By;
+        var heading = $"{ReportOpening.ScopeNote}. Gender: {gender}. Level: {by.Level ?? "all"}. Search: {by.Search ?? "none"}. Country: {by.Country ?? "all"}. City: {by.City ?? "all"}";
+        if (report.Data is { From: { } from, To: { } to })
+        {
+            heading += $". Period: {ReportRunner.Day(from)} to {ReportRunner.Day(to)}";
+        }
+
         return new ReportSection(
             heading, [.. definition.Columns.Select(c => c.Label)], [.. report.Lines.Select(l => (IReadOnlyList<object?>)[.. l.Cells.Select(FileCell)])]);
     }
 
-    private static IReadOnlyList<object?> McqRow(ReportDefinition definition, ReportLine line, McqSyllabusRow mcq)
+    private static IReadOnlyList<object?> McqRow(ReportDefinition definition, ReportLine line, ReportItem item)
     {
+        var mcq = item.Mcq!;
         var figures = definition.Columns.Zip(line.Cells).Where(c => c.First.Value is not FieldValue).Select(c => FileCell(c.Second));
         var publishedAt = mcq.PublishedAt?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        return [line.ClassCode, line.Level, line.Teacher, line.Location, .. figures, mcq.McqCode, mcq.Topic, mcq.Subject, mcq.Lesson, mcq.McqName, mcq.Status, publishedAt];
+        return [line.ClassCode, line.Level, line.Teacher, line.Location, .. figures, mcq.Code, mcq.Topic, mcq.Subject, mcq.Lesson, mcq.Name, item.Status, publishedAt];
     }
 
     // The export writes a double as a number; a PhpFloat would be written as text.

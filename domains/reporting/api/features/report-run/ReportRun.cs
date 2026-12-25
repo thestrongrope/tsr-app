@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -7,8 +8,8 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Reporting.Api.Features.ReportRun;
 
-// Slice: GET /saved-reports/{key}?gender&level&search -> the report as data: what it is, the filters in force with the reader's choices, the columns and a row per class. Contract: spec/api.yaml.
-// Order: sign-in (401), the report (404), access (403), size and time (422), level (422). Anything else in the query is ignored: only the filters change a run.
+// Slice: GET /saved-reports/{key}?gender&level&search&country&city&from&to -> the report as data: what it is, the filters in force with the reader's choices, the columns and a row per class. Contract: spec/api.yaml.
+// Order: sign-in (401), the report (404), access (403), dates (422), size and time (422), level, country, city (422). Anything else in the query is ignored: only the filters change a run.
 
 internal static class ReportRunSlice
 {
@@ -16,7 +17,14 @@ internal static class ReportRunSlice
 
     internal sealed record LevelFilter(string? Value, IReadOnlyList<string> Choices);
 
-    internal sealed record Filters(GenderFilter Gender, LevelFilter Level, string? Search);
+    internal sealed record PlaceFilter(string? Value, IReadOnlyList<string> Choices);
+
+    internal sealed record PeriodFilter(string From, string To, bool CanChange);
+
+    // A report without a period leaves it out; the other filters are written when null.
+    internal sealed record Filters(
+        GenderFilter Gender, LevelFilter Level, string? Search, PlaceFilter Country, PlaceFilter City,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PeriodFilter? Period);
 
     internal sealed record RunRow(int Id, IReadOnlyList<object?> Cells);
 
@@ -29,7 +37,7 @@ internal static class ReportRunSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(string key, HttpContext context, McqSyllabusDataset dataset, ReportLimits limits, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(string key, HttpContext context, ClassReports reports, ReportLimits limits, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -43,7 +51,7 @@ internal static class ReportRunSlice
             return ReportOpening.UnknownReport();
         }
 
-        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, dataset, caller, definition, limits, ct);
+        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, limits, ct);
         if (report is null)
         {
             return refusal!;
@@ -54,12 +62,17 @@ internal static class ReportRunSlice
             return ReportOpening.TooLarge();
         }
 
+        var by = report.By;
         var filters = new Filters(
-            new GenderFilter(report.Data.Gender, report.Data.GenderChoices), new LevelFilter(report.Level, report.Table.Levels), report.Search);
+            new GenderFilter(report.Data.Gender, report.Data.GenderChoices), new LevelFilter(by.Level, report.Table.Levels), by.Search,
+            new PlaceFilter(by.Country, report.Table.Countries), new PlaceFilter(by.City, report.Table.Cities), PeriodOf(definition, report.Data));
         var answer = new Answer(
             definition.Key, definition.Version, definition.Title, definition.Description, ReportOpening.ScopeNote, filters,
             [.. definition.Columns.Select(ColumnAnswer.Of)], [.. report.Lines.Select(l => new RunRow(l.ClassId, l.Cells))]);
-        await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, report.Level, report.Search is not null, report.Lines.Count, ct);
+        await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, by.Level, by.Search is not null, report.Lines.Count, ct);
         return Results.Json(answer, ReportingJson.Answers.RunAnswer);
     }
+
+    private static PeriodFilter? PeriodOf(ReportDefinition definition, ClassReportData data) =>
+        data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.Period == PeriodKind.Last28Days) : null;
 }

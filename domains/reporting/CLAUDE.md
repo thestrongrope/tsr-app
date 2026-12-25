@@ -10,7 +10,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-detail` | `GET /saved-reports/{key}/rows/{id}` | built |
 | `report-download` | `GET /saved-reports/{key}/download` | built (xlsx or PDF through platform's `ReportExport`) |
 
-One report: `mcq-adherence`, version 1. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
+Seven reports, all version 1: `mcq-adherence` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
 ## Owns
 
@@ -23,17 +23,19 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 
 | Published interface or command used | Owner | For |
 |---|---|---|
-| `McqSyllabusDataset.ReadAsync` | classes | the rows, already limited to the reader (the access rule stays in classes) |
+| `ClassReports.ReadAsync` | classes | every report's data, already limited to the reader (the access rule and the report rules stay in classes) |
 | `ReportExport` | platform | the files |
 | `PlatformCommands.RecordReportRunAsync` | platform | the run log |
 
 ## Rules specific to this domain
 
-- The domain that owns the question owns the dataset and its access rule; `reporting` owns definitions, running and downloads. It writes no SQL over another domain's data.
+- The domain that owns the question owns the data, its rules and its access rule; `reporting` owns definitions, running and downloads. It writes no SQL over another domain's data.
 - A change to what a report asks (columns, figures, rules, order) is a new version of its definition.
 - The MCQ adherence report here and `GET /reports/mcq-adherence` (classes) must answer alike: `db/tests/SavedReportTests.cs` `TC_REP_R40_01...` compares them over HTTP. Every difference needs the owner's approval (REP-R40).
 - A cell holds only text, a whole number, a one-decimal number (`PhpFloat`) or null; a new type is registered in `api/domain/ReportingJson.cs`.
 - The run log never holds the search text or the rows.
+- A `Count` figure counts the items its `Behind` names, so never give a count its own source of truth.
+- The weekly reports answer as This Week and the pending report do: `db/tests/SavedWeeklyReportTests.cs` compares them over HTTP.
 
 ## Events
 
@@ -43,6 +45,6 @@ None.
 
 ```
 dotnet test domains/reporting/api/tests                               # runner and limits
-dotnet test db/tests --filter "FullyQualifiedName~SavedReportTests"   # over HTTP (Docker)
+dotnet test db/tests --filter "FullyQualifiedName~SavedReportTests|FullyQualifiedName~SavedWeeklyReportTests"   # over HTTP (Docker)
 tools/contract-reports2.sh test                                       # spec/tests/*.hurl with the reports2 fixtures
 ```

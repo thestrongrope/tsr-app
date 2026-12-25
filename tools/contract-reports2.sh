@@ -5,6 +5,7 @@
 #   parity  the PHP API on the shared parity stack (http://127.0.0.1:18091); takes the parity lock; loads only this lane's rows
 #   --prepare  load the fixtures, mint the tokens and stop
 # Loads db/synthetic/reports2-fixtures.sql (new API) or tools/parity-php/reports2-fixtures.sql (PHP): tokens 921001 to 921999, classes 98101 to 98107, rows 9710000 to 9719999, all dates in 2019.
+# The new API also loads db/synthetic/saved-reports-fixtures.sql (tokens 921009, 921014, 921015, classes 98111 to 98116, dates relative to today).
 # The fixtures are RESET on every run (the nudge writes notifications and inbox rows; the reset deletes them so the 24 hour rule starts clean). Tokens go to <vars folder>/reports2.vars (auth_r2_<alias>=Bearer ...).
 # The *-new-api.hurl files (every real send, and cases PHP gets wrong) run on the new API only: PHP sends a real push when a nudge is sent, so the parity side never sends.
 # Only the tsr-app-test-<n> and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
@@ -49,10 +50,12 @@ case "$SIDE" in
     export TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT"
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/reports2-fixtures.sql
+    # The weekly check's classes, with dates relative to today.
+    test_sql < db/synthetic/saved-reports-fixtures.sql
     MINT="tools/dev-auth/mint-token.sh"
     # The saved reports are not in PHP. A teacher and a student with the MCQ flag, whom they refuse.
     FILES+=(domains/reporting/spec/tests/*.hurl)
-    MEMBERS+=("r2_teacher=r2.921011@example.invalid" "r2_mcq=r2.921036@example.invalid")
+    MEMBERS+=("r2_teacher=r2.921011@example.invalid" "r2_mcq=r2.921036@example.invalid" "r2_week=r2.921009@example.invalid")
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/reports2.vars" ;;
   parity)

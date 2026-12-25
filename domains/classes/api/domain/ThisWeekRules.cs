@@ -1,7 +1,6 @@
 using System.Globalization;
-using Tsr.Classes.Api.Domain;
 
-namespace Tsr.Classes.Api.Features.ReportThisWeek;
+namespace Tsr.Classes.Api.Domain;
 
 internal static class ThisWeekRules
 {
@@ -23,7 +22,7 @@ internal static class ThisWeekRules
 
     internal sealed record Stages(IReadOnlyList<Row> Cform, IReadOnlyList<Row> Conduction, IReadOnlyList<Row> Attendance, IReadOnlyList<Row> Alignment, IReadOnlyList<Row> Met, IReadOnlyList<Row> Attended);
 
-    internal sealed record Screen(Summary Summary, Stages Stages);
+    internal sealed record Screen(Summary Summary, Stages Stages, IReadOnlyDictionary<int, int> Streaks);
 
     internal static int MissedStreak(IReadOnlyList<string> cells)
     {
@@ -101,6 +100,7 @@ internal static class ThisWeekRules
     /// <summary>
     /// PHP <c>assemble</c>: the summary strip and the six lists. The cells of weeks that ended before the class started are "n/a" (they end a streak and flag nothing); a class whose newest cell is n/a is only in the alignment list.
     /// The conduction list is by streak, longest first, then class id (PHP's array_multisort compares the rows, whose first key is the class id).
+    /// <c>Streaks</c> is the number of weeks not held up to the newest, by class id; it is not part of the answer.
     /// </summary>
     internal static Screen Assemble(IReadOnlyList<DateOnly> weekStarts, IReadOnlyList<ClassInput> classes, IReadOnlyDictionary<int, double> attendance)
     {
@@ -112,6 +112,7 @@ internal static class ThisWeekRules
         var attended = new List<Row>();
         var fractions = new List<double>();
         var flagged = new HashSet<int>();
+        var streaks = new Dictionary<int, int>();
         var (metCount, of, formsMissing) = (0, 0, 0);
 
         foreach (var c in classes)
@@ -142,6 +143,7 @@ internal static class ThisWeekRules
             }
 
             var streak = MissedStreak(cells);
+            streaks[c.Id] = streak;
             var action = ConductionAction(streak);
             var quiet = held ? QuietSubjects(c, cells) : [];
             if (action is not null || quiet.Count > 0)
@@ -168,7 +170,7 @@ internal static class ThisWeekRules
 
         var average = fractions.Count == 0 ? (PhpFloat?)null : PhpFloat.Round((decimal)(fractions.Sum() / fractions.Count), 2);
         var ordered = conduction.OrderByDescending(x => x.Streak).ThenBy(x => x.Row.ClassId).Select(x => x.Row).ToList();
-        return new Screen(new Summary(metCount, of, formsMissing, average, flagged.Count), new Stages(cform, ordered, lowAttendance, alignment, met, attended));
+        return new Screen(new Summary(metCount, of, formsMissing, average, flagged.Count), new Stages(cform, ordered, lowAttendance, alignment, met, attended), streaks);
     }
 
     private static List<string> CellsFromStart(IReadOnlyList<string> cells, IReadOnlyList<DateOnly> weekStarts, DateOnly startedOn) =>

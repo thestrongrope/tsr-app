@@ -144,7 +144,7 @@ public static class ClassesModule
         services.Replace(ServiceDescriptor.Scoped<IConductionReport, ConductionReportSupply>());
         services.TryAddSingleton<MemberRateLimit>();
         ReportApiKey.AddReportApiKey(services);
-        services.AddScoped(provider => new McqSyllabusDataset(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<Permissions>()));
+        services.AddScoped(provider => new ClassReports(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<Permissions>(), provider.GetRequiredService<TimeProvider>()));
         return services;
     }
 

@@ -9,12 +9,12 @@ using Tsr.Reporting.Api.Features.ReportRun;
 namespace Tsr.Reporting.Api;
 
 /// <summary>
-/// reporting: runs saved reports. No tables. The domain that owns a question publishes its dataset, already limited to the reader (classes: <c>McqSyllabusDataset</c>);
+/// reporting: runs saved reports. No tables. The domain that owns a question publishes its data, already limited to the reader (classes: <c>ClassReports</c>);
 /// this one filters, counts, orders and downloads. It never reads another domain's data with SQL.
 /// </summary>
 public static class ReportingModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the dataset), platform (the downloads and the run log), access (classes' dataset asks it).</summary>
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the data), platform (the downloads and the run log), access (classes asks it).</summary>
     public static readonly IReadOnlyList<string> Dependencies = ["access", "classes", "platform"];
 
     public static IServiceCollection AddReporting(this IServiceCollection services)
