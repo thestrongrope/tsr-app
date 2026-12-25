@@ -241,3 +241,6 @@ GET,/user/notifications,notifications,create,built
 GET,/user/notifications/unread-count,notifications,create,built
 POST,/user/notifications/read-all,notifications,create,built
 POST,/user/notifications/{notification_id}/read,notifications,create,built
+GET,/saved-reports/{key},reporting,create,built
+GET,/saved-reports/{key}/rows/{id},reporting,create,built
+GET,/saved-reports/{key}/download,reporting,create,built

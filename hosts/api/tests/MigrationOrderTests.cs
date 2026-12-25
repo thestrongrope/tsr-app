@@ -12,7 +12,7 @@ namespace Tsr.Host.Api.Tests;
 /// </summary>
 public sealed class MigrationOrderTests
 {
-    // search registers no context (it reads through its own feed), so eight schemas migrate, not nine.
+    // search and reporting register no context (they own no table), so eight schemas migrate, not ten.
     private static readonly string[] TodaysOrder = ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications"];
 
     [Test]

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- reporting: runs saved reports over the datasets other domains publish. No tables; depends on access, classes and platform. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../../shared/api/Tsr.Shared.Api.csproj" />
+    <ProjectReference Include="../../access/api/Tsr.Access.Api.csproj" />
+    <ProjectReference Include="../../classes/api/Tsr.Classes.Api.csproj" />
+    <ProjectReference Include="../../platform/api/Tsr.Platform.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Tests sit next to the code they test; tests/ compiles them. -->
+    <Compile Remove="**/*.Tests.cs" />
+    <Compile Remove="tests/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Slices and records are internal; this domain's own unit tests and the database tests may see them. -->
+    <InternalsVisibleTo Include="Tsr.Reporting.Api.Tests" />
+    <InternalsVisibleTo Include="Tsr.Db.Tests" />
+  </ItemGroup>
+</Project>

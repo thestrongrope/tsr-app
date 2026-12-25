@@ -8,6 +8,9 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api;
 
+/// <summary>What <see cref="PlatformCommands.RecordReportRunAsync"/> stores. <paramref name="Kind"/> is view, detail, xlsx or pdf; <paramref name="Searched"/> says a search was used, never what it was.</summary>
+public sealed record ReportRun(int UserId, string ReportKey, int Version, string Kind, int Gender, string? Level, bool Searched, int Rows);
+
 /// <summary>
 /// The commands platform publishes to other domains (docs/specs/initial-build/fill-phase-design.md D2): public static methods that write platform's tables
 /// so another domain never touches a platform table itself. Most run on the caller's transaction (a <c>DbTx</c>); the audit row and the queue worker's commands (<c>PlatformCommands.Queue.cs</c>) commit at once on their own pooled connection. Each is a few lines and takes plain values, not a record.
@@ -55,6 +58,43 @@ public static partial class PlatformCommands
                 LogAuditFailed(logger, e);
             }
         }
+    }
+
+    /// <summary>
+    /// One <c>report_runs</c> row for a saved report that answered. Like the audit row it commits at once on its own pooled connection, and a write that fails is logged
+    /// (no request values) and never fails the report. Call it only after the answer is built: a refusal is not a run.
+    /// </summary>
+    public static async Task RecordReportRunAsync(HttpContext context, ReportRun run, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(run);
+        var source = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
+        try
+        {
+            await source.ExecuteAsync(
+                $"""
+                insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows)
+                select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}
+                from identity.v_users u
+                where u.id = {run.UserId} and coalesce(u.email, '') not like 'deleted-%@deleted.invalid'
+                """,
+                ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            var logger = context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Tsr.Platform.Api.PlatformCommands");
+            if (logger is not null)
+            {
+                LogReportRunFailed(logger, e);
+            }
+        }
+    }
+
+    /// <summary>Account deletion: the member's report runs are deleted. Run inside the caller's transaction.</summary>
+    public static async Task EraseReportRunsAsync(DbTx tx, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        await tx.ExecuteAsync($"delete from platform.report_runs where user_id = {userId}", ct);
     }
 
     private const int RedactChunk = 1000;
@@ -117,6 +157,9 @@ public static partial class PlatformCommands
 
     private static string DedupeKeyFor(string key, string recipient) =>
         (key.Length <= 150 ? key : key[..150]) + ":" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(recipient))[..20]);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The report run row could not be written")]
+    private static partial void LogReportRunFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The admin access log row could not be written")]
     private static partial void LogAuditFailed(ILogger logger, Exception exception);

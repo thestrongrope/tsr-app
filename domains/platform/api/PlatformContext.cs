@@ -36,6 +36,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<OutboundMessage> OutboundMessages => Set<OutboundMessage>();
 
+    public DbSet<ReportRunEntry> ReportRuns => Set<ReportRunEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -63,6 +65,16 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             lookup.Property(l => l.CreatedAt).HasDefaultValueSql("now()");
             lookup.HasIndex(l => new { l.Type, l.Code }).IsUnique().HasDatabaseName("uniq_type_code");
             lookup.HasIndex(l => new { l.Type, l.IsActive, l.SortOrder }).HasDatabaseName("idx_type_active_sort");
+        });
+
+        modelBuilder.Entity<ReportRunEntry>(run =>
+        {
+            run.ToTable("report_runs");
+            run.Property(r => r.ReportKey).HasMaxLength(100);
+            run.Property(r => r.Kind).HasMaxLength(10);
+            run.Property(r => r.Level).HasMaxLength(100);
+            run.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
+            run.HasIndex(r => r.UserId).HasDatabaseName("idx_report_runs_user");
         });
 
         modelBuilder.Entity<OutboxMessage>(outbox =>
@@ -195,6 +207,30 @@ internal sealed class Feedback
     public DateTimeOffset? ToldAt { get; set; }
 
     public string? ToldNote { get; set; }
+}
+
+/// <summary>One successful run of a saved report, append only: who, which report, what was asked and how many rows came out. The search text is never stored, only that one was used.</summary>
+internal sealed class ReportRunEntry
+{
+    public long Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string ReportKey { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public int Gender { get; set; }
+
+    public string? Level { get; set; }
+
+    public bool Searched { get; set; }
+
+    public int Rows { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>Domain event waiting to be relayed. Payloads carry ids, never message text. Written with SQL by shared Outbox.</summary>

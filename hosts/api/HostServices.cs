@@ -8,6 +8,7 @@ using Tsr.Identity.Api;
 using Tsr.Membership.Api;
 using Tsr.Notifications.Api;
 using Tsr.Platform.Api;
+using Tsr.Reporting.Api;
 using Tsr.Search.Api;
 using Tsr.Shared.Api;
 
@@ -68,6 +69,7 @@ public static class HostServices
         services.AddAssessment();
         services.AddNotifications();
         services.AddSearch();
+        services.AddReporting();
     }
 
     /// <summary>Applies every domain's migrations (the migrate job). Refuses in the native build.</summary>

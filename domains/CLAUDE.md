@@ -63,9 +63,10 @@ in force, each requirement linked to the test that proves it.
 | `notifications` | push, WhatsApp, reminders, devices, campaigns; their workers | `devices.php`, `mobilenotifications.php`, `classnotifications.php`, `classschedulednotification*.php`, `whatsappreminders.php`, `reminderschedule.php`, `pendingnudge.php`, `campaigns.php` |
 | `platform` | app version, release notes, health, feedback, geo, lookups, audit log | `feedback.php`, `lookups.php`, `location.php`, `auditlog.php`, `reportexport.php` |
 | `search` | read model only: indexes fed by events; global and public search | `search*.php` |
+| `reporting` | saved reports: their definitions, running them and their downloads; no tables | none (not in PHP) |
 
 Platform-owned tables (no domain): `outbox`, `outbound_messages` (PHP's `schema_migrations` is replaced by EF's history tables),
-`admin_access_log`.
+`admin_access_log`, `report_runs`.
 
 ## Rules for code in domains/
 
@@ -89,7 +90,7 @@ Platform-owned tables (no domain): `outbox`, `outbound_messages` (PHP's `schema_
    **No domain uses Entity Framework at run time** (issue 108: the API host is a native image, and Entity Framework runs only in the JIT migrate job). Each domain's context and migrations stay (the schema is still made by them); the context is registered
    for the migrate job only: the module has an `Add<Context>Migrations()` (access: `AddAccessMigrations`, marked JIT only) and `hosts/api/HostServices.cs` calls it in `RunMode.Migrate` just before `Add<Context>()`, so the migration order is unchanged.
    Identity's is `AddIdentityTables` (the one module whose name is not `Add<Context>Migrations`): `HostServices.cs` calls it in `RunMode.Migrate` in place of `AddIdentity`, which is what the API calls and registers no context.
-   `hosts/api/tests/RunTimeEfUseTests.cs` fails on any Entity Framework or context name in a converted domain's run-time files (the one allowed line is that registration). `RunTimeEfUseTests` and `ConvertedJsonUseTests` (`hosts/api/tests`) hold one row per domain (all nine; search has no context, so its `RunTimeEfUseTests` row has no module, context or allowed line), each with a ratchet list that can only shrink; a new domain adds a row to both, and its context name to the banned-name pattern of `RunTimeEfUseTests` (the names are written there by hand).
+   `hosts/api/tests/RunTimeEfUseTests.cs` fails on any Entity Framework or context name in a converted domain's run-time files (the one allowed line is that registration). `RunTimeEfUseTests` and `ConvertedJsonUseTests` (`hosts/api/tests`) hold one row per domain (all ten; search and reporting have no context, so their `RunTimeEfUseTests` rows have no module, context or allowed line), each with a ratchet list that can only shrink; a new domain adds a row to both, and its context name to the banned-name pattern of `RunTimeEfUseTests` (the names are written there by hand).
    A read route that needs a port or an uncached `Permissions` read after its own reads opens a short transaction for them and disposes it first: no code path holds two connections of the data source at once, so no number of requests can starve the pool by waiting on itself. (`Permissions.CanAsync` for the caller `RequireAsync` already resolved opens none, so a guard may call it inside the transaction; `db/tests/AccessPoolTests.cs`, `db/tests/ContentPoolTests.cs`, `db/tests/IdentityPoolTests.cs` and `db/tests/MembershipPoolTests.cs` (membership's three routes that write under the guardian lock) run every route of the domain, content's copy and load, and identity's routes and sign-in, on a pool of one and fail if a path needs two.)
    A helper that runs both in a write transaction and on its own takes the `DbTx`; a read route passes its short transaction.
    SQL is an interpolated string given to `Sql` (`shared/api/Sql.cs`), never built by hand and never a `$$"` string.
@@ -110,7 +111,7 @@ Platform-owned tables (no domain): `outbox`, `outbound_messages` (PHP's `schema_
 9. Business rules never live in `site/` or `app/`: they render what the API returns. Public content that only the site shows (the fixed pages, and the lecture library until lecture search, issue 22, is built: `content/lectures/lectures.ndjson`) is read from `content/` at build time; content the app also reads, and anything with a rule or member data, still comes from the API. A `site/` module
    copies the response shapes it reads from `api.yaml` (it is a client of the published contract).
 10. A cross-domain report is owned by the domain whose question it answers (e.g. the MIS report by
-    `classes`), reads other domains through their `v_*` views only, and lists the domains it reads.
+    `classes`), reads other domains through their `v_*` views only, and lists the domains it reads. The domain that owns the question owns the dataset and its access rule; `reporting` owns definitions, running and downloads.
 11. Account deletion is one command in `identity`; every domain owning member data handles its
     erasure event from the outbox (the privacy policy promises erasure). Not built or tested yet.
 12. The change test: a typical business change touches one domain folder. If it keeps touching two,

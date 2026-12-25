@@ -570,6 +570,73 @@ namespace Tsr.Platform.Api.Migrations
                             t.HasCheckConstraint("ck_outbox_event_type_length", "char_length(\"event_type\") <= 100");
                         });
                 });
+
+            modelBuilder.Entity("Tsr.Platform.Api.ReportRunEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("level");
+
+                    b.Property<string>("ReportKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("report_key");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("integer")
+                        .HasColumnName("rows");
+
+                    b.Property<bool>("Searched")
+                        .HasColumnType("boolean")
+                        .HasColumnName("searched");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_report_runs_user");
+
+                    b.ToTable("report_runs", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_runs_kind_length", "char_length(\"kind\") <= 10");
+
+                            t.HasCheckConstraint("ck_report_runs_level_length", "char_length(\"level\") <= 100");
+
+                            t.HasCheckConstraint("ck_report_runs_report_key_length", "char_length(\"report_key\") <= 100");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }
