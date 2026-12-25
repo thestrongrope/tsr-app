@@ -12,7 +12,7 @@ HTTP 200
 jsonpath "$.teacherToken" == 921012
 jsonpath "$.teacher" == "R2 Member 921012"
 jsonpath "$.title" == "Pending C Form Reminder"
-jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-103\nPending MCQ(s): 1\n\nTSR CC Team"
+jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-103\nPending C Form(s): 4\n7 Mar, 14 Mar, 21 Mar, 28 Mar\nPending MCQ(s): 1\n\nTSR CC Team"
 jsonpath "$.alreadyReminded" == false
 jsonpath "$.lastReminded" matches /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/
 jsonpath "$.sent" == true
@@ -142,3 +142,25 @@ POST {{base_url}}/reports/pending/nudge
 Authorization: {{auth_r2_coord}}
 {"teacher": 1e400}
 HTTP 422
+
+# 7. The dry run's body lists the dates of March 2019 with no record in their week (issue 381); PHP counts none before November 2021. A schedule day is 1 Monday to 7 Sunday.
+POST {{base_url}}/reports/pending/nudge
+Authorization: {{auth_r2_coord}}
+{"teacher": 921011, "from": "03-2019", "to": "03-2019"}
+HTTP 200
+[Asserts]
+jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-102\nPending C Form(s): 3\n6 Mar, 20 Mar, 27 Mar\nPending MCQ(s): 1\n\nClass Number: R2-G-107\nPending C Form(s): 5\n1 Mar, 8 Mar, 15 Mar, 22 Mar, 29 Mar\n\nClass Number: R2-G-101\nPending C Form(s): 1\n19 Mar\nPending MCQ(s): 1\n\nTSR CC Team"
+
+POST {{base_url}}/reports/pending/nudge
+Authorization: {{auth_r2_one}}
+{"teacher": 921011, "from": "03-2019", "to": "03-2019"}
+HTTP 200
+[Asserts]
+jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-101\nPending C Form(s): 1\n19 Mar\nPending MCQ(s): 1\n\nTSR CC Team"
+
+POST {{base_url}}/reports/pending/nudge?gender=2
+Authorization: {{auth_r2_coord}}
+{"teacher": 921013, "from": "03-2019", "to": "03-2019"}
+HTTP 200
+[Asserts]
+jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-L-104\nPending C Form(s): 3\n14 Mar, 21 Mar, 28 Mar\nPending MCQ(s): 1\n\nTSR CC Team"

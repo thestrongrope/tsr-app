@@ -272,16 +272,16 @@ final shareTsrProvider = Provider<ShareTsr>(
   },
 );
 
-/// What the pending screen asks for; `MM-YYYY` months, null for the server's
-/// default (the previous and the current month).
-typedef PendingQuery = ({int? gender, String? from, String? to});
+/// What the pending screen asks for; `YYYY-MM-DD` days, both or neither, null
+/// for the server's default (the last 4 weeks to yesterday).
+typedef PendingQuery = ({int? gender, String? fromDay, String? toDay});
 
 final pendingReportProvider = FutureProvider.autoDispose
     .family<PendingReport, PendingQuery>(
       (ref, query) => ReportsRepository().getPending(
         gender: query.gender,
-        from: query.from,
-        to: query.to,
+        fromDay: query.fromDay,
+        toDay: query.toDay,
       ),
       retry: (retryCount, error) => null,
     );
@@ -299,14 +299,14 @@ final sharePendingProvider = Provider<SharePending>(
     final bytes = await ReportsRepository().downloadPending(
       format: format.name,
       gender: query.gender,
-      from: query.from,
-      to: query.to,
+      fromDay: query.fromDay,
+      toDay: query.toDay,
       level: level,
     );
     await _shareReport(
       Report.pending,
       bytes,
-      'Pending-${query.from}-to-${query.to}.${format.name}',
+      'Pending-${query.fromDay}-to-${query.toDay}.${format.name}',
     );
   },
 );
@@ -325,8 +325,8 @@ final nudgeTeacherProvider = Provider<NudgeTeacher>(
       (query, teacherToken, {required send}) =>
           ReportsRepository().nudgePending(
             teacherToken: teacherToken,
-            from: query.from,
-            to: query.to,
+            fromDay: query.fromDay,
+            toDay: query.toDay,
             send: send,
           ),
 );

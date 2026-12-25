@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -671,7 +672,7 @@ class ApiException implements Exception {
         return ApiException(AppConstants.timeoutErrorMessage, 408);
       case DioExceptionType.badResponse:
         final statusCode = e.response?.statusCode ?? 500;
-        final data = e.response?.data;
+        final data = _errorBody(e.response?.data);
         String message = 'Server error occurred';
         Map<String, dynamic>? body;
 
@@ -690,6 +691,17 @@ class ApiException implements Exception {
         return ApiException(AppConstants.networkErrorMessage, 0);
       default:
         return ApiException(AppConstants.genericErrorMessage, 500);
+    }
+  }
+
+  /// A download asks for bytes, so its error body arrives as bytes too: read
+  /// it as the JSON it is; null, so the general message, when it is not.
+  static dynamic _errorBody(dynamic data) {
+    if (data is! List<int>) return data;
+    try {
+      return jsonDecode(utf8.decode(data));
+    } on FormatException {
+      return null;
     }
   }
 

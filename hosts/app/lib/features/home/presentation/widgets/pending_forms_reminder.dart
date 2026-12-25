@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/api_datetime.dart';
 import '../../models/pending_class_forms.dart';
 import '../../models/pending_mcq.dart';
 import '../../providers/pending_forms_provider.dart';
@@ -31,6 +32,9 @@ class PendingFormsReminder extends ConsumerWidget {
     final noun = form.formsPending == 1 ? 'form' : 'forms';
     return _Row(
       text: '${form.code}: ${form.formsPending} $noun pending',
+      dates: form.dates.isEmpty
+          ? null
+          : form.dates.map(formatDayMonth).join(', '),
       route: '/classes/${form.classId}/conduction',
     );
   }
@@ -45,9 +49,10 @@ class PendingFormsReminder extends ConsumerWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.text, required this.route});
+  const _Row({required this.text, required this.route, this.dates});
 
   final String text;
+  final String? dates;
   final String route;
 
   @override
@@ -78,6 +83,9 @@ class _Row extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
+          subtitle: dates == null
+              ? null
+              : Text(dates!, style: const TextStyle(color: AppTheme.darkText)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push(route),
         ),

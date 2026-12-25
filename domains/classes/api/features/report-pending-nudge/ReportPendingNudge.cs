@@ -11,13 +11,13 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ReportPendingNudge;
 
-// Slice: POST /reports/pending/nudge {teacher, send?, from?, to?} -> {teacherToken, teacher, title, body, alreadyReminded, lastReminded, sent, deviceCount}: a coordinator reminds a teacher of the class forms and MCQs pending. Contract: spec/api.yaml.
+// Slice: POST /reports/pending/nudge {teacher, send?, fromDay?, toDay?, from?, to?} -> {teacherToken, teacher, title, body, alreadyReminded, lastReminded, sent, deviceCount}: a coordinator reminds a teacher of the class forms and MCQs pending. Contract: spec/api.yaml.
 // PHP: routes/reports.php route_reports_pending_nudge (:910), models/pendingnudge.php (message, recordedCriteria, lastReminded, record), mobilenotifications.php (create, fanOut).
-// Order as PHP: sign-in, reports:read for the gender (403), teacher a JSON integer above 0 (422 "teacher must be a member token"), send only when exactly true, months (default last month to this month; 422), the teacher must be in the
+// Order as PHP: sign-in, reports:read for the gender (403), teacher a JSON integer above 0 (422 "teacher must be a member token"), send only when exactly true, the period as the report's (domain/PendingReport.cs PeriodOf; 422), the teacher must be in the
 // caller's own pending report (the reach, the gender lock and the assigned-classes rule of that report; outside the reach or nothing pending: the same 422), then the answer for a dry run. With send: 429 when reminded in the last 24 hours,
 // 429 over 30 reminders an hour per sender (in memory, bucket cc_nudge), then ONE transaction: advisory lock on the teacher, the 24 hours checked again, the notification recorded with criteria {"type":"CC_NUDGE","teacher","classes"}
 // and put in the teacher's inbox, and one queued push per device (notifications' published AnnounceAsync); the outbox event classes.teacher_nudged. Nothing is sent: sent:true means "recorded and queued", deviceCount the devices queued for
-// (a demo member has none). Deviation: the months span at most 12 (PHP's nudge has no limit; its pending report does), so the report query stays bounded.
+// (a demo member has none). Deviations: the months span at most 12 (PHP's nudge has no limit; its pending report does), so the report query stays bounded; the message lists the pending dates (issue 381).
 
 internal static class ReportPendingNudgeSlice
 {
@@ -68,22 +68,20 @@ internal static class ReportPendingNudgeSlice
 
         var send = body.Get("send").ValueKind == JsonValueKind.True;
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var from = MonthOf(body.Get("from")) ?? PendingReport.Month(new DateOnly(today.Year, today.Month, 1).AddMonths(-1));
-        var to = MonthOf(body.Get("to")) ?? PendingReport.Month(today);
-        var invalid = ReportMonths.Check(from, to, limitToTwelve: true);
+        var (period, invalid) = PendingReport.PeriodOf(TextOf(body.Get("fromDay")), TextOf(body.Get("toDay")), TextOf(body.Get("from")), TextOf(body.Get("to")), today);
         if (invalid is not null)
         {
             return Unprocessable(invalid);
         }
 
-        var report = await PendingReport.LoadAsync(scope!, from, to, string.Empty, db, permissions, caller, today, ct);
+        var report = await PendingReport.LoadAsync(scope!, period!, string.Empty, db, permissions, caller, today, ct);
         var teacher = report.Teachers.FirstOrDefault(t => t.TeacherToken == teacherToken);
         if (teacher is null)
         {
             return Unprocessable("Nothing is pending for this teacher");
         }
 
-        var (title, text) = Message(teacher);
+        var (title, text) = Message(teacher, period!.ToDay);
         var last = await LastNudgeInOwnTransactionAsync(db, teacher.TeacherToken, ct);
         var answer = new Answer(teacher.TeacherToken, teacher.Teacher, title, text, last is not null, Stamp(last), false, 0);
         if (!send)
@@ -117,7 +115,7 @@ internal static class ReportPendingNudgeSlice
     private static IResult Unprocessable(string detail) => Problem.Detail(StatusCodes.Status422UnprocessableEntity, detail);
 
     // PHP (string) ($body['from'] ?? default): null when missing or null (the default applies), else the value as text.
-    private static string? MonthOf(JsonElement value) =>
+    private static string? TextOf(JsonElement value) =>
         value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : PhpValue.Text(value);
 
     private static string? Stamp(DateTimeOffset? when) =>
@@ -161,44 +159,76 @@ internal static class ReportPendingNudgeSlice
     }
 
     /// <summary>
-    /// PHP PendingNudgeModel::message: the wording every pending C-form reminder shares (English, no name, no form of address). One block per class, cut so the body is at most 500
-    /// characters, with "and N more classes" for what does not fit. The heading is the title.
+    /// PHP PendingNudgeModel::message: the wording every pending C-form reminder shares (English, no name, no form of address). One block per class with its pending dates under the count, the body at most 500
+    /// characters: the first class that does not fit gives as many dates as do and "and N more", then "…and N more classes (M forms)" for the rest. A date of another year than <paramref name="periodEnd"/>'s carries its year. The heading is the title.
     /// </summary>
-    internal static (string Title, string Body) Message(PendingRules.PendingTeacher teacher)
+    internal static (string Title, string Body) Message(PendingRules.PendingTeacher teacher, DateOnly periodEnd)
     {
         ArgumentNullException.ThrowIfNull(teacher);
-        var blocks = teacher.Classes.Select(Block).ToList();
-        const string head = Greeting + "\n\n";
-        const string tail = "\n\n" + SignOff;
-        var shown = new List<string>();
-        for (var i = 0; i < blocks.Count; i++)
+        var classes = teacher.Classes;
+        var all = classes.Select(c => Block(c, periodEnd, c.Dates.Count)).ToList();
+        var whole = Render(all);
+        if (Fits(whole))
         {
-            var more = blocks.Count - i;
-            var candidate = head + string.Join("\n\n", shown.Append(blocks[i])) + tail;
-            var reserve = more > 1 ? PhpText.CodePointCount($"\n\n…and {more} more classes") : 0;
-            if (PhpText.CodePointCount(candidate) + reserve > BodyLimit)
-            {
-                break;
-            }
-
-            shown.Add(blocks[i]);
+            return (Title, whole);
         }
 
-        var rest = blocks.Count - shown.Count;
-        if (rest > 0)
+        var shown = 0;
+        while (shown < classes.Count && Fits(Render(WithRest(all.Take(shown + 1), classes.Skip(shown + 1)))))
         {
-            shown.Add($"…and {rest} more " + (rest == 1 ? "class" : "classes"));
+            shown++;
         }
 
-        return (Title, head + string.Join("\n\n", shown) + tail);
+        return (Title, Render(Cut(all.Take(shown), classes.Skip(shown).ToList(), periodEnd)));
     }
 
-    private static string Block(PendingRules.PendingClass c)
+    // The blocks already shown, then the next class with as many dates as fit (at least one), then the line of the classes left out.
+    private static List<string> Cut(IEnumerable<string> shown, List<PendingRules.PendingClass> left, DateOnly periodEnd)
+    {
+        var blocks = shown.ToList();
+        if (left.Count > 0)
+        {
+            for (var dates = left[0].Dates.Count - 1; dates > 0; dates--)
+            {
+                var candidate = WithRest(blocks.Append(Block(left[0], periodEnd, dates)), left.Skip(1));
+                if (Fits(Render(candidate)))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return WithRest(blocks, left);
+    }
+
+    private static List<string> WithRest(IEnumerable<string> blocks, IEnumerable<PendingRules.PendingClass> rest)
+    {
+        var shown = blocks.ToList();
+        var left = rest.ToList();
+        if (left.Count == 0)
+        {
+            return shown;
+        }
+
+        var forms = left.Sum(c => c.NotFilled);
+        var counted = forms == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" ({forms} {(forms == 1 ? "form" : "forms")})");
+        shown.Add(string.Create(CultureInfo.InvariantCulture, $"…and {left.Count} more {(left.Count == 1 ? "class" : "classes")}{counted}"));
+        return shown;
+    }
+
+    private static string Render(IEnumerable<string> blocks) => Greeting + "\n\n" + string.Join("\n\n", blocks) + "\n\n" + SignOff;
+
+    private static bool Fits(string body) => PhpText.CodePointCount(body) <= BodyLimit;
+
+    private static string Block(PendingRules.PendingClass c, DateOnly periodEnd, int dates)
     {
         var lines = new List<string> { "Class Number: " + c.Class };
         if (c.NotFilled > 0)
         {
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"Pending C Form(s): {c.NotFilled}"));
+            var listed = string.Join(", ", c.Dates.Take(dates).Select(d => Short(d, periodEnd)));
+            var more = c.Dates.Count - dates;
+            lines.Add(more == 0 ? listed : string.Create(CultureInfo.InvariantCulture, $"{listed} and {more} more"));
         }
 
         if (c.McqPending > 0)
@@ -207,5 +237,11 @@ internal static class ReportPendingNudgeSlice
         }
 
         return string.Join('\n', lines);
+    }
+
+    private static string Short(string date, DateOnly periodEnd)
+    {
+        var day = DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return day.ToString(day.Year == periodEnd.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
     }
 }

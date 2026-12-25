@@ -4,7 +4,7 @@ using Npgsql;
 namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
-/// PHP <c>MisModel::summary</c>'s query, shared by the summary report and the pending report (its "Not Filled" figure comes from <c>summaryReport</c>): per class over the months, the sums the figures are made of.
+/// PHP <c>MisModel::summary</c>'s query, the summary report's: per class over a range of days, the sums the figures are made of.
 /// Only classes with a schedule slot in a finished week are listed (inner join on the expected slots); the expected slots count from 2021-11-01.
 /// A schedule's day is 1 for Monday to 7 for Sunday, so <c>day % 7</c> is PostgreSQL's <c>dow</c>. PHP read 1 as Sunday here: its whole weeks hold as many slots, its cut weeks can differ.
 /// </summary>
@@ -18,15 +18,6 @@ internal static class SummaryRows
     internal sealed record Row(
         int Id, string Level, string Class, string? Teacher, int Expected, int Submitted, int Conducted, long Attended, long Marked, int DurationCount, long Duration,
         int Arabic, int Aqaed, int Ahkam, int Akhlaq, int Other);
-
-    /// <summary>The rows of the classes <paramref name="ids"/> for the months <paramref name="from"/> to <paramref name="to"/> ('MM-YYYY', already checked); none when the window starts after it ends. One query.</summary>
-    public static async Task<List<Row>> ForMonthsAsync(NpgsqlDataSource db, int[] ids, string from, string to, DateOnly today, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(db);
-        ArgumentNullException.ThrowIfNull(ids);
-        var (start, end) = ReportCalendar.Window(from, to, today);
-        return await ForDaysAsync(db, ids, start, end, today, ct);
-    }
 
     /// <summary>The rows of the classes <paramref name="ids"/> for the days <paramref name="start"/> to <paramref name="end"/> (no alignment to weeks; a week cut by either end counts only its days in range); none when the range starts after it ends. One query.</summary>
     public static async Task<List<Row>> ForDaysAsync(NpgsqlDataSource db, int[] ids, DateOnly start, DateOnly end, DateOnly today, CancellationToken ct)

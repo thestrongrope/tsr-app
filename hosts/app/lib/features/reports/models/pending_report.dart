@@ -4,6 +4,8 @@
 // Strict about the envelope, tolerant about the rows, as for the other reports:
 // a body that is not a report throws, so the screen offers a retry.
 
+import '../../../core/utils/api_datetime.dart';
+
 /// One class of a teacher with something pending.
 class PendingClass {
   const PendingClass({
@@ -11,6 +13,7 @@ class PendingClass {
     required this.level,
     required this.className,
     required this.notFilled,
+    this.dates = const [],
     required this.mcqPending,
     required this.mcqConducted,
     required this.mcqExpected,
@@ -20,8 +23,11 @@ class PendingClass {
   final String level;
   final String className;
 
-  /// Sessions in the months with no class form.
+  /// Class dates in the period with no class form.
   final int notFilled;
+
+  /// Those dates, oldest first.
+  final List<DateTime> dates;
 
   /// MCQs the teacher copied and has not conducted.
   final int mcqPending;
@@ -35,6 +41,7 @@ class PendingClass {
       level: json['level'] as String? ?? '',
       className: json['class'] as String? ?? '',
       notFilled: n('notFilled'),
+      dates: parseApiDays(json['dates']),
       mcqPending: n('mcqPending'),
       mcqConducted: n('mcqConducted'),
       mcqExpected: n('mcqExpected'),
@@ -83,6 +90,8 @@ class PendingReport {
     required this.gender,
     required this.from,
     required this.to,
+    this.periodFrom,
+    this.periodTo,
     required this.levels,
     required this.teachers,
   });
@@ -93,6 +102,10 @@ class PendingReport {
   /// `MM-YYYY`, the first and last month the forms are counted over.
   final String from;
   final String to;
+
+  /// `YYYY-MM-DD`, the first and last day the server counted.
+  final String? periodFrom;
+  final String? periodTo;
   final List<String> levels;
   final List<PendingTeacher> teachers;
 
@@ -105,6 +118,8 @@ class PendingReport {
       gender: (body['gender'] as num?)?.toInt() ?? 1,
       from: body['from'] as String? ?? '',
       to: body['to'] as String? ?? '',
+      periodFrom: body['periodFrom'] as String?,
+      periodTo: body['periodTo'] as String?,
       levels: [
         if (body['levels'] is List)
           for (final level in body['levels'] as List)

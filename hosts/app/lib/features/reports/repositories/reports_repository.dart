@@ -242,15 +242,20 @@ class ReportsRepository {
     );
   }
 
-  /// [from] and [to] are `MM-YYYY`; null asks for the previous and current month.
+  /// [fromDay] and [toDay] are `YYYY-MM-DD`; null asks for the server's
+  /// default, the last 4 weeks.
   Future<PendingReport> getPending({
     int? gender,
-    String? from,
-    String? to,
+    String? fromDay,
+    String? toDay,
   }) async {
     final body = await _apiClient.get<dynamic>(
       AppConstants.reportsPendingEndpoint,
-      queryParameters: {'gender': ?gender, 'from': ?from, 'to': ?to},
+      queryParameters: {
+        'gender': ?gender,
+        'fromDay': ?fromDay,
+        'toDay': ?toDay,
+      },
     );
     return PendingReport.fromJson(body);
   }
@@ -260,8 +265,8 @@ class ReportsRepository {
   Future<List<int>> downloadPending({
     required String format,
     int? gender,
-    String? from,
-    String? to,
+    String? fromDay,
+    String? toDay,
     String? level,
   }) {
     return _apiClient.get<List<int>>(
@@ -269,8 +274,8 @@ class ReportsRepository {
       queryParameters: {
         'format': format,
         'gender': ?gender,
-        'from': ?from,
-        'to': ?to,
+        'fromDay': ?fromDay,
+        'toDay': ?toDay,
         if (level != null && level.isNotEmpty) 'level': level,
       },
       options: Options(responseType: ResponseType.bytes),
@@ -283,13 +288,18 @@ class ReportsRepository {
   /// message, so nothing here decides the text.
   Future<PendingNudge> nudgePending({
     required int teacherToken,
-    String? from,
-    String? to,
+    String? fromDay,
+    String? toDay,
     bool send = false,
   }) async {
     final body = await _apiClient.post<dynamic>(
       AppConstants.reportsPendingNudgeEndpoint,
-      data: {'teacher': teacherToken, 'from': ?from, 'to': ?to, 'send': send},
+      data: {
+        'teacher': teacherToken,
+        'fromDay': ?fromDay,
+        'toDay': ?toDay,
+        'send': send,
+      },
     );
     return PendingNudge.fromJson(body);
   }

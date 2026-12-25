@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,8 @@ import 'package:the_strong_rope/core/providers/connectivity_provider.dart';
 import 'package:the_strong_rope/features/classes/models/models.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
 import 'package:the_strong_rope/features/classes/providers/conduction_queue_provider.dart';
+import 'package:the_strong_rope/features/classes/providers/filled_forms_provider.dart';
+import 'package:the_strong_rope/core/utils/api_datetime.dart';
 import 'package:the_strong_rope/features/classes/repositories/classes_repository.dart';
 import 'package:the_strong_rope/features/classes/screens/conduction_form_screen.dart';
 import 'package:the_strong_rope/features/classes/screens/conduction_list_screen.dart';
@@ -15,6 +19,27 @@ import 'package:the_strong_rope/features/home/providers/recent_actions_provider.
 
 const _classId = 42;
 
+/// Records what the form and the queue tell the phone's set of filled forms.
+class _Filled extends FilledFormsNotifier {
+  final marks = <String>[];
+
+  @override
+  Set<String> build() => const {};
+
+  @override
+  Future<void> add(int classId, String day) async => marks.add('+$day');
+
+  @override
+  Future<void> remove(int classId, String day) async => marks.add('-$day');
+}
+
+/// The day of the record the edit form opens: yesterday.
+final _yesterday = DateTime(
+  DateTime.now().year,
+  DateTime.now().month,
+  DateTime.now().day - 1,
+);
+
 /// The server is whatever the test says: down, or refusing.
 class _Repository extends ClassesRepository {
   _Repository(this.failure);
@@ -22,7 +47,21 @@ class _Repository extends ClassesRepository {
   /// Null means the server accepts the record.
   final ApiException? failure;
   var attempts = 0;
+
+  /// Set to keep a save in flight until it is completed.
+  Completer<void>? hold;
   final payloads = <Map<String, dynamic>>[];
+
+  @override
+  Future<ConductionSession> updateConduction(
+    int classId,
+    int sessionId,
+    Map<String, dynamic> payload,
+  ) async => ConductionSession(
+    id: sessionId,
+    conductedOn: DateTime.parse(payload['conductedOn'] as String),
+    conducted: false,
+  );
 
   /// What the server says about the form's default date.
   var dateTaken = false;
@@ -50,6 +89,7 @@ class _Repository extends ClassesRepository {
   ) async {
     attempts++;
     payloads.add(payload);
+    await hold?.future;
     if (failure != null) throw failure!;
     return ConductionSession(
       id: 1,
@@ -97,6 +137,20 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         recentActionsMemberProvider.overrideWithValue(100),
+        filledFormsProvider.overrideWith(_Filled.new),
+        conductionSessionProvider((
+          classId: _classId,
+          sessionId: 5,
+        )).overrideWith(
+          (ref) async => ConductionEditData(
+            session: ConductionSession(
+              id: 5,
+              conductedOn: _yesterday,
+              conducted: false,
+              nonConductionReason: 'Eid holiday',
+            ),
+          ),
+        ),
         conductionQueueStoreProvider.overrideWithValue(_MemoryStore()),
         classesRepositoryProvider.overrideWithValue(repo),
         isOfflineProvider.overrideWith(_Online.new),
@@ -129,6 +183,11 @@ void main() {
           builder: (_, _) => const ConductionFormScreen(classId: _classId),
         ),
         GoRoute(
+          path: '/edit',
+          builder: (_, _) =>
+              const ConductionFormScreen(classId: _classId, sessionId: 5),
+        ),
+        GoRoute(
           path: '/list',
           builder: (_, _) => const ConductionListScreen(classId: _classId),
         ),
@@ -155,6 +214,7 @@ void main() {
     WidgetTester tester,
     GoRouter router, {
     String reason = 'Eid holiday',
+    bool settle = true,
   }) async {
     router.push('/form');
     await tester.pumpAndSettle();
@@ -168,8 +228,69 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(save);
-    await tester.pumpAndSettle();
+    // A save still in flight shows a spinner, which never settles.
+    await (settle ? tester.pumpAndSettle() : tester.pump());
   }
+
+  List<String> marks(ProviderContainer container) =>
+      (container.read(filledFormsProvider.notifier) as _Filled).marks;
+
+  testWidgets('TC-PCF-R5-03 a form saved marks its day as filled', (
+    tester,
+  ) async {
+    final (container, _, router) = await open(tester, null);
+
+    await saveNotConducted(tester, router);
+
+    expect(marks(container), ['+2026-10-20']);
+    await close(tester, container);
+  });
+
+  testWidgets('a form left while saving still marks its day', (tester) async {
+    final (container, repo, router) = await open(tester, null);
+    repo.hold = Completer<void>();
+
+    await saveNotConducted(tester, router, settle: false);
+    router.go('/');
+    await tester.pumpAndSettle();
+    repo.hold!.complete();
+    await tester.pumpAndSettle();
+
+    expect(marks(container), ['+2026-10-20']);
+    await close(tester, container);
+  });
+
+  testWidgets('an edit that moves the date moves the mark', (tester) async {
+    final (container, _, router) = await open(tester, null);
+    final moved = DateTime(
+      _yesterday.year,
+      _yesterday.month,
+      _yesterday.day + 2,
+    );
+
+    router.push('/edit');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.event_rounded).first);
+    await tester.pumpAndSettle();
+    if (moved.month != _yesterday.month) {
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('${moved.day}').last);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    final update = find.text('Update Conduction');
+    await tester.scrollUntilVisible(
+      update,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(update);
+    await tester.pumpAndSettle();
+
+    expect(marks(container), ['-${isoDay(_yesterday)}', '+${isoDay(moved)}']);
+    await close(tester, container);
+  });
 
   testWidgets('saved with no network: kept on the device and the form closes', (
     tester,
@@ -181,6 +302,7 @@ void main() {
 
     await saveNotConducted(tester, router);
 
+    expect(marks(container), ['+2026-10-20']);
     final queued = container.read(conductionQueueProvider).single;
     expect(queued.classId, _classId);
     expect(queued.conductedOn, '2026-10-20');

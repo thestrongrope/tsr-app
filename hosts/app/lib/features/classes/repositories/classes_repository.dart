@@ -502,6 +502,7 @@ class ClassesRepository {
               'country': c.country,
               'tags': c.tags,
               'studentCount': c.studentCount,
+              'formDates': c.formDates,
               'schedules': c.schedules
                   .map(
                     (s) => {
