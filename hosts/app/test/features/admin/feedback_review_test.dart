@@ -14,7 +14,16 @@ class _FakeFeedbackRepository extends FeedbackRepository {
     this.failOnMutate = false,
     this.failOnFetch = false,
     this.pageSize = 50,
+    this.tellResult = TellResult.told,
+    this.answer,
   });
+
+  /// What the server says it did, and the item it answers with.
+  final TellResult? tellResult;
+  final FeedbackItem? answer;
+
+  /// The requests to mark handled: whether to tell, and the note.
+  final List<(bool, String?)> asked = [];
 
   final List<FeedbackItem> items;
   final bool failOnMutate;
@@ -37,13 +46,22 @@ class _FakeFeedbackRepository extends FeedbackRepository {
   }
 
   @override
-  Future<FeedbackItem> markHandled(int id) async {
+  Future<HandledFeedback> markHandled(
+    int id, {
+    required bool tellSender,
+    String? note,
+  }) async {
+    asked.add((tellSender, note));
     if (failOnMutate) throw Exception('Save failed');
     final item = items.firstWhere((i) => i.id == id);
-    return item.copyWith(
-      isHandled: true,
-      handledAt: DateTime(2026, 11, 7, 12, 0),
-      handledBy: 1,
+    return HandledFeedback(
+      answer ??
+          item.copyWith(
+            isHandled: true,
+            handledAt: DateTime(2026, 11, 7, 12, 0),
+            handledBy: 1,
+          ),
+      tellResult,
     );
   }
 
@@ -54,6 +72,18 @@ class _FakeFeedbackRepository extends FeedbackRepository {
     return item.copyWith(isHandled: false, clearHandled: true);
   }
 }
+
+/// Taps "Mark handled" on the card, which opens the question.
+Future<void> _openQuestion(WidgetTester tester) async {
+  await tester.tap(find.text('Mark handled'));
+  await tester.pumpAndSettle();
+}
+
+/// The question's own "Mark handled" button.
+final _confirm = find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.widgetWithText(FilledButton, 'Mark handled'),
+);
 
 Widget _wrap(FeedbackRepository repo) {
   return ProviderScope(
@@ -119,7 +149,8 @@ void main() {
       expect(find.text('0 handled'), findsOneWidget);
       expect(find.text('Mark handled'), findsOneWidget);
 
-      await tester.tap(find.text('Mark handled'));
+      await _openQuestion(tester);
+      await tester.tap(_confirm);
       await tester.pumpAndSettle();
 
       expect(find.text('0 unhandled'), findsOneWidget);
@@ -155,9 +186,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Mark handled'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await _openQuestion(tester);
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
 
     expect(find.text('Changes could not be saved'), findsOneWidget);
     // Item is restored to unhandled
@@ -217,6 +248,228 @@ void main() {
     expect(find.text('Load more', skipOffstage: false), findsNothing);
   });
 
+  group('telling the sender (#437)', () {
+    FeedbackItem item({
+      bool isHandled = false,
+      bool senderHasAccount = true,
+      DateTime? toldAt,
+      String? toldNote,
+    }) => FeedbackItem(
+      id: 1,
+      text: 'I would like an Islamic calendar',
+      createdAt: DateTime(2026, 11, 6, 10, 30),
+      sender: const FeedbackSender(name: 'Fatima Zehra', token: 2341),
+      isHandled: isHandled,
+      handledAt: isHandled ? DateTime(2026, 11, 7, 12) : null,
+      senderHasAccount: senderHasAccount,
+      toldAt: toldAt,
+      toldNote: toldNote,
+    );
+
+    Future<_FakeFeedbackRepository> open(
+      WidgetTester tester,
+      _FakeFeedbackRepository repo,
+    ) async {
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+      await _openQuestion(tester);
+      return repo;
+    }
+
+    testWidgets('the question opens with telling on and nothing sent', (
+      tester,
+    ) async {
+      final repo = await open(tester, _FakeFeedbackRepository([item()]));
+
+      expect(find.text('Tell the sender'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(find.text('Add a note (optional)'), findsOneWidget);
+      expect(repo.asked, isEmpty);
+      expect(find.text('1 unhandled'), findsOneWidget);
+    });
+
+    testWidgets('cancelling changes nothing', (tester) async {
+      final repo = await open(tester, _FakeFeedbackRepository([item()]));
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, isEmpty);
+      expect(find.text('1 unhandled'), findsOneWidget);
+    });
+
+    testWidgets('the note is sent trimmed, and a blank one is none', (
+      tester,
+    ) async {
+      for (final (typed, sent) in [
+        ('  In 2.0.3. ', 'In 2.0.3.'),
+        ('  ', null),
+      ]) {
+        final repo = await open(tester, _FakeFeedbackRepository([item()]));
+        await tester.enterText(find.byType(TextField), typed);
+        await tester.pump();
+        await tester.tap(_confirm);
+        await tester.pumpAndSettle();
+
+        expect(repo.asked, [(true, sent)]);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('with telling off, no note is asked for or sent', (
+      tester,
+    ) async {
+      final repo = await open(
+        tester,
+        _FakeFeedbackRepository([item()], tellResult: TellResult.notAsked),
+      );
+      await tester.enterText(find.byType(TextField), 'typed before');
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, [(false, null)]);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    // An Arabic letter with its mark is one character to the reader and two to
+    // the server, which counts code points.
+    testWidgets('a note over 500 code points cannot be sent', (tester) async {
+      await open(tester, _FakeFeedbackRepository([item()]));
+      FilledButton button() => tester.widget<FilledButton>(_confirm);
+
+      await tester.enterText(find.byType(TextField), '\u0628\u0650' * 250);
+      await tester.pump();
+      expect(find.text('500/500'), findsOneWidget);
+      expect(button().onPressed, isNotNull);
+
+      await tester.enterText(
+        find.byType(TextField),
+        '${'\u0628\u0650' * 250}\u0628',
+      );
+      await tester.pump();
+      expect(find.text('The note is too long'), findsOneWidget);
+      expect(button().onPressed, isNull);
+    });
+
+    testWidgets('a sender with no account or told before is not offered', (
+      tester,
+    ) async {
+      for (final (shown, message) in [
+        (
+          item(senderHasAccount: false),
+          'This person has no account any more, so nothing will be sent.',
+        ),
+        (
+          item(toldAt: DateTime(2026, 11, 7, 12)),
+          'The sender was already told on Nov 7, 2026.',
+        ),
+      ]) {
+        await open(tester, _FakeFeedbackRepository([shown]));
+        expect(find.text(message), findsOneWidget);
+        expect(find.byType(Switch), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('the reviewer is told what the server did', (tester) async {
+      final told = item(isHandled: true, toldAt: DateTime(2026, 11, 7, 12));
+      for (final (result, answer, message) in [
+        (TellResult.told, told, 'Marked handled. The sender has been told.'),
+        (
+          TellResult.noAccount,
+          item(isHandled: true),
+          'Marked handled. The sender has no account any more, '
+              'so nothing was sent.',
+        ),
+        (
+          TellResult.alreadyTold,
+          told,
+          'Marked handled. The sender was told before, '
+              'so nothing more was sent.',
+        ),
+        (
+          TellResult.alreadyHandled,
+          told,
+          'This was already marked handled. The sender has been told.',
+        ),
+        (
+          TellResult.alreadyHandled,
+          item(isHandled: true),
+          'This was already marked handled. The sender was not told.',
+        ),
+      ]) {
+        await open(
+          tester,
+          _FakeFeedbackRepository([item()], tellResult: result, answer: answer),
+        );
+        await tester.tap(_confirm);
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets(
+      'a handled card shows whether the sender was told and the note',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            _FakeFeedbackRepository([
+              item(
+                isHandled: true,
+                toldAt: DateTime(2026, 11, 7, 12),
+                toldNote: 'In 2.0.3.',
+              ),
+            ]),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Sender told on Nov 7, 2026'),
+          findsOneWidget,
+        );
+        expect(find.text('Note: In 2.0.3.'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _wrap(_FakeFeedbackRepository([item(isHandled: true)])),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sender not told'), findsOneWidget);
+        expect(find.textContaining('Note:'), findsNothing);
+      },
+    );
+
+    test('the answer is read, and an older server says nothing of telling', () {
+      final json = {
+        'id': 1,
+        'createdAt': '2026-01-06T10:00:00',
+        'toldAt': '2026-01-07T10:00:00',
+        'toldNote': 'n',
+        'senderHasAccount': false,
+      };
+      final read = FeedbackItem.fromJson(json);
+      expect(read.toldAt!.toUtc(), DateTime.utc(2026, 1, 7, 10));
+      expect(read.toldNote, 'n');
+      expect(read.senderHasAccount, isFalse);
+      expect(
+        read.copyWith(isHandled: false, clearHandled: true).toldAt,
+        read.toldAt,
+      );
+
+      final older = FeedbackItem.fromJson({'id': 1});
+      expect(older.toldAt, isNull);
+      expect(older.senderHasAccount, isTrue);
+      expect(TellResult.fromWire('no_account'), TellResult.noAccount);
+      expect(TellResult.fromWire(null), isNull);
+    });
+  });
+
   group('FeedbackItem.copyWith', () {
     test('clearHandled removes handledAt and handledBy', () {
       final cleared = item2.copyWith(isHandled: false, clearHandled: true);
@@ -229,7 +482,7 @@ void main() {
     });
   });
 
-  group('FeedbackNotifier.toggleHandled', () {
+  group('FeedbackNotifier marks', () {
     FeedbackItem fb(int id) => FeedbackItem(
       id: id,
       text: 'Message $id',
@@ -250,8 +503,8 @@ void main() {
         await container.read(feedbackNotifierProvider.future);
         final notifier = container.read(feedbackNotifierProvider.notifier);
 
-        final first = notifier.toggleHandled(1);
-        final second = notifier.toggleHandled(2);
+        final first = notifier.markHandled(1, tellSender: false);
+        final second = notifier.markHandled(2, tellSender: false);
         repo.complete(2, ok: true);
         await second;
         repo.complete(1, ok: false);
@@ -276,7 +529,7 @@ void main() {
 
       final toggle = container
           .read(feedbackNotifierProvider.notifier)
-          .toggleHandled(1);
+          .markHandled(1, tellSender: false);
       repo.complete(1, ok: false);
       await expectLater(toggle, throwsException);
 
@@ -308,11 +561,18 @@ class _GatedRepository extends FeedbackRepository {
   );
 
   @override
-  Future<FeedbackItem> markHandled(int id) async {
+  Future<HandledFeedback> markHandled(
+    int id, {
+    required bool tellSender,
+    String? note,
+  }) async {
     final ok = await (_gates[id] = Completer<bool>()).future;
     if (!ok) throw Exception('Save failed');
-    return items
-        .firstWhere((i) => i.id == id)
-        .copyWith(isHandled: true, handledAt: DateTime(2026, 11, 7, 12));
+    return HandledFeedback(
+      items
+          .firstWhere((i) => i.id == id)
+          .copyWith(isHandled: true, handledAt: DateTime(2026, 11, 7, 12)),
+      null,
+    );
   }
 }
