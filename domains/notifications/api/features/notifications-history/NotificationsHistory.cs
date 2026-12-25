@@ -72,7 +72,7 @@ internal static class NotificationsHistorySlice
                 from notifications.notifications n
                 left join identity.v_users u on n.created_by = u.token and u.token > 0
                 left join membership.v_members m on m.user_id = u.id
-                where n.target_audience_criteria::text::jsonb ->> 'type' is distinct from {FeedbackNoticeSupply.CriteriaType}
+                where not starts_with(n.target_audience_criteria::text, {FeedbackNoticeSupply.CriteriaStart})
                 order by n.sent_at desc, n.notification_id desc
                 limit {take} offset {skip}
                 """,

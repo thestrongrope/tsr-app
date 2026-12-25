@@ -1,4 +1,3 @@
-using System.Globalization;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api;
@@ -40,8 +39,8 @@ public static class NotificationsErasure
         return await tx.ExecuteAsync(
             $"""
             delete from notifications.notifications
-            where target_audience_criteria::text::jsonb ->> 'type' = {FeedbackNoticeSupply.CriteriaType}
-              and target_audience_criteria::text::jsonb ->> 'member' = {token.ToString(CultureInfo.InvariantCulture)}
+            where starts_with(target_audience_criteria::text, {FeedbackNoticeSupply.CriteriaStart})
+              and right(target_audience_criteria::text, length({FeedbackNoticeSupply.CriteriaEnd(token)})) = {FeedbackNoticeSupply.CriteriaEnd(token)}
             """, ct);
     }
 }

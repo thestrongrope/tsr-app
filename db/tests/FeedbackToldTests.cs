@@ -23,6 +23,9 @@ public sealed class FeedbackToldTests
     private const string Failed = "Something went wrong. Try again.";
     private const string Told = """{"tellSender":true}""";
 
+    // JSON a sender of broadcasts can store, and jsonb refuses: a cast of the column would fail on this row.
+    private const string OddCriteria = """{"type":"CLASS","value":["\u0000"]}""";
+
     private readonly CaptureProvider logs = new();
     private MembershipTestKit kit = null!;
 
@@ -192,14 +195,14 @@ public sealed class FeedbackToldTests
         ExpectResult(await HandleAsync(1, Told), "told");
         await TestDatabase.ExecuteAsync(
             $"insert into access.user_permissions (user_id, permission, reason) select id, 'notifications:broadcast:all', 'feedback told test' from identity.users where token = {Other}; "
-            + "insert into notifications.notifications (title, body, target_audience_criteria, created_by) values ('Broadcast', 'b', '{\"type\":\"ALL_USERS\"}', 0), ('No type', 'b', '{}', 0)");
+            + "insert into notifications.notifications (title, body, target_audience_criteria, created_by) values ('Broadcast', 'b', '{\"type\":\"ALL_USERS\"}', 0), ('No type', 'b', '{}', 0), ('Odd', 'b', '" + OddCriteria + "', 0)");
 
         foreach (var reader in new[] { Other, Admin })
         {
             var history = await kit.SendAsync(reader, HttpMethod.Get, "/notifications/history");
 
             Assert.That(history.Status, Is.EqualTo(HttpStatusCode.OK), history.Body);
-            Assert.That(string.Join("|", history.Json!["notifications"]!.AsArray().Select(n => n!["title"]!.GetValue<string>()).Order()), Is.EqualTo("Broadcast|No type"));
+            Assert.That(string.Join("|", history.Json!["notifications"]!.AsArray().Select(n => n!["title"]!.GetValue<string>()).Order()), Is.EqualTo("Broadcast|No type|Odd"));
             Assert.That(history.Body, Does.Not.Contain("vexillum").And.Not.Contain("929004"));
         }
     }
@@ -419,6 +422,7 @@ public sealed class FeedbackToldTests
         ExpectResult(await HandleAsync(1, Telling("vexillum note")), "told");
         ExpectResult(await HandleAsync(2, Telling("another note")), "told");
         await TestDatabase.ExecuteAsync("update platform.outbound_messages set status = 'sent' where recipient = 'dev-929004-a'");
+        await TestDatabase.ExecuteAsync("insert into notifications.notifications (title, body, target_audience_criteria, created_by) values ('Odd', 'b', '" + OddCriteria + "', 0)");
 
         await CompleteDeletionAsync();
 

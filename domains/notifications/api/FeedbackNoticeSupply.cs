@@ -1,5 +1,4 @@
-using System.Text.Json;
-using Tsr.Notifications.Api.Domain;
+using System.Globalization;
 using Tsr.Platform.Api;
 using Tsr.Shared.Api;
 
@@ -11,19 +10,25 @@ namespace Tsr.Notifications.Api;
 /// </summary>
 internal sealed class FeedbackNoticeSupply : IFeedbackNotice
 {
-    public const string CriteriaType = "FEEDBACK_HANDLED";
+    /// <summary>
+    /// How the stored criteria of these messages start, and how they end for one member. Queries match this text: a <c>jsonb</c> cast fails on some JSON the column accepts (<c>\u0000</c>), and one such row would
+    /// then break the query for everyone.
+    /// </summary>
+    public const string CriteriaStart = "{\"type\":\"FEEDBACK_HANDLED\",";
+
 
     private static readonly Dictionary<string, string?> PushData = new() { ["type"] = "feedback_handled", ["action_link"] = "/notifications" };
+
+    public static string CriteriaEnd(int member) => string.Create(CultureInfo.InvariantCulture, $",\"member\":{member}}}");
 
     public Task SendAsync(DbTx tx, FeedbackNotice notice, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(notice);
-        var criteria = new Dictionary<string, object?> { ["type"] = CriteriaType, ["feedback"] = notice.FeedbackId, ["member"] = notice.Token };
         return NotificationsCommands.AnnounceAsync(
             tx,
             new Announcement(notice.Title, notice.InboxBody, ActionLink: null, PushData["type"]!, notice.DedupeKey, [notice.Token])
             {
-                Criteria = JsonSerializer.Serialize(criteria, NotificationsJson.Default.Answer),
+                Criteria = string.Create(CultureInfo.InvariantCulture, $"{CriteriaStart}\"feedback\":{notice.FeedbackId}{CriteriaEnd(notice.Token)}"),
                 Data = PushData!,
                 ReuseExisting = false,
                 PushBody = notice.PushBody,
