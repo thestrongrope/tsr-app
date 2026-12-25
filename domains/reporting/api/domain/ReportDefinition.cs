@@ -69,4 +69,8 @@ internal sealed record ReportColumn(string Key, string Label, ColumnKind Kind, C
 /// With <paramref name="LevelsFromRows"/> the level choices are those of the report's rows; else every level the reader may see.
 /// </summary>
 internal sealed record ReportDefinition(
-    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false);
+    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false)
+{
+    /// <summary>Whether a row offers the message to the class's teacher.</summary>
+    public bool HasMessage => Source != ClassReportSource.McqSyllabus;
+}

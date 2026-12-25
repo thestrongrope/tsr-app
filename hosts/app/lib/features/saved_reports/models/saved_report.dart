@@ -175,11 +175,54 @@ List<Object?> _cells(List<dynamic> cells, int columns) => [
         : null,
 ];
 
+/// Whether the row's teacher can be written to, and who last opened this
+/// report's message for the class (458). Never a number.
+class SavedRowMessage {
+  const SavedRowMessage({required this.canOpen, this.openedBy, this.openedAt});
+
+  final bool canOpen;
+  final String? openedBy;
+  final String? openedAt;
+
+  static SavedRowMessage? fromJson(dynamic json) {
+    if (json is! Map<String, dynamic>) return null;
+    return SavedRowMessage(
+      canOpen: json['canOpen'] == true,
+      openedBy: json['openedBy'] is String ? json['openedBy'] as String : null,
+      openedAt: json['openedAt'] is String ? json['openedAt'] as String : null,
+    );
+  }
+}
+
+/// The message for one class: its text and, once opened, the number to open it
+/// to. The number is used for the link and never shown, logged or stored.
+class SavedMessage {
+  const SavedMessage({required this.text, this.number});
+
+  final String text;
+  final String? number;
+
+  /// Throws [FormatException] when [body] is not a message.
+  factory SavedMessage.fromJson(dynamic body) {
+    if (body is! Map<String, dynamic> || body['text'] is! String) {
+      // Without the body: it may hold the number.
+      throw const FormatException('saved report message: unexpected response');
+    }
+    return SavedMessage(
+      text: body['text'] as String,
+      number: body['number'] is String ? body['number'] as String : null,
+    );
+  }
+}
+
 class SavedRow {
-  const SavedRow({required this.id, required this.cells});
+  const SavedRow({required this.id, required this.cells, this.message});
 
   final int id;
   final List<Object?> cells;
+
+  /// Null for a report without a message.
+  final SavedRowMessage? message;
 }
 
 class SavedReport {
@@ -220,6 +263,7 @@ class SavedReport {
             SavedRow(
               id: r['id'] as int,
               cells: _cells(r['cells'] as List, columns.length),
+              message: SavedRowMessage.fromJson(r['message']),
             ),
       ],
     );

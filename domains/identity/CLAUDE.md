@@ -26,7 +26,7 @@ Schema `identity`: `users` (identity columns only; the profile columns, `gender`
 ## Dependencies
 
 `access`, `platform`, `notifications` (`IdentityModule.Dependencies`: permissions, and the erasure commands
-`PlatformCommands.EraseFeedbackAsync` / `EraseReportRunsAsync` / `RedactRecipientsAsync`, `NotificationsErasure.EraseDevicesAsync` and
+`PlatformCommands.EraseFeedbackAsync` / `EraseReportRunsAsync` / `RedactRecipientsAsync`, `ReportMessages.EraseAsync`, `NotificationsErasure.EraseDevicesAsync` and
 `EraseFeedbackNoticesAsync` and `EraseEventSettingsAsync`). `membership` is not listed: it references identity, so identity reads its published view
 `membership.v_members` (name, mobile, zip) and declares the second port `IMemberErasure`, which membership implements
 (`MembershipCommands.EraseMemberAsync`). Other domains read the caller from `HttpContext.GetCaller()` (shared plumbing).

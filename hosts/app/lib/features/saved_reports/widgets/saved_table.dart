@@ -9,18 +9,21 @@ import '../models/saved_report.dart';
 
 /// Columns and rows: a table on a wide window, otherwise a card for each row
 /// headed by its first cell. A figure in a column that opens calls [onOpen]
-/// with the row's index.
+/// with the row's index. [action] is what a row offers besides its cells: the
+/// last column of the table, or under the card's figures.
 class SavedTable extends ConsumerWidget {
   const SavedTable({
     super.key,
     required this.columns,
     required this.rows,
     this.onOpen,
+    this.action,
   });
 
   final List<SavedColumn> columns;
   final List<List<Object?>> rows;
   final void Function(int row, SavedColumn column)? onOpen;
+  final Widget Function(int row)? action;
 
   VoidCallback? _open(int row, int column) {
     final open = onOpen;
@@ -58,6 +61,7 @@ class SavedTable extends ConsumerWidget {
                 c.kind == SavedColumnKind.number ||
                 c.kind == SavedColumnKind.percent,
           ),
+        if (action != null) const DataColumn(label: Text('Message')),
       ],
       rows: [
         for (var r = 0; r < rows.length; r++)
@@ -65,6 +69,7 @@ class SavedTable extends ConsumerWidget {
             cells: [
               for (var c = 0; c < columns.length; c++)
                 DataCell(_figure(r, c, labelled: false)),
+              if (action != null) DataCell(action!(r)),
             ],
           ),
       ],
@@ -97,6 +102,7 @@ class SavedTable extends ConsumerWidget {
                       _figure(r, c, labelled: true),
                   ],
                 ),
+                if (action != null) action!(r),
               ],
             ),
           ),

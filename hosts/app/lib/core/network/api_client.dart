@@ -735,7 +735,10 @@ bool hasPrivateBody(String path) =>
     path.startsWith(AppConstants.adminMembersPrefix) ||
     path.startsWith(AppConstants.adminExtraStudentsPrefix) ||
     path.startsWith(AppConstants.claimsPrefix) ||
-    path.startsWith(AppConstants.reportsRegistrationsEndpoint);
+    path.startsWith(AppConstants.reportsRegistrationsEndpoint) ||
+    // A teacher's number (458).
+    (path.startsWith('${AppConstants.savedReportsEndpoint}/') &&
+        path.endsWith('/message'));
 
 /// The debug log of every response body, except those [hasPrivateBody].
 class _QrSafeLogInterceptor extends LogInterceptor {

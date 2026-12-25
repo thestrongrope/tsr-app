@@ -575,6 +575,56 @@ namespace Tsr.Platform.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Platform.Api.ReportMessageEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ReportKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("report_key");
+
+                    b.Property<int>("TeacherToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("teacher_token");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherToken")
+                        .HasDatabaseName("idx_report_messages_teacher");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("idx_report_messages_user");
+
+                    b.HasIndex("ClassId", "ReportKey", "CreatedAt")
+                        .HasDatabaseName("idx_report_messages_class");
+
+                    b.ToTable("report_messages", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_messages_report_key_length", "char_length(\"report_key\") <= 100");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Platform.Api.ReportRunEntry", b =>
                 {
                     b.Property<long>("Id")

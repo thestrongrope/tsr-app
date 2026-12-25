@@ -38,6 +38,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<ReportRunEntry> ReportRuns => Set<ReportRunEntry>();
 
+    public DbSet<ReportMessageEntry> ReportMessages => Set<ReportMessageEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -75,6 +77,16 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             run.Property(r => r.Level).HasMaxLength(100);
             run.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
             run.HasIndex(r => r.UserId).HasDatabaseName("idx_report_runs_user");
+        });
+
+        modelBuilder.Entity<ReportMessageEntry>(message =>
+        {
+            message.ToTable("report_messages");
+            message.Property(m => m.ReportKey).HasMaxLength(100);
+            message.Property(m => m.CreatedAt).HasDefaultValueSql("now()");
+            message.HasIndex(m => new { m.UserId, m.CreatedAt }).HasDatabaseName("idx_report_messages_user");
+            message.HasIndex(m => new { m.ClassId, m.ReportKey, m.CreatedAt }).HasDatabaseName("idx_report_messages_class");
+            message.HasIndex(m => m.TeacherToken).HasDatabaseName("idx_report_messages_teacher");
         });
 
         modelBuilder.Entity<OutboxMessage>(outbox =>
@@ -231,6 +243,22 @@ internal sealed class ReportRunEntry
     public bool Searched { get; set; }
 
     public int Rows { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>One opening of a WhatsApp message from a saved report: who, to which teacher, for which class, from which report and when. Never the number or the text.</summary>
+internal sealed class ReportMessageEntry
+{
+    public long Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public int TeacherToken { get; set; }
+
+    public int ClassId { get; set; }
+
+    public string ReportKey { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
 }

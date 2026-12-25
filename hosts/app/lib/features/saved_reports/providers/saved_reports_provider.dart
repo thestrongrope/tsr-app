@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_analytics.dart';
@@ -57,6 +58,36 @@ final savedReportRowsProvider = FutureProvider.autoDispose
       ),
       retry: (retryCount, error) => null,
     );
+
+/// One class's message, asked for with the filters of the answer on screen.
+typedef SavedMessageRequest = ({
+  String reportKey,
+  int id,
+  int gender,
+  String? from,
+  String? to,
+  bool open,
+});
+
+/// A plain function, not a provider of the answer: nothing keeps the number.
+typedef SendSavedMessage =
+    Future<SavedMessage> Function(SavedMessageRequest request);
+
+final sendSavedMessageProvider = Provider<SendSavedMessage>(
+  (ref) =>
+      (request) => SavedReportsRepository().message(
+        request.reportKey,
+        request.id,
+        gender: request.gender,
+        from: request.from,
+        to: request.to,
+        open: request.open,
+      ),
+);
+
+/// Whether a window opened after a request may be blocked without the app
+/// being told: true in a browser, where a launch always reports success.
+final savedMessageInBrowserProvider = Provider<bool>((ref) => kIsWeb);
 
 /// Fetches the report as a file and hands it to the share sheet, named after
 /// [title]. A provider so a test can stand in for both.

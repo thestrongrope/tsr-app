@@ -14,7 +14,7 @@ internal sealed record OpenedReport(ClassReportData Data, ReportTable Table);
 /// <summary>A report with the filters in force and the lines they leave.</summary>
 internal sealed record FilteredReport(ClassReportData Data, ReportTable Table, ReportNarrowing By, IReadOnlyList<ReportLine> Lines);
 
-/// <summary>What the three routes share: reading the class data within the time limit, the filters, the refusals and the run log.</summary>
+/// <summary>What the routes share: reading the class data within the time limit, the filters, the refusals and the run log.</summary>
 internal static partial class ReportOpening
 {
     public const string ScopeNote = "Only the classes you may see";
@@ -22,7 +22,7 @@ internal static partial class ReportOpening
     public static IResult TooLarge() =>
         Problem.Detail(StatusCodes.Status422UnprocessableEntity, "This report is too large to show. Choose a level or search for a class.");
 
-    private static IResult Incomplete() => Problem.Detail(StatusCodes.Status422UnprocessableEntity, "This report is too large to show.");
+    public static IResult Incomplete() => Problem.Detail(StatusCodes.Status422UnprocessableEntity, "This report is too large to show.");
 
     public static IResult UnknownReport() => Problem.Detail(StatusCodes.Status404NotFound, "Report not found");
 
@@ -33,23 +33,19 @@ internal static partial class ReportOpening
         return values.Count == 0 ? null : values[^1];
     }
 
+    /// <summary>The gender asked for, as the MCQ adherence report reads it: only the exact text "2" is ladies; null when none is asked.</summary>
+    public static int? GenderOf(string? asked) => asked is null ? null : asked == "2" ? 2 : 1;
+
     /// <summary>403 without access; 422 when the dates are refused or the data is not whole; 503 when reading and calculating, or one query, ran out of time.</summary>
-    public static async Task<(OpenedReport? Report, IResult? Refusal)> OpenAsync(
-        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct, int? onlyClass = null)
-    {
-        // As the MCQ adherence report reads it: only the exact text "2" is ladies.
-        var asked = Query(context, "gender");
-        int? gender = asked is null ? null : asked == "2" ? 2 : 1;
-        using var timer = new CancellationTokenSource(limits.Time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timer.Token);
-        try
+    public static Task<(OpenedReport? Report, IResult? Refusal)> OpenAsync(
+        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct, int? onlyClass = null) =>
+        InTimeAsync<OpenedReport>(context, definition, limits, async within =>
         {
-            linked.Token.ThrowIfCancellationRequested();
-            var ask = new ClassReportAsk(gender, Query(context, "from"), Query(context, "to"), onlyClass);
-            var result = await reports.ReadAsync(definition.Source, caller, ask, linked.Token);
+            var ask = new ClassReportAsk(GenderOf(Query(context, "gender")), Query(context, "from"), Query(context, "to"), onlyClass);
+            var result = await reports.ReadAsync(definition.Source, caller, ask, within);
             if (result.Data is not { } data)
             {
-                return (null, Refused(result));
+                return (null, Refused(result.NoAccess, result.Invalid));
             }
 
             if (!data.Complete)
@@ -58,8 +54,21 @@ internal static partial class ReportOpening
             }
 
             var table = ReportRunner.Run(definition, data);
-            linked.Token.ThrowIfCancellationRequested();
+            within.ThrowIfCancellationRequested();
             return (new OpenedReport(data, table), null);
+        }, ct);
+
+    /// <summary>Runs <paramref name="read"/> within the report's time limit: 503 when it, or one database query, ran out of time.</summary>
+    public static async Task<(T? Value, IResult? Refusal)> InTimeAsync<T>(
+        HttpContext context, ReportDefinition definition, ReportLimits limits, Func<CancellationToken, Task<(T?, IResult?)>> read, CancellationToken ct)
+        where T : class
+    {
+        using var timer = new CancellationTokenSource(limits.Time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timer.Token);
+        try
+        {
+            linked.Token.ThrowIfCancellationRequested();
+            return await read(linked.Token);
         }
         catch (OperationCanceledException) when (timer.IsCancellationRequested && !ct.IsCancellationRequested)
         {
@@ -108,9 +117,10 @@ internal static partial class ReportOpening
         HttpContext context, Caller caller, ReportDefinition definition, string kind, int gender, string? level, bool searched, int rows, CancellationToken ct) =>
         PlatformCommands.RecordReportRunAsync(context, new ReportRun(caller.UserId, definition.Key, definition.Version, kind, gender, level, searched, rows), ct);
 
-    private static IResult Refused(ClassReportResult result) => result.NoAccess
+    /// <summary>403 without access, else the 422 of refused dates.</summary>
+    public static IResult Refused(bool noAccess, string? invalid) => noAccess
         ? Problem.Detail(StatusCodes.Status403Forbidden, "You do not have permission to do that")
-        : Problem.Detail(StatusCodes.Status422UnprocessableEntity, result.Invalid!);
+        : Problem.Detail(StatusCodes.Status422UnprocessableEntity, invalid!);
 
     // No filter helps: the level and the search apply after the read.
     private static IResult OutOfTime(HttpContext context, ReportDefinition definition)

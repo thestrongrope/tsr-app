@@ -3,12 +3,12 @@
 Owner domain: `reporting` · Status: partial (server and app; not released, the old reports stay)
 
 ## 1. Purpose
-An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, and what is behind each figure. The seventh is MCQ adherence.
+An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The seventh is MCQ adherence.
 
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
-- **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log.
-- **Out of scope:** making, changing, saving or sharing reports; writing to a teacher from a report; reports that name students; named regions.
+- **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log, the message to one teacher and the record of its opening.
+- **Out of scope:** making, changing, saving or sharing reports; sending without a person, free text or several teachers at once; reports that name students; named regions.
 
 The reports, in the order of the weekly check. All start Class, Level, Teacher and are version 1.
 
@@ -25,7 +25,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 "Class order" is gender, level order, class id. The last completed week is Sunday to Saturday, of the UTC day.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
+"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -38,6 +38,13 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R12 | The system SHALL show each figure's rule in one sentence | Two people read it the same way | Should | Test: `ReportRunner.Tests.cs` `TC_REP_R12_01...`; Hurl `report-run.hurl`; App `TC-REP-R12-02` |
 | REP-R14 | WHEN a report runs THEN the system SHALL limit its rows to the reader's access at that moment | | Must | Test: DB `TC_REP_R14_01...`; DB week `TC_REP_R14_03...`; Hurl `report-run.hurl` |
 | REP-R18 | IF a reader has no access to the report THEN the system SHALL refuse with the reason, not show an empty report | Empty looks like "nothing to do" | Must | Test: DB limits `A_member_without_reports_is_refused...`; Hurl; App `TC-REP-R18-02` |
+| REP-R24 | The system SHALL take the text of a message from a fixed list: This Week's wording, the pending reminder, and one for forms filled late | One voice; no free text | Must | Test: `TeacherMessages.Tests.cs`, `PendingMessage.Tests.cs`; DB message `TC_REP_R24_01...`; app `this_week_model_test.dart` |
+| REP-R25 | WHEN the button is pressed THEN the system SHALL find the teacher from a class in the reader's report now, and check that the reader may see that teacher's number, before giving it | A number is private | Must | Test: DB message `TC_REP_R25_01...`; Hurl `report-message.hurl` |
+| REP-R26 | The system SHALL show the message before WhatsApp opens on the reader's own device | The reader sends it, not the system | Must | Test: App `TC-REP-R26-01` |
+| REP-R27 | The system SHALL open one message to one teacher per press | No bulk sending | Must | Test: App `TC-REP-R27-01` |
+| REP-R28 | IF the reader may not see the teacher's number THEN the system SHALL NOT offer the button | As today | Must | Test: DB message `TC_REP_R28_01...` to `_03`; App `TC-REP-R28-01` |
+| REP-R29 | The system SHALL record who opened which message, for which class, when and from which report, without the number or the text; IF a reader has opened 60 in an hour THEN it SHALL refuse the next one and say why; IF the record cannot be written THEN it SHALL give no number | | Must | Test: DB message `TC_REP_R29_01...` to `_03` |
+| REP-R30 | The system SHALL show on the row that a message was opened, by whom and when, and SHALL NOT call it sent | Two people do not write twice | Should | Test: DB message `TC_REP_R30_01...`; App `TC-REP-R30-01` |
 | REP-R35 | The system SHALL record each run and download with its reader, gender, level, whether a search was used, time and number of rows; neither the search text, the period, the place nor the rows | To see what is used; a search can hold a name | Must | Test: DB `TC_REP_R35_01...`, `_02`, `_03`; DB week `..._R35_04...` |
 | REP-R38 | The old reports SHALL stay visible and unchanged | Nobody loses a working report | Must | Inspection: the old reports' slices and screens |
 | REP-R39 | The old reports' addresses SHALL keep answering while a supported app version calls them | Apps already installed | Must | Test: `domains/classes/spec/tests/report-*.hurl` |
@@ -48,12 +55,14 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R44 | The system SHALL list the weekly reports together, in the order of the weekly check | One place | Must | Test: App (`reports_screen_test.dart`, `destinations_test.dart`) |
 | REP-R45 | The system SHALL offer country and city as filters, with only the choices inside the reader's access | "Region" | Must | Test: DB week `TC_REP_R45_01...`, `_02`; Hurl `report-weekly.hurl` |
 | REP-R46 | WHERE a figure can be opened, the system SHALL list exactly the dates, weeks, sessions or MCQs it counts | A number can be checked (was REP-R9) | Must | Test: DB week `TC_REP_R46_01...`, `_02`; DB limits `The_rows_behind_a_figure_are_the_MCQs_it_counts`; Hurl `report-detail.hurl` |
+| REP-R47 | WHEN an account is deleted THEN the system SHALL remove that person from the record of openings, as opener and as teacher | Erasure | Must | Test: DB message `TC_REP_R47_01...`, `_02` |
 | REP-R48 | WHEN one class's figure is opened THEN the system SHALL read that class only | Speed | Must | Test: DB week `TC_REP_R48_01...` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|---|
 | REP-Q1 | Security | The run log holds no search text, no row and no member number besides the reader's user id | No member data in logs | Must | Test: DB `TC_REP_R35_01...` |
+| REP-Q3 | Security | The teacher's number is in no report answer, preview, log, error or record: only in the answer to an opening, after the record | No member data beyond the need | Must | Test: DB message `TC_REP_R28_02...`, `TC_REP_R29_03...` |
 | REP-Q2 | Performance | At 700 active classes and 60,000 sessions a report answers within 2 seconds, one class within half a second | It is used for a weekly round | Should | Analysis: `db/tests/SavedWeeklyReportTimingTests.cs`, run by name |
 
 ## 5. Rules and permissions
@@ -63,14 +72,18 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 - **Country and city** are matched ignoring case and outer spaces; the choices are those of every class the reader may see, in the first spelling; a blank place is no choice. Other spellings stay separate.
 - **Level choices** are every level of the reader's classes; MCQ adherence offers the levels of its rows.
 - MCQ adherence leaves out a class with no standard MCQ.
+- **The button** is on the six weekly reports. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
+- **"Opened by"** is the latest opening of the last 7 days of the same report, for the class's present teacher.
 
 ## 6. Interfaces
 - **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), and the rows behind a figure. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
-- **API:** `GET /saved-reports/{key}`, `/rows/{id}`, `/download` (`spec/api.yaml`). Country, city, the period and the date column are additions; an older app ignores them.
+- **API:** `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
 - **Events:** none.
 
 ## 7. Data
 No tables of its own. `platform.report_runs` (user id, report, version, kind, gender, level, searched, rows, time): append only; a member's rows are deleted when their account deletion is completed, and a run that ends after that is not recorded. No retention limit yet.
+
+`platform.report_messages` (opener's user id, teacher's member number, class, report, time): never the number or the text; a member's rows, as opener or teacher, are deleted when their account deletion is completed. No retention limit yet.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |
@@ -80,6 +93,7 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 | REP-D3 | Filtering, counting and ordering are done in memory | A few hundred classes |
 | REP-D4 | A run that is refused is not recorded; a failed write of the log never fails the report | The log is for use, not security |
 | REP-D5 | A figure is the number of items behind it | The list cannot differ from the number |
+| REP-D6 | The number leaves the server only with a recorded opening | The record cannot be skipped by a client |
 
 ## 9. Known limitations, gaps and open questions
 Differences from the reports they replace:
@@ -87,6 +101,7 @@ Differences from the reports they replace:
 - A class whose teacher is missing or not a member is always "Form not submitted", as in This Week, even with forms recorded.
 - A week with two held days followed by a day not held counts as not held, as in This Week.
 - The pending report writes a missing teacher as empty text; the cell here is empty.
+- This Week builds its message in the app and does not record it; only the saved reports' openings are recorded.
 - Level choices are all the reader's levels, not only those listed.
 - A class whose teacher's number two accounts hold is listed and counted once; the old reports list it twice.
 

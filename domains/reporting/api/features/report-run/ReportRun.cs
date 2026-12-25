@@ -1,8 +1,11 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Npgsql;
 using Tsr.Classes.Api;
+using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
 
@@ -26,7 +29,13 @@ internal static class ReportRunSlice
         GenderFilter Gender, LevelFilter Level, string? Search, PlaceFilter Country, PlaceFilter City,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PeriodFilter? Period);
 
-    internal sealed record RunRow(int Id, IReadOnlyList<object?> Cells);
+    // Never a number or a teacher's token.
+    internal sealed record RowMessage(bool CanOpen, string? OpenedBy, string? OpenedAt);
+
+    // A report without messages leaves it out.
+    internal sealed record RunRow(
+        int Id, IReadOnlyList<object?> Cells,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RowMessage? Message);
 
     internal sealed record Answer(
         string Key, int Version, string Title, string Description, string ScopeNote, Filters Filters, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<RunRow> Rows);
@@ -37,7 +46,7 @@ internal static class ReportRunSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(string key, HttpContext context, ClassReports reports, ReportLimits limits, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(string key, HttpContext context, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -63,15 +72,34 @@ internal static class ReportRunSlice
         }
 
         var by = report.By;
+        var rows = await RowsAsync(db, definition, report.Lines, ct);
         var filters = new Filters(
             new GenderFilter(report.Data.Gender, report.Data.GenderChoices), new LevelFilter(by.Level, report.Table.Levels), by.Search,
             new PlaceFilter(by.Country, report.Table.Countries), new PlaceFilter(by.City, report.Table.Cities), PeriodOf(definition, report.Data));
         var answer = new Answer(
             definition.Key, definition.Version, definition.Title, definition.Description, ReportOpening.ScopeNote, filters,
-            [.. definition.Columns.Select(ColumnAnswer.Of)], [.. report.Lines.Select(l => new RunRow(l.ClassId, l.Cells))]);
+            [.. definition.Columns.Select(ColumnAnswer.Of)], rows);
         await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, by.Level, by.Search is not null, report.Lines.Count, ct);
         return Results.Json(answer, ReportingJson.Answers.RunAnswer);
     }
+
+    private static async Task<IReadOnlyList<RunRow>> RowsAsync(NpgsqlDataSource db, ReportDefinition definition, IReadOnlyList<ReportLine> lines, CancellationToken ct)
+    {
+        if (!definition.HasMessage)
+        {
+            return [.. lines.Select(l => new RunRow(l.ClassId, l.Cells, null))];
+        }
+
+        var teachers = lines.Where(l => l.TeacherToken is not null).ToDictionary(l => l.ClassId, l => l.TeacherToken!.Value);
+        var opened = await ReportMessages.LastOpenedAsync(db, definition.Key, teachers, ct);
+        return [.. lines.Select(l =>
+        {
+            var last = opened.GetValueOrDefault(l.ClassId);
+            return new RunRow(l.ClassId, l.Cells, new RowMessage(l.CanMessage, last?.By, last is null ? null : Stamp(last.At)));
+        })];
+    }
+
+    private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     private static PeriodFilter? PeriodOf(ReportDefinition definition, ClassReportData data) =>
         data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.Period == PeriodKind.Last28Days) : null;
