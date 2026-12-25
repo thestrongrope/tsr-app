@@ -4,8 +4,8 @@ using NUnit.Framework;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// Issue 390 (TADD-R1 to R7, capabilities/teacher-enrol.md): a teacher of an active MIQDAD, AMMAR or BILAL class adds one student and removes one; a teacher of any other level, or of another class, is refused;
-/// restore, transfer and bulk add stay with <c>students:enrol</c>; a coordinator is unchanged. Through the API as the limited role.
+/// Issue 390 (capabilities/teacher-enrol.md): the teacher's right to add and remove students is switched off (25 Dec 2026), so a teacher is refused on every level and the roster says so;
+/// a coordinator is unchanged. Through the API as the limited role.
 /// </summary>
 public sealed class TeacherEnrolTests
 {
@@ -61,26 +61,13 @@ public sealed class TeacherEnrolTests
     private static Task<long> ActiveAsync(int classId, int token) =>
         MembershipTestKit.CountAsync("classes.class_students", $"class_id = {classId} and token_no = {token} and status = 'A' and removed_at is null");
 
+    [TestCase(Salman)]
+    [TestCase(Abuzar)]
     [TestCase(Miqdad)]
     [TestCase(Ammar)]
     [TestCase(Bilal)]
-    public async Task A_teacher_adds_and_removes_a_student_of_an_open_level_class(int classId)
-    {
-        var added = await AddAsync(Teacher, classId);
-        Assert.That(added.Status, Is.EqualTo(HttpStatusCode.OK), added.Body);
-        Assert.That(await ActiveAsync(classId, Free), Is.EqualTo(1));
-
-        var removed = await RemoveAsync(Teacher, classId);
-        Assert.That(removed.Status, Is.EqualTo(HttpStatusCode.OK), removed.Body);
-        Assert.That(await ActiveAsync(classId, Student), Is.EqualTo(0));
-        Assert.That(await MembershipTestKit.CountAsync("platform.outbox", "event_type = 'classes.student_enrolled'"), Is.EqualTo(1));
-        Assert.That(await MembershipTestKit.CountAsync("platform.outbox", "event_type = 'classes.student_removed'"), Is.EqualTo(1));
-    }
-
-    [TestCase(Salman)]
-    [TestCase(Abuzar)]
     [TestCase(Future)]
-    public async Task A_teacher_of_a_closed_level_class_is_refused_both_ways_and_nothing_changes(int classId)
+    public async Task A_teacher_is_refused_both_ways_on_every_level_and_nothing_changes(int classId)
     {
         Assert.That((await AddAsync(Teacher, classId)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That((await RemoveAsync(Teacher, classId)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
@@ -90,7 +77,7 @@ public sealed class TeacherEnrolTests
     }
 
     [Test]
-    public async Task A_teacher_of_another_class_is_refused_even_on_an_open_level()
+    public async Task A_teacher_of_another_class_is_refused()
     {
         Assert.That((await AddAsync(Teacher, OthersMiqdad)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That((await RemoveAsync(Teacher, OthersMiqdad)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
@@ -107,7 +94,7 @@ public sealed class TeacherEnrolTests
     }
 
     [Test]
-    public async Task A_teacher_is_still_refused_restore_transfer_and_bulk_add_on_an_open_level_class()
+    public async Task A_teacher_is_still_refused_restore_transfer_and_bulk_add()
     {
         await RemoveAsync(Admin, Miqdad);
 
@@ -121,7 +108,7 @@ public sealed class TeacherEnrolTests
         Assert.That(await ActiveAsync(Miqdad, Student), Is.EqualTo(0));
     }
 
-    [TestCase(Miqdad, Teacher, true)]
+    [TestCase(Miqdad, Teacher, false)]
     [TestCase(Salman, Teacher, false)]
     [TestCase(Salman, Admin, true)]
     public async Task The_roster_says_whether_the_caller_may_add_and_remove(int classId, int caller, bool expected)
@@ -130,24 +117,5 @@ public sealed class TeacherEnrolTests
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(reply.Body, Does.Contain($"\"canChangeStudents\":{(expected ? "true" : "false")}"));
-    }
-
-    // The limit is kept per member in memory for the life of the API, so this test has a teacher of its own.
-    [Test]
-    public async Task A_teacher_is_refused_the_31st_add_within_an_hour_and_a_coordinator_is_not_limited()
-    {
-        for (var call = 1; call <= 30; call++)
-        {
-            Assert.That((await AddAsync(OtherTeacher, OthersMiqdad)).Status, Is.EqualTo(HttpStatusCode.OK), $"call {call}");
-        }
-
-        var refused = await AddAsync(OtherTeacher, OthersMiqdad);
-        Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.TooManyRequests), refused.Body);
-        Assert.That(refused.Body, Does.Contain("Too many students added. Please wait a while and try again."));
-
-        for (var call = 1; call <= 31; call++)
-        {
-            Assert.That((await AddAsync(Admin, OthersMiqdad)).Status, Is.EqualTo(HttpStatusCode.OK), $"admin call {call}");
-        }
     }
 }
