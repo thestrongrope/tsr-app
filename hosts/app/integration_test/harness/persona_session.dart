@@ -383,15 +383,15 @@ Future<void> expectReportsOnlyAdmin(
   await admin.reportsCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.reportsTitle.waitUntilVisible();
-  await admin.conductionReportCard.waitUntilVisible();
+  await admin.conductionReportCard.scrollTo();
   // The list searches: a name narrows it, and clearing brings the rest back.
   await $(TextField).enterText('summary');
   await $.pumpAndSettle();
-  await admin.summaryReportCard.waitUntilVisible();
+  await admin.summaryReportCard.scrollTo();
   expect(admin.conductionReportCard, findsNothing);
   await $(TextField).enterText('');
   await $.pumpAndSettle();
-  await admin.conductionReportCard.waitUntilVisible();
+  await admin.conductionReportCard.scrollTo();
 
   await admin.conductionReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
@@ -428,7 +428,7 @@ Future<void> expectReportsOnlyAdmin(
   // Back to the list, then the weekly report: it opens on the week stepper
   // (or says the period is empty) and shows no class in [mustNotSee].
   await popRoute($);
-  await admin.weeklyReportCard.waitUntilVisible();
+  await admin.weeklyReportCard.scrollTo();
   await admin.weeklyReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.weeklyReportTitle.waitUntilVisible();
@@ -450,7 +450,7 @@ Future<void> expectReportsOnlyAdmin(
 
   // And the class summary, the same way.
   await popRoute($);
-  await admin.summaryReportCard.waitUntilVisible();
+  await admin.summaryReportCard.scrollTo();
   await admin.summaryReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.summaryReportTitle.waitUntilVisible();
@@ -473,7 +473,7 @@ Future<void> expectReportsOnlyAdmin(
   // And the student performance report: its students are those of the
   // persona's own classes, so none of [mustNotSee] may appear.
   await popRoute($);
-  await admin.studentPerformanceCard.waitUntilVisible();
+  await admin.studentPerformanceCard.scrollTo();
   await admin.studentPerformanceCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.studentPerformanceTitle.waitUntilVisible();
@@ -495,7 +495,7 @@ Future<void> expectReportsOnlyAdmin(
 
   // And TSR at a glance: its four sections cover the persona's own classes.
   await popRoute($);
-  await admin.tsrReportCard.waitUntilVisible();
+  await admin.tsrReportCard.scrollTo();
   await admin.tsrReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.tsrReportTitle.waitUntilVisible();
@@ -526,7 +526,7 @@ Future<void> expectReportsOnlyAdmin(
   // And pending work: the teachers of the persona's own classes, none of
   // [mustNotSee].
   await popRoute($);
-  await admin.pendingReportCard.waitUntilVisible();
+  await admin.pendingReportCard.scrollTo();
   await admin.pendingReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.pendingReportTitle.waitUntilVisible();

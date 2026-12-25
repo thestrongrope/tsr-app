@@ -30,6 +30,7 @@ void main() {
       await $.pumpAndSettle(timeout: load);
 
       await admin.weeklyReportCard.scrollTo();
+      await admin.weeklyReportCard.scrollTo();
       await admin.weeklyReportCard.tap();
       await admin.weeklyReportTitle.waitUntilVisible(timeout: load);
       final months = lastMonths(12);
@@ -41,6 +42,7 @@ void main() {
       await $('$chosen · Wk 1').waitUntilVisible(timeout: load);
 
       await popRoute($);
+      await admin.studentPerformanceCard.scrollTo();
       await admin.studentPerformanceCard.scrollTo();
       await admin.studentPerformanceCard.tap();
       await admin.studentPerformanceTitle.waitUntilVisible(timeout: load);
