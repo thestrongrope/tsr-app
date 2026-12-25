@@ -196,9 +196,9 @@ public sealed class FeedbackStateTests
     }
 
     // TC-FEEDBACK-R65-02
-    [TestCase("start", "handle")]
-    [TestCase("handle", "start")]
-    public async Task Closing_and_starting_at_once_leave_the_item_closed(string first, string second)
+    [TestCase("start", "handle", HttpStatusCode.OK, 1)]
+    [TestCase("handle", "start", HttpStatusCode.Conflict, 0)]
+    public async Task Closing_and_starting_at_once_leave_the_item_closed(string first, string second, HttpStatusCode start, int started)
     {
         await AddAsync(1);
         await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
@@ -214,8 +214,11 @@ public sealed class FeedbackStateTests
         var two = MarkAsync(1, second, Named);
         await WaitForWaitersAsync(2);
         await holder.CommitAsync();
-        await Task.WhenAll(one, two);
+        var replies = await Task.WhenAll(one, two);
 
+        Assert.That(replies[first == "start" ? 0 : 1].Status, Is.EqualTo(start), "the start");
+        Assert.That(replies[first == "start" ? 1 : 0].Status, Is.EqualTo(HttpStatusCode.OK), "the handle");
+        Assert.That(await MembershipTestKit.CountAsync("platform.feedback", "started_at is not null"), Is.EqualTo(started), "a closed item is not written to");
         Assert.That((await OnlyItemAsync())["state"]!.GetValue<string>(), Is.EqualTo("closed"));
     }
 

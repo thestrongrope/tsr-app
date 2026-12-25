@@ -105,10 +105,11 @@ class FeedbackNotifier extends AsyncNotifier<FeedbackQueue> {
     _replace(expected(original));
     try {
       final answer = await save(ref.read(feedbackRepositoryProvider));
-      _replace(itemOf(answer));
+      // The reviewer may have left the screen: it is saved all the same.
+      if (ref.mounted) _replace(itemOf(answer));
       return answer;
     } catch (_) {
-      _replace(original);
+      if (ref.mounted) _replace(original);
       rethrow;
     }
   }

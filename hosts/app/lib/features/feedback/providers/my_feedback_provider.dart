@@ -4,15 +4,24 @@ import '../models/my_feedback_item.dart';
 import 'feedback_queue_provider.dart';
 
 /// The signed-in member's own feedback (#459), a page at a time.
+///
+/// No automatic retry: Riverpod's own would show a spinner for some 40 seconds
+/// before the error and its Retry button.
 final myFeedbackProvider =
     AsyncNotifierProvider.autoDispose<MyFeedbackNotifier, MyFeedbackList>(
       MyFeedbackNotifier.new,
+      retry: (_, _) => null,
     );
 
 class MyFeedbackNotifier extends AsyncNotifier<MyFeedbackList> {
   @override
-  Future<MyFeedbackList> build() =>
-      ref.watch(feedbackRepositoryProvider).fetchMine();
+  Future<MyFeedbackList> build() {
+    // A message that waited on the phone has been sent meanwhile.
+    ref.listen(feedbackQueueProvider, (was, now) {
+      if (now.length < (was?.length ?? 0)) ref.invalidateSelf();
+    });
+    return ref.watch(feedbackRepositoryProvider).fetchMine();
+  }
 
   /// Appends the next page. A message sent meanwhile shifts the pages, so an
   /// item already shown is kept once. A failure throws and changes nothing.

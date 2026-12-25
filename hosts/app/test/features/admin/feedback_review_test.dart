@@ -73,8 +73,13 @@ class _FakeFeedbackRepository extends FeedbackRepository {
   @override
   Future<FeedbackItem> markUnhandled(int id) async {
     if (failOnMutate) throw Exception('Save failed');
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
     final item = items.firstWhere((i) => i.id == id);
-    return item.copyWith(isHandled: false, clearHandled: true);
+    return item.copyWith(
+      isHandled: false,
+      isStarted: false,
+      clearHandled: true,
+    );
   }
 
   @override
@@ -687,17 +692,66 @@ void main() {
     ) async {
       await open(
         tester,
-        _FakeFeedbackRepository([item(isHandled: true, isStarted: true)]),
+        _FakeFeedbackRepository([
+          item(isHandled: true, isStarted: true),
+        ], delay: const Duration(seconds: 1)),
       );
       expect(find.text('Start work'), findsNothing);
       expect(find.text('Back to received'), findsNothing);
       expect(find.text('In progress'), findsNothing);
 
-      final reopened = item(
-        isHandled: true,
-        isStarted: true,
-      ).copyWith(isHandled: false, isStarted: false, clearHandled: true);
-      expect(reopened.state, FeedbackState.received);
+      await tester.tap(find.text('Mark unhandled'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Start work'), findsOneWidget, reason: 'while saving');
+      expect(find.text('In progress'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Start work'), findsOneWidget);
+      expect(find.text('In progress'), findsNothing);
+    });
+
+    testWidgets('a mark saved after the reviewer left is not said to fail', (
+      tester,
+    ) async {
+      final repo = _FakeFeedbackRepository([
+        item(),
+      ], delay: const Duration(seconds: 1));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [feedbackRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FeedbackReviewScreen(),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Start work'));
+      await tester.pump();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      // The screen is gone after its closing animation, before the answer.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.byType(FeedbackReviewScreen), findsNothing);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('Changes could not be saved'), findsNothing);
     });
 
     // TC-FEEDBACK-R66-01

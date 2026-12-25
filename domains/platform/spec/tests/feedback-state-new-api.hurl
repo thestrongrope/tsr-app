@@ -1,6 +1,6 @@
 # The states of feedback and a member's own list (issue 459): GET /feedback, POST /admin/feedback/{id}/start and /unstart. New API only.
 # Run by tools/contract-edge.sh test, after feedback-told-new-api.hurl (its item is already in the sender's list, so this file looks at the newest item).
-# Variables: base_url, auth_edge_fb_admin (super admin), auth_edge_fb_sender (member 927017), auth_edge_plain (a member with no feedback of their own).
+# Variables: base_url, auth_edge_fb_admin (super admin), auth_edge_fb_sender (member 927017), auth_edge_plain (another member).
 
 # 1. No sign-in
 GET {{base_url}}/feedback

@@ -27,6 +27,12 @@ class _FakeRepository extends FeedbackRepository {
   final failing = <int>{};
 
   @override
+  Future<int> send(String clientId, String text) async {
+    items = [_item(items.length + 1), ...items];
+    return items.first.id;
+  }
+
+  @override
   Future<MyFeedbackList> fetchMine({int page = 1}) async {
     if (failing.contains(page)) throw Exception('Fetch failed');
     return MyFeedbackList(
@@ -64,6 +70,7 @@ Future<void> _pump(
   _FakeRepository repo, {
   String at = '/my-feedback',
   VoidCallback? sent,
+  bool settle = true,
   AuthStatus status = AuthStatus.authenticated,
 }) async {
   final router = GoRouter(
@@ -109,7 +116,7 @@ Future<void> _pump(
       child: MaterialApp.router(routerConfig: router),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 void main() {
@@ -183,7 +190,10 @@ void main() {
     tester,
   ) async {
     final repo = _FakeRepository([_item(1)])..failing.add(1);
-    await _pump(tester, repo);
+    await _pump(tester, repo, settle: false);
+    // At once: an automatic retry would hold a spinner here.
+    await tester.pump();
+    await tester.pump();
 
     expect(find.text('You have not sent any feedback yet.'), findsNothing);
     expect(find.text('Retry'), findsOneWidget);
@@ -209,6 +219,25 @@ void main() {
 
     expect(find.text('Message 1'), findsOneWidget);
     expect(find.text('You have not sent any feedback yet.'), findsNothing);
+  });
+
+  // TC-FEEDBACK-R59-06
+  testWidgets('a message just sent is there when My feedback opens again', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeRepository([]));
+    await tester.tap(find.text('Send feedback'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Received. Thank you.'), findsOneWidget);
+
+    // Not back, but on: the first My feedback is still open below.
+    await tester.tap(find.widgetWithText(TextButton, 'My feedback'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Message 1'), findsOneWidget);
   });
 
   // TC-FEEDBACK-R59-03

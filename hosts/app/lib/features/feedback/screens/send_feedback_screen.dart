@@ -8,6 +8,7 @@ import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/user_message.dart';
 import '../providers/feedback_queue_provider.dart';
+import '../providers/my_feedback_provider.dart';
 import '../repositories/feedback_repository.dart';
 import '../services/feedback_queue_store.dart';
 
@@ -51,6 +52,8 @@ class _SendFeedbackScreenState extends ConsumerState<SendFeedbackScreen> {
     }
     try {
       await ref.read(feedbackRepositoryProvider).send(_clientId, text);
+      // My feedback may be open below this screen, holding the older list.
+      if (mounted) ref.invalidate(myFeedbackProvider);
       _finish('Received. Thank you.');
     } catch (e) {
       if (!mounted) return;
