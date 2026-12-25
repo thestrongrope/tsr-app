@@ -676,10 +676,7 @@ class ClassDashboardContent extends ConsumerWidget {
         .watch(capabilitiesProvider)
         .canRecordConduction(classModel.id, classGender: classModel.gender);
     final lastRecitation = mayConduct
-        ? (ref
-                  .watch(classDetailProvider(classModel.id))
-                  .value
-                  ?.lastRecitation ??
+        ? (ref.watch(classDetailProvider(classModel.id)).value?.lastRecitation ??
               classModel.lastRecitation)
         : null;
 

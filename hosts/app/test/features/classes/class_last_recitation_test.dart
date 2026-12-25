@@ -65,9 +65,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        permissionsProvider.overrideWith(
-          (ref) => _FixedPermissions(permissions),
-        ),
+        permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
         classesProvider.overrideWith(
           (ref) => _FakeClassesNotifier(ClassesState(classes: [listed])),
         ),
@@ -87,11 +85,7 @@ void main() {
 
   testWidgets('a teacher sees the surah by name and the verse', (tester) async {
     // The list card carries none; the class detail does.
-    await _pump(
-      tester,
-      listed: _class(),
-      detail: _class(last: last),
-    );
+    await _pump(tester, listed: _class(), detail: _class(last: last));
 
     expect(line, findsOneWidget);
     expect(tester.widget<Text>(line).data, 'Last recited: Al-Baqara, verse 5');
@@ -128,59 +122,45 @@ void main() {
     expect(line, findsNothing);
   });
 
-  testWidgets(
-    'pulling down the page of an only class asks for the verse again',
-    (tester) async {
-      var detail = _class(last: last);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            permissionsProvider.overrideWith(
-              (ref) => _FixedPermissions(_mayConduct),
-            ),
-            classesProvider.overrideWith(
-              (ref) => _FakeClassesNotifier(ClassesState(classes: [_class()])),
-            ),
-            classDetailProvider(10).overrideWith((ref) async => detail),
-          ],
-          child: const MaterialApp(home: ClassDashboardScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(line).data,
-        'Last recited: Al-Baqara, verse 5',
-      );
+  testWidgets('pulling down the page of an only class asks for the verse again', (
+    tester,
+  ) async {
+    var detail = _class(last: last);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          permissionsProvider.overrideWith(
+            (ref) => _FixedPermissions(_mayConduct),
+          ),
+          classesProvider.overrideWith(
+            (ref) => _FakeClassesNotifier(ClassesState(classes: [_class()])),
+          ),
+          classDetailProvider(10).overrideWith((ref) async => detail),
+        ],
+        child: const MaterialApp(home: ClassDashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(line).data, 'Last recited: Al-Baqara, verse 5');
 
-      detail = _class(
-        last: const LastRecitation(surah: 2, surahName: 'Al-Baqara', verse: 9),
-      );
-      await tester.drag(
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, 400),
-      );
-      await tester.pumpAndSettle();
+    detail = _class(
+      last: const LastRecitation(surah: 2, surahName: 'Al-Baqara', verse: 9),
+    );
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, 400),
+    );
+    await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<Text>(line).data,
-        'Last recited: Al-Baqara, verse 9',
-      );
-    },
-  );
+    expect(tester.widget<Text>(line).data, 'Last recited: Al-Baqara, verse 9');
+  });
 
-  test(
-    'the surah number stands in for a missing name, and no verse is left out',
-    () {
-      expect(const LastRecitation(surah: 3).text, 'Last recited: Surah 3');
-      expect(
-        LastRecitation.fromJson({
-          'surah': 3,
-          'surahName': ' ',
-          'verse': null,
-        })!.text,
-        'Last recited: Surah 3',
-      );
-      expect(LastRecitation.fromJson(null), isNull);
-    },
-  );
+  test('the surah number stands in for a missing name, and no verse is left out', () {
+    expect(const LastRecitation(surah: 3).text, 'Last recited: Surah 3');
+    expect(
+      LastRecitation.fromJson({'surah': 3, 'surahName': ' ', 'verse': null})!.text,
+      'Last recited: Surah 3',
+    );
+    expect(LastRecitation.fromJson(null), isNull);
+  });
 }
