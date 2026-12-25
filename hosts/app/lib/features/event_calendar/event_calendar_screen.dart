@@ -21,7 +21,18 @@ import 'shown_events.dart';
 
 const _signInMessage = 'See your calendar';
 
-/// The event calendar (issue 407): a month view and an agenda by day.
+enum CalendarView {
+  month('Month'),
+  week('Week'),
+  day('Day'),
+  agenda('Agenda');
+
+  const CalendarView(this.label);
+  final String label;
+}
+
+/// The event calendar (issues 407 and 441): by month, week or day, and an
+/// agenda of the month.
 class EventCalendarScreen extends StatelessWidget {
   const EventCalendarScreen({super.key});
 
@@ -43,7 +54,16 @@ class _Calendar extends ConsumerStatefulWidget {
 class _CalendarState extends ConsumerState<_Calendar> {
   /// The month on screen is the selected day's.
   DateTime? _selected;
-  bool _agenda = false;
+  CalendarView _view = CalendarView.month;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not while the tree is being built: it may change the provider.
+    Future.microtask(() {
+      if (mounted) ref.read(eventCalendarProvider.notifier).opened();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,9 +117,9 @@ class _CalendarState extends ConsumerState<_Calendar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ..._about(data),
-            _viewSwitch(),
-            _monthHeader(today, selected, first, last),
-            ..._monthNotes(data, selected),
+            _viewSwitch(today, selected),
+            _header(today, selected, first, last),
+            ..._notes(data, selected),
             ..._days(data, today, selected, first, last),
           ],
         ),
@@ -107,7 +127,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
     );
   }
 
-  /// The agenda, or the grid with the selected day under it.
+  /// The chosen view's days; the grid has the selected day under it.
   List<Widget> _days(
     CalendarSnapshot data,
     DateTime today,
@@ -115,40 +135,75 @@ class _CalendarState extends ConsumerState<_Calendar> {
     DateTime first,
     DateTime last,
   ) {
-    final events = <DateTime, List<ShownEvent>>{};
-    for (final shown in data.shown) {
-      events.putIfAbsent(shown.date, () => []).add(shown);
-    }
-    // The grid also shows a few days of the months either side.
+    final events = data.byDay;
+    // The grid and a week also show a few days of the months either side.
     final classes = classTimesByDay(
       data.calendar.classes,
       DateTime.utc(selected.year, selected.month, -6),
       DateTime.utc(selected.year, selected.month + 1, 7),
     );
-    Widget day(DateTime date) => DayEntries(
-      data: data,
-      day: date,
-      events: events[date] ?? const [],
-      classes: classes[date] ?? const [],
-      onEventTap: _openEvent,
+    Widget day(DateTime date, {VoidCallback? onDayTap, bool? selected}) =>
+        DayEntries(
+          data: data,
+          day: date,
+          events: events[date] ?? const [],
+          classes: classes[date] ?? const [],
+          onEventTap: _openEvent,
+          onDayTap: onDayTap,
+          selected: selected,
+        );
+    final panel = KeyedSubtree(
+      key: const ValueKey('event_calendar_day_panel'),
+      child: day(selected),
     );
-    if (_agenda) return [_agendaList(selected, events, classes, day)];
+    return switch (_view) {
+      CalendarView.agenda => [_agendaList(selected, events, classes, day)],
+      CalendarView.day => [panel],
+      CalendarView.week => [
+        for (final date in _weekOf(selected))
+          Container(
+            key: ValueKey('event_calendar_week_${isoDate(date)}'),
+            padding: const EdgeInsets.all(AppTheme.spacingSM),
+            decoration: BoxDecoration(
+              color: date == selected ? AppTheme.selectedDay : null,
+              border: date == selected
+                  ? Border.all(color: AppTheme.mediumText, width: 2)
+                  : null,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+            ),
+            child: day(
+              date,
+              onDayTap: date.isBefore(first) || date.isAfter(last)
+                  ? null
+                  : () => _select(date),
+              selected: date == selected,
+            ),
+          ),
+      ],
+      CalendarView.month => [
+        MonthGrid(
+          data: data,
+          selected: selected,
+          today: today,
+          firstDay: first,
+          lastDay: last,
+          events: events,
+          classes: classes,
+          onSelected: _select,
+        ),
+        const SizedBox(height: AppTheme.spacingLG),
+        panel,
+      ],
+    };
+  }
+
+  void _select(DateTime date) => setState(() => _selected = date);
+
+  List<DateTime> _weekOf(DateTime day) {
+    final start = weekStart(day);
     return [
-      MonthGrid(
-        data: data,
-        selected: selected,
-        today: today,
-        firstDay: first,
-        lastDay: last,
-        events: events,
-        classes: classes,
-        onSelected: (date) => setState(() => _selected = date),
-      ),
-      const SizedBox(height: AppTheme.spacingLG),
-      KeyedSubtree(
-        key: const ValueKey('event_calendar_day_panel'),
-        child: day(selected),
-      ),
+      for (var i = 0; i < 7; i++)
+        DateTime.utc(start.year, start.month, start.day + i),
     ];
   }
 
@@ -196,43 +251,51 @@ class _CalendarState extends ConsumerState<_Calendar> {
     ];
   }
 
-  Widget _viewSwitch() => Wrap(
+  Widget _viewSwitch(DateTime today, DateTime selected) => Wrap(
     spacing: AppTheme.spacingSM,
     children: [
-      for (final (agenda, name, label) in const [
-        (false, 'month', 'Month'),
-        (true, 'agenda', 'Agenda'),
-      ])
+      for (final view in CalendarView.values)
         ChoiceChip(
-          key: ValueKey('event_calendar_view_$name'),
-          label: Text(label),
-          selected: _agenda == agenda,
-          onSelected: (_) => setState(() => _agenda = agenda),
+          key: ValueKey('event_calendar_view_${view.name}'),
+          label: Text(view.label),
+          selected: _view == view,
+          onSelected: (_) => setState(() => _view = view),
+        ),
+      if (selected != today)
+        TextButton(
+          key: const ValueKey('event_calendar_today'),
+          onPressed: () => _select(today),
+          child: const Text('Today'),
         ),
     ],
   );
 
-  Widget _monthHeader(
+  Widget _header(
     DateTime today,
     DateTime selected,
     DateTime first,
     DateTime last,
   ) {
+    final (unit, days) = switch (_view) {
+      CalendarView.week => ('week', 7),
+      CalendarView.day => ('day', 1),
+      CalendarView.month || CalendarView.agenda => ('month', 0),
+    };
     VoidCallback? step(int months) {
+      if (days > 0) return _stepDays(selected, months * days, first, last);
       final target = DateTime.utc(selected.year, selected.month + months);
       if (target.isBefore(DateTime.utc(first.year, first.month)) ||
           target.isAfter(last)) {
         return null;
       }
-      return () =>
-          setState(() => _selected = sameMonth(target, today) ? today : target);
+      return () => _select(sameMonth(target, today) ? today : target);
     }
 
     return Row(
       children: [
         IconButton(
           key: const ValueKey('event_calendar_previous_month'),
-          tooltip: 'Previous month',
+          tooltip: 'Previous $unit',
           icon: const Icon(Icons.chevron_left),
           onPressed: step(-1),
         ),
@@ -240,7 +303,9 @@ class _CalendarState extends ConsumerState<_Calendar> {
           child: Semantics(
             header: true,
             child: Text(
-              monthTitle(selected),
+              _view == CalendarView.week
+                  ? weekTitle(weekStart(selected))
+                  : monthTitle(selected),
               key: const ValueKey('event_calendar_month_title'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall,
@@ -249,7 +314,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
         ),
         IconButton(
           key: const ValueKey('event_calendar_next_month'),
-          tooltip: 'Next month',
+          tooltip: 'Next $unit',
           icon: const Icon(Icons.chevron_right),
           onPressed: step(1),
         ),
@@ -257,13 +322,66 @@ class _CalendarState extends ConsumerState<_Calendar> {
     );
   }
 
-  /// The months the member moved, and the calendars with nothing this month.
-  List<Widget> _monthNotes(CalendarSnapshot data, DateTime month) => [
-    for (final shift in data.shiftsIn(month)) _moved(data, shift),
-    for (final calendar in data.withoutDatesIn(month))
-      Text('${calendar.name} has no dates for ${monthTitle(month)}'),
-    const SizedBox(height: AppTheme.spacingSM),
-  ];
+  /// [days] on from [selected], stopping at the calendar's first and last day;
+  /// null when it is already there.
+  VoidCallback? _stepDays(
+    DateTime selected,
+    int days,
+    DateTime first,
+    DateTime last,
+  ) {
+    var target = DateTime.utc(
+      selected.year,
+      selected.month,
+      selected.day + days,
+    );
+    if (target.isBefore(first)) target = first;
+    if (target.isAfter(last)) target = last;
+    return target == selected ? null : () => _select(target);
+  }
+
+  /// For each month on screen: the months the member moved, the calendars with
+  /// nothing in it, and those to follow instead.
+  List<Widget> _notes(CalendarSnapshot data, DateTime selected) {
+    final week = _weekOf(selected);
+    final months = [
+      if (_view != CalendarView.week) selected else week.first,
+      if (_view == CalendarView.week && !sameMonth(week.first, week.last))
+        week.last,
+    ];
+    final shifts = {for (final month in months) ...data.shiftsIn(month)};
+    return [
+      for (final shift in shifts) _moved(data, shift),
+      for (final month in months) ...[
+        for (final calendar in data.withoutDatesIn(month))
+          Text('${calendar.name} has no dates for ${monthTitle(month)}'),
+        for (final calendar in data.offersFor(month))
+          _offer(data, calendar, month),
+      ],
+      const SizedBox(height: AppTheme.spacingSM),
+    ];
+  }
+
+  Widget _offer(
+    CalendarSnapshot data,
+    OfferedCalendar calendar,
+    DateTime month,
+  ) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text('${calendar.name} has dates for ${monthTitle(month)}'),
+      TextButton(
+        key: ValueKey(
+          'event_calendar_follow_${calendar.id}_${month.year}_${month.month}',
+        ),
+        onPressed: () => _saveChoice(
+          (choices) =>
+              choices.follow(data.calendar.calendars, calendar.id, on: true),
+        ),
+        child: const Text('Follow'),
+      ),
+    ],
+  );
 
   Widget _moved(CalendarSnapshot data, MonthShift shift) {
     final name = data.followed.firstWhere((c) => c.id == shift.calendar).name;
@@ -279,23 +397,25 @@ class _CalendarState extends ConsumerState<_Calendar> {
             'event_calendar_undo_${shift.calendar}_${shift.year}_'
             '${shift.month}',
           ),
-          onPressed: () => _undo(data, shift),
+          onPressed: () => _saveChoice(
+            (choices) => choices.shiftMonth(
+              data.calendar.calendars,
+              MonthShift(shift.calendar, shift.year, shift.month, 0),
+            ),
+          ),
           child: const Text('Undo'),
         ),
       ],
     );
   }
 
-  Future<void> _undo(CalendarSnapshot data, MonthShift shift) async {
+  Future<void> _saveChoice(
+    Future<void> Function(CalendarChoicesNotifier choices) change,
+  ) async {
     try {
-      await ref
-          .read(calendarChoicesProvider.notifier)
-          .shiftMonth(
-            data.calendar.calendars,
-            MonthShift(shift.calendar, shift.year, shift.month, 0),
-          );
+      await change(ref.read(calendarChoicesProvider.notifier));
     } catch (e) {
-      debugPrint('🟡 Failed to undo a month shift: $e');
+      debugPrint('🟡 Failed to save a calendar choice: $e');
       if (!mounted) return;
       AppSnackBar.showError(
         context,

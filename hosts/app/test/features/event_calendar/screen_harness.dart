@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +64,8 @@ class FakeRepository implements EventCalendarRepository {
 
   EventCalendar? calendar;
   Object? failure;
+  int fetched = 0;
+  Completer<void>? hold;
 
   @override
   int get owner => 1;
@@ -71,6 +75,8 @@ class FakeRepository implements EventCalendarRepository {
 
   @override
   Future<EventCalendar> refresh() async {
+    fetched++;
+    await hold?.future;
     if (failure case final error?) throw error;
     return calendar!;
   }
@@ -143,6 +149,30 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
+
+/// The icon that stands for an entry's kind or mark, with its colour.
+Finder markIcon(IconData icon, Color color) => find.byWidgetPredicate(
+  (widget) => widget is Icon && widget.icon == icon && widget.color == color,
+);
+
+/// The sample with more events.
+Map<String, Object?> answerWith(List<Map<String, Object?>> events) {
+  final answer = sampleAnswer();
+  (answer['events']! as List).addAll(events);
+  return answer;
+}
+
+/// An occasion of the default calendar in the sample.
+Map<String, Object?> occasion(String id, String date, {Object? mark}) => {
+  'id': id,
+  'title': 'Example $id',
+  'kind': 'occasion',
+  'mark': ?mark,
+  'hijri': {'year': 1449, 'month': 1, 'day': 10},
+  'dates': [
+    {'calendar': 'example-one', 'date': date},
+  ],
+};
 
 Finder byKey(String key) => find.byKey(ValueKey(key));
 

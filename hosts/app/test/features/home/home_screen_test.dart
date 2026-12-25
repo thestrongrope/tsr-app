@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/models/user.dart';
@@ -16,6 +17,9 @@ import 'package:the_strong_rope/features/auth/models/auth_state.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
+import 'package:the_strong_rope/features/event_calendar/event_calendar_models.dart';
+import 'package:the_strong_rope/features/event_calendar/event_calendar_provider.dart';
+import 'package:the_strong_rope/core/providers/connectivity_provider.dart';
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
 import 'package:the_strong_rope/features/home/models/recent_action.dart';
 import 'package:the_strong_rope/features/home/models/pending_class_forms.dart';
@@ -33,6 +37,8 @@ import 'package:the_strong_rope/features/wordpress/providers/tsr_providers.dart'
 import 'package:the_strong_rope/features/wordpress/services/tsr_web_service.dart';
 
 import '../../support/content_width.dart';
+import '../event_calendar/screen_harness.dart'
+    show FakeChoices, FakeRepository, exampleClass;
 
 class _FixedAuth extends StateNotifier<AuthState> implements AuthNotifier {
   _FixedAuth([AuthState? state])
@@ -138,6 +144,11 @@ class _FixedNotifications extends UserNotificationsNotifier {
   Future<void> fetchNotifications({bool refresh = false}) async {}
 }
 
+class _Online extends OfflineNotifier {
+  @override
+  bool build() => false;
+}
+
 class _FixedRecent extends RecentActionsNotifier {
   _FixedRecent(List<RecentAction> events) : super(RecentActionsStore(), null) {
     state = events;
@@ -173,6 +184,13 @@ ThisWeek _week(int flagged) => ThisWeek(
   alignment: const [],
 );
 
+final _emptyCalendar = EventCalendar(
+  fetchedAt: DateTime.utc(2027),
+  calendars: const [],
+  events: const [],
+  classes: const [exampleClass],
+);
+
 const _article = TsrArticle(slug: 'a', title: 'An article');
 const _video = TsrYouTubeVideo(
   id: '1',
@@ -197,13 +215,22 @@ Widget _home({
   bool permissionsRefreshFails = false,
   _FakePendingForms? pendingForms,
   List<Override> extraOverrides = const [],
+  FakeRepository? calendar,
 }) {
+  tz_data.initializeTimeZones();
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
       ...extraOverrides,
       pendingFormsRepositoryProvider.overrideWithValue(
         pendingForms ?? _FakePendingForms(const []),
+      ),
+      isOfflineProvider.overrideWith(_Online.new),
+      eventCalendarRepositoryFactoryProvider.overrideWithValue(
+        (_) => calendar ?? FakeRepository(_emptyCalendar),
+      ),
+      calendarChoicesStoreFactoryProvider.overrideWithValue(
+        (_) => FakeChoices(),
       ),
       authStateProvider.overrideWith((ref) => _FixedAuth(auth)),
       grandQuizProvider.overrideWith((ref) => _FixedQuiz()),
@@ -420,7 +447,7 @@ void main() {
     });
   });
 
-  group('the Calendar tile (issue 407)', () {
+  group('the card of today (issue 441)', () {
     const tile = ValueKey('home_calendar');
 
     testWidgets('a member with no classes sees it and no class alerts', (
@@ -454,6 +481,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('screen /calendar'), findsOneWidget);
+    });
+
+    testWidgets('pull to refresh fetches the calendar too', (tester) async {
+      final calendar = FakeRepository(_emptyCalendar);
+      await _pump(tester, _home(calendar: calendar));
+      expect(calendar.fetched, 1);
+      await _pullToRefresh(tester);
+      expect(calendar.fetched, 2);
+    });
+
+    testWidgets('TC-CAL-R60-02 a calendar that cannot be read is no error of '
+        'Home', (tester) async {
+      final calendar = FakeRepository(null)..failure = StateError('offline');
+      await _pump(tester, _home(calendar: calendar));
+      expect(find.text('Open the calendar'), findsOneWidget);
+      await _pullToRefresh(tester);
+      expect(find.text('Home data refreshed'), findsOneWidget);
     });
 
     testWidgets('a guest does not see it', (tester) async {

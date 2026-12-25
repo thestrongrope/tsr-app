@@ -349,6 +349,10 @@ public sealed class EventCalendarImportTests
             yield return Change($"{at} a title", l => l["events"]![0]!["title"] = text, invalid);
             yield return Change($"{at} an event kind", l => l["events"]![0]!["kind"] = text, invalid);
         }
+        yield return Change("a blank mark", l => l["events"]![0]!["mark"] = " ", invalid);
+        yield return Change("a long mark", l => l["events"]![0]!["mark"] = new string('m', 21), invalid);
+        yield return Change("a NUL in a mark", l => l["events"]![0]!["mark"] = "a\0b", invalid);
+        yield return Change("a mark that is not text", l => l["events"]![0]!["mark"] = 1, "not a readable list");
         yield return Change("no hijri member", l => l["events"]![0]!.AsObject().Remove("hijri"), "not a readable list");
         yield return Change("no hijri date for a printed date", l => l["events"]![0]!["hijri"] = null, invalid);
         yield return Change("a Hijri day 31", l => l["events"]![0]!["hijri"]!["day"] = 31, invalid);
@@ -388,6 +392,10 @@ public sealed class EventCalendarImportTests
         yield return List("120 month starts", () => WithMonthStarts(120));
         yield return List("40 dates for an event", () => WithDates(40));
         yield return Change("an event id of 200 characters", l => l["events"]![1]!["id"] = new string('i', 200));
+
+        // CAL-R54: a list from before the marks, and a mark a later app may know.
+        yield return Change("no mark on any event", l => l["events"]!.AsArray().ToList().ForEach(e => e!.AsObject().Remove("mark")));
+        yield return Change("an unknown mark", l => l["events"]![0]!["mark"] = "example-unknown");
 
         // The zero-width non-joiner and joiner, which Urdu and Persian use.
         yield return Change("zero-width joiners", l =>

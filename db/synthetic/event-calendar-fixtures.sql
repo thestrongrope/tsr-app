@@ -11,7 +11,7 @@ VALUES (1, '{
     {"id": "example-two", "name": "Example calendar two", "kind": "printed", "followedByDefault": false, "monthStarts": []}
   ],
   "events": [
-    {"id": "example-occasion-a", "title": "Example occasion A", "kind": "occasion", "hijri": {"year": 1448, "month": 11, "day": 13},
+    {"id": "example-occasion-a", "title": "Example occasion A", "kind": "occasion", "mark": "celebration", "hijri": {"year": 1448, "month": 11, "day": 13},
      "dates": [{"calendar": "example-one", "date": "2027-04-20"}, {"calendar": "example-two", "date": "2027-04-21"}]},
     {"id": "example-quiz-a", "title": "Example quiz A", "kind": "quiz", "hijri": null, "dates": [{"calendar": "tsr", "date": "2027-04-20"}]}
   ]
