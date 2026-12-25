@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
+import '../models/my_feedback_item.dart';
 
-/// Sends a member's feedback to `POST /feedback`.
+/// A member's own feedback: sending it (`POST /feedback`) and reading it back
+/// (`GET /feedback`).
 class FeedbackRepository {
   FeedbackRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient();
@@ -27,5 +29,14 @@ class FeedbackRepository {
       debugPrint('Error sending feedback: $e');
       rethrow;
     }
+  }
+
+  /// One page of what the member has sent, newest first, counting from 1.
+  Future<MyFeedbackList> fetchMine({int page = 1}) async {
+    final body = await _apiClient.get<dynamic>(
+      endpoint,
+      queryParameters: {'page': page},
+    );
+    return MyFeedbackList.fromJson(body);
   }
 }

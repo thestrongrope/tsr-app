@@ -62,6 +62,10 @@ GoRouter _router(String initial, _Harness h) => GoRouter(
               path: '/send-feedback',
               builder: (_, _) => const Text('feedback'),
             ),
+            GoRoute(
+              path: '/my-feedback',
+              builder: (_, _) => const Text('my feedback'),
+            ),
           ],
         ),
       ],
@@ -124,5 +128,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('me'), findsOneWidget, reason: 'back did not reach Me');
     await _expectNoLingeringListener(tester, h);
+  });
+
+  // TC-FEEDBACK-R59-05
+  testWidgets('My feedback opens over Me, and back reaches Me', (tester) async {
+    final h = await _start(tester, '/home');
+    h.router.push('/search');
+    await tester.pumpAndSettle();
+
+    await h.ref.read(searchOpenProvider)(
+      h.searchContext,
+      _result('/my-feedback'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('my feedback'), findsOneWidget);
+
+    h.router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('me'), findsOneWidget);
   });
 }

@@ -16,6 +16,7 @@ namespace Tsr.Platform.Api.Features.AdminFeedbackMark;
 // Not PHP: the row is locked (select ... for update) so two reviewers cannot both log a change, and the handled time is the API's clock. A database failure rolls back and is 500 "Something went wrong. Try again.".
 // Telling the sender (issue 437, not PHP): handle reads an optional {tellSender, note} after the count (422 for a bad one; no body is "do not tell", which is what older apps send). The message is recorded and queued on
 // the same transaction as the mark, so an item marked told was told; any failure rolls both back. The sender is told once: told_at stays when the item is marked unhandled. Unhandle ignores a body.
+// Unhandling a handled item also forgets that work had started, so it is received again (issue 459).
 
 internal static partial class AdminFeedbackMarkSlice
 {
@@ -171,7 +172,7 @@ internal static partial class AdminFeedbackMarkSlice
             return;
         }
 
-        await tx.ExecuteAsync($"update platform.feedback set handled_at = null, handled_by = null where id = {id}", ct);
+        await tx.ExecuteAsync($"update platform.feedback set handled_at = null, handled_by = null, started_at = null where id = {id}", ct);
     }
 
     // The events carry ids and times only, never the message text. The previous handler is a users.id, as PHP logs it; the previous time is ISO 8601 in UTC.

@@ -93,6 +93,7 @@ import '../version/release_notes_screen.dart';
 import '../../features/about/screens/about_screen.dart';
 import '../../features/about/screens/accreditation_screen.dart';
 import '../../features/about/screens/contact_screen.dart';
+import '../../features/feedback/screens/my_feedback_screen.dart';
 import '../../features/feedback/screens/send_feedback_screen.dart';
 import '../../features/wordpress/screens/library_screen.dart';
 import '../../features/profile/presentation/me_screen.dart';
@@ -1592,6 +1593,15 @@ List<RouteBase> buildRoutes(
                 title: 'Send feedback',
                 message: 'Sign in to send us feedback.',
                 child: SendFeedbackScreen(),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.myFeedback,
+              name: RouteNames.myFeedback,
+              builder: (context, state) => const SignedInOnly(
+                title: 'My feedback',
+                message: 'Sign in to see your feedback.',
+                child: MyFeedbackScreen(),
               ),
             ),
             // === PROFILE ROUTES (Nested for back-stack) ===

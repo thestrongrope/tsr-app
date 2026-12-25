@@ -7,6 +7,7 @@ import 'package:the_strong_rope/features/admin/models/feedback_item.dart';
 import 'package:the_strong_rope/features/admin/providers/feedback_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/feedback_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/feedback_review_screen.dart';
+import 'package:the_strong_rope/features/feedback/models/feedback_state.dart';
 
 class _FakeFeedbackRepository extends FeedbackRepository {
   _FakeFeedbackRepository(
@@ -74,6 +75,13 @@ class _FakeFeedbackRepository extends FeedbackRepository {
     if (failOnMutate) throw Exception('Save failed');
     final item = items.firstWhere((i) => i.id == id);
     return item.copyWith(isHandled: false, clearHandled: true);
+  }
+
+  @override
+  Future<FeedbackItem> setStarted(int id, {required bool started}) async {
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    if (failOnMutate) throw Exception('Save failed');
+    return items.firstWhere((i) => i.id == id).copyWith(isStarted: started);
   }
 }
 
@@ -373,7 +381,7 @@ void main() {
         ),
       ]) {
         await open(tester, _FakeFeedbackRepository([shown]));
-        expect(find.text(message), findsOneWidget);
+        expect(find.textContaining(message), findsOneWidget);
         expect(find.byType(Switch), findsNothing);
         await tester.pumpWidget(const SizedBox());
       }
@@ -580,6 +588,179 @@ void main() {
         container.read(feedbackNotifierProvider).requireValue.unhandledCount,
         1,
       );
+    });
+  });
+
+  group('states (#459)', () {
+    FeedbackItem item({
+      bool isHandled = false,
+      bool isStarted = false,
+      bool senderHasAccount = true,
+      DateTime? toldAt,
+      String? toldNote,
+    }) => FeedbackItem(
+      id: 1,
+      text: 'Please sort the list by date',
+      createdAt: DateTime(2026, 12, 6, 10, 30),
+      sender: const FeedbackSender(name: 'Fatima Zehra', token: 2341),
+      isHandled: isHandled,
+      isStarted: isStarted,
+      handledAt: isHandled ? DateTime(2026, 12, 7, 12) : null,
+      senderHasAccount: senderHasAccount,
+      toldAt: toldAt,
+      toldNote: toldNote,
+    );
+
+    Future<void> open(WidgetTester tester, FeedbackRepository repo) async {
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+    }
+
+    const onlyClosed = 'the member will see only “Closed”';
+    const earlierNote = 'the member will see the note they were sent then';
+
+    // TC-FEEDBACK-R56-04
+    testWidgets('Start work marks the item in progress, still unhandled', (
+      tester,
+    ) async {
+      await open(tester, _FakeFeedbackRepository([item()]));
+      expect(find.text('In progress'), findsNothing);
+
+      await tester.tap(find.text('Start work'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('In progress'), findsOneWidget);
+      expect(find.text('Mark handled'), findsOneWidget);
+      expect(find.text('1 unhandled'), findsOneWidget);
+    });
+
+    // TC-FEEDBACK-R56-04
+    testWidgets('a start that cannot be saved is undone and said', (
+      tester,
+    ) async {
+      await open(tester, _FakeFeedbackRepository([item()], failOnMutate: true));
+
+      await tester.tap(find.text('Start work'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Changes could not be saved'), findsOneWidget);
+      expect(find.text('In progress'), findsNothing);
+      expect(find.text('Start work'), findsOneWidget);
+    });
+
+    // TC-FEEDBACK-R56-05
+    testWidgets('Back to received takes the mark away', (tester) async {
+      await open(tester, _FakeFeedbackRepository([item(isStarted: true)]));
+      expect(find.text('Start work'), findsNothing);
+
+      await tester.tap(find.text('Back to received'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('In progress'), findsNothing);
+      expect(find.text('Start work'), findsOneWidget);
+    });
+
+    // TC-FEEDBACK-R56-05
+    testWidgets('handling a started item never shows it as both', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        _FakeFeedbackRepository([
+          item(isStarted: true),
+        ], delay: const Duration(seconds: 1)),
+      );
+
+      await _openQuestion(tester);
+      await tester.tap(_confirm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.textContaining('Handled on'), findsOneWidget);
+      expect(find.text('In progress'), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    });
+
+    // TC-FEEDBACK-R65-03 and R57 in the app
+    testWidgets('a closed item offers no start, and reopens as received', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        _FakeFeedbackRepository([item(isHandled: true, isStarted: true)]),
+      );
+      expect(find.text('Start work'), findsNothing);
+      expect(find.text('Back to received'), findsNothing);
+      expect(find.text('In progress'), findsNothing);
+
+      final reopened = item(
+        isHandled: true,
+        isStarted: true,
+      ).copyWith(isHandled: false, isStarted: false, clearHandled: true);
+      expect(reopened.state, FeedbackState.received);
+    });
+
+    // TC-FEEDBACK-R66-01
+    testWidgets('the question says when the member will see only Closed', (
+      tester,
+    ) async {
+      await open(tester, _FakeFeedbackRepository([item()]));
+      await _openQuestion(tester);
+      expect(find.textContaining(onlyClosed), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'In 2.0.5.');
+      await tester.pump();
+      expect(find.textContaining(onlyClosed), findsNothing);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      expect(find.textContaining(onlyClosed), findsOneWidget);
+    });
+
+    // TC-FEEDBACK-R66-02
+    for (final (name, told, account, note, expected) in [
+      ('told with a note', true, true, 'In 2.0.3.', earlierNote),
+      ('told without a note', true, true, null, onlyClosed),
+      ('no account', false, false, null, null),
+      ('told, then the account went', true, false, 'In 2.0.3.', null),
+    ]) {
+      testWidgets('what the member will see: $name', (tester) async {
+        await open(
+          tester,
+          _FakeFeedbackRepository([
+            item(
+              toldAt: told ? DateTime(2026, 12, 7) : null,
+              toldNote: note,
+              senderHasAccount: account,
+            ),
+          ]),
+        );
+        await _openQuestion(tester);
+
+        for (final line in [onlyClosed, earlierNote]) {
+          expect(
+            find.textContaining(line),
+            line == expected ? findsOneWidget : findsNothing,
+          );
+        }
+      });
+    }
+
+    // TC-FEEDBACK-R58-02
+    test('the state is read, and an older server without one still works', () {
+      FeedbackState read(Map<String, dynamic> more) =>
+          FeedbackItem.fromJson({'id': 1, ...more}).state;
+
+      expect(
+        read({'isHandled': false, 'state': 'in_progress'}),
+        FeedbackState.inProgress,
+      );
+      expect(
+        read({'isHandled': true, 'state': 'closed'}),
+        FeedbackState.closed,
+      );
+      expect(read({'isHandled': true}), FeedbackState.closed);
+      expect(read({'isHandled': false}), FeedbackState.received);
     });
   });
 }

@@ -9,12 +9,14 @@ using Tsr.Platform.Api.Features.AdminAccessLog;
 using Tsr.Platform.Api.Features.AdminAccessLogDownload;
 using Tsr.Platform.Api.Features.AdminFeedbackList;
 using Tsr.Platform.Api.Features.AdminFeedbackMark;
+using Tsr.Platform.Api.Features.AdminFeedbackStart;
 using Tsr.Platform.Api.Features.AppVersion;
 using Tsr.Platform.Api.Features.GeoCities;
 using Tsr.Platform.Api.Features.GeoCountries;
 using Tsr.Platform.Api.Features.GeoPostal;
 using Tsr.Platform.Api.Features.Health;
 using Tsr.Platform.Api.Features.ReleaseNotes;
+using Tsr.Platform.Api.Features.MyFeedback;
 using Tsr.Platform.Api.Features.SubmitFeedback;
 using Tsr.Shared.Api;
 
@@ -73,6 +75,7 @@ public static class PlatformModule
     {
         routes.MapHealth();
         routes.MapSubmitFeedback();
+        routes.MapMyFeedback();
         routes.MapAppVersion();
         routes.MapReleaseNotes();
         routes.MapGeoCountries();
@@ -82,6 +85,7 @@ public static class PlatformModule
         routes.MapAdminAccessLogDownload();
         routes.MapAdminFeedbackList();
         routes.MapAdminFeedbackMark();
+        routes.MapAdminFeedbackStart();
         return routes;
     }
 }

@@ -42,6 +42,7 @@ FILES=(
   domains/search/spec/tests/search-php-only.hurl
   domains/platform/spec/tests/feedback-review.hurl
   domains/platform/spec/tests/feedback-told-new-api.hurl
+  domains/platform/spec/tests/feedback-state-new-api.hurl
 )
 
 # alias=email: the fixture members (Hurl variable auth_edge_<alias>); the tokens are in db/synthetic/edge-fixtures.sql.

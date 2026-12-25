@@ -369,6 +369,14 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['suggestion', 'bug', 'problem', 'report an issue'],
   ),
   SearchDestination(
+    title: 'My feedback',
+    subtitle: 'Me',
+    route: AppRoutes.myFeedback,
+    allowed: _everyone,
+    signedInOnly: true,
+    keywords: const ['my requests', 'my suggestions', 'reply'],
+  ),
+  SearchDestination(
     title: 'Donate',
     subtitle: 'Me',
     route: AppConstants.donateUrl,

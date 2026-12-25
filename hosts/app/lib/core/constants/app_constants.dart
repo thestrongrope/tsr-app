@@ -79,6 +79,10 @@ class AppConstants {
       '/admin/feedback/$id/handle';
   static String adminFeedbackUnhandleEndpoint(int id) =>
       '/admin/feedback/$id/unhandle';
+  static String adminFeedbackStartEndpoint(int id) =>
+      '/admin/feedback/$id/start';
+  static String adminFeedbackUnstartEndpoint(int id) =>
+      '/admin/feedback/$id/unstart';
   // Staff parent links (GRD-R20, GRD-R21)
   static const String adminParentLinksEndpoint = '/admin/parent-links';
   static String adminParentLinkEndpoint(int id) => '/admin/parent-links/$id';
