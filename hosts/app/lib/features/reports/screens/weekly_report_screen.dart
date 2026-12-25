@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/layout/card_columns.dart';
+import '../../../core/layout/width_class.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
-import '../models/conduction_report.dart' show WeekStatus;
 import '../models/weekly_report.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/level_filter.dart';
 import '../widgets/month_range.dart';
 import '../widgets/report_search.dart';
+import '../widgets/weekly_grid.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
 /// The weekly report (#569), the mobile counterpart of the web's
-/// class_reports_weekly_*.php. The web shows every week of a month range in
-/// one wide grid; a phone cannot, so this steps through the range one week at
-/// a time and lists each class's result for that week. The figures are the
-/// same: the server computes both from MisModel.
+/// class_reports_weekly_*.php. A wide window shows every week of a month range
+/// in one grid ([WeeklyGrid]), as the web page does; anywhere else this steps
+/// through the range one week at a time and lists each class's result for that
+/// week. The figures are the same: the server computes both from MisModel.
 class WeeklyReportScreen extends ConsumerStatefulWidget {
   const WeeklyReportScreen({super.key});
 
@@ -198,6 +198,29 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
       return [const Text('No sessions were recorded in this period.')];
     }
 
+    final filters = [
+      if (data.levels.length > 1) ...[
+        LevelFilter(
+          levels: data.levels,
+          selected: _level,
+          onChanged: (level) => setState(() => _level = level),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (classes.isEmpty)
+        Text(
+          _search.trim().isEmpty
+              ? 'No classes for this level.'
+              : 'No classes match your search.',
+        ),
+    ];
+    if (isWideLayout(context, ref)) {
+      return [
+        ...filters,
+        if (classes.isNotEmpty) WeeklyGrid(weeks: data.weeks, classes: classes),
+      ];
+    }
+
     final index = (_weekIndex ?? _currentWeek(data)).clamp(
       0,
       data.weeks.length - 1,
@@ -216,28 +239,10 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
             : () => setState(() => _weekIndex = index + 1),
       ),
       const SizedBox(height: 12),
-      if (data.levels.length > 1) ...[
-        LevelFilter(
-          levels: data.levels,
-          selected: _level,
-          onChanged: (level) => setState(() => _level = level),
-        ),
-        const SizedBox(height: 12),
-      ],
-      if (classes.isEmpty)
-        Text(
-          _search.trim().isEmpty
-              ? 'No classes for this level.'
-              : 'No classes match your search.',
-        )
-      else
-        CardColumns(
-          children: [
-            for (final c in classes)
-              if (index < c.weeks.length)
-                _ClassWeekCard(summary: c, cell: c.weeks[index]),
-          ],
-        ),
+      ...filters,
+      for (final c in classes)
+        if (index < c.weeks.length)
+          _ClassWeekCard(summary: c, cell: c.weeks[index]),
     ];
   }
 }
@@ -293,14 +298,7 @@ class _ClassWeekCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (cell.status) {
-      WeekStatus.held => (
-        cell.sessions > 1 ? 'Conducted (${cell.sessions})' : 'Conducted',
-        AppTheme.successGreen,
-      ),
-      WeekStatus.notHeld => ('Not Conducted', AppTheme.errorRed),
-      WeekStatus.notFilled => ('Not filled', AppTheme.warningOrange),
-    };
+    final look = weekCellLook(cell);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -308,9 +306,9 @@ class _ClassWeekCard extends StatelessWidget {
         title: Text('${summary.className} · ${summary.level}'),
         subtitle: summary.teacher.isEmpty ? null : Text(summary.teacher),
         trailing: Chip(
-          label: Text(label),
+          label: Text(look.label),
           visualDensity: VisualDensity.compact,
-          labelStyle: TextStyle(color: color, fontWeight: FontWeight.bold),
+          labelStyle: TextStyle(color: look.color, fontWeight: FontWeight.bold),
         ),
       ),
     );

@@ -14,9 +14,10 @@ const _occasion = 'patrol-lantern-night';
 const _shift = 'my_calendars_shift_${_harbour}_1448_7';
 const _wait = Duration(seconds: 30);
 
-/// Persona journey: a member with a class opens the event calendar from Home,
-/// reads an event, follows a second calendar, shifts a month for their moon
-/// sighting, signs out and in, and reads the calendar offline (issue 407).
+/// Persona journey: a member with a class reads today on Home, opens the event
+/// calendar from it, looks at the month, a week and a day, reads an event, follows a second calendar, shifts a month for their moon
+/// sighting, signs out and in, and reads the calendar offline (issues
+/// 407 and 441).
 ///
 /// The list is db/synthetic/patrol-event-calendar.sql (invented names); the
 /// class times are AYD1's. The dates are read from the lane's answer, since the
@@ -35,13 +36,40 @@ void main() {
     String entry(DateTime date) =>
         'event_calendar_event_${_occasion}_${_iso(date)}';
 
-    // Home tile, month view, the occasion's day and its detail.
+    // Home says what today is.
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    await $(_key('home_calendar')).scrollTo();
+    await _seeIn($, 'home_calendar', _heading(today));
+    await _seeIn($, 'home_calendar', 'Harbour Remembrance');
+    await _seeIn($, 'home_calendar', 'Occasion, mourning');
+    await _seeIn($, 'home_calendar', RegExp(r'1448 \(Harbour Almanac\)$'));
+
+    // The card opens the calendar on today: month, week and day.
     await _openCalendar($);
+    await _seeIn($, 'event_calendar_day_panel', _heading(today));
+    await _tap($, 'event_calendar_view_week');
+    await _seeIn(
+      $,
+      'event_calendar_week_${_iso(today)}',
+      'Harbour Remembrance',
+    );
+    await _tap($, 'event_calendar_next_month');
+    final later = today.add(const Duration(days: 7));
+    await _seeKey($, 'event_calendar_week_${_iso(later)}');
+    await _tap($, 'event_calendar_view_day');
+    await _seeIn($, 'event_calendar_day_panel', _heading(later));
+    await _tap($, 'event_calendar_today');
+    await _seeIn($, 'event_calendar_day_panel', 'Occasion, mourning');
+    await _tap($, 'event_calendar_view_month');
+
+    // Month view, the occasion's day and its detail.
     await _see($, 'Hijri date: Harbour Almanac');
     await _tap($, 'event_calendar_day_${_iso(harbour)}');
     await _tap($, entry(harbour));
     await _seeKey($, 'event_calendar_detail');
     await _see($, 'Lantern Night');
+    await _see($, 'Occasion, celebration');
     await _see($, 'Hijri date: 10 Rajab 1448');
     await _see($, 'English date: ${_long(harbour)} (Harbour Almanac)');
     await _see($, 'Meadow Almanac');
@@ -123,6 +151,7 @@ Future<Map<String, DateTime>> _occasionDates() async {
 
 String _iso(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
 String _long(DateTime date) => DateFormat('d MMMM y').format(date);
+String _heading(DateTime date) => DateFormat('EEEE d MMMM y').format(date);
 String _dayMonth(DateTime date) => DateFormat('d MMM').format(date);
 
 Finder _key(String key) => find.byKey(ValueKey<String>(key));
@@ -140,6 +169,10 @@ Future<void> _see(PatrolIntegrationTester $, Pattern text) =>
 
 Future<void> _seeKey(PatrolIntegrationTester $, String key) =>
     $(_key(key)).waitUntilExists(timeout: _wait);
+
+Future<void> _seeIn(PatrolIntegrationTester $, String key, Pattern text) => $(
+  find.descendant(of: _key(key), matching: find.textContaining(text)),
+).first.waitUntilExists(timeout: _wait);
 
 /// Scrolls only to what is off screen: on a day cell already on screen a scroll
 /// would turn the grid's month page.

@@ -47,6 +47,7 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
         {
             feedback.Property(f => f.ClientId).HasMaxLength(36);
             feedback.Property(f => f.CreatedAt).HasDefaultValueSql("now()");
+            feedback.Property(f => f.ToldNote).HasMaxLength(500);
             feedback.HasIndex(f => new { f.UserId, f.ClientId }).IsUnique().HasDatabaseName("uq_feedback_user_client");
             feedback.HasIndex(f => new { f.HandledAt, f.CreatedAt }).HasDatabaseName("idx_feedback_handled_created");
         });
@@ -189,6 +190,11 @@ internal sealed class Feedback
     public DateTimeOffset? HandledAt { get; set; }
 
     public int? HandledBy { get; set; }
+
+    /// <summary>When the sender was told that it is handled; stays when the item is marked unhandled, so nobody is told twice.</summary>
+    public DateTimeOffset? ToldAt { get; set; }
+
+    public string? ToldNote { get; set; }
 }
 
 /// <summary>Domain event waiting to be relayed. Payloads carry ids, never message text. Written with SQL by shared Outbox.</summary>

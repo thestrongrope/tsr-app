@@ -4,6 +4,25 @@ import 'package:the_strong_rope/features/event_calendar/event_calendar_models.da
 import 'sample.dart';
 
 void main() {
+  test('TC-CAL-R54-01 only a known mark on an occasion counts', () {
+    EventMark? mark(Map<String, Object?> fields) => ListedEvent.fromJson({
+      'id': 'x',
+      'title': 'Martyrdom of nobody',
+      'kind': 'occasion',
+      'hijri': null,
+      'dates': const <Object?>[],
+      ...fields,
+    }).mark;
+
+    expect(mark({'mark': 'celebration'}), EventMark.celebration);
+    expect(mark({'mark': 'mourning'}), EventMark.mourning);
+    expect(mark({}), isNull);
+    expect(mark({'mark': null}), isNull);
+    expect(mark({'mark': 'example-unknown'}), isNull);
+    expect(mark({'mark': 1}), isNull);
+    expect(mark({'mark': 'mourning', 'kind': 'quiz'}), isNull);
+  });
+
   test('reads the sample; an unknown kind is a plain event', () {
     final calendar = sampleCalendar();
     expect(calendar.calendars.map((c) => c.id), [

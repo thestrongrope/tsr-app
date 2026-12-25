@@ -191,7 +191,7 @@ public sealed partial class StudentMatrixTests
 
         var over = await kit.SendAsync(Super, HttpMethod.Get, MatrixRows(Alpha, 101));
 
-        Assert.That((over.Status, over.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "Choose a shorter period")));
+        Assert.That((over.Status, over.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "There are more than 1000 rows. Choose a shorter period")));
     }
 
     private static string MatrixRows(int token, int classId) => string.Create(CultureInfo.InvariantCulture, $"{Screen}/{token}/rows?class_id={classId}");

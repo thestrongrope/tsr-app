@@ -65,6 +65,8 @@ internal sealed class ReportDatesTests
     {
         Assert.That(ReportDates.Check("2025-01-01", "2026-01-02", Today, 30).Refusal, Is.Null, "366 days");
         Assert.That(ReportDates.Check("2025-01-01", "2026-01-03", Today, 30).Refusal, Is.EqualTo(ReportDates.TooLong), "367 days");
+        Assert.That(ReportDates.Check("2016-01-01", "2026-01-08", Today, 30, mostYears: 10).Refusal, Is.Null, "ten times 366 days");
+        Assert.That(ReportDates.Check("2016-01-01", "2026-01-09", Today, 30, mostYears: 10).Refusal, Is.EqualTo("The range can cover at most 10 years"), "a day more");
     }
 
     [Test]

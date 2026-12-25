@@ -413,6 +413,30 @@ void main() {
     expectSideBySide(tester, find.text('2026-11-03'), find.text('2026-11-10'));
   });
 
+  testWidgets('TC-PERF-R2-02 600 sessions open and the last can be reached', (
+    tester,
+  ) async {
+    String day(int i) =>
+        DateTime.utc(2022, 1, 1 + i).toIso8601String().substring(0, 10);
+    await _pump(
+      tester,
+      (_) async => StudentRows.fromJson(
+        _json()
+          ..['sessions'] = [
+            for (var i = 0; i < 600; i++)
+              {'date': day(i), 'present': true, 'recitation': 0},
+          ],
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('All 600'), findsOneWidget);
+    final last = find.text(day(599));
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+  });
+
   // The pages are children of their report, reached by a tap or by a reload.
   for (final pushed in [true, false]) {
     testWidgets(

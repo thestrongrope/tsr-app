@@ -617,6 +617,12 @@ components:
         id: {type: string, maxLength: 200, description: "Stable: stays the same when a date or title is corrected."}
         title: {type: string, maxLength: 300}
         kind: {type: string, maxLength: 20, description: '"occasion" or "quiz" today; more may be added. Treat any other value as a plain event.'}
+        mark:
+          type: string
+          maxLength: 20
+          description: |
+            "celebration" or "mourning", confirmed by a person at TSR. Absent for an event that is neither or not
+            confirmed yet. More may be added: treat any other value as absent, and never work one out from the title.
         hijri:
           description: |
             Always present. Null for an event with a fixed English date; never null for an event with a date in a

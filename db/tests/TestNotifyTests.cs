@@ -620,6 +620,26 @@ public sealed class TestNotifyTests
         Assert.That(await NotificationsCommands.LastNudgeAsync(tx, T3, 24, CancellationToken.None), Is.Null);
     }
 
+    /// <summary>The criteria column accepts JSON that <c>jsonb</c> refuses (<c>\u0000</c>): one such broadcast must not stop the reminders to every teacher.</summary>
+    [Test]
+    public async Task The_last_nudge_is_found_next_to_a_broadcast_whose_criteria_jsonb_refuses()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into notifications.notifications (title, body, target_audience_criteria, sent_at, created_by) values "
+            + "('odd', 'b', '{\"type\":\"CLASS_LEVEL\",\"value\":[\"\\u0000\"]}', now() - interval '1 hours', 0), "
+            + $"('n1', 'b', '{{\"type\":\"CC_NUDGE\",\"teacher\":{T1},\"classes\":[5]}}', now() - interval '2 hours', 0), "
+            + $"('n2', 'b', '{{\"type\":\"CC_NUDGE\",\"teacher\":{T1}9,\"classes\":[5]}}', now() - interval '1 hours', 0)");
+        using var factory = TestApi.Create();
+        var source = factory.Services.GetRequiredService<NpgsqlDataSource>();
+        await using var tx = await source.BeginAsync(CancellationToken.None);
+
+        var last = await NotificationsCommands.LastNudgeAsync(tx, T1, 24, CancellationToken.None);
+
+        Assert.That(last, Is.Not.Null);
+        Assert.That(DateTimeOffset.UtcNow - last!.Value, Is.InRange(TimeSpan.FromHours(1.9), TimeSpan.FromHours(2.1)), "the reminder of a teacher whose token only starts the same is not counted");
+        Assert.That(await NotificationsCommands.LastNudgeAsync(tx, T3, 24, CancellationToken.None), Is.Null);
+    }
+
     [Test]
     public async Task Erasing_a_members_devices_returns_the_ids_deletes_only_that_members_rows_and_a_rollback_keeps_them()
     {

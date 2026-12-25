@@ -17,11 +17,11 @@ HTTP 422
 [Asserts]
 jsonpath "$.detail" == "class_id must be a class"
 
-GET {{base_url}}/reports/students/901921/rows?class_id=9564&from=2024-01-01&to=2025-10-27
+GET {{base_url}}/reports/students/901921/rows?class_id=9564&from=2014-01-01&to=2025-10-27
 Authorization: {{auth_rc_coord}}
 HTTP 422
 [Asserts]
-jsonpath "$.detail" == "The range can cover at most a year"
+jsonpath "$.detail" == "The range can cover at most 10 years"
 
 # 901928 is in 9566, outside the coordinator's classes
 GET {{base_url}}/reports/students/901928/rows?class_id=9566&from=2025-10-06&to=2025-10-27

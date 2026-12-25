@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Notifications.Api.Domain;
 using Tsr.Notifications.Api.Workers;
+using Tsr.Platform.Api;
 using Tsr.Shared.Api;
 
 namespace Tsr.Notifications.Api;
@@ -46,6 +47,7 @@ public static class NotificationsModule
         services.TryAddSingleton<IPushSender, FcmPushSender>();
         // The missing-conduction report is classes' to supply (a project cycle forbids referencing it); until it does, a reminder run fails with a clear text.
         services.TryAddScoped<IConductionReport, NoConductionReport>();
+        services.Replace(ServiceDescriptor.Scoped<IFeedbackNotice, FeedbackNoticeSupply>());
         return services;
     }
 

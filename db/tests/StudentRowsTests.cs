@@ -174,7 +174,7 @@ public sealed class StudentRowsTests
     [TestCase("", "class_id must be a class")]
     [TestCase("class_id=0", "class_id must be a class")]
     [TestCase("class_id=101&from=2026-11-02&to=2026-11-01", "from and to must be dates as YYYY-MM-DD, from not after to")]
-    [TestCase("class_id=101&from=2025-01-01&to=2026-11-01", "The range can cover at most a year")]
+    [TestCase("class_id=101&from=2015-01-01&to=2026-11-01", "The range can cover at most 10 years")]
     public async Task TC_FIG_R6_02_A_bad_class_or_period_is_422(string query, string detail)
     {
         await WorldAsync();
@@ -269,7 +269,54 @@ public sealed class StudentRowsTests
 
         var over = await kit.SendAsync(Super, HttpMethod.Get, Rows(Seven, 101));
 
-        Assert.That((over.Status, over.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "Choose a shorter period")));
+        Assert.That((over.Status, over.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "There are more than 1000 rows. Choose a shorter period")));
+    }
+
+    [Test]
+    public async Task TC_PERF_R1_01_A_period_of_years_counts_every_year_and_its_rows_agree()
+    {
+        await WorldAsync();
+        await TestDatabase.ExecuteAsync(
+            "insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, created_by) "
+            + $"select 101, {Coach}, date '2022-01-03' + n, 1, {Super} from generate_series(1, 600) n; "
+            + $"insert into classes.class_attendance (session_id, token, present, recitation) select id, {Seven}, 1, 1 from classes.class_sessions where conducted_on < date '2024-01-01'");
+        var quiz = await QuizAsync(101, "2022-02-01 10:00:00", 1);
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, published_at, published_by, created_by, created_at) "
+            + "select code || '-' || n, mcq_code, language_id, level_id, name, class_id, restrict_to_class, published_at + n * interval '1 day', published_by, created_by, created_at "
+            + $"from assessment.spot_quizzes, generate_series(1, 599) n where id = {quiz}");
+        const string years = "gender=1&from=2022-01-01&to=2026-11-30";
+
+        var student = (await OkAsync(Super, $"/reports/students?{years}"))["students"]!.AsArray().Single(s => (string?)s!["token"] == N(Seven))!;
+        var page = await OkAsync(Super, $"/reports/students/{Seven}/rows?class_id=101&{years}");
+        var file = await kit.DownloadAsync(Super, $"/reports/students/download?format=xlsx&{years}");
+
+        Assert.That(((int)student["sessions"]!, (int)student["recitation"]!), Is.EqualTo((611, 707)), "600 sessions of 1 from 2022, 10 of November (recitation 5, and 2 of the one not held) and 31 October (100)");
+        Assert.That(page["sessions"]!.AsArray(), Has.Count.EqualTo(611));
+        Assert.That(page["recited"]!.AsArray().Sum(m => (int)m!["recitation"]!), Is.EqualTo(707));
+        Assert.That((int)student["totalMcqs"]!, Is.GreaterThan(600));
+        Assert.That(page["mcqs"]!.AsArray(), Has.Count.EqualTo((int)student["totalMcqs"]!));
+        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK), file.Text);
+        using var book = file.Workbook();
+        var row = book.Worksheet(1).RowsUsed().Single(r => r.Cells().Any(c => c.GetString() == N(Seven)));
+        Assert.That(row.Cells().Select(c => c.GetString()), Does.Contain("707"), "the file counts the same years");
+    }
+
+    [Test]
+    public async Task TC_PERF_R4_01_A_period_of_years_lists_only_students_in_reach()
+    {
+        await WorldAsync();
+        await ClassAsync(102, "SR-G-2", 1, 1, null, city: "Srother");
+        await EnrolAsync(102, Seven, "2022-01-01");
+        await MarkAsync(await SessionAsync(102, Coach, "2022-02-01"), Seven, true, 0);
+        await CoordinatorOfMxvilleAsync();
+        const string years = "gender=1&from=2022-01-01&to=2026-11-30";
+
+        var theirs = await OkAsync(Coordinator, $"/reports/students?{years}");
+        var rows = await kit.SendAsync(Coordinator, HttpMethod.Get, $"/reports/students/{Seven}/rows?class_id=102&{years}");
+
+        Assert.That(theirs["students"]!.AsArray().Select(s => (int)s!["classId"]!), Is.Not.Empty.And.All.EqualTo(101));
+        Assert.That(rows.Status, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     private static async Task CoordinatorOfMxvilleAsync()

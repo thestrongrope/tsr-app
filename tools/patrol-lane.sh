@@ -18,7 +18,7 @@
 #   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
 #   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn),
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
-#   and Conduction report figures open their rows).
+#   and Conduction report figures open their rows), and patrol-notification-history.sql (sent messages for the send history).
 #
 # The cohort is defined ONCE, in tsr-account (migrations/2026_09_06_reviewer_demo_cohort.sql, MariaDB). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -70,6 +70,7 @@ PATROL_TEACHER_REMINDERS="db/synthetic/patrol-teacher-reminders.sql"
 PATROL_EVENT_CALENDAR="db/synthetic/patrol-event-calendar.sql"
 PATROL_MATRIX_SESSIONS="db/synthetic/patrol-matrix-sessions.sql"
 PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
+PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -216,6 +217,11 @@ load_patrol_report_rows() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_REPORT_ROWS" > /dev/null
 }
 
+# Two sent notifications that once stopped the send history from loading, for the send history journey.
+load_patrol_notification_history() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_NOTIFICATION_HISTORY" > /dev/null
+}
+
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
 # so the index holds exactly the rows just seeded (as tools/contract-edge.sh does on the default test stack).
 refresh_search_index() {
@@ -284,6 +290,7 @@ YML
     load_patrol_dec21_pieces
     load_patrol_missing_details
     load_patrol_report_rows
+    load_patrol_notification_history
     load_patrol_teacher_class
     load_patrol_event_calendar
     load_patrol_matrix_sessions

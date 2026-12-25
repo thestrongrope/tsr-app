@@ -46,6 +46,8 @@ public static class PlatformModule
     {
         services.AddTsrDataSource();
         services.AddScoped<SubmitFeedbackHandler>();
+        // Notifications supplies the real one (a project cycle forbids referencing it); without it, telling a sender fails and the item stays unhandled.
+        services.TryAddScoped<IFeedbackNotice, NoFeedbackNotice>();
         services.AddSingleton<AppCatalogSource>();
         services.AddScoped<AppVersionHandler>();
         services.AddScoped<ReleaseNotesHandler>();

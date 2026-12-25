@@ -59,29 +59,45 @@ class FeedbackNotifier extends AsyncNotifier<FeedbackQueue> {
     );
   }
 
-  /// Toggles handled state with an optimistic update.
+  /// Marks an item handled, and tells its sender when [tellSender]. Returns the
+  /// server's answer; null when the item is not in the list.
+  Future<HandledFeedback?> markHandled(
+    int id, {
+    required bool tellSender,
+    String? note,
+  }) => _save(
+    id,
+    (item) => item.copyWith(isHandled: true, handledAt: DateTime.now()),
+    (repo) => repo.markHandled(id, tellSender: tellSender, note: note),
+    (answer) => answer.item,
+  );
+
+  Future<FeedbackItem?> markUnhandled(int id) => _save(
+    id,
+    (item) => item.copyWith(isHandled: false, clearHandled: true),
+    (repo) => repo.markUnhandled(id),
+    (item) => item,
+  );
+
+  /// Shows [expected] at once, then what the server answered.
   ///
   /// Every change replaces only this item in the latest state, so a failure
-  /// restores this item and leaves any toggle made meanwhile as it is.
+  /// restores this item and leaves any mark made meanwhile as it is.
   /// A failed save rethrows after the item is restored.
-  Future<void> toggleHandled(int id) async {
+  Future<T?> _save<T>(
+    int id,
+    FeedbackItem Function(FeedbackItem item) expected,
+    Future<T> Function(FeedbackRepository repo) save,
+    FeedbackItem Function(T answer) itemOf,
+  ) async {
     final original = _find(id);
-    if (original == null) return;
+    if (original == null) return null;
 
-    final target = !original.isHandled;
-    _replace(
-      original.copyWith(
-        isHandled: target,
-        handledAt: target ? DateTime.now() : null,
-        clearHandled: !target,
-      ),
-    );
-
-    final repo = ref.read(feedbackRepositoryProvider);
+    _replace(expected(original));
     try {
-      _replace(
-        target ? await repo.markHandled(id) : await repo.markUnhandled(id),
-      );
+      final answer = await save(ref.read(feedbackRepositoryProvider));
+      _replace(itemOf(answer));
+      return answer;
     } catch (_) {
       _replace(original);
       rethrow;

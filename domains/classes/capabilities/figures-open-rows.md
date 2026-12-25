@@ -45,14 +45,14 @@ On the class reports, Conduction and Attendance open the conducted sessions, ave
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement | Priority | Verification |
 |---|---|---|---|---|
-| FIG-Q1 | Reliability | IF a list has more than 1000 rows THEN the system SHALL refuse with 422 "Choose a shorter period", never cut it | Must | Test: DB `TC_FIG_R1_03`, `_06` |
+| FIG-Q1 | Reliability | IF a list has more than 1000 rows THEN the system SHALL refuse with 422 "There are more than 1000 rows. Choose a shorter period", never cut it | Must | Test: DB `TC_FIG_R1_03`, `_06` |
 
 ## 5. Rules and permissions
 - Each student route has its report's guard and reach: the performance report's scope (gender included), and the Matrix's (`student-matrix.md`).
 - A class's sessions need `reports:read` on the class, as before; the class reports keep their gender and reach.
 - The Class summary counts whole weeks: its months are widened to the Sunday before and the Saturday after, and it states those days. A period of class sessions has no length limit, as the summary allows 24 months.
 - Sessions taught (Matrix) and recitation (performance) count sessions in any class, so they are listed only when every one is in a class of the caller's `reports:read` reach. A teacher without `reports:read` never gets the sessions taught.
-- On the student routes `class_id` must be a class and the range at most a year (422); the Matrix page defaults to the last 365 days and the performance page to the last 30 when no dates are sent. Test: DB `TC_FIG_R6_02`, `_04`.
+- On the student routes `class_id` must be a class and the range at most a year on the Matrix and ten on the performance report (422); the Matrix page defaults to the last 365 days and the performance page to the last 30 when no dates are sent. Test: DB `TC_FIG_R6_02`, `_04`.
 
 ## 6. Interfaces
 - **Screens:** "Sessions and MCQs" (`hosts/app/lib/features/reports/screens/student_rows_screen.dart`), a child page of each report. Period and filter are in the address, so a reload keeps them.

@@ -11,15 +11,13 @@ _NotificationHistory _$NotificationHistoryFromJson(Map<String, dynamic> json) =>
       notificationId: (json['notification_id'] as num).toInt(),
       title: json['title'] as String,
       body: json['body'] as String,
-      targetAudienceCriteria: TargetAudienceCriteria.fromJson(
-        json['target_audience_criteria'] as Map<String, dynamic>,
-      ),
+      targetAudienceCriteria: _criteria(json['target_audience_criteria']),
       deviceCount: (json['device_count'] as num).toInt(),
       successCount: (json['success_count'] as num).toInt(),
       failureCount: (json['failure_count'] as num).toInt(),
       sentAt: json['sent_at'] as String,
-      senderName: json['sender_name'] as String,
-      senderEmail: json['sender_email'] as String,
+      senderName: json['sender_name'] as String? ?? '',
+      senderEmail: json['sender_email'] as String? ?? '',
       actionLink: json['action_link'] as String?,
       audienceSummary: json['audience_summary'] as String? ?? '',
       audienceItems:
