@@ -89,6 +89,15 @@ internal sealed class ReportCalendarTests
         Assert.That(ReportCalendar.LastCompleted(D("2026-01-06")), Is.EqualTo((2025, 52)));
     }
 
+    [TestCase("2026-12-25", "2026-12-13", "2026-12-19")]
+    [TestCase("2027-01-02", "2026-12-20", "2026-12-26")]
+    [TestCase("2027-01-03", "2026-12-27", "2027-01-02")]
+    [TestCase("2027-01-07", "2026-12-27", "2027-01-02")]
+    [TestCase("2027-01-09", "2026-12-27", "2027-01-02")]
+    [TestCase("2027-01-10", "2027-01-03", "2027-01-09")]
+    public void The_last_whole_week_is_Sunday_to_Saturday_over_New_Year_too(string today, string min, string max) =>
+        Assert.That(ReportCalendar.LastWhole(D(today)), Is.EqualTo((D(min), D(max))));
+
     [Test]
     public void The_neighbours_step_one_day_outside_the_week_and_the_next_stops_at_the_last_completed_week()
     {

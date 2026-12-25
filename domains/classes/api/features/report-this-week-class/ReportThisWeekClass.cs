@@ -15,7 +15,7 @@ namespace Tsr.Classes.Api.Features.ReportThisWeekClass;
 // PHP: routes/this_week.php route_reports_this_week_class (:47), thisweek.php alignment and buildAlignment (AlignmentRules), mis.php reportableClass and classSessionsInRange. Guards: the gender and reports:read for it (403), then the
 // class: active, and in the reportClasses of ITS OWN gender (reach, and the assigned classes for an assigned-only classes:read); anything else is 404 "Class not found". Queries: the class's gender, the scope's ids (that class), the
 // class's code and level, its sessions of the 8 weeks (PHP: one per week for the gender's classes).
-// Copied: the eight weeks are the Sunday weeks ending with the last completed week; a held session shows the topic written, "Conducted" when it taught the subject with no topic; weeks[].subjects is an object even when empty.
+// Copied: the eight weeks are the Sunday weeks ending with the last completed week (whole over New Year too, unlike PHP); a held session shows the topic written, "Conducted" when it taught the subject with no topic; weeks[].subjects is an object even when empty.
 
 internal static class ReportThisWeekClassSlice
 {
@@ -65,16 +65,15 @@ internal static class ReportThisWeekClassSlice
         }
 
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var (year, number) = ReportCalendar.LastCompleted(today);
-        var last = ReportCalendar.Range(year, number);
+        var last = ReportCalendar.LastWhole(today);
         var weeks = new List<AlignmentRules.Week>();
-        for (var i = AlignmentWeeks - 1; i >= 0 && last is not null; i--)
+        for (var i = AlignmentWeeks - 1; i >= 0; i--)
         {
-            var start = last.Value.Min.AddDays(-7 * i);
+            var start = last.Min.AddDays(-7 * i);
             weeks.Add(new AlignmentRules.Week(start, start.AddDays(6)));
         }
 
-        var sessions = weeks.Count == 0 ? [] : await SessionsAsync(db, (int)classId, weeks[0].Start, weeks[^1].End, ct);
+        var sessions = await SessionsAsync(db, (int)classId, weeks[0].Start, weeks[^1].End, ct);
         return Results.Json(new Answer((int)classId, head.Code, head.Level, AlignmentRules.Build(sessions, weeks), SyllabusCatalogue.For(head.Level)), ClassesJson.Answers.ReportThisWeekClass);
     }
 

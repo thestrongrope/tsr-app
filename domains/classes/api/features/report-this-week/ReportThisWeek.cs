@@ -14,9 +14,9 @@ namespace Tsr.Classes.Api.Features.ReportThisWeek;
 // PHP: routes/this_week.php route_reports_this_week (:22), thisweek.php report and assemble (the rules are ThisWeekRules), mis.php weeklyReport, weekAttendance, subjectsTaughtOnDays, lastCompletedWeek. Scope: the gender and
 // reports:read as every report (ReportScope), the classes of weekly (the reach and, for an assigned-only classes:read, the assigned classes) for the rows, the plain reach for the subjects taught (as PHP).
 // Queries: the class ids of the scope, the classes, the sessions of the nine weeks (one per class and day), the subjects taught, the attendance of the week, the teachers' gender and mobile.
-// Copied: the review window is the last completed week (the week of today minus seven days, cut at New Year as calendar_table is) and the eight weeks before it; a class's start is its own started_on, else its creation day;
+// Copied: the review window is the last completed week (the week of today minus seven days) and the eight weeks before it; a class's start is its own started_on, else its creation day;
 // the teacher's mobile is shown only for a teacher TeachersModel::canView allows (teachers:lookup, decided per gender: every listed teacher teaches); the attendance average and percent round half away from zero.
-// Deviation: at most 100000 session rows and 50000 subject rows (PHP has no bound).
+// Deviations: at most 100000 session rows and 50000 subject rows (PHP has no bound); the week is always whole, Sunday to Saturday (PHP cut it at New Year, and then took the lists from another week than the one shown).
 
 internal static class ReportThisWeekSlice
 {
@@ -56,32 +56,24 @@ internal static class ReportThisWeekSlice
         }
 
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var (year, number) = ReportCalendar.LastCompleted(today);
-        var last = ReportCalendar.Range(year, number);
-        if (last is null)
-        {
-            return Results.Json(new Answer(scope!.Gender, new WeekItem(string.Empty, string.Empty), new ThisWeekRules.Summary(0, 0, 0, null, 0), Empty()), ClassesJson.Answers.ReportThisWeek);
-        }
-
+        var last = ReportCalendar.LastWhole(today);
         var scopeIds = await scope!.ClassIdsAsync(db, 0, ct);
         var ids = await ReportScope.KeepAssignedAsync(scopeIds, permissions, caller, ct);
-        var (start, end) = ReportCalendar.Window(Month(last.Value.Min.AddDays(-7 * (Weeks - 1))), Month(last.Value.Max), today);
+        var (start, end) = ReportCalendar.Window(Month(last.Min.AddDays(-7 * (Weeks - 1))), Month(last.Max), today);
         var months = WeeklyGrid.Months(start, end);
-        var weeks = ThisWeekRules.RecentWeeks(months, last.Value.Max, Weeks);
+        var weeks = ThisWeekRules.RecentWeeks(months, last.Max, Weeks);
 
         var classes = await ClassesAsync(db, ids, ct);
         var conducted = await WeeklySessions.ByClassAndDayAsync(db, ids, start, end, ct);
-        var flags = weeks.Count == 0 ? [] : ThisWeekRules.TaughtFlags(await TaughtAsync(db, scopeIds, weeks[0].Start, last.Value.Max, ct), weeks);
-        var attendance = await AttendanceAsync(db, ids, last.Value.Min, last.Value.Max, ct);
+        var flags = weeks.Count == 0 ? [] : ThisWeekRules.TaughtFlags(await TaughtAsync(db, scopeIds, weeks[0].Start, last.Max, ct), weeks);
+        var attendance = await AttendanceAsync(db, ids, last.Min, last.Max, ct);
         var mobiles = await MobilesAsync(db, permissions, caller, classes, ct);
 
         var allWeeks = months.SelectMany(m => m.Weeks).ToList();
         var inputs = classes.Select(c => ToInput(c, conducted.GetValueOrDefault(c.Id) ?? [], allWeeks, weeks, flags, mobiles)).ToList();
         var screen = ThisWeekRules.Assemble([.. weeks.Select(w => w.Start)], inputs, attendance);
-        return Results.Json(new Answer(scope.Gender, new WeekItem(Day(last.Value.Min), Day(last.Value.Max)), screen.Summary, screen.Stages), ClassesJson.Answers.ReportThisWeek);
+        return Results.Json(new Answer(scope.Gender, new WeekItem(Day(last.Min), Day(last.Max)), screen.Summary, screen.Stages), ClassesJson.Answers.ReportThisWeek);
     }
-
-    private static ThisWeekRules.Stages Empty() => new([], [], [], [], [], []);
 
     private static string Month(DateOnly day) => day.ToString("MM-yyyy", CultureInfo.InvariantCulture);
 
