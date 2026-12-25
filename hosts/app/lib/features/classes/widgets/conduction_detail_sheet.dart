@@ -13,18 +13,21 @@ import '../providers/providers.dart';
 enum AttendanceFilter { all, present, absent }
 
 /// Opens the details of [session] with its students, starting on
-/// [initialFilter].
+/// [initialFilter]. [editClosed] says so on the sheet, for a teacher who could
+/// have edited the record earlier.
 Future<void> showConductionDetailSheet(
   BuildContext context, {
   required int classId,
   required ConductionSession session,
   AttendanceFilter initialFilter = AttendanceFilter.all,
+  bool editClosed = false,
 }) => _showSheet(
   context,
   _ConductionDetailSheet(
     classId: classId,
     session: session,
     initialFilter: initialFilter,
+    editClosed: editClosed,
   ),
 );
 
@@ -108,11 +111,13 @@ class _ConductionDetailSheet extends ConsumerStatefulWidget {
   final int classId;
   final ConductionSession session;
   final AttendanceFilter initialFilter;
+  final bool editClosed;
 
   const _ConductionDetailSheet({
     required this.classId,
     required this.session,
     required this.initialFilter,
+    this.editClosed = false,
   });
 
   @override
@@ -227,6 +232,11 @@ class _ConductionDetailSheetState
             ),
 
             const Divider(height: 28),
+
+            if (widget.editClosed) ...[
+              const Text('This record can no longer be edited.'),
+              const SizedBox(height: 16),
+            ],
 
             if (session.conducted) ...[
               // Summary cards: Duration, Attendance, Quran

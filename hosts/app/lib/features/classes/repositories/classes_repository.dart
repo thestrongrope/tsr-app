@@ -308,16 +308,43 @@ class ClassesRepository {
 
   // ============ Class Conduction (teacher/admin) ============
 
-  /// Get paginated conduction records for a class.
+  /// The query of the conduction list: what is not chosen is not sent.
+  @visibleForTesting
+  static Map<String, dynamic> conductionQuery({
+    int page = 1,
+    int pageSize = 20,
+    String? from,
+    String? to,
+    bool? conducted,
+  }) => {
+    'page': page,
+    'pageSize': pageSize,
+    'from': ?from,
+    'to': ?to,
+    if (conducted != null) 'conducted': conducted ? 1 : 0,
+  };
+
+  /// Get paginated conduction records for a class, of the days [from] to [to]
+  /// (`YYYY-MM-DD`, inclusive) and only the held or the missed ones when
+  /// [conducted] says so. The figures follow the days, not [conducted].
   Future<ConductionListResponse> getConductionSessions(
     int classId, {
     int page = 1,
     int pageSize = 20,
+    String? from,
+    String? to,
+    bool? conducted,
   }) async {
     try {
       final response = await _apiClient.get<Map<String, dynamic>>(
         AppConstants.classConductionEndpoint(classId),
-        queryParameters: {'page': page, 'pageSize': pageSize},
+        queryParameters: conductionQuery(
+          page: page,
+          pageSize: pageSize,
+          from: from,
+          to: to,
+          conducted: conducted,
+        ),
       );
       return ConductionListResponse.fromJson(response);
     } catch (e) {

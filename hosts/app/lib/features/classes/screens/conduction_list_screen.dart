@@ -9,6 +9,7 @@ import '../../../core/widgets/unfinished_draft_card.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../widgets/conduction_detail_sheet.dart';
+import '../widgets/conduction_list_controls.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../providers/providers.dart';
@@ -27,6 +28,7 @@ class ConductionListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sessionsAsync = ref.watch(conductionSessionsProvider(classId));
+    final view = ref.watch(conductionViewProvider(classId));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Class Conduction')),
@@ -41,10 +43,20 @@ class ConductionListScreen extends ConsumerWidget {
                 error: sessionsAsync.error,
               ),
             ),
+            ConductionPeriodControl(classId: classId),
+            if (sessionsAsync.isLoading && sessionsAsync.hasValue)
+              const LinearProgressIndicator(),
             Expanded(
               child: sessionsAsync.when(
-                data: (data) =>
-                    _ConductionListBody(classId: classId, data: data),
+                // Load more keeps the list on screen. A new period or filter
+                // does not: the old figures would sit under the new choice.
+                skipLoadingOnReload: view.pages > 1,
+                data: (data) => _ConductionListBody(
+                  classId: classId,
+                  data: data,
+                  view: view,
+                  loading: sessionsAsync.isLoading,
+                ),
                 loading: () => const ClassLoadingSkeleton(),
                 error: (error, _) => AppErrorView(
                   error: error,
@@ -189,14 +201,22 @@ class _UnsentRecordCard extends ConsumerWidget {
   }
 }
 
-class _ConductionListBody extends StatelessWidget {
+class _ConductionListBody extends ConsumerWidget {
   final int classId;
   final ConductionListResponse data;
+  final ConductionView view;
+  final bool loading;
 
-  const _ConductionListBody({required this.classId, required this.data});
+  const _ConductionListBody({
+    required this.classId,
+    required this.data,
+    required this.view,
+    required this.loading,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(conductionViewProvider(classId).notifier);
     return RefreshIndicator(
       onRefresh: () async {
         // Trigger a refresh by invalidating the provider
@@ -213,7 +233,13 @@ class _ConductionListBody extends StatelessWidget {
             const SizedBox(height: 20),
 
             // Summary row
-            _buildSummaryRow(context),
+            ConductionSummaryRow(
+              total: data.totalRecords,
+              conducted: data.conductedRecords,
+              missed: data.missedRecords,
+              shown: view.conducted,
+              onShow: notifier.showOnly,
+            ),
             const SizedBox(height: 20),
 
             // Sessions list
@@ -223,6 +249,14 @@ class _ConductionListBody extends StatelessWidget {
               ...data.sessions.map(
                 (session) =>
                     _ConductionSessionCard(session: session, classId: classId),
+              ),
+
+            if (data.page < data.totalPages)
+              Center(
+                child: OutlinedButton(
+                  onPressed: loading ? null : notifier.loadMore,
+                  child: const Text('Load more'),
+                ),
               ),
 
             // Bottom spacing for FAB
@@ -351,40 +385,15 @@ class _ConductionListBody extends StatelessWidget {
     );
   }
 
-  Widget _buildSummaryRow(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SummaryChip(
-            label: 'Total',
-            value: '${data.totalRecords}',
-            icon: Icons.list_alt_rounded,
-            color: AppTheme.primaryGreen,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _SummaryChip(
-            label: 'Conducted',
-            value: '${data.conductedRecords}',
-            icon: Icons.check_circle_rounded,
-            color: AppTheme.successGreen,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _SummaryChip(
-            label: 'Missed',
-            value: '${data.missedRecords}',
-            icon: Icons.cancel_rounded,
-            color: AppTheme.warningOrange,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildEmptyState(BuildContext context) {
+    final inPeriod = view.from != null;
+    final filtered = inPeriod || view.conducted != null;
+    final kind = switch (view.conducted) {
+      true => 'conducted ',
+      false => 'missed ',
+      null => '',
+    };
+    final within = inPeriod ? ' in this period' : '';
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 48),
@@ -404,15 +413,20 @@ class _ConductionListBody extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'No conduction records yet',
+              filtered
+                  ? 'No ${kind}sessions$within'
+                  : 'No conduction records yet',
               style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap the button below to add your first record',
-              style: Theme.of(context).textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
+            if (!filtered) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Tap the button below to add your first record',
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ],
           ],
         ),
       ),
@@ -463,6 +477,7 @@ class _ConductionSessionCard extends StatelessWidget {
                 context,
                 classId: classId,
                 session: session,
+                editClosed: true,
               );
             }
           },
@@ -691,58 +706,6 @@ class _DetailItem extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SummaryChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  const _SummaryChip({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.cardBackground,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: AppTheme.mediumText),
-          ),
-        ],
-      ),
     );
   }
 }

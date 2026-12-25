@@ -35,6 +35,9 @@ class _FakeRepository extends ClassesRepository {
     int classId, {
     int page = 1,
     int pageSize = 20,
+    String? from,
+    String? to,
+    bool? conducted,
   }) async {
     asked.add('conduction $classId');
     if (failure != null) throw failure!;
