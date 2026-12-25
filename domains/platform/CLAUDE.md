@@ -12,7 +12,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 |---|---|---|
 | `health` | `GET /health` | built; process is up, does not check the DB |
 | `submit-feedback` | `POST /feedback` | built; mirrors the PHP route in tsr-account |
-| `admin-feedback-list`, `admin-feedback-mark` | `GET /admin/feedback`, `POST /admin/feedback/{id}/handle` and `/unhandle` | built (issue 168); `feedback:review`; mirrors PHP `feedback_admin.php`; shared reads and rules `api/domain/FeedbackReview.cs` |
+| `admin-feedback-list`, `admin-feedback-mark` | `GET /admin/feedback`, `POST /admin/feedback/{id}/handle` and `/unhandle` | built (issue 168); `feedback:review`; mirrors PHP `feedback_admin.php`; shared reads and rules `api/domain/FeedbackReview.cs`. Handle can tell the sender (issue 437, not PHP): texts `api/domain/FeedbackReply.cs`, delivery through the port `IFeedbackNotice` |
 | `app-version` | `GET /app-version` | built; public; reads a JSON file, fails open; same answers as PHP |
 | `release-notes` | `GET /release-notes` | built; public; same file and rules |
 | `geo-countries`, `geo-postal`, `geo-cities` | `GET /geo/countries`, `POST /geo/postal`, `POST /geo/cities` | built; signed in, rate limited |
@@ -52,8 +52,11 @@ memory, per process); `GeoGate` supplies the limit and the wording.
 Static methods of `PlatformCommands`; the doc comment of each states its SQL and PHP source.
 
 - `RecordAdminAccessAsync(httpContext, userId, token, roleId, ct)` (`api/PlatformCommands.cs`): PHP's `api_log_admin_action`. One `admin_access_log` row for a caller whose role is 1, 3, 4, 5 or 7. It finds the `NpgsqlDataSource` in the request's services and commits at once on its own pooled connection, so it is never part of the caller's transaction. A failed write is logged (Warning, no request values) and never fails the request; a cancelled one is not caught. Used by `classes` and `notifications`; proved by `db/tests/AdminAuditTests.cs`.
-- `QueueMessagesAsync` (queues `outbound_messages` rows, sends nothing; used by `notifications`), `EraseFeedbackAsync` and `RedactRecipientsAsync` (account deletion; used by `identity`): same file.
+- `QueueMessagesAsync` (queues `outbound_messages` rows, sends nothing; used by `notifications`), `EraseFeedbackAsync` (also empties the pushes that quote the feedback) and `RedactRecipientsAsync` (account deletion; used by `identity`): same file.
 - `ClaimMessagesAsync`, `MarkSentAsync`, `MarkFailedAsync`, `ReleaseMessageAsync`, `MarkDeadAsync` (`api/PlatformCommands.Queue.cs`): the delivery queue, below. Used by `notifications` (the push drain); proved by `db/tests/TestPushDrainTests.cs`.
+
+**The port platform declares:** `IFeedbackNotice` with `FeedbackNotice` (`api/IFeedbackNotice.cs`): tells a member their feedback is handled, on the caller's `DbTx`. Notifications supplies it (it already references platform, so platform
+cannot call it). The default throws, so an item is never marked told when nothing was sent.
 
 **The delivery queue for a worker** (column `outbound_messages.claimed_at`, migration `AddOutboundClaimedAt`). Each
 command takes the `NpgsqlDataSource` and runs ONE statement on its own pooled connection, outside a transaction, so it commits at once (a claim is stored before anything is sent; a
