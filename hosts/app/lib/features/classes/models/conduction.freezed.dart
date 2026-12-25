@@ -1147,7 +1147,8 @@ as String?,
 /// @nodoc
 mixin _$ConductionListResponse {
 
- ConductionClass? get classInfo; List<ConductionSession> get sessions; int get totalRecords; int get totalPages; int get page;
+ ConductionClass? get classInfo; List<ConductionSession> get sessions; int get totalRecords;/// The conducted ones of all [totalRecords], not only of the loaded page.
+ int get conductedRecords; int get totalPages; int get page;
 /// Create a copy of ConductionListResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1158,16 +1159,16 @@ $ConductionListResponseCopyWith<ConductionListResponse> get copyWith => _$Conduc
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionListResponse&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&const DeepCollectionEquality().equals(other.sessions, sessions)&&(identical(other.totalRecords, totalRecords) || other.totalRecords == totalRecords)&&(identical(other.totalPages, totalPages) || other.totalPages == totalPages)&&(identical(other.page, page) || other.page == page));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConductionListResponse&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&const DeepCollectionEquality().equals(other.sessions, sessions)&&(identical(other.totalRecords, totalRecords) || other.totalRecords == totalRecords)&&(identical(other.conductedRecords, conductedRecords) || other.conductedRecords == conductedRecords)&&(identical(other.totalPages, totalPages) || other.totalPages == totalPages)&&(identical(other.page, page) || other.page == page));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,classInfo,const DeepCollectionEquality().hash(sessions),totalRecords,totalPages,page);
+int get hashCode => Object.hash(runtimeType,classInfo,const DeepCollectionEquality().hash(sessions),totalRecords,conductedRecords,totalPages,page);
 
 @override
 String toString() {
-  return 'ConductionListResponse(classInfo: $classInfo, sessions: $sessions, totalRecords: $totalRecords, totalPages: $totalPages, page: $page)';
+  return 'ConductionListResponse(classInfo: $classInfo, sessions: $sessions, totalRecords: $totalRecords, conductedRecords: $conductedRecords, totalPages: $totalPages, page: $page)';
 }
 
 
@@ -1178,7 +1179,7 @@ abstract mixin class $ConductionListResponseCopyWith<$Res>  {
   factory $ConductionListResponseCopyWith(ConductionListResponse value, $Res Function(ConductionListResponse) _then) = _$ConductionListResponseCopyWithImpl;
 @useResult
 $Res call({
- ConductionClass? classInfo, List<ConductionSession> sessions, int totalRecords, int totalPages, int page
+ ConductionClass? classInfo, List<ConductionSession> sessions, int totalRecords, int conductedRecords, int totalPages, int page
 });
 
 
@@ -1195,11 +1196,12 @@ class _$ConductionListResponseCopyWithImpl<$Res>
 
 /// Create a copy of ConductionListResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? classInfo = freezed,Object? sessions = null,Object? totalRecords = null,Object? totalPages = null,Object? page = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? classInfo = freezed,Object? sessions = null,Object? totalRecords = null,Object? conductedRecords = null,Object? totalPages = null,Object? page = null,}) {
   return _then(_self.copyWith(
 classInfo: freezed == classInfo ? _self.classInfo : classInfo // ignore: cast_nullable_to_non_nullable
 as ConductionClass?,sessions: null == sessions ? _self.sessions : sessions // ignore: cast_nullable_to_non_nullable
 as List<ConductionSession>,totalRecords: null == totalRecords ? _self.totalRecords : totalRecords // ignore: cast_nullable_to_non_nullable
+as int,conductedRecords: null == conductedRecords ? _self.conductedRecords : conductedRecords // ignore: cast_nullable_to_non_nullable
 as int,totalPages: null == totalPages ? _self.totalPages : totalPages // ignore: cast_nullable_to_non_nullable
 as int,page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as int,
@@ -1296,10 +1298,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  List<ConductionSession> sessions,  int totalRecords,  int totalPages,  int page)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  List<ConductionSession> sessions,  int totalRecords,  int conductedRecords,  int totalPages,  int page)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConductionListResponse() when $default != null:
-return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.totalPages,_that.page);case _:
+return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.conductedRecords,_that.totalPages,_that.page);case _:
   return orElse();
 
 }
@@ -1317,10 +1319,10 @@ return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.totalPag
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  List<ConductionSession> sessions,  int totalRecords,  int totalPages,  int page)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ConductionClass? classInfo,  List<ConductionSession> sessions,  int totalRecords,  int conductedRecords,  int totalPages,  int page)  $default,) {final _that = this;
 switch (_that) {
 case _ConductionListResponse():
-return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.totalPages,_that.page);}
+return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.conductedRecords,_that.totalPages,_that.page);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1334,10 +1336,10 @@ return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.totalPag
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ConductionClass? classInfo,  List<ConductionSession> sessions,  int totalRecords,  int totalPages,  int page)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ConductionClass? classInfo,  List<ConductionSession> sessions,  int totalRecords,  int conductedRecords,  int totalPages,  int page)?  $default,) {final _that = this;
 switch (_that) {
 case _ConductionListResponse() when $default != null:
-return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.totalPages,_that.page);case _:
+return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.conductedRecords,_that.totalPages,_that.page);case _:
   return null;
 
 }
@@ -1349,7 +1351,7 @@ return $default(_that.classInfo,_that.sessions,_that.totalRecords,_that.totalPag
 
 
 class _ConductionListResponse extends ConductionListResponse {
-  const _ConductionListResponse({this.classInfo, final  List<ConductionSession> sessions = const <ConductionSession>[], this.totalRecords = 0, this.totalPages = 1, this.page = 1}): _sessions = sessions,super._();
+  const _ConductionListResponse({this.classInfo, final  List<ConductionSession> sessions = const <ConductionSession>[], this.totalRecords = 0, this.conductedRecords = 0, this.totalPages = 1, this.page = 1}): _sessions = sessions,super._();
   
 
 @override final  ConductionClass? classInfo;
@@ -1361,6 +1363,8 @@ class _ConductionListResponse extends ConductionListResponse {
 }
 
 @override@JsonKey() final  int totalRecords;
+/// The conducted ones of all [totalRecords], not only of the loaded page.
+@override@JsonKey() final  int conductedRecords;
 @override@JsonKey() final  int totalPages;
 @override@JsonKey() final  int page;
 
@@ -1374,16 +1378,16 @@ _$ConductionListResponseCopyWith<_ConductionListResponse> get copyWith => __$Con
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionListResponse&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&const DeepCollectionEquality().equals(other._sessions, _sessions)&&(identical(other.totalRecords, totalRecords) || other.totalRecords == totalRecords)&&(identical(other.totalPages, totalPages) || other.totalPages == totalPages)&&(identical(other.page, page) || other.page == page));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConductionListResponse&&(identical(other.classInfo, classInfo) || other.classInfo == classInfo)&&const DeepCollectionEquality().equals(other._sessions, _sessions)&&(identical(other.totalRecords, totalRecords) || other.totalRecords == totalRecords)&&(identical(other.conductedRecords, conductedRecords) || other.conductedRecords == conductedRecords)&&(identical(other.totalPages, totalPages) || other.totalPages == totalPages)&&(identical(other.page, page) || other.page == page));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,classInfo,const DeepCollectionEquality().hash(_sessions),totalRecords,totalPages,page);
+int get hashCode => Object.hash(runtimeType,classInfo,const DeepCollectionEquality().hash(_sessions),totalRecords,conductedRecords,totalPages,page);
 
 @override
 String toString() {
-  return 'ConductionListResponse(classInfo: $classInfo, sessions: $sessions, totalRecords: $totalRecords, totalPages: $totalPages, page: $page)';
+  return 'ConductionListResponse(classInfo: $classInfo, sessions: $sessions, totalRecords: $totalRecords, conductedRecords: $conductedRecords, totalPages: $totalPages, page: $page)';
 }
 
 
@@ -1394,7 +1398,7 @@ abstract mixin class _$ConductionListResponseCopyWith<$Res> implements $Conducti
   factory _$ConductionListResponseCopyWith(_ConductionListResponse value, $Res Function(_ConductionListResponse) _then) = __$ConductionListResponseCopyWithImpl;
 @override @useResult
 $Res call({
- ConductionClass? classInfo, List<ConductionSession> sessions, int totalRecords, int totalPages, int page
+ ConductionClass? classInfo, List<ConductionSession> sessions, int totalRecords, int conductedRecords, int totalPages, int page
 });
 
 
@@ -1411,11 +1415,12 @@ class __$ConductionListResponseCopyWithImpl<$Res>
 
 /// Create a copy of ConductionListResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? classInfo = freezed,Object? sessions = null,Object? totalRecords = null,Object? totalPages = null,Object? page = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? classInfo = freezed,Object? sessions = null,Object? totalRecords = null,Object? conductedRecords = null,Object? totalPages = null,Object? page = null,}) {
   return _then(_ConductionListResponse(
 classInfo: freezed == classInfo ? _self.classInfo : classInfo // ignore: cast_nullable_to_non_nullable
 as ConductionClass?,sessions: null == sessions ? _self._sessions : sessions // ignore: cast_nullable_to_non_nullable
 as List<ConductionSession>,totalRecords: null == totalRecords ? _self.totalRecords : totalRecords // ignore: cast_nullable_to_non_nullable
+as int,conductedRecords: null == conductedRecords ? _self.conductedRecords : conductedRecords // ignore: cast_nullable_to_non_nullable
 as int,totalPages: null == totalPages ? _self.totalPages : totalPages // ignore: cast_nullable_to_non_nullable
 as int,page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as int,

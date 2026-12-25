@@ -246,6 +246,9 @@ sealed class ConductionListResponse with _$ConductionListResponse {
     ConductionClass? classInfo,
     @Default(<ConductionSession>[]) List<ConductionSession> sessions,
     @Default(0) int totalRecords,
+
+    /// The conducted ones of all [totalRecords], not only of the loaded page.
+    @Default(0) int conductedRecords,
     @Default(1) int totalPages,
     @Default(1) int page,
   }) = _ConductionListResponse;
@@ -265,10 +268,13 @@ sealed class ConductionListResponse with _$ConductionListResponse {
       // PHP's ceil() sends totalPages as a float (e.g. 3.0) and PDO can
       // return counts as strings, so coerce instead of `as int?`.
       totalRecords: _asInt(json['totalRecords']) ?? 0,
+      conductedRecords: _asInt(json['conductedRecords']) ?? 0,
       totalPages: _asInt(json['totalPages']) ?? 1,
       page: _asInt(json['page']) ?? 1,
     );
   }
+
+  int get missedRecords => totalRecords - conductedRecords;
 
   /// Coerces num/String JSON values to int without throwing on doubles.
   static int? _asInt(dynamic value) {
