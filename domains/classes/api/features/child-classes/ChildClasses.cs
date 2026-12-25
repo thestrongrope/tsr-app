@@ -12,7 +12,7 @@ namespace Tsr.Classes.Api.Features.ChildClasses;
 
 // Slice: GET /me/children/{child_token}/classes -> every class a linked child is or was enrolled in, as a bare array. Contract: spec/api.yaml.
 // PHP: routes/children.php route_child_classes (children.php:39), GuardiansModel::getChildClasses. Guards: children-performance:read (403), active guardian link (404 "Child not found").
-// Copied quirks: no status or removed filter (a re-enrolled class appears once per row); the class link is never returned; a missing teacher gives "".
+// Copied quirks: no status or removed filter (a re-enrolled class appears once per row); the class link is never returned; a missing teacher gives "". The order is the member's own list's (issue 386), not PHP's id.
 
 internal static class ChildClassesSlice
 {
@@ -60,9 +60,10 @@ internal static class ChildClassesSlice
                        coalesce(tu.name, '') as "TeacherName", c.started_on::text as "StartedOn", cs.status as "EnrolmentStatus"
                 from classes.class_students cs
                 join classes.classes c on c.id = cs.class_id
+                left join classes.class_levels cl on cl.id = c.class_level_id
                 left join membership.v_members tu on tu.token = c.teacher
                 where cs.token_no = {childToken}
-                order by c.id
+                order by cl.sort_order nulls last, substring(c.code::text from '([0-9]+)$')::numeric nulls first, c.code::text collate "C", c.id
                 limit {MaxRows}
                 """,
             row => new Row(

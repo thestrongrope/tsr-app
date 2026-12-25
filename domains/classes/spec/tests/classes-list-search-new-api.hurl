@@ -32,8 +32,9 @@ Authorization: {{auth_admin}}
 HTTP 200
 [Asserts]
 jsonpath "$" count == 2
-jsonpath "$[0].id" == 9302
-jsonpath "$[1].id" == 9301
+# Lower level first (issue 386): 9301 is level 3, 9302 is level 5.
+jsonpath "$[0].id" == 9301
+jsonpath "$[1].id" == 9302
 
 # A NUL byte inside q matches no class (it must not be a server error).
 GET {{base_url}}/classes?include=managed&q=a%00b

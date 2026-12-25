@@ -16,7 +16,7 @@ const _homeClassLimit = 2;
 
 /// Classes the person teaches, then manages, then attends; among the
 /// attended ones a class they are class admin of comes first. Each kind keeps
-/// the server's order.
+/// the server's order: by level, then by the number in the code.
 List<ClassModel> orderForHome(List<ClassModel> classes) => [
   ...classes.where((c) => c.isConducting),
   ...classes.where((c) => c.isManaging),

@@ -13,6 +13,7 @@ namespace Tsr.Classes.Api.Features.ClassesList;
 // PHP: routes/classes.php route_classes_list (classes.php:178), ClassesModel::listForUser / listingDetails / getSchedulesForClasses. Guard: classes:read (403), no gender needed.
 // Copied quirks: q is a LIKE %q% on code or name with % and _ unescaped, and q "0" counts as empty (PHP empty()); level and language are (int) casts; studentCount counts every
 // enrolment row without a removed_at (any status) plus the lines of extra_students, and is given only to role "managing". mcqAdmin (not in PHP's answer, added last) is true on an attended class where the caller's own enrolment row has the MCQ-admin flag, false elsewhere. joinUrl (domain/ClassCards.cs JoinUrl) goes to the teacher and to whoever reaches the class, never to a student.
+// Order (issue 386, not PHP's newest id first): the taught classes, then the others; each by level, the number at the end of the code (none first), the code. ChildClasses and MePendingForms order the same way.
 
 internal static class ClassesListSlice
 {
@@ -84,7 +85,7 @@ internal static class ClassesListSlice
 
         return await source.ListAsync(
             $"""
-                select * from (select distinct c.id as "Id", c.code as "Code", c.name as "Name", c.class_level_id as "Level", cl.name as "LevelName", c.language_id as "Language",
+                select x.* from (select distinct c.id as "Id", c.code as "Code", c.name as "Name", c.class_level_id as "Level", cl.name as "LevelName", c.language_id as "Language",
                        c.gender as "Gender", c.status as "Status", c.location as "Location", c.format as "Format", c.started_on::text as "StartedOn",
                        t.name as "TeacherName", t.mobile as "TeacherMobile",
                        case when c.teacher = {token} then 'conducting' when {hasReach} and cs.token_no is null then 'managing' else 'attending' end as "Role",
@@ -100,7 +101,8 @@ internal static class ClassesListSlice
                   and ({pattern}::text is null or c.code like {pattern}::text or c.name like {pattern}::text)
                   and (cs.token_no = {token} or c.teacher = {token} or {all}
                        or ({gender}::int is not null and c.gender = {gender}::int) or c.id = any({reachedIds}))) x
-                order by (x."Role" = 'conducting') desc, x."Id" desc
+                left join classes.class_levels l on l.id = x."Level"
+                order by (x."Role" = 'conducting') desc, l.sort_order nulls last, substring(x."Code"::text from '([0-9]+)$')::numeric nulls first, x."Code"::text collate "C", x."Id"
                 limit {MaxClasses}
                 """,
             row => new ClassCards.Row(
