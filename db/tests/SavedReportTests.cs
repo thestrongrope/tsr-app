@@ -304,10 +304,10 @@ public sealed partial class SavedReportTests
         var pdf = await kit.DownloadAsync(Super, Route + "/download?format=pdf&gender=2");
 
         Assert.That(Cell(screen["scopeNote"]), Is.EqualTo($"\"{ScopeNote}\""));
-        Assert.That(Cell(screen["filters"]), Is.EqualTo("{\"gender\":{\"value\":1,\"choices\":[1,2]},\"level\":{\"value\":\"MIQDAD\",\"choices\":[\"SALMAN\",\"MIQDAD\",\"ABUZAR\"]},\"search\":\"barzed\"}"));
-        Assert.That(book.Worksheets.First().CellsUsed().Select(c => c.GetString()), Does.Contain(ScopeNote + ". Gender: gents. Level: MIQDAD. Search: barzed"));
+        Assert.That(Cell(screen["filters"]), Is.EqualTo("{\"gender\":{\"value\":1,\"choices\":[1,2]},\"level\":{\"value\":\"MIQDAD\",\"choices\":[\"SALMAN\",\"MIQDAD\",\"ABUZAR\"]},\"search\":\"barzed\",\"country\":{\"value\":null,\"choices\":[]},\"city\":{\"value\":null,\"choices\":[\"Else\",\"Solo\"]}}"));
+        Assert.That(book.Worksheets.First().CellsUsed().Select(c => c.GetString()), Does.Contain(ScopeNote + ". Gender: gents. Level: MIQDAD. Search: barzed. Country: all. City: all"));
         Assert.That(pdf.Status, Is.EqualTo(HttpStatusCode.OK), pdf.Text);
-        Assert.That(renderer.Html, Does.Contain(ScopeNote + ". Gender: ladies. Level: all. Search: none"));
+        Assert.That(renderer.Html, Does.Contain(ScopeNote + ". Gender: ladies. Level: all. Search: none. Country: all. City: all"));
     }
 
     // ---- TC-REP-R14: access at the moment of the run ----

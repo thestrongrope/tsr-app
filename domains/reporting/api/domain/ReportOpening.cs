@@ -9,12 +9,12 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Domain;
 
 /// <summary>A report run for one reader, before the level and search filters.</summary>
-internal sealed record OpenedReport(McqSyllabusData Data, ReportTable Table);
+internal sealed record OpenedReport(ClassReportData Data, ReportTable Table);
 
-/// <summary>A report with the level and search filters in force (null: none) and the lines they leave.</summary>
-internal sealed record FilteredReport(McqSyllabusData Data, ReportTable Table, string? Level, string? Search, IReadOnlyList<ReportLine> Lines);
+/// <summary>A report with the filters in force and the lines they leave.</summary>
+internal sealed record FilteredReport(ClassReportData Data, ReportTable Table, ReportNarrowing By, IReadOnlyList<ReportLine> Lines);
 
-/// <summary>What the three routes share: reading the dataset within the time limit, the filters, the refusals and the run log.</summary>
+/// <summary>What the three routes share: reading the class data within the time limit, the filters, the refusals and the run log.</summary>
 internal static partial class ReportOpening
 {
     public const string ScopeNote = "Only the classes you may see";
@@ -33,9 +33,9 @@ internal static partial class ReportOpening
         return values.Count == 0 ? null : values[^1];
     }
 
-    /// <summary>403 without access; 422 when the dataset is not whole; 503 when reading and calculating, or one query, ran out of time.</summary>
+    /// <summary>403 without access; 422 when the dates are refused or the data is not whole; 503 when reading and calculating, or one query, ran out of time.</summary>
     public static async Task<(OpenedReport? Report, IResult? Refusal)> OpenAsync(
-        HttpContext context, McqSyllabusDataset dataset, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct)
+        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct, int? onlyClass = null)
     {
         // As the MCQ adherence report reads it: only the exact text "2" is ladies.
         var asked = Query(context, "gender");
@@ -45,10 +45,11 @@ internal static partial class ReportOpening
         try
         {
             linked.Token.ThrowIfCancellationRequested();
-            var data = await dataset.ReadAsync(caller, gender, linked.Token);
-            if (data is null)
+            var ask = new ClassReportAsk(gender, Query(context, "from"), Query(context, "to"), onlyClass);
+            var result = await reports.ReadAsync(definition.Source, caller, ask, linked.Token);
+            if (result.Data is not { } data)
             {
-                return (null, Problem.Detail(StatusCodes.Status403Forbidden, "You do not have permission to do that"));
+                return (null, Refused(result));
             }
 
             if (!data.Complete)
@@ -56,7 +57,7 @@ internal static partial class ReportOpening
                 return (null, Incomplete());
             }
 
-            var table = ReportRunner.Run(definition, data.Rows);
+            var table = ReportRunner.Run(definition, data);
             linked.Token.ThrowIfCancellationRequested();
             return (new OpenedReport(data, table), null);
         }
@@ -71,31 +72,45 @@ internal static partial class ReportOpening
         }
     }
 
-    /// <summary><see cref="OpenAsync"/>, then the level (422 when it is not one of the reader's) and the search.</summary>
+    /// <summary><see cref="OpenAsync"/>, then the level, the country and the city (422 when not one of the choices, in that order) and the search.</summary>
     public static async Task<(FilteredReport? Report, IResult? Refusal)> OpenFilteredAsync(
-        HttpContext context, McqSyllabusDataset dataset, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct)
+        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct)
     {
-        var (report, refusal) = await OpenAsync(context, dataset, caller, definition, limits, ct);
+        var (report, refusal) = await OpenAsync(context, reports, caller, definition, limits, ct);
         if (report is null)
         {
             return (null, refusal);
         }
 
-        var asked = Text(context, "level");
-        var level = report.Table.Levels.FirstOrDefault(l => string.Equals(l, asked, StringComparison.OrdinalIgnoreCase));
-        if (asked is not null && level is null)
+        var table = report.Table;
+        var (level, badLevel) = Choice(context, "level", table.Levels);
+        var (country, badCountry) = Choice(context, "country", table.Countries);
+        var (city, badCity) = Choice(context, "city", table.Cities);
+        if ((badLevel ?? badCountry ?? badCity) is { } unknown)
         {
-            return (null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, "Unknown level"));
+            return (null, unknown);
         }
 
-        var search = Text(context, "search");
-        return (new FilteredReport(report.Data, report.Table, level, search, ReportRunner.Filter(report.Table, level, search)), null);
+        var by = new ReportNarrowing(level, Text(context, "search"), country, city);
+        return (new FilteredReport(report.Data, table, by, ReportRunner.Filter(table, by)), null);
+    }
+
+    // The choice asked for, as it is spelled in the list; a value that is not in it is refused.
+    private static (string? Value, IResult? Refusal) Choice(HttpContext context, string name, IReadOnlyList<string> choices)
+    {
+        var asked = Text(context, name);
+        var value = choices.FirstOrDefault(c => string.Equals(c, asked, StringComparison.OrdinalIgnoreCase));
+        return asked is not null && value is null ? (null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, "Unknown " + name)) : (value, null);
     }
 
     /// <summary>Records a run that answered. The search text is never passed on, only that there was one.</summary>
     public static Task RecordAsync(
         HttpContext context, Caller caller, ReportDefinition definition, string kind, int gender, string? level, bool searched, int rows, CancellationToken ct) =>
         PlatformCommands.RecordReportRunAsync(context, new ReportRun(caller.UserId, definition.Key, definition.Version, kind, gender, level, searched, rows), ct);
+
+    private static IResult Refused(ClassReportResult result) => result.NoAccess
+        ? Problem.Detail(StatusCodes.Status403Forbidden, "You do not have permission to do that")
+        : Problem.Detail(StatusCodes.Status422UnprocessableEntity, result.Invalid!);
 
     // No filter helps: the level and the search apply after the read.
     private static IResult OutOfTime(HttpContext context, ReportDefinition definition)

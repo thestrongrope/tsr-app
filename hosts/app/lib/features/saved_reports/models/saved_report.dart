@@ -1,3 +1,7 @@
+import 'package:intl/intl.dart';
+
+import '../../../core/utils/api_datetime.dart';
+
 // `GET /saved-reports/{key}` and `.../rows/{id}` (452): a report as data. The
 // screen draws whatever the columns say; it knows no report by name.
 //
@@ -7,7 +11,7 @@
 // would put figures under the wrong heading.
 
 /// A kind the app does not know is written as text.
-enum SavedColumnKind { text, number, percent }
+enum SavedColumnKind { text, number, percent, date }
 
 class SavedColumn {
   const SavedColumn({
@@ -45,13 +49,70 @@ class SavedColumn {
     );
   }
 
-  /// `50.0` as `50`, a percent with its sign, nothing as a dash.
+  /// `50.0` as `50`, a percent with its sign, a date in words, nothing as a
+  /// dash.
   String format(Object? cell) {
     if (cell == null) return '—';
+    if (kind == SavedColumnKind.date) return formatSavedDay('$cell');
     final text = cell is double && cell == cell.roundToDouble()
         ? '${cell.toInt()}'
         : '$cell';
     return kind == SavedColumnKind.percent ? '$text%' : text;
+  }
+}
+
+/// A day of a saved report as "3 Dec 2026"; one that cannot be read is left
+/// as sent. With the year: a period may run across New Year.
+String formatSavedDay(String value) {
+  final day = parseApiDay(value);
+  return day == null ? value : DateFormat('d MMM y').format(day);
+}
+
+/// The country or city filter: the one in force and the choices. An answer
+/// without it has neither.
+class SavedChoice {
+  const SavedChoice({this.value, this.choices = const []});
+
+  final String? value;
+  final List<String> choices;
+
+  factory SavedChoice.fromJson(dynamic json) {
+    if (json == null) return const SavedChoice();
+    if (json is! Map<String, dynamic> || json['choices'] is! List) {
+      throw const FormatException('saved report: unexpected place filter');
+    }
+    return SavedChoice(
+      value: json['value'] is String ? json['value'] as String : null,
+      choices: [...(json['choices'] as List).whereType<String>()],
+    );
+  }
+}
+
+/// The period in force, `YYYY-MM-DD`. A fixed one cannot be changed.
+class SavedPeriod {
+  const SavedPeriod({
+    required this.from,
+    required this.to,
+    required this.canChange,
+  });
+
+  final String from;
+  final String to;
+  final bool canChange;
+
+  static SavedPeriod? fromJson(dynamic json) {
+    if (json == null) return null;
+    if (json is! Map<String, dynamic> ||
+        json['from'] is! String ||
+        json['to'] is! String ||
+        json['canChange'] is! bool) {
+      throw const FormatException('saved report: unexpected period');
+    }
+    return SavedPeriod(
+      from: json['from'] as String,
+      to: json['to'] as String,
+      canChange: json['canChange'] as bool,
+    );
   }
 }
 
@@ -63,6 +124,9 @@ class SavedFilters {
     required this.level,
     required this.levelChoices,
     required this.search,
+    this.country = const SavedChoice(),
+    this.city = const SavedChoice(),
+    this.period,
   });
 
   /// 1 gents, 2 ladies.
@@ -71,6 +135,11 @@ class SavedFilters {
   final String? level;
   final List<String> levelChoices;
   final String? search;
+  final SavedChoice country;
+  final SavedChoice city;
+
+  /// Null for a report without a period.
+  final SavedPeriod? period;
 
   factory SavedFilters.fromJson(dynamic json) {
     if (json is! Map<String, dynamic>) {
@@ -91,6 +160,9 @@ class SavedFilters {
       level: level['value'] is String ? level['value'] as String : null,
       levelChoices: [...(level['choices'] as List).whereType<String>()],
       search: json['search'] is String ? json['search'] as String : null,
+      country: SavedChoice.fromJson(json['country']),
+      city: SavedChoice.fromJson(json['city']),
+      period: SavedPeriod.fromJson(json['period']),
     );
   }
 }

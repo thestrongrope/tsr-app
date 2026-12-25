@@ -45,6 +45,13 @@ public sealed class TestDatabase
         }
     }
 
+    /// <summary>Everything the server has logged so far.</summary>
+    public static async Task<string> ServerLogAsync()
+    {
+        var (output, errors) = await Container.GetLogsAsync();
+        return output + errors;
+    }
+
     /// <summary>Runs one statement or script as the owner.</summary>
     public static async Task ExecuteAsync(string sql)
     {

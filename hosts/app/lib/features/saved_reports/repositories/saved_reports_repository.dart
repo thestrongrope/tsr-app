@@ -15,10 +15,22 @@ class SavedReportsRepository {
   String _path(String key) =>
       '${AppConstants.savedReportsEndpoint}/${Uri.encodeComponent(key)}';
 
-  Map<String, dynamic> _filters(int? gender, String? level, String? search) => {
+  Map<String, dynamic> _filters({
+    int? gender,
+    String? level,
+    String? search,
+    String? country,
+    String? city,
+    String? from,
+    String? to,
+  }) => {
     'gender': ?gender,
     'level': ?level,
     if (search != null && search.isNotEmpty) 'search': search,
+    'country': ?country,
+    'city': ?city,
+    'from': ?from,
+    'to': ?to,
   };
 
   Future<SavedReport> run(
@@ -26,10 +38,22 @@ class SavedReportsRepository {
     int? gender,
     String? level,
     String? search,
+    String? country,
+    String? city,
+    String? from,
+    String? to,
   }) async {
     final body = await _apiClient.get<dynamic>(
       _path(key),
-      queryParameters: _filters(gender, level, search),
+      queryParameters: _filters(
+        gender: gender,
+        level: level,
+        search: search,
+        country: country,
+        city: city,
+        from: from,
+        to: to,
+      ),
     );
     return SavedReport.fromJson(body);
   }
@@ -39,10 +63,17 @@ class SavedReportsRepository {
     int id, {
     required String figure,
     required int gender,
+    String? from,
+    String? to,
   }) async {
     final body = await _apiClient.get<dynamic>(
       '${_path(key)}/rows/$id',
-      queryParameters: {'figure': figure, 'gender': gender},
+      queryParameters: {
+        'figure': figure,
+        'gender': gender,
+        'from': ?from,
+        'to': ?to,
+      },
     );
     return SavedRows.fromJson(body);
   }
@@ -54,10 +85,25 @@ class SavedReportsRepository {
     int? gender,
     String? level,
     String? search,
+    String? country,
+    String? city,
+    String? from,
+    String? to,
   }) {
     return _apiClient.get<List<int>>(
       '${_path(key)}/download',
-      queryParameters: {'format': format, ..._filters(gender, level, search)},
+      queryParameters: {
+        'format': format,
+        ..._filters(
+          gender: gender,
+          level: level,
+          search: search,
+          country: country,
+          city: city,
+          from: from,
+          to: to,
+        ),
+      },
       options: Options(responseType: ResponseType.bytes),
     );
   }

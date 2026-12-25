@@ -28,8 +28,11 @@ public sealed class PublicSurfaceTests
         // membership: the module; MemberNames (read interface); IClassEnrolments, the one port classes will supply; MembershipCommands (published commands).
         ["membership"] = ["MembershipModule", "MemberNames", "IClassEnrolments", "MembershipCommands"],
         ["content"] = ["ContentModule"],
-        // classes: the module; McqSyllabusDataset (the dataset reporting runs its report over, already limited to the reader) with the two records it returns.
-        ["classes"] = ["ClassesModule", "McqSyllabusDataset", "McqSyllabusData", "McqSyllabusRow"],
+        // classes: the module; ClassReports (the class data reporting runs its saved reports over, already limited to the reader) with its source, what is asked of it and the records it returns.
+        ["classes"] =
+        [
+            "ClassesModule", "ClassReports", "ClassReportSource", "ClassReportAsk", "ClassReportData", "ClassReportResult", "ReportClass", "ListedClass", "ReportItem", "McqItem",
+        ],
         ["reporting"] = ["ReportingModule"],
         // assessment: the module; AssessmentCommands (published commands: moving a member's quiz records).
         ["assessment"] = ["AssessmentModule", "AssessmentCommands"],

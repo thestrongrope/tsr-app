@@ -9,8 +9,8 @@ internal static class WeeklySessions
 
     private sealed record SessionRow(int ClassId, DateOnly ConductedOn, int Conducted);
 
-    /// <summary>The conducted flag of each class on each day of the window; of two sessions on one day the later (higher id) wins. Bound: 100000 sessions, oldest first.</summary>
-    public static async Task<Dictionary<int, Dictionary<DateOnly, int>>> ByClassAndDayAsync(NpgsqlDataSource db, int[] ids, DateOnly start, DateOnly end, CancellationToken ct)
+    /// <summary>The conducted flag of each class on each day of the window; of two sessions on one day the later (higher id) wins. Bound: 100000 sessions, oldest first; Complete is false when the read stopped there.</summary>
+    public static async Task<(Dictionary<int, Dictionary<DateOnly, int>> ByClass, bool Complete)> ByClassAndDayAsync(NpgsqlDataSource db, int[] ids, DateOnly start, DateOnly end, CancellationToken ct)
     {
         var rows = await db.ListAsync(
             $"""
@@ -37,6 +37,6 @@ internal static class WeeklySessions
             days[row.ConductedOn] = row.Conducted;
         }
 
-        return byClass;
+        return (byClass, rows.Count < MaxRows);
     }
 }

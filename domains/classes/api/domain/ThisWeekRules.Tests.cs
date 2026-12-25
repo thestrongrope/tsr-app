@@ -1,7 +1,6 @@
 using NUnit.Framework;
-using Tsr.Classes.Api.Domain;
 
-namespace Tsr.Classes.Api.Features.ReportThisWeek;
+namespace Tsr.Classes.Api.Domain;
 
 [TestFixture]
 internal sealed class ThisWeekRulesTests

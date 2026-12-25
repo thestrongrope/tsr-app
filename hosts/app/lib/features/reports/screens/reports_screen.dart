@@ -38,9 +38,55 @@ bool _canReadQuranLeaderboard(Capabilities capabilities) =>
 bool _canReadRegistrations(Capabilities capabilities) =>
     capabilities.canReadRegistrations;
 
-/// Every report the app has. A new report is one more entry here. All need
-/// `reports:read`, which gets a member to this screen; each report's route
-/// still checks it on the server.
+/// The weekly class check (458), shown first and in the order it is done.
+const _weeklyCheck = [
+  _ReportEntry(
+    title: 'Forms not filled',
+    description: 'Classes with no form for last week',
+    icon: Icons.assignment_late_outlined,
+    color: Color(0xFFD84315),
+    route: AppRoutes.adminSavedFormsNotFilled,
+  ),
+  _ReportEntry(
+    title: 'Forms filled late',
+    description: 'Forms filled more than 3 days after the class',
+    icon: Icons.schedule_outlined,
+    color: Color(0xFFEF6C00),
+    route: AppRoutes.adminSavedFormsLate,
+  ),
+  _ReportEntry(
+    title: 'Classes not held',
+    description: 'Classes not held for 2 weeks or more',
+    icon: Icons.event_busy_outlined,
+    color: Color(0xFFC2185B),
+    route: AppRoutes.adminSavedClassesNotHeld,
+  ),
+  _ReportEntry(
+    title: 'Subjects not taught',
+    description: 'Subjects left out for 2 weeks or more',
+    icon: Icons.menu_book_outlined,
+    color: Color(0xFF5E35B1),
+    route: AppRoutes.adminSavedSubjectsNotTaught,
+  ),
+  _ReportEntry(
+    title: 'Low attendance',
+    description: 'Classes below half attendance last week',
+    icon: Icons.trending_down_outlined,
+    color: Color(0xFF00838F),
+    route: AppRoutes.adminSavedLowAttendance,
+  ),
+  _ReportEntry(
+    title: 'Pending work (new)',
+    description: 'Forms and MCQs still to do, class by class',
+    icon: Icons.pending_actions_outlined,
+    color: Color(0xFF6D4C41),
+    route: AppRoutes.adminSavedPendingWork,
+  ),
+];
+
+/// Every other report the app has. A new report is one more entry here. All
+/// need `reports:read`, which gets a member to this screen; each report's
+/// route still checks it on the server.
 const _reports = [
   _ReportEntry(
     title: 'Conduction Report',
@@ -165,12 +211,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final capabilities = ref.watch(capabilitiesProvider);
-    final shown = [
-      for (final r in _reports)
+    List<_ReportEntry> matching(List<_ReportEntry> entries) => [
+      for (final r in entries)
         if ((r.visibleTo?.call(capabilities) ?? true) &&
             matchesSearch(_search, [r.title, r.description]))
           r,
     ];
+    final weekly = matching(_weeklyCheck);
+    final others = matching(_reports);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -183,31 +231,43 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             onChanged: (value) => setState(() => _search = value),
           ),
           const SizedBox(height: 12),
-          if (shown.isEmpty)
-            const Text('No reports match your search.')
-          else
-            CardColumns(
-              children: [
-                for (final r in shown)
-                  Card(
-                    elevation: 0,
-                    color: AppTheme.lightGreen,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: r.color.withValues(alpha: 0.15),
-                        child: Icon(r.icon, color: r.color),
-                      ),
-                      title: Text(r.title),
-                      subtitle: Text(r.description),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push(r.route),
-                    ),
-                  ),
-              ],
+          if (weekly.isEmpty && others.isEmpty)
+            const Text('No reports match your search.'),
+          if (weekly.isNotEmpty) ...[
+            Semantics(
+              header: true,
+              child: Text(
+                'Weekly check (new)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
+            const SizedBox(height: 8),
+            _cards(weekly),
+          ],
+          if (others.isNotEmpty) _cards(others),
         ],
       ),
     );
   }
+
+  Widget _cards(List<_ReportEntry> entries) => CardColumns(
+    children: [
+      for (final r in entries)
+        Card(
+          elevation: 0,
+          color: AppTheme.lightGreen,
+          margin: const EdgeInsets.only(bottom: 12),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: r.color.withValues(alpha: 0.15),
+              child: Icon(r.icon, color: r.color),
+            ),
+            title: Text(r.title),
+            subtitle: Text(r.description),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(r.route),
+          ),
+        ),
+    ],
+  );
 }
