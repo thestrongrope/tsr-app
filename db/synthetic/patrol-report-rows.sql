@@ -25,9 +25,9 @@ SELECT (SELECT max(id) + 1 FROM classes.classes), 'RRW1', 1, 'REPORT ROWS DEMO',
        current_date - extract(dow from current_date)::int - 42, 905201, 1, 'Offline', 'Mumbai', 'India', 'Demo Hall', 'A';
 SELECT setval(pg_get_serial_sequence('classes.classes', 'id'), greatest((SELECT max(id) FROM classes.classes), 1));
 
--- Day 4 is Wednesday (1 is Sunday).
+-- Day 3 is Wednesday (1 is Monday).
 INSERT INTO classes.class_schedules (class_id, day, hour, minute, timezone, created_by)
-SELECT c.id, 4, 18, 0, 'Asia/Kolkata', c.teacher FROM classes.classes c WHERE c.code = 'RRW1';
+SELECT c.id, 3, 18, 0, 'Asia/Kolkata', c.teacher FROM classes.classes c WHERE c.code = 'RRW1';
 
 -- "ago" counts back from this week's Sunday: 4 is last week's Wednesday, 32 the one five weeks ago.
 INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, non_conduction_reason, duration)
