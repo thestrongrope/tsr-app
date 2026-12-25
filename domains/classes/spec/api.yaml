@@ -330,6 +330,8 @@ paths:
       summary: A class's conduction records for the teacher's screen
       description: |
         Active class (404), then sessions:create on it (403 "You do not have permission to manage this class"); no gender check. Query page, pageSize (default 20, at most 100). Newest day first; no deleted filter; totalPages is a float.
+        from and to (YYYY-MM-DD, inclusive, either alone) narrow the list and the counts. conducted (1 or 0) narrows the list and totalPages only, never totalRecords or conductedRecords.
+        A bad date, from after to, or another value of conducted is 422, after the guards.
         Slice: features/conduction-list/ConductionList.cs.
       security:
         - memberToken: []
@@ -337,15 +339,19 @@ paths:
         - {name: class_id, in: path, required: true, schema: {type: string}}
         - {name: page, in: query, schema: {type: integer}}
         - {name: pageSize, in: query, schema: {type: integer}}
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: conducted, in: query, schema: {type: integer, enum: [0, 1]}}
       responses:
         "200":
-          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page, conductedRecords (of all totalRecords, whatever the page)}"
+          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page, conductedRecords (of all totalRecords, whatever the page), listedRecords (only with conducted: the records the list holds over all pages)}"
           content:
             application/json:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
     post:
       operationId: recordClassConduction
       summary: Record a class session (201; a repeat of the same request answers 200 with the record it made)
