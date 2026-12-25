@@ -303,6 +303,9 @@ internal static class AdminDeletionCompleteSlice
         {
             await PlatformCommands.EraseFeedbackAsync(tx, row.Id, ct);
         }
+
+        // After the feedback: that delete waits for a review mark in progress, whose message is then seen here.
+        await NotificationsErasure.EraseFeedbackNoticesAsync(tx, token, ct);
     }
 
     // PHP purgeExpiredContactDetails, run after every completion, after the commit: a purge failure must not undo a completion whose accounts are already deleted.

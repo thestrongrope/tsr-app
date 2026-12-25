@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,15 +10,17 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api.Features.AdminFeedbackMark;
 
-// Slice: POST /admin/feedback/{id}/handle and /unhandle -> {item}: mark one feedback item handled or unhandled. One slice for both, as PHP shares api_feedback_set_handled. Permission feedback:review. Contract: spec/api.yaml.
+// Slice: POST /admin/feedback/{id}/handle and /unhandle -> {item, tellResult}: mark one feedback item handled or unhandled. One slice for both, as PHP shares api_feedback_set_handled. Permission feedback:review. Contract: spec/api.yaml.
 // PHP: routes/feedback_admin.php api_feedback_set_handled, models/feedback.php markHandled and markUnhandled. Order as PHP: sign-in, feedback:review (403), the id (404 "Feedback item not found" for anything but 1 to 18 ASCII digits above 0, before the audit row and
 // the count), the admin audit row, 120 marks an hour per reviewer across both routes (429), then one transaction. A well-formed id of no item is 404 after the audit row and the count. A repeat of the mark changes nothing and logs nothing.
 // Not PHP: the row is locked (select ... for update) so two reviewers cannot both log a change, and the handled time is the API's clock. A database failure rolls back and is 500 "Something went wrong. Try again.".
+// Telling the sender (issue 437, not PHP): handle reads an optional {tellSender, note} after the count (422 for a bad one; no body is "do not tell", which is what older apps send). The message is recorded and queued on
+// the same transaction as the mark, so an item marked told was told; any failure rolls both back. The sender is told once: told_at stays when the item is marked unhandled. Unhandle ignores a body.
 
 internal static partial class AdminFeedbackMarkSlice
 {
     /// <summary>What the transaction found: the item as it stands (null: no such item) and, when this call changed it, the values it replaced.</summary>
-    private sealed record Marked(FeedbackReviewItem? Item, bool Changed, int? PreviousHandler, DateTimeOffset? PreviousHandledAt);
+    private sealed record Marked(FeedbackReviewItem? Item, bool Changed, int? PreviousHandler, DateTimeOffset? PreviousHandledAt, string? TellResult);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "feedback.handled {FeedbackId} {Operator}")]
     private static partial void LogHandled(ILogger logger, long feedbackId, int @operator);
@@ -37,13 +38,13 @@ internal static partial class AdminFeedbackMarkSlice
         return routes;
     }
 
-    private static Task<IResult> HandleAsync(string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, TimeProvider clock, ILogger<FeedbackReviewLog> log, CancellationToken ct) =>
-        MarkAsync(true, id, context, source, permissions, limit, clock, log, ct);
+    private static Task<IResult> HandleAsync(string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, IFeedbackNotice notices, TimeProvider clock, ILogger<FeedbackReviewLog> log, CancellationToken ct) =>
+        MarkAsync(true, id, context, source, permissions, limit, notices, clock, log, ct);
 
-    private static Task<IResult> UnhandleAsync(string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, TimeProvider clock, ILogger<FeedbackReviewLog> log, CancellationToken ct) =>
-        MarkAsync(false, id, context, source, permissions, limit, clock, log, ct);
+    private static Task<IResult> UnhandleAsync(string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, IFeedbackNotice notices, TimeProvider clock, ILogger<FeedbackReviewLog> log, CancellationToken ct) =>
+        MarkAsync(false, id, context, source, permissions, limit, notices, clock, log, ct);
 
-    private static async Task<IResult> MarkAsync(bool handled, string rawId, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, TimeProvider clock, ILogger<FeedbackReviewLog> log, CancellationToken ct)
+    private static async Task<IResult> MarkAsync(bool handled, string rawId, HttpContext context, NpgsqlDataSource source, Permissions permissions, MemberRateLimit limit, IFeedbackNotice notices, TimeProvider clock, ILogger<FeedbackReviewLog> log, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -70,12 +71,30 @@ internal static partial class AdminFeedbackMarkSlice
             return Problem.Detail(StatusCodes.Status429TooManyRequests, FeedbackReview.Throttled);
         }
 
+        FeedbackAsk? ask = null;
+        if (handled)
+        {
+            var (body, refusal) = await RequestBodies.ReadAsync(context.Request, ct);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            var read = FeedbackReply.Read(body!);
+            if (!read.IsSuccess)
+            {
+                return Problem.Detail(StatusCodes.Status422UnprocessableEntity, read.Error!);
+            }
+
+            ask = read.Value;
+        }
+
         Marked marked;
         try
         {
-            marked = await SetAsync(source, clock, id.Value, caller.UserId, handled, ct);
+            marked = await SetAsync(source, notices, clock, id.Value, caller.UserId, ask, ct);
         }
-        catch (Exception e) when (e is DbException or TimeoutException)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             LogFailed(log, e);
             return Problem.Detail(StatusCodes.Status500InternalServerError, FeedbackReview.Failed);
@@ -87,10 +106,11 @@ internal static partial class AdminFeedbackMarkSlice
         }
 
         LogChange(log, handled, marked, id.Value, caller.UserId);
-        return Results.Json(new FeedbackItemAnswer(marked.Item), PlatformJson.Answers.FeedbackItemAnswer);
+        return Results.Json(new FeedbackItemAnswer(marked.Item, marked.TellResult), PlatformJson.Answers.FeedbackItemAnswer);
     }
 
-    private static async Task<Marked> SetAsync(NpgsqlDataSource source, TimeProvider clock, long id, int reviewer, bool handled, CancellationToken ct)
+    /// <param name="ask">What the reviewer asked for; null marks the item unhandled.</param>
+    private static async Task<Marked> SetAsync(NpgsqlDataSource source, IFeedbackNotice notices, TimeProvider clock, long id, int reviewer, FeedbackAsk? ask, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
         var locked = await tx.ListAsync(
@@ -99,19 +119,48 @@ internal static partial class AdminFeedbackMarkSlice
             ct);
         if (locked.Count == 0)
         {
-            return new Marked(null, false, null, null);
+            return new Marked(null, false, null, null, null);
         }
 
         var (previousAt, previousBy) = locked[0];
-        var changed = (previousAt is not null) != handled;
+        var changed = (previousAt is not null) != (ask is not null);
+        var tellResult = ask is null ? null : await TellAsync(tx, notices, clock, id, ask, changed, ct);
         if (changed)
         {
-            await WriteAsync(tx, clock, id, reviewer, handled, ct);
+            await WriteAsync(tx, clock, id, reviewer, ask is not null, ct);
         }
 
         var item = await FeedbackReview.ItemAsync(tx, id, ct);
         await tx.CommitAsync(ct);
-        return new Marked(item, changed, previousBy, previousAt);
+        return new Marked(item, changed, previousBy, previousAt, tellResult);
+    }
+
+    private static async Task<string> TellAsync(DbTx tx, IFeedbackNotice notices, TimeProvider clock, long id, FeedbackAsk ask, bool changed, CancellationToken ct)
+    {
+        if (!ask.TellSender)
+        {
+            return TellResult.NotAsked;
+        }
+
+        if (!changed)
+        {
+            return TellResult.AlreadyHandled;
+        }
+
+        var item = (await FeedbackReview.ItemAsync(tx, id, ct))!;
+        if (item.ToldAt is not null)
+        {
+            return TellResult.AlreadyTold;
+        }
+
+        if (item.AccountToken is not int token)
+        {
+            return TellResult.NoAccount;
+        }
+
+        await notices.SendAsync(tx, FeedbackReply.NoticeOf(item.Id, token, item.Text, ask.Note), ct);
+        await tx.ExecuteAsync($"update platform.feedback set told_at = {clock.GetUtcNow()}, told_note = {ask.Note} where id = {id}", ct);
+        return TellResult.Told;
     }
 
     private static async Task WriteAsync(DbTx tx, TimeProvider clock, long id, int reviewer, bool handled, CancellationToken ct)

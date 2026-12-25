@@ -60,12 +60,17 @@ public static partial class PlatformCommands
     private const int RedactChunk = 1000;
 
     /// <summary>
-    /// PHP <c>AccountDeletionModel::complete</c>: <c>delete from feedback where user_id = :user_id</c>. Feedback is free text that may name the member. Run inside the caller's transaction.
+    /// PHP <c>AccountDeletionModel::complete</c>: <c>delete from feedback where user_id = :user_id</c>. Feedback is free text that may name the member. Also empties the payload of every queued push that quotes it
+    /// (<see cref="FeedbackNotice"/>), sent or not, and redacts its recipient: a mark in progress queues its pushes after <see cref="RedactRecipientsAsync"/> has run. The delete comes first: it waits for that mark, so its pushes are seen. Run inside the caller's transaction.
     /// </summary>
     public static async Task EraseFeedbackAsync(DbTx tx, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
-        await tx.ExecuteAsync($"delete from platform.feedback where user_id = {userId}", ct);
+        var keys = await tx.ListAsync($"delete from platform.feedback where user_id = {userId} returning id", row => FeedbackNotice.DedupePrefix + row.Int("id") + ":", ct);
+        foreach (var key in keys)
+        {
+            await tx.ExecuteAsync($"update platform.outbound_messages set payload = '{{}}', recipient = '[deleted]' where starts_with(dedupe_key::text, {key})", ct);
+        }
     }
 
     /// <summary>
