@@ -39,11 +39,9 @@ void main() {
     await back();
 
     await pushRoute($, '/send-feedback');
-    await $(const Key('feedback-text')).enterText(feedback);
-    await $(const Key('feedback-send')).tap();
-    await $(
-      'Thank you. Your feedback was sent.',
-    ).waitUntilVisible(timeout: slow);
+    await $(TextField).enterText(feedback);
+    await $('Send').tap();
+    await $('Received. Thank you.').waitUntilVisible(timeout: slow);
     await back();
 
     // The newest unhandled item is first in the list.

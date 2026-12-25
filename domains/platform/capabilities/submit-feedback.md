@@ -105,7 +105,7 @@ Locations: `C` = `spec/tests/SubmitFeedbackContractTests.cs`, `U` = `api/domain/
 - Reviewing needs `feedback:review` (action `feedback:review:all`: held by role 1 and by a named grant). A holder gets the Manage tab (FEEDBACK-R33). Only the privileged roles (1, 3, 4, 5, 7) leave an admin access row; a role 0 reviewer with a named grant leaves none, as PHP.
 
 ## 6. Interfaces
-- **Screens:** Send feedback (`app/lib/features/submit_feedback/`); the review list and its question (`hosts/app/lib/features/admin/`).
+- **Screens:** Send feedback (the member app's: `hosts/app/lib/features/feedback/screens/send_feedback_screen.dart`; the first sample: `app/lib/features/submit_feedback/`); the review list and its question (`hosts/app/lib/features/admin/`).
 - **API:** `POST /feedback` `{clientId, text}` → 201 `{id}`; errors per FEEDBACK-R5 to R9. Contract tests: `spec/tests/`.
 - **Review API:** `GET /admin/feedback?page=&pageSize=` → `{items, counts, page, pageSize}`; `POST /admin/feedback/{id}/handle` with the optional body `{tellSender, note}`, and `/unhandle` → `{item, tellResult}` (`told`, `not_asked`, `already_handled`, `already_told`, `no_account`; null for unhandle); errors 401, 403, 404 "Feedback item not found", 422 (handle: a bad body or note), 429, 500. Slices `features/admin-feedback-list` and `features/admin-feedback-mark`; shared reads and rules `api/domain/FeedbackReview.cs`; shapes in `spec/api.yaml`.
 - **Delivery:** platform's port `IFeedbackNotice`, supplied by notifications (`FeedbackNoticeSupply`), on the mark's own transaction. The push worker sends what is queued.
