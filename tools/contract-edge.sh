@@ -121,4 +121,5 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+# One file at a time, in the order above: hurl runs test files side by side, and the two feedback files share one queue.
+hurl --test --jobs 1 --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"

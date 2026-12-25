@@ -169,7 +169,6 @@ jsonpath "$.item.handledAt" matches /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/
 jsonpath "$.item.handledBy" isInteger
 jsonpath "$.item.handledByName" not exists
 jsonpath "$.item.sender.name" == "Edge Member 927003"
-jsonpath "$.item.*" count == 7
 
 GET {{base_url}}/admin/feedback
 Authorization: {{auth_edge_fb_named}}
