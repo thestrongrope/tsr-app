@@ -32,6 +32,7 @@ GET,/me/children/{child_token}/classes/{class_id}/scores,assessment,create,built
 POST,/devices,notifications,create,built
 DELETE,/devices,notifications,create,built
 POST,/feedback,platform,member,built
+GET,/feedback,platform,member,built
 GET,/class-levels,classes,create,built
 GET,/classes,classes,create,built
 POST,/classes/join,classes,create,built
@@ -221,6 +222,8 @@ GET,/admin/access-log/download,platform,create,built
 GET,/admin/feedback,platform,member,built
 POST,/admin/feedback/{id}/handle,platform,member,built
 POST,/admin/feedback/{id}/unhandle,platform,member,built
+POST,/admin/feedback/{id}/start,platform,member,built
+POST,/admin/feedback/{id}/unstart,platform,member,built
 GET,/admin/deletion-requests,identity,create,built
 POST,/admin/deletion-requests,identity,create,built
 POST,/admin/deletion-requests/{request_id}/hold,identity,create,built

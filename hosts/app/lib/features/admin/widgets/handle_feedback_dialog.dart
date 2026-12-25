@@ -34,15 +34,22 @@ class _HandleFeedbackDialogState extends State<_HandleFeedbackDialog> {
   /// Why there is nothing to choose, or null when there is.
   String? get _cannotTell {
     final toldAt = widget.item.toldAt;
-    if (toldAt != null) {
+    if (toldAt != null && widget.item.senderHasAccount) {
       return 'The sender was already told on '
-          '${DateFormat.yMMMd().format(toldAt.toLocal())}.';
+          '${DateFormat.yMMMd().format(toldAt.toLocal())}. '
+          '${widget.item.toldNote == null ? _onlyClosed : _earlierNote}';
     }
     if (!widget.item.senderHasAccount) {
       return 'This person has no account any more, so nothing will be sent.';
     }
     return null;
   }
+
+  // What the member will see in My feedback (#459).
+  static const _onlyClosed =
+      'In My feedback the member will see only “Closed”.';
+  static const _earlierNote =
+      'In My feedback the member will see the note they were sent then.';
 
   @override
   void dispose() {
@@ -79,6 +86,15 @@ class _HandleFeedbackDialogState extends State<_HandleFeedbackDialog> {
                   const SizedBox(height: AppTheme.spacingSM),
                   _noteField(),
                 ],
+                ValueListenableBuilder(
+                  valueListenable: _note,
+                  builder: (_, _, _) => _tellSender && _noteLength > 0
+                      ? const SizedBox.shrink()
+                      : const Padding(
+                          padding: EdgeInsets.only(top: AppTheme.spacingSM),
+                          child: Text(_onlyClosed),
+                        ),
+                ),
               ],
             ),
       actions: [

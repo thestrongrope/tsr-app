@@ -249,6 +249,12 @@ void main() {
     expect(find.text('Test Member'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
+    // Further down the list than the first screen of it.
+    await tester.scrollUntilVisible(
+      find.text('Donate'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Donate'), findsOneWidget);
   });
 }

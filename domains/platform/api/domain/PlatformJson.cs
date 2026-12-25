@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Tsr.Platform.Api.Features.Health;
+using Tsr.Platform.Api.Features.MyFeedback;
 using Tsr.Platform.Api.Features.SubmitFeedback;
 
 namespace Tsr.Platform.Api.Domain;
@@ -16,6 +17,7 @@ namespace Tsr.Platform.Api.Domain;
 [JsonSerializable(typeof(HealthResponse))]
 [JsonSerializable(typeof(FeedbackPage))]
 [JsonSerializable(typeof(FeedbackItemAnswer))]
+[JsonSerializable(typeof(MyFeedbackPage))]
 [JsonSerializable(typeof(Dictionary<string, object?>), TypeInfoPropertyName = "Answer")]
 [JsonSerializable(typeof(List<Dictionary<string, object?>>), TypeInfoPropertyName = "AnswerList")]
 [JsonSerializable(typeof(int))]

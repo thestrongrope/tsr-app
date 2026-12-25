@@ -29,6 +29,7 @@ abstract class AppRoutes {
   static const accreditation = '/accreditation';
   static const contact = '/contact';
   static const sendFeedback = '/send-feedback';
+  static const myFeedback = '/my-feedback';
 
   // Tab starting screens. Library is public; Classes and Me invite a guest to
   // sign in in place of a member's content.
@@ -323,6 +324,7 @@ abstract class AppRoutes {
     accreditation,
     contact,
     sendFeedback,
+    myFeedback,
   };
 
   /// A person card (#557) sits outside the tab shell; every other screen search
@@ -516,6 +518,7 @@ abstract class RouteNames {
   static const accreditation = 'accreditation';
   static const contact = 'contact';
   static const sendFeedback = 'sendFeedback';
+  static const myFeedback = 'myFeedback';
   static const library = 'library';
   static const me = 'me';
   static const profile = 'profile';
