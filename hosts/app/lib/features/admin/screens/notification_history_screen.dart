@@ -239,6 +239,10 @@ class NotificationHistoryCard extends StatelessWidget {
 
   const NotificationHistoryCard({super.key, required this.notification});
 
+  String get _senderName => notification.senderName.isEmpty
+      ? 'No sender name'
+      : notification.senderName;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -396,7 +400,7 @@ class NotificationHistoryCard extends StatelessWidget {
                   const SizedBox(width: AppTheme.spacingXS),
                   Expanded(
                     child: Text(
-                      notification.senderName,
+                      _senderName,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppTheme.lightText,
                       ),
@@ -501,7 +505,7 @@ class NotificationHistoryCard extends StatelessWidget {
         icon = Icons.school;
         break;
       case 'GENDER':
-        label = targetValue?.first == '1' ? 'Male' : 'Female';
+        label = targetValue?.firstOrNull == '1' ? 'Male' : 'Female';
         icon = Icons.people;
         break;
       case 'TEACHERS':
@@ -711,18 +715,19 @@ class NotificationHistoryCard extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  notification.senderName,
+                                  _senderName,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: AppTheme.darkText,
                                   ),
                                 ),
-                                Text(
-                                  notification.senderEmail,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppTheme.mediumText,
+                                if (notification.senderEmail.isNotEmpty)
+                                  Text(
+                                    notification.senderEmail,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppTheme.mediumText,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),

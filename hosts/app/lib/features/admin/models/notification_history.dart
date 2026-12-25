@@ -5,6 +5,26 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'notification_history.freezed.dart';
 part 'notification_history.g.dart';
 
+/// The audience of a stored notification. It is kept as its sender wrote it, so
+/// the list may hold numbers, and the API answers null for one it cannot read
+/// and [] for an empty one: one odd row must not stop the page from loading.
+TargetAudienceCriteria _criteria(Object? raw) {
+  if (raw is! Map<String, dynamic>) {
+    return const TargetAudienceCriteria(type: '');
+  }
+  final type = raw['type'];
+  final value = raw['value'];
+  return TargetAudienceCriteria(
+    type: type is String ? type : '',
+    value: value is List
+        ? [
+            for (final item in value)
+              if (item != null) '$item',
+          ]
+        : null,
+  );
+}
+
 /// Notification history model representing a sent notification record
 @freezed
 sealed class NotificationHistory with _$NotificationHistory {
@@ -12,14 +32,16 @@ sealed class NotificationHistory with _$NotificationHistory {
     @JsonKey(name: 'notification_id') required int notificationId,
     required String title,
     required String body,
-    @JsonKey(name: 'target_audience_criteria')
+    @JsonKey(name: 'target_audience_criteria', fromJson: _criteria)
     required TargetAudienceCriteria targetAudienceCriteria,
     @JsonKey(name: 'device_count') required int deviceCount,
     @JsonKey(name: 'success_count') required int successCount,
     @JsonKey(name: 'failure_count') required int failureCount,
     @JsonKey(name: 'sent_at') required String sentAt,
-    @JsonKey(name: 'sender_name') required String senderName,
-    @JsonKey(name: 'sender_email') required String senderEmail,
+
+    /// Empty when the system sent it, or the sender has no name or account now.
+    @JsonKey(name: 'sender_name') @Default('') String senderName,
+    @JsonKey(name: 'sender_email') @Default('') String senderEmail,
 
     /// Where the notification opens in the app, when it has a link.
     @JsonKey(name: 'action_link') String? actionLink,
