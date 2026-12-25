@@ -15,6 +15,9 @@ Use these words in code, tests, screens and messages. If a word is missing, add 
 | **Registration status** | Pending, Accepted or Rejected. The form never changes it. | `ClassRegistration.Status` |
 | **Language skill** | One line of the form: a language, a skill (Read, Speak, Understand, Write) and how well (Beginner, Learning, Fluent). "Don't Know" is not saved. | `class_registrations_languages` |
 | **Interest** | One thing a member could help with (Teaching, Research...). The options are a table; a member's choices are another. | `interest_options`, `student_interests` |
+| **Waiting list** | The people who registered and are waiting to be placed in a class. | `WaitingRegistrations`; `GET /reports/registrations` |
+| **Newly registered** | A person on the waiting list who has never been part of any class. No number of days. | `GET /reports/registrations/newly-registered` |
+| **Removed from a class** | A person whose enrolment was removed (by hand, by a transfer or by the class being deactivated) and who is in no active class now. "Dropped out" means the same. | `RemovedRegistrations`; `GET /reports/registrations/removed` |
 | **Guardian link** | A parent's link to a child, by token. Status invited (an invite nobody accepted), active or revoked. | table `user_guardians`; `UserGuardian` |
 | **Parent, child** | The two sides of a guardian link. A child is a member who may be a young person with their own account. | `parent_token`, `child_token` |
 | **Invite (link)** | A one-time code for a parent to join a child. 32 hex characters, valid for 7 days, accepted once. | `code`, `expires_at` |

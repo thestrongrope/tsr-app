@@ -7,6 +7,8 @@ using Tsr.Membership.Api.Features.MemberParentLinkCreate;
 using Tsr.Membership.Api.Features.MemberParentsAdd;
 using Tsr.Membership.Api.Features.RegistrationReject;
 using Tsr.Membership.Api.Features.ReportRegistrations;
+using Tsr.Membership.Api.Features.ReportRegistrationsNew;
+using Tsr.Membership.Api.Features.ReportRegistrationsRemoved;
 using Tsr.Membership.Api.Features.StudentCard;
 
 namespace Tsr.Membership.Api.Domain;
@@ -29,6 +31,8 @@ internal sealed record MemberCreated(int Token);
 [JsonSerializable(typeof(RegistrationRejectSlice.RegistrationRejected))]
 [JsonSerializable(typeof(Refusals.Coded))]
 [JsonSerializable(typeof(ReportRegistrationsSlice.Answer), TypeInfoPropertyName = "ReportAnswer")]
+[JsonSerializable(typeof(ReportRegistrationsNewSlice.Answer), TypeInfoPropertyName = "ReportRegistrationsNewAnswer")]
+[JsonSerializable(typeof(ReportRegistrationsRemovedSlice.Answer), TypeInfoPropertyName = "ReportRegistrationsRemovedAnswer")]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(JsonArray))]

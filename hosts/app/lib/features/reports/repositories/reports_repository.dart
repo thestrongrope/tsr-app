@@ -16,6 +16,7 @@ import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
 import '../models/summary_report.dart';
 import '../models/this_week.dart';
+import '../models/removed_registrations.dart';
 import '../models/unplaced_registrations.dart';
 import '../models/weekly_report.dart';
 
@@ -508,6 +509,46 @@ class ReportsRepository {
       queryParameters: {'gender': ?gender},
     );
     return UnplacedRegistrations.fromJson(body);
+  }
+
+  /// The people on the waiting list who have never been in a class.
+  Future<UnplacedRegistrations> getNewlyRegistered({int? gender}) async {
+    final body = await _apiClient.get<dynamic>(
+      AppConstants.reportsNewRegistrationsEndpoint,
+      queryParameters: {'gender': ?gender},
+    );
+    return UnplacedRegistrations.fromJson(body);
+  }
+
+  /// The people removed from a class who are in no active class.
+  Future<RemovedRegistrations> getRemovedRegistrations({int? gender}) async {
+    final body = await _apiClient.get<dynamic>(
+      AppConstants.reportsRemovedRegistrationsEndpoint,
+      queryParameters: {'gender': ?gender},
+    );
+    return RemovedRegistrations.fromJson(body);
+  }
+
+  Future<List<int>> downloadNewlyRegistered({
+    required String format,
+    int? gender,
+  }) {
+    return _apiClient.get<List<int>>(
+      AppConstants.reportsNewRegistrationsDownloadEndpoint,
+      queryParameters: {'format': format, 'gender': ?gender},
+      options: Options(responseType: ResponseType.bytes),
+    );
+  }
+
+  Future<List<int>> downloadRemovedRegistrations({
+    required String format,
+    int? gender,
+  }) {
+    return _apiClient.get<List<int>>(
+      AppConstants.reportsRemovedRegistrationsDownloadEndpoint,
+      queryParameters: {'format': format, 'gender': ?gender},
+      options: Options(responseType: ResponseType.bytes),
+    );
   }
 
   /// One student's sessions and MCQs in one class (416), by the rules of the

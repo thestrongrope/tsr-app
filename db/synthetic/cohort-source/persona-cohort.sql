@@ -60,6 +60,8 @@ SET @t_rlplace     := @base + 10;
 SET @t_tgents      := @base + 11;
 SET @t_tladies     := @base + 12;
 SET @t_child       := @base + 13;
+SET @t_rgremoved   := @base + 18;
+SET @t_rlremoved   := @base + 19;
 
 /* 3. People. roleid: 0 member, 1 super admin, 3 gents admin, 4 ladies admin,
    5 class admin (coordinator), 7 finance. Full profile columns, or the app
@@ -142,6 +144,31 @@ SET @ayx1 := (SELECT id FROM classes WHERE code = 'AYX1');
 INSERT INTO class_students (class_id, token_no, joined_on, status, created_at)
 VALUES (@ayx1, @t_lteach, DATE_SUB(CURDATE(), INTERVAL 2 WEEK), 'A', NOW());
 
+/* 4b2. Two people removed from a class (issue 391), one gents and one ladies, so the
+   "Removed from a class" journey has someone invented to find. A closed gents
+   class of their own (in Mumbai, out of the coordinator's rule), so no journey's
+   roster changes. No registration form, so they stay off the waiting list the
+   other registrations journeys use. */
+INSERT INTO users
+    (token, email, name, roleid, provider, firebase_uid, mobile, gender, age_range,
+     country, state, city, zip, timezone, language, sendupdates, unsubscribe, createdon)
+VALUES
+    (@t_rgremoved, 'persona-reg.gentsremoved@demo.invalid',  'Persona Reg Gents Removed',  0, 'firebase', NULL, '447700900231', 1, '3',
+     'India', 'Maharashtra', 'Pune', '411001', 'Asia/Kolkata', 1, 'N', 'Y', NOW()),
+    (@t_rlremoved, 'persona-reg.ladiesremoved@demo.invalid', 'Persona Reg Ladies Removed', 0, 'firebase', NULL, '447700900232', 2, '3',
+     'India', 'Maharashtra', 'Pune', '411001', 'Asia/Kolkata', 1, 'N', 'Y', NOW());
+
+INSERT INTO classes
+    (code, name, class_level_id, language_id, gender, teacher, format,
+     location, city, country, started_on, status, created_at, created_by)
+VALUES
+    ('AYP8', 'AMMAR GENTS CLOSED', 4, 1, 1, @t_lteach, 'Online',
+     'Demo Centre', 'Mumbai', 'India', DATE_SUB(CURDATE(), INTERVAL 20 WEEK), 'I', NOW(), @t_lteach);
+SET @ayp8 := (SELECT id FROM classes WHERE code = 'AYP8');
+INSERT INTO class_students (class_id, token_no, joined_on, status, created_at, removed_at, removed_reason)
+VALUES (@ayp8, @t_rgremoved, DATE_SUB(CURDATE(), INTERVAL 10 WEEK), 'I', NOW(), DATE_SUB(NOW(), INTERVAL 1 WEEK), 'Class deactivated: persona fixture'),
+       (@ayp8, @t_rlremoved, DATE_SUB(CURDATE(), INTERVAL 10 WEEK), 'I', NOW(), DATE_SUB(NOW(), INTERVAL 1 WEEK), 'Class deactivated: persona fixture');
+
 /* 4c. Teachers with a training record (#622): one gents and one ladies, invented
    and marked 'persona-teach.%@demo.invalid', so the teachers journeys have someone
    to edit and never touch a real teacher. The list shows a teacher only while they
@@ -218,7 +245,7 @@ SELECT IF(
     OR (SELECT COUNT(*) FROM users WHERE email LIKE 'persona.%@demo.invalid') <> 7
     OR (SELECT COUNT(*) FROM user_permissions p JOIN users u ON u.id = p.user_id
          WHERE u.email LIKE 'persona.%@demo.invalid') <> 1
-    OR (SELECT COUNT(*) FROM users WHERE email LIKE 'persona-reg.%@demo.invalid') <> 3
+    OR (SELECT COUNT(*) FROM users WHERE email LIKE 'persona-reg.%@demo.invalid') <> 5
     OR (SELECT COUNT(*) FROM classes WHERE code LIKE 'AYX%') <> 2
     OR (SELECT COUNT(*) FROM users WHERE email LIKE 'persona-teach.%@demo.invalid') <> 2
     OR (SELECT COUNT(*) FROM teachers t JOIN users u ON u.token = t.token
