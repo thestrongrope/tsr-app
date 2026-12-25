@@ -338,7 +338,7 @@ paths:
         - {name: pageSize, in: query, schema: {type: integer}}
       responses:
         "200":
-          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page}"
+          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page, conductedRecords (of all totalRecords, whatever the page)}"
           content:
             application/json:
               schema: {type: object}

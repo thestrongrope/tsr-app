@@ -352,9 +352,6 @@ class _ConductionListBody extends StatelessWidget {
   }
 
   Widget _buildSummaryRow(BuildContext context) {
-    final conducted = data.sessions.where((s) => s.conducted).length;
-    final notConducted = data.sessions.where((s) => !s.conducted).length;
-
     return Row(
       children: [
         Expanded(
@@ -369,7 +366,7 @@ class _ConductionListBody extends StatelessWidget {
         Expanded(
           child: _SummaryChip(
             label: 'Conducted',
-            value: '$conducted',
+            value: '${data.conductedRecords}',
             icon: Icons.check_circle_rounded,
             color: AppTheme.successGreen,
           ),
@@ -378,7 +375,7 @@ class _ConductionListBody extends StatelessWidget {
         Expanded(
           child: _SummaryChip(
             label: 'Missed',
-            value: '$notConducted',
+            value: '${data.missedRecords}',
             icon: Icons.cancel_rounded,
             color: AppTheme.warningOrange,
           ),

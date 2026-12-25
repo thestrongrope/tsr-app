@@ -181,7 +181,9 @@ void main() {
       expect(find.byTooltip('Share guide'), findsNothing);
     });
 
-    testWidgets('an empty guide gives the class code and its level', (tester) async {
+    testWidgets('an empty guide gives the class code and its level', (
+      tester,
+    ) async {
       const none = ClassGuide(
         guide: null,
         shareUrl: null,
@@ -202,10 +204,7 @@ void main() {
         ],
       );
 
-      expect(
-        find.text('AB0 (ABUZAR-0) has no guide yet.'),
-        findsOneWidget,
-      );
+      expect(find.text('AB0 (ABUZAR-0) has no guide yet.'), findsOneWidget);
       expect(find.byTooltip('Share guide'), findsNothing);
     });
 

@@ -132,7 +132,10 @@ void main() {
     await tester.pumpWidget(_host(repository));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Something went wrong on our side'), findsOneWidget);
+    expect(
+      find.textContaining('Something went wrong on our side'),
+      findsOneWidget,
+    );
     expect(find.text('Could not reach the server'), findsNothing);
     expect(find.text('Retry'), findsOneWidget);
 
