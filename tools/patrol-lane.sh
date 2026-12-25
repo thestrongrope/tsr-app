@@ -3,14 +3,14 @@
 # (hosts/app/integration_test/journeys) or, with the -personas commands, the persona journeys (hosts/app/integration_test/personas).
 # Usage: TSR_STACK=n tools/patrol-lane.sh up | reset | run [journey files, relative to hosts/app]
 #        TSR_STACK=n tools/patrol-lane.sh up-personas | reset-personas | run-personas [persona journey files...]
-#   up     starts lane n (tools/test-stack.sh up), gives its API tsr-account's real app-version catalog (the synthetic
+#   up     starts lane n (tools/test-stack.sh up), gives its API the real app-version catalog (domains/platform/app_versions.json) (the synthetic
 #          contract catalog demands a build the app does not have, so the app would show its update gate), and builds
 #          the cohort source.
 #   reset  puts the lane's database back to the reviewer demo cohort and nothing else, and makes sure the reviewer can
 #          sign in at the lane's Auth emulator. The runner calls it before every journey.
 #   run    calls tools/patrol/run.sh, pointed at the lane (it resets before each journey).
-#   The -personas commands do the same for the six personas: the reset adds tsr-account's persona fixture
-#   (scripts/persona-cohort-teardown.sql, the reviewer cohort, scripts/persona-cohort.sql) and the run calls
+#   The -personas commands do the same for the six personas: the reset adds the persona fixture
+#   (persona-cohort-teardown.sql, the reviewer cohort, persona-cohort.sql, all in db/synthetic/cohort-source) and the run calls
 #   tools/patrol/run.sh personas. Use a lane of their own (lane 4 by convention), so a persona run and a reviewer run never
 #   reset each other; they also have a scratch database each, so both can run at once.
 #   The persona lane also runs its own Elasticsearch with the search-feed worker (TSR_LANE_WORKERS=search-feed: the search
@@ -20,14 +20,14 @@
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
 #   and Conduction report figures open their rows), and patrol-notification-history.sql (sent messages for the send history).
 #
-# The cohort is defined ONCE, in tsr-account (migrations/2026_09_06_reviewer_demo_cohort.sql, MariaDB). It is applied to a
+# The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
 # and reference tables copied from `tsr_synth_s2`), and tools/data-load moves it into the lane's PostgreSQL. Never apply the
 # cohort file to `tsr_synth`: it deletes every @demo.invalid member, which is nearly all of the generated data there.
 #
 # A lane only (TSR_STACK=1..8): the reset TRUNCATES the target, so the default test stack (the Hurl fixtures) and dev are refused.
-# Needs: the parity stack's db up with `tsr_synth_s2` built (tools/parity-php/README.md, tools/parity-php/s2-source.sh), a
-# tsr-account checkout (TSR_ACCOUNT_DIR, default ~/Projects/tsr-account), docker, curl, jq; `run` also needs adb and patrol_cli.
+# Needs: the parity stack's db up with `tsr_synth_s2` built (tools/parity-php/README.md, tools/parity-php/s2-source.sh),
+# docker, curl, jq; `run` also needs adb and patrol_cli.
 # Sign-in goes through the lane's Auth emulator with a local placeholder password (the reviewer: the one of
 # tools/dev-auth/mint-token.sh; the personas: PERSONA_PASSWORD below, on accounts created with the fixed synthetic ids the
 # fixture rows carry as firebase_uid): no real Firebase account and no secret is used. Prints no secret and no row value.
@@ -40,11 +40,10 @@ case "${TSR_STACK:-}" in [1-8]) ;; *) echo "patrol-lane: set TSR_STACK to a lane
 
 USAGE="usage: TSR_STACK=n tools/patrol-lane.sh up|reset|run [journey] (or up-personas|reset-personas|run-personas [journeys])"
 COMMAND="${1:?$USAGE}"
-ACCOUNT_DIR="${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}"
-COHORT="$ACCOUNT_DIR/migrations/2026_09_06_reviewer_demo_cohort.sql"
-CATALOG="$ACCOUNT_DIR/web/data/app_versions.json"
-PERSONA_TEARDOWN="$ACCOUNT_DIR/scripts/persona-cohort-teardown.sql"
-PERSONA_SEED="$ACCOUNT_DIR/scripts/persona-cohort.sql"
+COHORT="db/synthetic/cohort-source/reviewer-demo-cohort.sql"
+CATALOG="$ROOT/domains/platform/app_versions.json"
+PERSONA_TEARDOWN="db/synthetic/cohort-source/persona-cohort-teardown.sql"
+PERSONA_SEED="db/synthetic/cohort-source/persona-cohort.sql"
 REVIEWER=appreview@demo.invalid
 # The seven personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
 PERSONAS="member coord gentsadmin ladiesadmin superadmin finance ladiesteacher"
@@ -77,14 +76,14 @@ FEED_WAIT_SECONDS=90
 . tools/cohort-source.sh   # MYSQL_PWD, maria, maria_dump, build_source (shared with tools/reviewer-load.sh)
 
 require_files() {
-  [ -f "$COHORT" ] || { echo "patrol-lane: cohort file not found: $COHORT (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
-  [ -f "$CATALOG" ] || { echo "patrol-lane: app-version catalog not found: $CATALOG (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
+  [ -f "$COHORT" ] || { echo "patrol-lane: cohort file not found: $COHORT" >&2; exit 1; }
+  [ -f "$CATALOG" ] || { echo "patrol-lane: app-version catalog not found: $CATALOG" >&2; exit 1; }
   [ "$PERSONA_MODE" = 0 ] && return
-  [ -f "$PERSONA_TEARDOWN" ] || { echo "patrol-lane: persona teardown not found: $PERSONA_TEARDOWN (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
-  [ -f "$PERSONA_SEED" ] || { echo "patrol-lane: persona fixture not found: $PERSONA_SEED (set TSR_ACCOUNT_DIR)" >&2; exit 1; }
+  [ -f "$PERSONA_TEARDOWN" ] || { echo "patrol-lane: persona teardown not found: $PERSONA_TEARDOWN" >&2; exit 1; }
+  [ -f "$PERSONA_SEED" ] || { echo "patrol-lane: persona fixture not found: $PERSONA_SEED" >&2; exit 1; }
 }
 
-# The persona fixture, in the order tsr-account's scripts/patrol-personas.sh applies it on PHP: its teardown first (the cohort reset
+# The persona fixture, in the order PHP's own runner applied it: its teardown first (the cohort reset
 # deletes @demo.invalid users but not the persona classes or rule), then the cohort, then the personas with their uids.
 seed_personas() {
   local name
@@ -244,7 +243,7 @@ case "$COMMAND" in
     if [ "$PERSONA_MODE" = 1 ]; then TSR_LANE_WORKERS=search-feed tools/test-stack.sh up; else tools/test-stack.sh up; fi
     PATROL_OVERRIDE="$TSR_TEST_VARS_DIR/patrol.override.yml"
     cat > "$PATROL_OVERRIDE" <<YML
-# Generated by tools/patrol-lane.sh: the Patrol lane reads tsr-account's app-version catalog, not the synthetic contract one.
+# Generated by tools/patrol-lane.sh: the Patrol lane reads the real app-version catalog, not the synthetic contract one.
 services:
   api:
     # A public web base, so the links the API builds from it exist (a class's joinUrl: without it the app hides Share Join Link).

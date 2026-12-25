@@ -2,7 +2,7 @@
 # Proof of tools/reviewer-load.sh on SYNTHETIC data only. It starts its OWN throwaway postgres:18 container
 # (tsr-reviewer-rehearsal, own network, no published port), migrates it with the API's migrate image built from this
 # checkout, and removes container, network and volume when it ends. It never touches another database.
-# Needs: docker, the parity stack's db up (tools/parity-php/README.md), a tsr-account checkout (TSR_ACCOUNT_DIR),
+# Needs: docker, the parity stack's db up (tools/parity-php/README.md),
 # and the migrate image: docker build -f hosts/api/Dockerfile --target migrate -t tsr-reviewer-rehearsal-migrate .
 # Proves: (a) a target holding one member that is not @demo.invalid is refused and nothing changes; (b) a missing or wrong
 # confirmation is refused and nothing changes; (c) a good run loads the cohort with the supplied uid on the reviewer;

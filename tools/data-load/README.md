@@ -138,7 +138,7 @@ the source, the refusal, `--truncate`, `--source-tz` (`test/assert-tz.sql`).
 `test/prove-values.sh` (same target rule) loads clean, shows the value check finds nothing, then changes one integer, one date and one NULL in the target and expects exactly that table and column named each time.
 
 ## The store reviewer's data set (`tools/reviewer-load.sh`)
-Cut-over check 10: puts tsr-account's reviewer cohort (one teacher `appreview@demo.invalid`, ten students, classes AYD1 and AYD2, all `@demo.invalid`) into a migrated PostgreSQL that holds no members, so a store reviewer can sign in and walk the app. It builds the cohort in a scratch MariaDB of the parity stack (`tools/cohort-source.sh`, shared with `tools/patrol-lane.sh`), runs `load.sh --truncate` on it, then writes the real Firebase uid on the reviewer's row.
+Cut-over check 10: puts the reviewer cohort (`db/synthetic/cohort-source/reviewer-demo-cohort.sql`: one teacher `appreview@demo.invalid`, ten students, classes AYD1 and AYD2, all `@demo.invalid`) into a migrated PostgreSQL that holds no members, so a store reviewer can sign in and walk the app. It builds the cohort in a scratch MariaDB of the parity stack (`tools/cohort-source.sh`, shared with `tools/patrol-lane.sh`), runs `load.sh --truncate` on it, then writes the real Firebase uid on the reviewer's row.
 ```
 TSR_DST_CLIENT="ssh <server> docker exec -i <postgres container> psql -U <user> -d <database>" \
 TSR_REVIEWER_LOAD_CONFIRM=<database name> TSR_REVIEWER_FIREBASE_UID=<uid of the reviewer's Firebase account> \
