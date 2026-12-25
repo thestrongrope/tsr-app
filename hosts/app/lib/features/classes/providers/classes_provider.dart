@@ -263,13 +263,69 @@ final selectedClassProvider = Provider<ClassModel?>((ref) {
 
 // ============ Class Conduction (teacher/admin) ============
 
-/// Paginated conduction records for a class. Disposed when its screens close,
-/// so reopening after a failed load fetches again instead of showing the old
-/// error; a failed load shows at once with Retry, not after silent retries.
+/// What Class Conduction shows: a period (`YYYY-MM-DD`, both null for all
+/// time), held or missed sessions only (null for all), and how many pages.
+typedef ConductionView = ({
+  String? from,
+  String? to,
+  bool? conducted,
+  int pages,
+});
+
+/// The view of one Class Conduction screen. A new period or filter starts from
+/// the first page.
+class ConductionViewNotifier extends Notifier<ConductionView> {
+  @override
+  ConductionView build() => (from: null, to: null, conducted: null, pages: 1);
+
+  void showPeriod(String? from, String? to) =>
+      state = (from: from, to: to, conducted: state.conducted, pages: 1);
+
+  void showOnly(bool? conducted) =>
+      state = (from: state.from, to: state.to, conducted: conducted, pages: 1);
+
+  void loadMore() => state = (
+    from: state.from,
+    to: state.to,
+    conducted: state.conducted,
+    pages: state.pages + 1,
+  );
+}
+
+final conductionViewProvider = NotifierProvider.autoDispose
+    .family<ConductionViewNotifier, ConductionView, int>(
+      (_) => ConductionViewNotifier(),
+    );
+
+/// The conduction records of a class that its view asks for: the loaded pages
+/// as one list. Disposed when its screens close, so reopening after a failed
+/// load fetches again instead of showing the old error; a failed load shows at
+/// once with Retry, not after silent retries. Every loaded page is read again
+/// on a refresh, so a record that changed cannot be missed or listed twice.
 final conductionSessionsProvider = FutureProvider.autoDispose
     .family<ConductionListResponse, int>((ref, classId) async {
       final repository = ref.watch(classesRepositoryProvider);
-      return repository.getConductionSessions(classId);
+      final view = ref.watch(conductionViewProvider(classId));
+      Future<ConductionListResponse> read(int page) =>
+          repository.getConductionSessions(
+            classId,
+            page: page,
+            from: view.from,
+            to: view.to,
+            conducted: view.conducted,
+          );
+
+      var answer = await read(1);
+      final sessions = [...answer.sessions];
+      for (
+        var page = 2;
+        page <= view.pages && page <= answer.totalPages;
+        page++
+      ) {
+        answer = await read(page);
+        sessions.addAll(answer.sessions);
+      }
+      return answer.copyWith(sessions: sessions);
     }, retry: (_, _) => null);
 
 /// Form data (class, students, holy Quran, next dates) for adding a record.

@@ -26,6 +26,7 @@ const _allowed = <String, String>{
   'features/classes/models/conduction.dart': 'calendar dates',
   'features/classes/models/class_session.dart': 'calendar date',
   'features/classes/screens/conduction_list_screen.dart': 'calendar date',
+  'features/classes/widgets/conduction_list_controls.dart': 'calendar date',
   'features/reports/screens/class_sessions_screen.dart': 'calendar date',
   'features/classes/widgets/manage_details_tab.dart': 'calendar date picker',
   'features/classes/screens/class_student_figures_screen.dart': 'calendar date',
