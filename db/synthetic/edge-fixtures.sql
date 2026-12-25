@@ -190,6 +190,16 @@ INSERT INTO platform.feedback (id, user_id, client_id, message, created_at, hand
   (927007, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-7', 'zorvath feedback 7', TIMESTAMPTZ '2026-01-08 10:00:00+00', TIMESTAMPTZ '2026-01-12 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013)),
   (927008, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-8', 'zorvath feedback 8', TIMESTAMPTZ '2026-01-09 10:00:00+00', TIMESTAMPTZ '2026-01-11 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013));
 
+-- A sender of feedback for feedback-told-new-api.hurl (new API only): two devices and an empty inbox. The file sends its own feedback, so the counts of feedback-review.hurl do not change.
+INSERT INTO identity.users (token, email)
+SELECT 927017, 'edge.927017@example.invalid' WHERE NOT EXISTS (SELECT 1 FROM identity.users WHERE token = 927017);
+INSERT INTO membership.member_profiles (user_id, name, gender, mobile)
+SELECT id, 'Edge Member 927017', '1', '+910000927017' FROM identity.users WHERE token = 927017
+ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile;
+DELETE FROM notifications.notifications WHERE notification_id IN (SELECT notification_id FROM notifications.user_notifications WHERE user_token = 927017);
+DELETE FROM notifications.user_devices WHERE token = 927017;
+INSERT INTO notifications.user_devices (token, device_id) VALUES (927017, 'edge-device-927017-a'), (927017, 'edge-device-927017-b');
+
 -- The WhatsApp reminders the edge lane's whatsapp-routes-new-api.hurl reads and changes: two reminders (one switched off) and one finished run with a message.
 -- Every row it owns is reset here: the reminders named "Edge Fixture ...", and every run they have or an edge member asked for (a run the Hurl file queues has no worker to carry it out on a test stack).
 DELETE FROM notifications.notifier_runs

@@ -67,6 +67,20 @@ void main() {
     expect(empty.hasSessions, isFalse);
   });
 
+  test('reads the days counted, and their absence as null', () {
+    final report = SummaryReport.fromJson({
+      'classes': <dynamic>[],
+      'periodFrom': '2026-06-28',
+      'periodTo': '2026-10-31',
+    });
+    expect(report.periodFrom, '2026-06-28');
+    expect(report.periodTo, '2026-10-31');
+
+    final old = SummaryReport.fromJson({'classes': <dynamic>[]});
+    expect(old.periodFrom, isNull);
+    expect(old.periodTo, isNull);
+  });
+
   test('a body that is not a summary throws', () {
     expect(() => SummaryReport.fromJson('nope'), throwsFormatException);
     expect(() => SummaryReport.fromJson({'levels': []}), throwsFormatException);

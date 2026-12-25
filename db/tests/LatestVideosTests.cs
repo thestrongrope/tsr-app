@@ -1,11 +1,14 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using NUnit.Framework;
 using Tsr.Content.Api.Domain;
 using Tsr.Shared.Api;
@@ -13,12 +16,15 @@ using Tsr.Shared.Api;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// <c>GET /api/v1/youtube</c>, the latest videos, with the API in process over a FAKE feed and a clock the test moves (LIB-R16, LIB-R17, LIB-R18, LIB-R19). No test calls a real feed.
+/// <c>GET /api/v1/youtube</c>, the latest videos, with the API in process over a FAKE feed and a clock the test moves (LIB-R16, LIB-R17, LIB-R18, LIB-R19, LIB-R43, LIB-R44). No test calls a real feed.
+/// The saved list is the real row of <c>content.latest_videos</c>; a restart is a second API over the same database.
 /// The rule is tsr-web's <c>web/src/app/api/v1/youtube/route.ts</c> and <c>getYouTubeVideos</c> (<c>lib/markdown.ts</c>), quirks kept. The feed reader itself: <see cref="YouTubeFeedTests"/>.
 /// </summary>
 public sealed class LatestVideosTests
 {
     private const string Videos = "/api/v1/youtube";
+
+    private const string Channel = "UC-synthetic-channel";
 
     private static readonly DateTimeOffset Start = new(2026, 11, 2, 9, 30, 0, TimeSpan.Zero);
 
@@ -89,21 +95,44 @@ public sealed class LatestVideosTests
         number * 10);
 
     [SetUp]
-    public void Start_the_api_over_the_fake_feed()
+    public async Task Start_the_api_over_the_fake_feed()
     {
+        await TestDatabase.ExecuteAsync("truncate content.latest_videos");
         feed = new FakeFeed();
         clock = new MovableClock(Start);
-        factory = TestApi.Create().WithWebHostBuilder(builder =>
+        factory = Api();
+        client = factory.CreateClient();
+    }
+
+    private WebApplicationFactory<Program> Api(string channel = Channel, string? database = null, ILogger<LatestVideos>? log = null) =>
+        TestApi.Create().WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("TSR_YOUTUBE_CHANNEL_ID", "UC-synthetic-channel");
+            builder.UseSetting("TSR_YOUTUBE_CHANNEL_ID", channel);
+            if (database is not null)
+            {
+                builder.UseSetting("TSR_DB", database);
+            }
+
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IVideoFeed>(feed);
                 services.AddSingleton<TimeProvider>(clock);
+                if (log is not null)
+                {
+                    services.AddSingleton(log);
+                }
             });
         });
+
+    /// <summary>A new process: nothing in memory, the same database unless told otherwise.</summary>
+    private void Restart(string channel = Channel, string? database = null, ILogger<LatestVideos>? log = null)
+    {
+        Stop();
+        factory = Api(channel, database, log);
         client = factory.CreateClient();
     }
+
+    private static string NoSuchDatabase() => new NpgsqlConnectionStringBuilder(TestDatabase.AppConnection) { Database = "no_such_database" }.ConnectionString;
 
     [TearDown]
     public void Stop()
@@ -111,6 +140,9 @@ public sealed class LatestVideosTests
         client.Dispose();
         factory.Dispose();
     }
+
+    private LatestVideos Latest(ILogger<LatestVideos> log) =>
+        new(feed, factory.Services.GetRequiredService<NpgsqlDataSource>(), factory.Services.GetRequiredService<IConfiguration>(), clock, log);
 
     private async Task<JsonElement> GetAsync(string query = "")
     {
@@ -193,7 +225,7 @@ public sealed class LatestVideosTests
     }
 
     // TC-LIB-R17-01. tsr-web's quirk, kept: the answer after a failed read does not say it is a kept list ("cacheHit" false, "lastUpdated" the time of the failed read),
-    // and the feed is not asked again for 30 minutes.
+    // and the feed is not asked again for 1 minute.
     [Test]
     public async Task A_failed_feed_serves_the_kept_list()
     {
@@ -219,7 +251,7 @@ public sealed class LatestVideosTests
     {
         feed.HasNewestFirst(3);
         feed.Slow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var latest = new LatestVideos(feed, clock, NullLogger<LatestVideos>.Instance);
+        using var latest = Latest(NullLogger<LatestVideos>.Instance);
         using var caller = new CancellationTokenSource();
 
         var abandoned = latest.TakeAsync(10, caller.Token);
@@ -237,7 +269,7 @@ public sealed class LatestVideosTests
     [Test]
     public async Task A_caller_who_has_already_given_up_waits_for_nothing_and_reads_nothing()
     {
-        using var latest = new LatestVideos(feed, clock, NullLogger<LatestVideos>.Instance);
+        using var latest = Latest(NullLogger<LatestVideos>.Instance);
         using var caller = new CancellationTokenSource();
         await caller.CancelAsync();
 
@@ -245,9 +277,9 @@ public sealed class LatestVideosTests
         Assert.That(feed.Reads, Is.Zero);
     }
 
-    // LIB-R17, LIB-R18: whatever the read throws, the route does not fail, the kept list is served, and the feed is left alone for 30 minutes.
+    // LIB-R17, LIB-R18: whatever the read throws, the route does not fail, the kept list is served, and the feed is left alone for 1 minute.
     [Test]
-    public async Task A_feed_that_throws_anything_serves_the_kept_list_and_is_not_asked_again_for_30_minutes()
+    public async Task A_feed_that_throws_anything_serves_the_kept_list_and_is_not_asked_again_for_1_minute()
     {
         feed.HasNewestFirst(4);
         await GetAsync();
@@ -255,7 +287,7 @@ public sealed class LatestVideosTests
         clock.Now = Start.AddMinutes(31);
 
         var afterFailure = await GetAsync();
-        clock.Now = Start.AddMinutes(60);
+        clock.Now = Start.AddMinutes(31).AddSeconds(59);
         var again = await GetAsync();
 
         Assert.That(Ids(afterFailure), Is.EqualTo(IdRange(1, 4)));
@@ -269,7 +301,7 @@ public sealed class LatestVideosTests
     {
         feed.Throws = new InvalidOperationException("SECRET WORDS of the feed");
         var log = new CaptureLog();
-        using var latest = new LatestVideos(feed, clock, log);
+        using var latest = Latest(log);
 
         var taken = await latest.TakeAsync(10, CancellationToken.None);
         var body = await GetAsync();
@@ -294,7 +326,7 @@ public sealed class LatestVideosTests
         Assert.That(body.GetProperty("pagination").GetRawText(), Is.EqualTo("""{"total":0,"limit":10,"offset":0,"hasMore":false}"""));
     }
 
-    // tsr-web's quirk, kept: a feed that answers with no video is believed (an empty list for 30 minutes), but it does not replace the kept list a later failure falls back to.
+    // tsr-web's quirk, kept: a feed that answers with no video is believed (an empty list, for 1 minute), but it does not replace the kept list a later failure falls back to.
     [Test]
     public async Task A_feed_with_no_video_is_an_empty_list_and_the_kept_list_survives_it()
     {
@@ -310,6 +342,37 @@ public sealed class LatestVideosTests
 
         Assert.That(Ids(empty), Is.Empty);
         Assert.That(Ids(afterFailure), Is.EqualTo(IdRange(1, 4)));
+    }
+
+    // TC-LIB-R43-01, 02. YouTube's feed fails for minutes at a time: an empty list must not stay for the 30 minutes a good one does, nor for the hour a browser keeps one.
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task After_a_failed_or_empty_read_the_feed_is_asked_again_after_1_minute(bool fails)
+    {
+        if (fails)
+        {
+            feed.Fails();
+        }
+        else
+        {
+            feed.Has();
+        }
+
+        var empty = await client.GetAsync(Videos);
+        feed.HasNewestFirst(3);
+        clock.Now = Start.AddSeconds(59);
+        var early = await GetAsync();
+        clock.Now = Start.AddMinutes(1);
+        var found = await client.GetAsync(Videos);
+        var body = await GetAsync();
+        clock.Now = Start.AddMinutes(30);
+        await GetAsync();
+
+        Assert.That(empty.Headers.GetValues("Cache-Control"), Is.EqualTo((string[])["public, max-age=60"]));
+        Assert.That(Ids(early), Is.Empty);
+        Assert.That(Ids(body), Has.Count.EqualTo(3));
+        Assert.That(found.Headers.GetValues("Cache-Control"), Is.EqualTo((string[])["public, max-age=3600, stale-while-revalidate=7200"]));
+        Assert.That(feed.Reads, Is.EqualTo(2));
     }
 
     [Test]
@@ -377,5 +440,160 @@ public sealed class LatestVideosTests
         Assert.That(document.RootElement.GetProperty("data").GetProperty("meta").GetProperty("channelId").GetString(), Is.Empty);
         var read = await plain.Services.GetRequiredService<IVideoFeed>().ReadAsync(CancellationToken.None);
         Assert.That(read.Error, Is.EqualTo(YouTubeFeed.NoChannel));
+    }
+
+    // TC-LIB-R44-01: the answer is that of a kept list (LIB-R17), and the feed is still asked again after 1 minute (LIB-R43).
+    [Test]
+    public async Task After_a_restart_a_failing_feed_serves_the_saved_list_and_is_asked_again_after_1_minute()
+    {
+        feed.HasNewestFirst(3);
+        var good = await GetAsync();
+        Restart();
+        feed.Fails();
+        clock.Now = Start.AddHours(2);
+
+        var saved = await GetAsync();
+        feed.HasNewestFirst(5);
+        clock.Now = Start.AddHours(2).AddSeconds(59);
+        var early = await GetAsync();
+        clock.Now = Start.AddHours(2).AddMinutes(1);
+        var fresh = await GetAsync();
+
+        Assert.That(saved.GetProperty("data").GetProperty("videos").GetRawText(), Is.EqualTo(good.GetProperty("data").GetProperty("videos").GetRawText()));
+        Assert.That(saved.GetProperty("data").GetProperty("meta").GetProperty("cacheHit").GetBoolean(), Is.False);
+        Assert.That(saved.GetProperty("data").GetProperty("meta").GetProperty("lastUpdated").GetString(), Is.EqualTo("2026-11-02T11:30:00.000Z"));
+        Assert.That(Ids(early), Is.EqualTo(IdRange(1, 3)));
+        Assert.That(Ids(fresh), Is.EqualTo(IdRange(1, 5)));
+        Assert.That(feed.Reads, Is.EqualTo(3));
+    }
+
+    // TC-LIB-R44-02
+    [Test]
+    public async Task A_newer_read_replaces_the_saved_list_and_an_empty_one_does_not()
+    {
+        feed.HasNewestFirst(3);
+        await GetAsync();
+        feed.Has(Video(7), Video(8));
+        clock.Now = Start.AddMinutes(31);
+        await GetAsync();
+        feed.Has();
+        clock.Now = Start.AddMinutes(62);
+        var empty = await GetAsync();
+        Restart();
+        feed.Fails();
+
+        var saved = await GetAsync();
+
+        Assert.That(Ids(empty), Is.Empty);
+        Assert.That(Ids(saved), Is.EqualTo((string[])["vid07", "vid08"]));
+        Assert.That(await TestDatabase.ScalarAsync<long>("select count(*) from content.latest_videos", TestDatabase.OwnerConnection), Is.EqualTo(1));
+    }
+
+    // TC-LIB-R44-03. A channel id is matched exactly, case too.
+    [TestCase("UC-another-channel")]
+    [TestCase("uc-synthetic-channel")]
+    public async Task A_list_saved_for_another_channel_is_not_served(string channel)
+    {
+        feed.HasNewestFirst(3);
+        await GetAsync();
+        Restart(channel);
+        feed.Fails();
+
+        var body = await GetAsync();
+
+        Assert.That(Ids(body), Is.Empty);
+    }
+
+    // TC-LIB-R44-04
+    [Test]
+    public async Task With_the_channel_set_to_nothing_no_saved_list_is_served()
+    {
+        await TestDatabase.ExecuteAsync(
+            """insert into content.latest_videos (id, channel_id, videos, saved_at) values (1, '', '[{"videoId":"vid01","title":"Lesson 1","description":"","thumbnail":"","publishedAt":"","viewCount":0}]', now())""");
+        Restart(channel: string.Empty);
+        feed.Fails();
+
+        var body = await GetAsync();
+
+        Assert.That(Ids(body), Is.Empty);
+    }
+
+    // TC-LIB-R44-05
+    [Test]
+    public async Task A_database_fault_on_saving_neither_fails_the_route_nor_loses_the_list()
+    {
+        var log = new CaptureLog();
+        Restart(database: NoSuchDatabase(), log: log);
+        feed.HasNewestFirst(3);
+
+        var read = await GetAsync();
+        feed.Fails();
+        clock.Now = Start.AddMinutes(31);
+        var later = await GetAsync();
+
+        Assert.That(Ids(read), Is.EqualTo(IdRange(1, 3)));
+        Assert.That(Ids(later), Is.EqualTo(IdRange(1, 3)));
+        Assert.That(log.Lines.Where(line => line.Contains("saved", StringComparison.Ordinal)), Has.Exactly(1).Contains("PostgresException"));
+        Assert.That(string.Join('\n', log.Lines), Does.Not.Contain("no_such_database"));
+    }
+
+    // TC-LIB-R44-06
+    [Test]
+    public async Task A_database_fault_on_reading_the_saved_list_gives_an_empty_list()
+    {
+        var log = new CaptureLog();
+        Restart(database: NoSuchDatabase(), log: log);
+        feed.Fails();
+
+        var body = await GetAsync();
+
+        Assert.That(Ids(body), Is.Empty);
+        Assert.That(log.Lines.Where(line => line.Contains("saved", StringComparison.Ordinal)), Has.Exactly(1).Contains("PostgresException"));
+        Assert.That(string.Join('\n', log.Lines), Does.Not.Contain("no_such_database"));
+    }
+
+    // TC-LIB-R44-06: a row that is not a list of videos is a fault like any other.
+    [Test]
+    public async Task A_saved_row_that_cannot_be_read_gives_an_empty_list()
+    {
+        await TestDatabase.ExecuteAsync($"insert into content.latest_videos (id, channel_id, videos, saved_at) values (1, '{Channel}', '[{{}}]', now())");
+        var log = new CaptureLog();
+        Restart(log: log);
+        feed.Fails();
+
+        var body = await GetAsync();
+
+        Assert.That(Ids(body), Is.Empty);
+        Assert.That(log.Lines.Where(line => line.Contains("saved", StringComparison.Ordinal)), Has.Exactly(1).Contains("JsonException"));
+    }
+
+    // TC-LIB-R44-07: every caller waits behind the one read, so a database that hangs may cost 2 seconds, not its own 5.
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_database_that_hangs_holds_the_answer_for_about_2_seconds_at_most(bool feedAnswers)
+    {
+        var log = new CaptureLog();
+        Restart(log: log);
+        if (feedAnswers)
+        {
+            feed.HasNewestFirst(3);
+        }
+        else
+        {
+            feed.Fails();
+        }
+
+        await using var other = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await other.OpenAsync();
+        await using var held = await other.BeginTransactionAsync();
+        await using var hold = new NpgsqlCommand("lock table content.latest_videos in access exclusive mode", other, held);
+        await hold.ExecuteNonQueryAsync();
+        var watch = Stopwatch.StartNew();
+
+        var body = await GetAsync();
+
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)));
+        Assert.That(Ids(body), Is.EqualTo(feedAnswers ? IdRange(1, 3) : []));
+        Assert.That(log.Lines.Where(line => line.Contains("saved", StringComparison.Ordinal)), Has.Exactly(1).Items);
     }
 }

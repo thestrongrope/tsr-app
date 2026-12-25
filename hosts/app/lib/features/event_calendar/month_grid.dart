@@ -7,6 +7,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../core/theme/app_theme.dart';
 import 'calendar_view_data.dart';
 import 'class_times.dart';
+import 'event_calendar_models.dart';
 import 'shown_events.dart';
 
 /// The month as a grid: the English day, the Hijri day and one icon per kind.
@@ -84,9 +85,9 @@ class MonthGrid extends StatelessWidget {
     return [
       if (hijri != null) hijriText(hijri.year, hijri.month, hijri.day),
       for (final shown in events[day] ?? const <ShownEvent>[])
-        '${kindOf(shown.event.kind).label}: ${shown.event.title}',
+        '${lookOf(shown.event).label}: ${shown.event.title}',
       for (final time in classes[day] ?? const <ClassTime>[])
-        '${classKind.label}: ${time.name}',
+        '${classLook.label}: ${time.code}',
     ].join(', ');
   }
 
@@ -103,20 +104,24 @@ class MonthGrid extends StatelessWidget {
       );
     }
     final hijri = data.hijriOf(day);
-    final icons = {
+    final looks = {
       for (final shown in events[day] ?? const <ShownEvent>[])
-        kindOf(shown.event.kind).icon,
-      if (classes.containsKey(day)) classKind.icon,
+        lookOf(shown.event),
+      if (classes.containsKey(day)) classLook,
+    };
+    final marks = {
+      for (final shown in events[day] ?? const <ShownEvent>[])
+        ?shown.event.mark,
     };
     final chosen = isSameDay(day, selected);
     return Container(
       key: ValueKey('event_calendar_day_${isoDate(day)}'),
       margin: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: chosen ? AppTheme.lightGreen : null,
+        color: chosen ? AppTheme.selectedDay : null,
         borderRadius: BorderRadius.circular(AppTheme.radiusSM),
         border: chosen
-            ? Border.all(color: AppTheme.primaryGreen, width: 2)
+            ? Border.all(color: AppTheme.mediumText, width: 2)
             : isSameDay(day, today)
             ? Border.all(color: AppTheme.mediumText)
             : null,
@@ -125,13 +130,7 @@ class MonthGrid extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Column(
           children: [
-            Text(
-              '${day.day}',
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppTheme.darkText,
-              ),
-            ),
+            _DayNumber(day: day.day, marks: marks),
             if (hijri != null)
               Text(
                 '${hijri.day}',
@@ -140,15 +139,52 @@ class MonthGrid extends StatelessWidget {
                   color: AppTheme.mediumText,
                 ),
               ),
-            if (icons.isNotEmpty)
+            if (looks.isNotEmpty)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final icon in icons)
-                    Icon(icon, size: 12, color: AppTheme.primaryGreen),
+                  for (final look in looks)
+                    Icon(look.icon, size: 12, color: look.color),
                 ],
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The English day, on green for celebration, black for mourning, and half of
+/// each for both.
+class _DayNumber extends StatelessWidget {
+  const _DayNumber({required this.day, required this.marks});
+
+  final int day;
+  final Set<EventMark> marks;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = [
+      if (marks.contains(EventMark.celebration)) AppTheme.celebrationGreen,
+      if (marks.contains(EventMark.mourning)) AppTheme.mourningBlack,
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: colors.length == 1 ? colors.single : null,
+        gradient: colors.length == 2
+            ? LinearGradient(
+                colors: [colors[0], colors[0], colors[1], colors[1]],
+                stops: const [0, 0.5, 0.5, 1],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+      ),
+      child: Text(
+        '$day',
+        style: TextStyle(
+          fontWeight: FontWeight.w600,
+          color: colors.isEmpty ? AppTheme.darkText : Colors.white,
         ),
       ),
     );

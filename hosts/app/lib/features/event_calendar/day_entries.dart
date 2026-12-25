@@ -21,6 +21,18 @@ List<String> movedNotes(ShownEvent shown) => [
                 '${DateFormat('d MMM').format(source.printed)}, moved by you',
 ];
 
+/// Whose date it is, the occasion's own Hijri date, and why either may differ
+/// from the day's.
+List<String> entryNotes(CalendarSnapshot data, ShownEvent shown) {
+  final own = shown.event.hijri;
+  return [
+    shown.sources.map((s) => s.calendar.name).join(', '),
+    if (own != null) hijriText(own.year, own.month, own.day),
+    if (data.differsOn(shown.date, own)) calendarsDiffer,
+    ...movedNotes(shown),
+  ];
+}
+
 /// One day's Hijri date (or why there is none), events and class times, as
 /// text.
 class DayEntries extends StatelessWidget {
@@ -31,6 +43,8 @@ class DayEntries extends StatelessWidget {
     required this.events,
     required this.classes,
     required this.onEventTap,
+    this.onDayTap,
+    this.selected,
   });
 
   final CalendarSnapshot data;
@@ -38,6 +52,12 @@ class DayEntries extends StatelessWidget {
   final List<ShownEvent> events;
   final List<ClassTime> classes;
   final void Function(ShownEvent shown) onEventTap;
+
+  /// Makes the heading a button.
+  final VoidCallback? onDayTap;
+
+  /// Said to a screen reader where one of several days is selected.
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +71,18 @@ class DayEntries extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(dayHeading(day), style: textTheme.titleLarge),
+          button: onDayTap != null,
+          selected: selected,
+          child: InkWell(
+            onTap: onDayTap,
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: onDayTap == null ? 0 : kMinInteractiveDimension,
+              ),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(dayHeading(day), style: textTheme.titleLarge),
+            ),
+          ),
         ),
         if (hijriLine != null) Text(hijriLine, style: textTheme.bodyMedium),
         const SizedBox(height: AppTheme.spacingSM),
@@ -62,10 +93,9 @@ class DayEntries extends StatelessWidget {
             key: ValueKey(
               'event_calendar_event_${shown.event.id}_${isoDate(shown.date)}',
             ),
-            icon: kindOf(shown.event.kind).icon,
-            kind: kindOf(shown.event.kind).label,
+            look: lookOf(shown.event),
             title: shown.event.title,
-            details: _details(shown),
+            details: entryNotes(data, shown),
             onTap: () => onEventTap(shown),
           ),
         for (final time in classes)
@@ -74,38 +104,25 @@ class DayEntries extends StatelessWidget {
               'event_calendar_class_${time.classId}_${isoDate(day)}_'
               '${DateFormat('HHmm').format(time.at)}',
             ),
-            icon: classKind.icon,
-            kind: classKind.label,
-            title: time.name,
+            look: classLook,
+            title: time.code,
             details: [DateFormat('h:mm a').format(time.at)],
           ),
       ],
     );
-  }
-
-  List<String> _details(ShownEvent shown) {
-    final own = shown.event.hijri;
-    return [
-      shown.sources.map((s) => s.calendar.name).join(', '),
-      if (own != null) hijriText(own.year, own.month, own.day),
-      if (data.differsOn(shown.date, own)) calendarsDiffer,
-      ...movedNotes(shown),
-    ];
   }
 }
 
 class _Entry extends StatelessWidget {
   const _Entry({
     super.key,
-    required this.icon,
-    required this.kind,
+    required this.look,
     required this.title,
     required this.details,
     this.onTap,
   });
 
-  final IconData icon;
-  final String kind;
+  final EntryLook look;
   final String title;
   final List<String> details;
   final VoidCallback? onTap;
@@ -121,13 +138,16 @@ class _Entry extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: AppTheme.primaryGreen),
+            Icon(look.icon, color: look.color),
             const SizedBox(width: AppTheme.spacingMD),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(kind, style: textTheme.labelMedium),
+                  Text(
+                    look.label,
+                    style: textTheme.labelMedium?.copyWith(color: look.color),
+                  ),
                   Text(title, style: textTheme.titleLarge),
                   for (final line in details)
                     Text(line, style: textTheme.bodySmall),

@@ -9,12 +9,13 @@ using Tsr.Shared.Api;
 namespace Tsr.Classes.Api.Features.ReportSummary;
 
 // Slice: GET /reports/summary?gender&from&to&level (months MM-YYYY) -> per class, over the months: sessions expected (schedule slots in the weeks that are over), held, not filled, not held, averages and the subjects taught.
+// periodFrom and periodTo are the days counted (whole weeks, so wider than the months): the class session history takes them as from and to (issue 416).
 // PHP: routes/reports.php route_reports_summary (:407, api_require_summary_report :380). The queries and their rules (only classes with a schedule slot in a finished week, "from" required, MariaDB to PostgreSQL rounding) are
 // domain/SummaryReport.cs and SummaryRows.cs (shared with the download).
 
 internal static class ReportSummarySlice
 {
-    internal sealed record Answer(int Gender, string From, string To, IReadOnlyList<string> Levels, IReadOnlyList<SummaryReport.ClassItem> Classes);
+    internal sealed record Answer(int Gender, string From, string To, IReadOnlyList<string> Levels, IReadOnlyList<SummaryReport.ClassItem> Classes, string PeriodFrom, string PeriodTo);
 
     public static IEndpointRouteBuilder MapReportSummary(this IEndpointRouteBuilder routes)
     {
@@ -37,6 +38,6 @@ internal static class ReportSummarySlice
             return refusal;
         }
 
-        return Results.Json(new Answer(report!.Gender, report.From, report.To, report.Levels, report.Classes), ClassesJson.Answers.ReportSummary);
+        return Results.Json(new Answer(report!.Gender, report.From, report.To, report.Levels, report.Classes, report.PeriodFrom, report.PeriodTo), ClassesJson.Answers.ReportSummary);
     }
 }

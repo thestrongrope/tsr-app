@@ -37,6 +37,7 @@ jsonpath "$.events" count == 2
 jsonpath "$.events[0].id" == "example-occasion-a"
 jsonpath "$.events[0].title" == "Example occasion A"
 jsonpath "$.events[0].kind" == "occasion"
+jsonpath "$.events[0].mark" == "celebration"
 jsonpath "$.events[0].hijri.year" == 1448
 jsonpath "$.events[0].hijri.month" == 11
 jsonpath "$.events[0].hijri.day" == 13
@@ -46,6 +47,7 @@ jsonpath "$.events[0].dates[0].date" == "2027-04-20"
 jsonpath "$.events[0].dates[1].calendar" == "example-two"
 jsonpath "$.events[0].dates[1].date" == "2027-04-21"
 jsonpath "$.events[1].kind" == "quiz"
+jsonpath "$.events[1].mark" not exists
 jsonpath "$.events[1].hijri" == null
 jsonpath "$.events[1].dates" count == 1
 jsonpath "$.events[1].dates[0].calendar" == "tsr"

@@ -9,7 +9,7 @@ GET {{base_url}}/api/v1/youtube
 HTTP 200
 [Asserts]
 header "Content-Type" == "application/json"
-header "Cache-Control" == "public, max-age=3600, stale-while-revalidate=7200"
+header "Cache-Control" == "public, max-age=60"
 header "ETag" matches /^"[0-9a-f]{32}"$/
 header "Last-Modified" not exists
 header "Access-Control-Allow-Origin" == "*"
@@ -17,7 +17,7 @@ header "X-Content-Type-Options" == "nosniff"
 jsonpath "$.success" == true
 jsonpath "$.meta.timestamp" matches /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 jsonpath "$.meta.version" == "1.0"
-jsonpath "$.meta.cache.maxAge" == 3600
+jsonpath "$.meta.cache.maxAge" == 60
 jsonpath "$.data.videos" count == 0
 jsonpath "$.data.meta.total" == 0
 jsonpath "$.data.meta.channelId" == ""

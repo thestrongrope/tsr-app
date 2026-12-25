@@ -122,11 +122,11 @@ void main() {
     expect(find.text('04-Oct to 10-Oct'), findsOneWidget);
     expect(find.text('Conducted'), findsOneWidget);
     expect(find.text('Not filled'), findsOneWidget);
-    expect(
-      find.textContaining('2026-10-08 · 14 present · 60 min'),
-      findsOneWidget,
-    );
-    expect(find.text('Conduction 80% · Attendance 60%'), findsNWidgets(2));
+    expect(find.text('2026-10-08'), findsOneWidget);
+    expect(find.text('14 present'), findsOneWidget);
+    expect(find.text('60 min'), findsOneWidget);
+    expect(find.text('Conduction 80%'), findsNWidgets(2));
+    expect(find.text('Attendance 60%'), findsNWidgets(2));
   });
 
   testWidgets('a class that never met is marked never held', (tester) async {

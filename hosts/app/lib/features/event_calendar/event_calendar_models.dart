@@ -102,6 +102,21 @@ enum EventKind {
   };
 }
 
+/// Whether an occasion is one of celebration or of mourning, as TSR confirmed
+/// it.
+enum EventMark {
+  celebration,
+  mourning;
+
+  /// Null when TSR has given none, or one this build does not know. Never
+  /// guessed from the title.
+  static EventMark? fromWire(Object? wire) => switch (wire) {
+    'celebration' => celebration,
+    'mourning' => mourning,
+    _ => null,
+  };
+}
+
 /// The date one calendar gives for an event.
 class EventDate {
   const EventDate(this.calendar, this.date);
@@ -121,6 +136,7 @@ class ListedEvent {
     required this.kind,
     required this.hijri,
     required this.dates,
+    this.mark,
   });
 
   factory ListedEvent.fromJson(Map<String, Object?> json) => ListedEvent(
@@ -134,6 +150,7 @@ class ListedEvent {
       ),
     },
     dates: _list(json['dates'], EventDate.fromJson),
+    mark: json['kind'] == 'occasion' ? EventMark.fromWire(json['mark']) : null,
   );
 
   final String id;
@@ -144,29 +161,32 @@ class ListedEvent {
   /// Null for an event with a fixed English date.
   final HijriDate? hijri;
   final List<EventDate> dates;
+
+  /// Only an occasion has one.
+  final EventMark? mark;
 }
 
 /// A class the member teaches or attends, with its weekly times.
 class ShownClass {
   const ShownClass({
     required this.id,
-    required this.name,
+    required this.code,
     required this.schedules,
   });
 
   factory ShownClass.fromJson(Map<String, Object?> json) => ShownClass(
     id: json['id'] as int,
-    name: json['name'] as String,
+    code: json['code'] as String,
     schedules: _list(json['schedules'], ClassSchedule.fromJson),
   );
 
   final int id;
-  final String name;
+  final String code;
   final List<ClassSchedule> schedules;
 
   Map<String, Object?> toJson() => {
     'id': id,
-    'name': name,
+    'code': code,
     'schedules': [for (final schedule in schedules) schedule.toJson()],
   };
 }

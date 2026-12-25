@@ -17,3 +17,23 @@ jsonpath "$.gender" == 1
 GET {{base_url}}/reports/students?to=0001-01-20
 Authorization: {{auth_rc_coord}}
 HTTP 422
+
+# More than a year is answered, up to ten (issue 434; PHP refuses a year and a day)
+GET {{base_url}}/reports/students?from=2021-11-01&to=2025-11-30
+Authorization: {{auth_rc_coord}}
+HTTP 200
+[Asserts]
+jsonpath "$.from" == "2021-11-01"
+jsonpath "$.students" not isEmpty
+
+GET {{base_url}}/reports/students?from=2014-01-01&to=2025-11-04
+Authorization: {{auth_rc_coord}}
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "The range can cover at most 10 years"
+
+GET {{base_url}}/reports/students/download?format=xlsx&from=2014-01-01&to=2025-11-04
+Authorization: {{auth_rc_coord}}
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "The range can cover at most 10 years"

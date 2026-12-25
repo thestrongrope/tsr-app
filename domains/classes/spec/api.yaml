@@ -145,7 +145,7 @@ paths:
       description: |
         Any signed-in member (401 without). The classes are the caller's own, taught or class admin of (the MCQ flag), each allowing sessions:create; a member with none gets an
         empty list, never another class's figures. A form is pending by the rule of GET /reports/pending (the slots a class had minus the sessions recorded) over the 15 days before
-        today (UTC); today is not counted. Only classes with something pending are listed, in the report's class order.
+        today (UTC); today is not counted. Only classes with something pending are listed, in the order of GET /classes.
         mcqs lists, for the same classes, each live MCQ published from the start of the day 7 days before today until now that some current students (the roster's: not removed, status A,
         a member with a profile) have not attempted (no submission and no response), newest published first, at most 50; notAttempted is always at least 1. Slice: features/me-pending-forms/MePendingForms.cs.
       security:
@@ -214,7 +214,7 @@ paths:
       operationId: listMyClasses
       summary: The caller's active classes (taught, attended, and with include=managed the ones their reach covers)
       description: |
-        Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first, then newest id first.
+        Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first; each part by level, then the number at the end of the code (a code without one first), then the code.
         role is conducting, attending or managing; studentCount only for managing; joinUrl is the public join page (TSR_PUBLIC_WEB_BASE plus /join/<the class link>) for the teacher and whoever reaches the class, null for a student, without a link or when the setting is not set (also on GET /classes/{id} and in the manage payload).
         Each item ends with mcqAdmin: true when the caller attends the class (role attending) and their own active enrolment row has the MCQ-admin flag, false otherwise (PHP's list has no such key).
         Slice: features/classes-list/ClassesList.cs.
@@ -338,7 +338,7 @@ paths:
         - {name: pageSize, in: query, schema: {type: integer}}
       responses:
         "200":
-          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page}"
+          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page, conductedRecords (of all totalRecords, whatever the page)}"
           content:
             application/json:
               schema: {type: object}
@@ -1067,7 +1067,7 @@ paths:
       operationId: listChildClasses
       summary: Every class a linked child is or was enrolled in
       description: |
-        children-performance:read (403); an active guardian link to the child (404 "Child not found"). No status filter. Slice: features/child-classes/ChildClasses.cs.
+        children-performance:read (403); an active guardian link to the child (404 "Child not found"). No status filter; by level, then the number at the end of the code, then the code. Slice: features/child-classes/ChildClasses.cs.
       security:
         - memberToken: []
       parameters:
@@ -1654,7 +1654,7 @@ paths:
       operationId: reportConduction
       summary: The conduction of one week for every class the caller reaches, and the figures around it
       description: |
-        reports:read for the gender (403); the gender is the caller's locked gender, else 2 only for the text 2, else 1. year and week (default: the last completed week; 422 Invalid year or week; weeks are Sunday to Saturday, numbered per calendar year, week 0 is the days before the first Sunday). Answers {gender, year, week, previous, next, weekOf, summaryStart, summaryEnd, levels, classes, lastWeek}; level narrows classes and lastWeek by exact name. A week with no day in the calendar or one not yet begun answers an empty report (PHP prints a fatal error). Slice: features/report-conduction/ReportConduction.cs.
+        reports:read for the gender (403); the gender is the caller's locked gender, else 2 only for the text 2, else 1. year and week (default: the last completed week; 422 Invalid year or week; weeks are Sunday to Saturday, numbered per calendar year, week 0 is the days before the first Sunday). Answers {gender, year, week, previous, next, weekOf, summaryStart, summaryEnd, levels, classes, lastWeek, periodFrom, periodTo, rows}; level narrows classes and lastWeek by exact name, and rows to the classes kept. periodFrom and periodTo are the window's days (YYYY-MM-DD). rows are every class week of the window behind the figures of classes: a lastWeek item plus from and to (the week's days) and attendanceSessionId, the week's session when the caller's sessions:update reach holds the class (GET /classes/{class_id}/conduction/{session_id} then answers its names) and the session's stored attendance equals the number of its marks with present, else null. A week with no day in the calendar or one not yet begun answers an empty report (PHP prints a fatal error). Slice: features/report-conduction/ReportConduction.cs.
       security:
         - memberToken: []
       parameters:
@@ -1720,7 +1720,7 @@ paths:
       operationId: reportSummary
       summary: Per class over the months: sessions expected, held, not filled, averages, subjects
       description: |
-        reports:read for the gender (403). from (required: PHP's default is built from an invalid date text, so a request without it is always 422) and to (default this month) are months MM-YYYY; no 12-month limit. Answers {gender, from, to, levels, classes[{classId, level, class, teacher, expected, conducted, notFilled, notConducted, avgStudents, avgDuration, percentNotFilled, percentConduction, percentAttendance, subjects|null}]}, every figure a whole number. A class with no schedule slot in a finished week is not listed. Slice: features/report-summary/ReportSummary.cs.
+        reports:read for the gender (403). from (required: PHP's default is built from an invalid date text, so a request without it is always 422) and to (default this month) are months MM-YYYY; no 12-month limit. Answers {gender, from, to, levels, classes[{classId, level, class, teacher, expected, conducted, notFilled, notConducted, avgStudents, avgDuration, percentNotFilled, percentConduction, percentAttendance, subjects|null}], periodFrom, periodTo}, every figure a whole number. periodFrom and periodTo are the days counted, YYYY-MM-DD: the months widened to whole weeks. A class with no schedule slot in a finished week is not listed. Slice: features/report-summary/ReportSummary.cs.
       security:
         - memberToken: []
       parameters:
@@ -1803,11 +1803,13 @@ paths:
       operationId: reportClassSessionHistory
       summary: A class's sessions, newest day first
       description: |
-        reports:read with no target (403). A class that is missing, closed or out of the caller's reach answers 200 {sessions: []}. At most 5000 sessions. Slice: features/report-class-session-history/ReportClassSessionHistory.cs.
+        reports:read with no target (403). from and to are optional days YYYY-MM-DD, both or neither, from not after to, else 422; no longest period. Answers {sessions[{date, held, reason, quran, arabic, aqaed, ahkam, akhlaq, other, duration|null, present, marked, subjects[arabic|aqaed|ahkam|akhlaq|other]}], from|null, to|null, notFilled[day]|null}; present, marked and subjects are empty (0, []) for a session not held. With dates only those days' sessions, and notFilled lists the schedule slot days with no form, ascending (a day twice for two slots); the counts are those of /reports/summary for the same days. A class that is missing, closed or out of the caller's reach answers 200 {sessions: []}, with dates also notFilled: []. At most 5000 sessions. Slice: features/report-class-session-history/ReportClassSessionHistory.cs.
       security:
         - memberToken: []
       parameters:
         - {name: class_id, in: path, required: true, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string}}
+        - {name: to, in: query, required: false, schema: {type: string}}
       responses:
         "200":
           description: The body described above
@@ -1816,6 +1818,7 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /reports/active-teachers:
     get:
       operationId: reportActiveTeachers
@@ -1882,7 +1885,7 @@ paths:
       operationId: reportStudentMatrixRows
       summary: The sessions, MCQs and sessions taught behind one student's figures on the Student Matrix
       description: |
-        The guard and reach of GET /reports/student-matrix (403); class_id above 0, from and to days (default the 365 days to today in IST, at most 366; 422); a student the reach does not hold in that class is 404 "No record of this student in this class for these dates". countedFrom is the later of from and the joining day; sessions is one item per held, not deleted session from then; taught (from the from day, any class, held or not) is null without reports:read, when a session is out of reach, and when there is none; recited is null. GET /reports/student-matrix rows carry classId and conductionOpens. More than 1000 rows in a list is 422 "Choose a shorter period". Slice: features/report-student-matrix-rows/ReportStudentMatrixRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+        The guard and reach of GET /reports/student-matrix (403); class_id above 0, from and to days (default the 365 days to today in IST, at most 366; 422); a student the reach does not hold in that class is 404 "No record of this student in this class for these dates". countedFrom is the later of from and the joining day; sessions is one item per held, not deleted session from then; taught (from the from day, any class, held or not) is null without reports:read, when a session is out of reach, and when there is none; recited is null. GET /reports/student-matrix rows carry classId and conductionOpens. More than 1000 rows in a list is 422 "There are more than 1000 rows. Choose a shorter period". Slice: features/report-student-matrix-rows/ReportStudentMatrixRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
       security:
         - memberToken: []
       parameters:
@@ -2290,7 +2293,7 @@ paths:
       operationId: reportStudents
       summary: Every student of every class in reach with attendance, MCQ and recitation figures over a range of days
       description: |
-        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than 366 days is 422). Answers {gender, from, to, levels, classes[{class, level}], students[{token (text), name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance, recitation, recitationAvg (float), tsrScore, classId, recitationOpens}]}, best tsrScore first; percentages are whole numbers. Only students with an attendance mark of a held session in the range are listed, one row per class. The recitation is PHP's global leaderboard figure (every mark of the range, ranked, then limited to enrolments with status A in active classes, to members of the asked gender and, for an assigned-only caller, to the assigned classes; only the first 1000 rows by rank count, the rest are 0). Slice: features/report-students/ReportStudents.cs.
+        reports:read for the gender (403); from and to are days YYYY-MM-DD (default the 30 days to today; from after to, a bad day or more than ten years is 422). Answers {gender, from, to, levels, classes[{class, level}], students[{token (text), name, level, class, sessions, attendance, totalMcqs, mcqAttempted, mcqPerformance, recitation, recitationAvg (float), tsrScore, classId, recitationOpens}]}, best tsrScore first; percentages are whole numbers. Only students with an attendance mark of a held session in the range are listed, one row per class. The recitation is PHP's global leaderboard figure (every mark of the range, ranked, then limited to enrolments with status A in active classes, to members of the asked gender and, for an assigned-only caller, to the assigned classes; only the first 1000 rows by rank count, the rest are 0). Slice: features/report-students/ReportStudents.cs.
       security:
         - memberToken: []
       parameters:
@@ -2311,7 +2314,7 @@ paths:
       operationId: reportStudentRows
       summary: The sessions, MCQs and recitation behind one student's figures on the student performance report
       description: |
-        reports:read for the gender (403); class_id above 0 and from and to as GET /reports/students (422); a student who is not on the roster of that class, or a class that is out of reach, closed or missing, is 404 "No record of this student in this class for these dates". New fields only on this API: GET /reports/students rows carry classId and recitationOpens (true when the figure is above 0 and every mark behind it is in a class whose session history the caller may open). a student with no attendance mark of a held session in the range, whom the report leaves out, is the same 404; a number two accounts hold is named with both names. sessions is one item per attendance mark of a held session; recited is null when the report figure is 0 as when a mark is out of reach (never an empty list); taught is null. More than 1000 rows in a list is 422 "Choose a shorter period". Slice: features/report-students-rows/ReportStudentsRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+        reports:read for the gender (403); class_id above 0 and from and to as GET /reports/students (422); a student who is not on the roster of that class, or a class that is out of reach, closed or missing, is 404 "No record of this student in this class for these dates". New fields only on this API: GET /reports/students rows carry classId and recitationOpens (true when the figure is above 0 and every mark behind it is in a class whose session history the caller may open). a student with no attendance mark of a held session in the range, whom the report leaves out, is the same 404; a number two accounts hold is named with both names. sessions is one item per attendance mark of a held session; recited is null when the report figure is 0 as when a mark is out of reach (never an empty list); taught is null. More than 1000 rows in a list is 422 "There are more than 1000 rows. Choose a shorter period". Slice: features/report-students-rows/ReportStudentsRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
       security:
         - memberToken: []
       parameters:

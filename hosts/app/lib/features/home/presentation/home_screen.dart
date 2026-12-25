@@ -12,6 +12,7 @@ import '../../../core/router/route_config.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../classes/providers/classes_provider.dart';
+import '../../event_calendar/event_calendar_provider.dart';
 import '../../grand_quiz/providers/grand_quiz_provider.dart';
 import '../../grand_quiz/widgets/grand_quiz_banner.dart';
 import '../providers/pending_forms_provider.dart';
@@ -26,6 +27,7 @@ import 'widgets/my_classes_widget.dart';
 import 'widgets/pending_forms_reminder.dart';
 import 'widgets/teaching_shortcuts.dart';
 import 'widgets/this_week_card.dart';
+import 'widgets/today_card.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -80,9 +82,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
       // Refresh grand/mega quiz info
       refreshTasks.add(ref.read(grandQuizProvider.notifier).refresh());
 
-      // Only registered members have classes
+      // Only registered members have classes and a calendar
       if (loadsClasses) {
         refreshTasks.add(ref.read(classesProvider.notifier).refresh());
+        // A failure keeps the saved copy and throws nothing.
+        refreshTasks.add(ref.read(eventCalendarProvider.notifier).refresh());
       }
 
       await Future.wait(refreshTasks);
@@ -168,12 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                             ],
                             const ThisWeekCard(),
                             if (_hasRegisteredMember())
-                              _HomeLink(
-                                key: const ValueKey('home_calendar'),
-                                icon: Icons.calendar_month,
-                                title: 'Calendar',
-                                path: AppRoutes.eventCalendar,
-                              ),
+                              const TodayCard(key: ValueKey('home_calendar')),
                             if (showMyClasses)
                               const _HomeLink(
                                 icon: Icons.event_note,
@@ -211,7 +210,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
 /// One row on Home that opens a screen.
 class _HomeLink extends StatelessWidget {
   const _HomeLink({
-    super.key,
     required this.icon,
     required this.title,
     required this.path,

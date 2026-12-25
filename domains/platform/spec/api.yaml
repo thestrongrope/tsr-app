@@ -291,11 +291,19 @@ paths:
       description: |
         Permission feedback:review (403). A malformed id (not 1 to 18 ASCII digits, or 0) is 404 "Feedback item not found" before anything is recorded; a well-formed id of no item is 404 after the admin audit row and
         the count. Handle and unhandle share a limit of 120 calls an hour per reviewer (429). Repeating a mark changes nothing and answers the item as it is.
+        The optional body asks to tell the sender (not in PHP): one inbox message and a queued push for each device, recorded with the mark or not at all. No body is "do not tell".
+        After the count, a body that is not JSON, a wrong type or a note over 500 characters is 422 and changes nothing.
         Slice: features/admin-feedback-mark/AdminFeedbackMark.cs.
       security:
         - memberToken: []
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandleFeedbackRequest"
       responses:
         "200":
           description: The item
@@ -309,6 +317,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
         "429":
           $ref: "#/components/responses/Problem"
         "500":
@@ -317,7 +327,7 @@ paths:
     post:
       operationId: unhandleAdminFeedback
       summary: Mark a feedback item unhandled
-      description: The same checks, limit and answers as handle; clears handledAt and handledBy.
+      description: The same checks, limit and answers as handle; clears handledAt and handledBy, keeps toldAt and toldNote, and ignores a body. tellResult is null.
       security:
         - memberToken: []
       parameters:
@@ -502,8 +512,11 @@ components:
       maxLength: 2000
     FeedbackReviewItem:
       type: object
-      required: [id, text, createdAt, isHandled, handledAt, handledBy, sender]
+      required: [id, text, createdAt, isHandled, handledAt, handledBy, sender, toldAt, toldNote, senderHasAccount]
       properties:
+        toldAt: {type: [string, "null"], description: "When the sender was told that it is handled; UTC, as createdAt. Stays when the item is marked unhandled"}
+        toldNote: {type: [string, "null"], description: "The reviewer's note that was sent"}
+        senderHasAccount: {type: boolean, description: "Whether a message can reach the sender. True for a member with a blank name, whom sender calls Former member"}
         id: {type: integer, minimum: 1}
         text: {type: string, description: "The message, HTML-decoded as PHP's text cast does."}
         createdAt: {type: string, description: "UTC, yyyy-MM-ddTHH:mm:ss, no zone", examples: ["2026-01-06T10:00:00"]}
@@ -535,10 +548,19 @@ components:
         pageSize: {type: integer, minimum: 1, maximum: 100}
     FeedbackItemAnswer:
       type: object
-      required: [item]
+      required: [item, tellResult]
       properties:
         item:
           $ref: "#/components/schemas/FeedbackReviewItem"
+        tellResult:
+          type: [string, "null"]
+          enum: [told, not_asked, already_handled, already_told, no_account, null]
+          description: What became of telling the sender; null for unhandle.
+    HandleFeedbackRequest:
+      type: object
+      properties:
+        tellSender: {type: [boolean, "null"], description: "Absent, null or false: mark only"}
+        note: {type: [string, "null"], description: "Trimmed; at most 500 Unicode code points; a blank one is none. Ignored when tellSender is not true"}
     Problem:
       type: object
       required: [detail]

@@ -165,7 +165,7 @@ Future<ClassModel?> showTeachingClassPicker(
           ),
           for (final c in classes)
             ListTile(
-              title: Text(c.name),
+              title: Text(c.code),
               onTap: () => Navigator.of(sheetContext).pop(c),
             ),
         ],

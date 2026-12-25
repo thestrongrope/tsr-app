@@ -107,6 +107,8 @@ paths:
       summary: What has been sent, newest first, with who it reached
       description: |
         Permission notifications:broadcast (403 "Only super administrators can view notification history"). limit (default 50, at most 200 used), offset.
+        sender_name and sender_email are null when the system sent it, or when the sender has no name or account now.
+        Answers to one member's feedback are left out (they are private; the statistics still count them).
         Slice: features/notifications-history/NotificationsHistory.cs.
       security: [{memberToken: []}]
       responses:

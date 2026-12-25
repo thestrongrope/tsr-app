@@ -30,7 +30,7 @@ public static partial class ContentModule
     {
         services.AddTsrDataSource();
         services.AddScoped<ListPublishedArticlesHandler>();
-        // The latest videos: the channel's public feed over HTTP (10 seconds and 2 MB at most a call, no redirect followed), kept in memory by one LatestVideos.
+        // The latest videos: the channel's public feed over HTTP (10 seconds and 2 MB at most a call, no redirect followed), kept in memory by one LatestVideos, which also saves the last list.
         services.AddHttpClient(YouTubeFeed.ClientName, YouTubeFeed.Configure).ConfigurePrimaryHttpMessageHandler(YouTubeFeed.Handler);
         services.AddSingleton<IVideoFeed, YouTubeFeed>();
         services.AddSingleton<LatestVideos>();

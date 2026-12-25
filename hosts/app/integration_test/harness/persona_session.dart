@@ -157,6 +157,9 @@ Future<void> searchClassList(PatrolIntegrationTester $, String text) async {
       .jumpTo(0);
   await $.tester.pump();
   await $.tester.enterText(find.byType(TextField).first, text);
+  // On iOS a focused box animates its cursor almost without a break, so a
+  // settle ends only by luck while the box has the focus.
+  FocusManager.instance.primaryFocus?.unfocus();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 }
 
@@ -393,7 +396,8 @@ Future<void> expectReportsOnlyAdmin(
   await admin.conductionReportCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.conductionReportTitle.waitUntilVisible();
-  await $('This week').waitUntilVisible();
+  // The heading has no dates when no class was expected to meet that week.
+  await $(RegExp(r'^Week \d+')).waitUntilVisible();
   for (final code in mustNotSee) {
     expect(
       $(code),

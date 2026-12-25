@@ -13,6 +13,7 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../models/class_sessions_report.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/level_filter.dart';
+import '../widgets/report_dates.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -222,18 +223,87 @@ class _ClassCard extends StatelessWidget {
   }
 }
 
-/// Every session recorded for one class, newest first, with Share.
+/// Which sessions of a period are on screen; [value] is `show` in the address,
+/// and the chips are in the order declared here.
+enum SessionsView {
+  all('all', 'All'),
+  conducted('conducted', 'Conducted'),
+  timed('timed', 'With minutes'),
+  notConducted('not_conducted', 'Not conducted'),
+  notFilled('not_filled', 'Not filled'),
+  arabic('arabic', 'Arabic'),
+  aqaed('aqaed', 'Aqaed'),
+  ahkam('ahkam', 'Ahkam'),
+  akhlaq('akhlaq', 'Akhlaq'),
+  other('other', 'Other');
+
+  const SessionsView(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  /// An unknown [value] reads as all.
+  static SessionsView of(String? value) =>
+      values.firstWhere((v) => v.value == value, orElse: () => all);
+
+  /// Whether the view lists [s]; "not filled" lists days, not sessions.
+  bool takes(ClassSession s) => switch (this) {
+    all => true,
+    conducted => s.held,
+    timed => s.held && (s.duration ?? 0) > 0,
+    notConducted => !s.held,
+    notFilled => false,
+    arabic ||
+    aqaed ||
+    ahkam ||
+    akhlaq ||
+    other => s.held && s.subjects.contains(value),
+  };
+
+  int countIn(ClassSessionHistory data) => this == notFilled
+      ? data.notFilled.length
+      : data.sessions.where(takes).length;
+
+  /// Whether the chip is offered when no filter has chosen it.
+  bool appliesTo(ClassSessionHistory data) => switch (this) {
+    all || conducted || notConducted || notFilled => true,
+    _ => countIn(data) > 0,
+  };
+}
+
+/// Every session recorded for one class, newest first, with Share; or those of a
+/// period (416), with a filter. The period and the filter live in the address,
+/// so a reload keeps them.
 class ClassSessionHistoryScreen extends ConsumerStatefulWidget {
   const ClassSessionHistoryScreen({
     super.key,
     required this.classId,
     this.title,
+    this.from,
+    this.to,
+    this.view = SessionsView.all,
   });
+
+  factory ClassSessionHistoryScreen.fromRoute(GoRouterState state) {
+    final params = state.uri.queryParameters;
+    return ClassSessionHistoryScreen(
+      classId: int.parse(state.pathParameters['classId']!),
+      title: state.extra as String?,
+      from: params['from'],
+      to: params['to'],
+      view: SessionsView.of(params['show']),
+    );
+  }
 
   final int classId;
 
   /// The class, as the list named it; the history alone does not carry it.
   final String? title;
+
+  /// The period asked for, `YYYY-MM-DD`; both null for every session.
+  final String? from;
+  final String? to;
+  final SessionsView view;
 
   @override
   ConsumerState<ClassSessionHistoryScreen> createState() =>
@@ -243,6 +313,9 @@ class ClassSessionHistoryScreen extends ConsumerStatefulWidget {
 class _ClassSessionHistoryScreenState
     extends ConsumerState<ClassSessionHistoryScreen> {
   bool _sharing = false;
+
+  ClassSessionHistoryQuery get _query =>
+      (classId: widget.classId, from: widget.from, to: widget.to);
 
   Future<void> _share(ReportFormat format) async {
     setState(() => _sharing = true);
@@ -260,16 +333,43 @@ class _ClassSessionHistoryScreenState
     }
   }
 
+  /// The same page with [changes] in its address, still named.
+  void _show(Map<String, String> changes) {
+    final uri = GoRouterState.of(context).uri;
+    context.replace(
+      uri
+          .replace(queryParameters: {...uri.queryParameters, ...changes})
+          .toString(),
+      extra: widget.title,
+    );
+  }
+
+  Future<void> _pickDates(String? from, String? to) async {
+    final days = await pickReportDates(context, from, to);
+    if (days == null || !mounted) return;
+    _show({'from': days.from, 'to': days.to});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final history = ref.watch(classSessionHistoryProvider(widget.classId));
+    final history = ref.watch(classSessionHistoryProvider(_query));
+    final data = history.asData?.value;
+    // Once the server has answered, only the days it says it counted: one that
+    // does not know the period returns every session.
+    final from = data == null ? widget.from : data.from;
+    final to = data == null ? widget.to : data.to;
+    // The download has no dates, so it is not offered beside a period.
+    final shareable =
+        widget.from == null &&
+        widget.to == null &&
+        (data?.sessions.isNotEmpty ?? false);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
         title: Text(widget.title ?? 'Class sessions'),
         actions: [
-          if (history.asData case AsyncData(:final value) when value.isNotEmpty)
+          if (shareable)
             PopupMenuButton<ReportFormat>(
               tooltip: 'Share',
               icon: const Icon(Icons.ios_share),
@@ -290,44 +390,119 @@ class _ClassSessionHistoryScreenState
       ),
       body: ListView(
         padding: withTabBarInset(context, const EdgeInsets.all(16)),
-        children: history.when(
-          loading: () => [
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => _pickDates(from, to),
+            icon: const Icon(Icons.date_range),
+            label: Text(
+              from == null || to == null ? 'Choose dates' : '$from to $to',
             ),
-          ],
-          error: (_, _) => [
-            const Text('The sessions could not be loaded.'),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ElevatedButton(
-                onPressed: () =>
-                    ref.invalidate(classSessionHistoryProvider(widget.classId)),
-                child: const Text('Try again'),
+          ),
+          const SizedBox(height: 12),
+          ...history.when(
+            loading: () => [
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
               ),
-            ),
-          ],
-          data: (sessions) => sessions.isEmpty
-              ? [const Text('No sessions have been recorded for this class.')]
-              : [
-                  CardColumns(
-                    children: [
-                      for (final s in sessions) _SessionCard(session: s),
-                    ],
-                  ),
-                ],
-        ),
+            ],
+            error: (error, _) => _error(error),
+            data: _body,
+          ),
+        ],
       ),
     );
+  }
+
+  List<Widget> _error(Object error) => [
+    // A refused period says what is wrong with it.
+    Text(
+      error is ApiException && error.statusCode == 422
+          ? error.message
+          : 'The sessions could not be loaded.',
+    ),
+    const SizedBox(height: 12),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: ElevatedButton(
+        onPressed: () => ref.invalidate(classSessionHistoryProvider(_query)),
+        child: const Text('Try again'),
+      ),
+    ),
+  ];
+
+  List<Widget> _body(ClassSessionHistory data) {
+    if (data.from == null || data.to == null) {
+      return data.sessions.isEmpty
+          ? [const Text('No sessions have been recorded for this class.')]
+          : [_cards(data.sessions, counted: false)];
+    }
+    final view = widget.view;
+    final sessions = data.sessions.where(view.takes).toList();
+
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final v in SessionsView.values)
+            if (v == view || v.appliesTo(data))
+              ChoiceChip(
+                label: Text('${v.label} ${v.countIn(data)}'),
+                selected: v == view,
+                onSelected: (_) => _show({'show': v.value}),
+              ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      if (view.countIn(data) == 0)
+        const Text('Nothing to show for this period.')
+      else if (view == SessionsView.notFilled)
+        ..._notFilled(data.notFilled)
+      else
+        _cards(sessions, counted: true),
+    ];
+  }
+
+  Widget _cards(List<ClassSession> sessions, {required bool counted}) =>
+      CardColumns(
+        children: [
+          for (final s in sessions) _SessionCard(session: s, counted: counted),
+        ],
+      );
+
+  List<Widget> _notFilled(List<String> days) {
+    final textTheme = Theme.of(context).textTheme;
+    return [
+      Text(
+        'Not filled',
+        style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+      ),
+      const Text('A form filled on another day covers the nearest class date.'),
+      const SizedBox(height: 8),
+      CardColumns(
+        children: [
+          for (final day in days)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_day(day)),
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 }
 
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.session});
+  const _SessionCard({required this.session, required this.counted});
 
   final ClassSession session;
+
+  /// Whether to state how many were present, and for how long.
+  final bool counted;
 
   @override
   Widget build(BuildContext context) {
@@ -358,6 +533,15 @@ class _SessionCard extends StatelessWidget {
               Text('Quran: ${session.quran}', style: muted),
             for (final topic in session.topics.entries)
               Text('${topic.key}: ${topic.value}', style: muted),
+            if (counted && session.held) ...[
+              if (session.present != null && session.marked != null)
+                Text(
+                  '${session.present} present of ${session.marked} marked',
+                  style: muted,
+                ),
+              if ((session.duration ?? 0) > 0)
+                Text('${session.duration} min', style: muted),
+            ],
           ],
         ),
       ),

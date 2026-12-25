@@ -6,10 +6,14 @@ namespace Tsr.Classes.Api.Domain;
 /// <summary>
 /// PHP <c>MisModel::summary</c>'s query, shared by the summary report and the pending report (its "Not Filled" figure comes from <c>summaryReport</c>): per class over the months, the sums the figures are made of.
 /// Only classes with a schedule slot in a finished week are listed (inner join on the expected slots); the expected slots count from 2021-11-01.
+/// A schedule's day is 1 for Monday to 7 for Sunday, so <c>day % 7</c> is PostgreSQL's <c>dow</c>. PHP read 1 as Sunday here: its whole weeks hold as many slots, its cut weeks can differ.
 /// </summary>
 internal static class SummaryRows
 {
     private static readonly DateOnly SchoolStart = new(2021, 11, 1);
+
+    // Far above one class's slots since the school started (weeks times slots a week).
+    private const int MaxSlots = 20000;
 
     internal sealed record Row(
         int Id, string Level, string Class, string? Teacher, int Expected, int Submitted, int Conducted, long Attended, long Marked, int DurationCount, long Duration,
@@ -34,8 +38,37 @@ internal static class SummaryRows
             return [];
         }
 
-        var weeks = ReportCalendar.Weeks(start > SchoolStart ? start : SchoolStart, end < today ? end : today);
-        return await RowsAsync(db, ids, weeks, start, end, today, ct);
+        return await RowsAsync(db, ids, WeeksOf(start, end, today), start, end, today, ct);
+    }
+
+    private static IReadOnlyList<ReportCalendar.Week> WeeksOf(DateOnly start, DateOnly end, DateOnly today) =>
+        ReportCalendar.Weeks(start > SchoolStart ? start : SchoolStart, end < today ? end : today);
+
+    /// <summary>
+    /// The dates of the slots that <c>e</c> below counts for one class over the days <paramref name="start"/> to <paramref name="end"/>, one per schedule slot and week: the same conditions, so keep the two together. One query.
+    /// </summary>
+    public static async Task<List<DateOnly>> SlotsAsync(NpgsqlDataSource db, long classId, DateOnly start, DateOnly end, DateOnly today, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var weeks = WeeksOf(start, end, today);
+        var mins = weeks.Select(w => w.Min.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToArray();
+        var maxs = weeks.Select(w => w.Max.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToArray();
+        var schoolStart = SchoolStart;
+        return await db.ListAsync(
+            $"""
+                with wk as (select min_dt, max_dt from unnest({mins}::date[], {maxs}::date[]) as w(min_dt, max_dt))
+                select wk.min_dt + (cs.day % 7 - extract(dow from wk.min_dt)::int) as "Day"
+                from classes.classes c
+                join classes.class_schedules cs on cs.class_id = c.id and cs.deleted_at is null
+                join wk on wk.min_dt >= greatest(coalesce(c.started_on, {schoolStart}), {start})
+                       and wk.max_dt <= least({today}, coalesce(c.shutdown_on, {today}), coalesce(c.completed_on, {today}), {end})
+                where c.id = {classId}
+                  and extract(dow from wk.min_dt)::int <= cs.day % 7 and extract(dow from wk.max_dt)::int >= cs.day % 7
+                order by 1
+                limit {MaxSlots}
+                """,
+            r => r.Date("Day"),
+            ct);
     }
 
     // `e`: each class's schedule slots in the finished weeks of the window (a week counts when it lies inside the class's own start and end and is over); `a`: its sessions of the window;
@@ -55,7 +88,7 @@ internal static class SummaryRows
                     join wk on wk.min_dt >= greatest(coalesce(c.started_on, {schoolStart}), {start})
                            and wk.max_dt <= least({today}, coalesce(c.shutdown_on, {today}), coalesce(c.completed_on, {today}), {end})
                     where c.id = any({ids})
-                      and extract(dow from wk.min_dt)::int + 1 <= cs.day and extract(dow from wk.max_dt)::int + 1 >= cs.day
+                      and extract(dow from wk.min_dt)::int <= cs.day % 7 and extract(dow from wk.max_dt)::int >= cs.day % 7
                     group by c.id),
                 a as (
                     select s.class_id as id, count(s.id)::int as submitted, coalesce(sum(s.conducted), 0)::int as conducted,

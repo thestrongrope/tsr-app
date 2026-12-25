@@ -16,7 +16,7 @@ Tests: **DB** = `db/tests/MePendingFormsTests.cs`, **Reminder** = `hosts/app/tes
 
 | ID | Requirement (EARS) | Priority | Verification |
 |---|---|---|---|
-| HOME-R1 | The app SHALL list a member's classes on Home in this order: the classes they teach, the classes they manage, the classes they attend, and among the attended ones a class they are class admin of first; each group keeps the server's order | Must | Test: Widget "HOME-R1" |
+| HOME-R1 | The app SHALL list a member's classes on Home in this order: the classes they teach, the classes they manage, the classes they attend, and among the attended ones a class they are class admin of first; each group is in the order of `GET /classes`: by level, then the number at the end of the class code (SM2 before SM15), then the code | Must | Test: Widget "HOME-R1"; DB `ClassOrderTests.cs` |
 | HOME-R2 | The app SHALL show every class the member teaches or is class admin of; the limit of two SHALL apply only to the remaining classes, and "View all" SHALL show while a class is left out | Must | Test: Widget "HOME-R2" (three cases) |
 | HOME-R3 | WHEN a member taps "Guide" on a class card THEN the app SHALL open that class's level guide; a tap elsewhere on the card opens the class's page. The button has a tooltip "Read the level guide" and a tap target of at least 48 px | Must | Test: Home "HOME-R3" (three cases) |
 | HOME-R4 | IF the member has no class THEN the app SHALL NOT show the "My Classes" section | Must | Test: Home "HOME-R4" |

@@ -49,6 +49,14 @@ SELECT (SELECT coalesce(max(id), 0) FROM classes.class_sessions) + v.n, c.id, c.
 FROM (VALUES (1, 21, 1, NULL, 1, 7), (2, 14, 1, NULL, 2, 5), (3, 7, 0, 'Patrol: not held', NULL, NULL)) AS v (n, ago, conducted, reason, surah, verse)
 JOIN classes.classes c ON c.code = 'RTM1';
 
+-- 22 older records of RTM1, the two oldest not held, from before its student joined: 25 in all, more than the first page of Class Conduction holds
+-- (persona_ladies_teacher_conduction_totals_test.dart, issue 402).
+INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, non_conduction_reason, created_by)
+SELECT (SELECT coalesce(max(id), 0) FROM classes.class_sessions) + n, c.id, c.teacher, current_date - (63 + 7 * n), CASE WHEN n > 20 THEN 0 ELSE 1 END,
+       CASE WHEN n > 20 THEN 'Patrol: not held' END, c.teacher
+FROM generate_series(1, 22) AS n
+JOIN classes.classes c ON c.code = 'RTM1';
+
 INSERT INTO classes.class_audit_log (id, class_id, action, details, performed_by)
 SELECT (SELECT coalesce(max(id), 0) FROM classes.class_audit_log) + 1, c.id, 'deactivated', '{"reason": "Patrol fixture"}',
        (SELECT token FROM identity.users WHERE email = 'persona.superadmin@demo.invalid')

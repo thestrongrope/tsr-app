@@ -14,7 +14,7 @@ namespace Tsr.Db.Tests;
 /// <summary>
 /// Issue 100, CON-Q1: no path of content holds two connections of the data source at once, so no number of requests or copies can starve the pool by waiting on itself.
 /// Proved with a pool of one: a path that needed a second connection would wait for the first, which it holds itself, and fail at the 5 s timeout.
-/// Paths covered: every route (the six Library reads, the surah list, the stub list, the event calendar), the calendar's import, the copy's store path (state read, then the transaction),
+/// Paths covered: every route (the six Library reads, the surah list, the stub list, the event calendar), the save and the load of the latest videos, the calendar's import, the copy's store path (state read, then the transaction),
 /// its keep and unchanged paths, and <see cref="ContentModule.LoadContentAsync"/>.
 /// </summary>
 public sealed class ContentPoolTests
@@ -71,6 +71,30 @@ public sealed class ContentPoolTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage { Content = new StringContent(list) });
+    }
+
+    // The routes' scenario has no channel, so it never reaches the saved list: this does, by a good read and then a new instance with a failing feed.
+    [Test]
+    public async Task The_latest_videos_are_saved_and_loaded_with_a_pool_of_one_connection()
+    {
+        await using var run = await StartAsync("latest-videos");
+        await using var source = OnePooledConnection(run.Services);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [YouTubeFeed.ChannelSetting] = "UC-synthetic-channel" })
+            .Build();
+        var video = new FeedVideo("vid01", "Lesson 1", string.Empty, string.Empty, string.Empty, 0);
+        using var saving = new LatestVideos(new OneAnswer(Result.Ok<IReadOnlyList<FeedVideo>>([video])), source, configuration, GoldenScenario.Clock, NullLogger<LatestVideos>.Instance);
+        using var loading = new LatestVideos(new OneAnswer(Result.Fail<IReadOnlyList<FeedVideo>>("down")), source, configuration, GoldenScenario.Clock, NullLogger<LatestVideos>.Instance);
+
+        await saving.TakeAsync(10, CancellationToken.None);
+        var loaded = await loading.TakeAsync(10, CancellationToken.None);
+
+        Assert.That(loaded.Videos, Is.EqualTo(new[] { video }));
+    }
+
+    private sealed class OneAnswer(Result<IReadOnlyList<FeedVideo>> answer) : IVideoFeed
+    {
+        public Task<Result<IReadOnlyList<FeedVideo>>> ReadAsync(CancellationToken ct) => Task.FromResult(answer);
     }
 
     [Test]

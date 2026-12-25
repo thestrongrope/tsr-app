@@ -16,9 +16,9 @@ content are planned (`domains/CLAUDE.md`).
 | `v1-category-articles` | `GET /api/v1/taxonomies/categories/{slug}/articles` | built (8 Dec 2026); public; one category and a page of its articles; the query and items of `domain/PublishedArticleList.cs` |
 | `v1-tags` | `GET /api/v1/taxonomies/tags` | built; public; tags by use |
 | `v1-publications` | `GET /api/v1/publications` | built; public; the publications with their links |
-| `v1-videos` | `GET /api/v1/youtube` | built; public; the channel's latest videos, kept in memory |
+| `v1-videos` | `GET /api/v1/youtube` | built; public; the channel's latest videos, kept in memory, the last list also saved |
 | `holy-quran` | `GET /holy-quran` | built; sign-in only |
-| `calendar` | `GET /calendar` | built, not released; sign-in only; the last accepted event calendar, the same for every member |
+| `calendar` | `GET /calendar` | built; sign-in only; the last accepted event calendar, the same for every member |
 | `list-published-articles` | `GET /articles` | stub (site spike); public; reads `content.articles` |
 
 **The stub is separate from the Library reads.** `GET /articles` and its table `content.articles` (seeded rows, the
@@ -41,7 +41,7 @@ Each is marked `security: []` in `spec/api.yaml`. Why each is public, and why it
 | `GET /api/v1/taxonomies/categories` | the same | categories are public; the counts are over `published_articles` |
 | `GET /api/v1/taxonomies/tags` | the same | tags and counts come from `published_articles` only |
 | `GET /api/v1/publications` | the same | it reads `content.publications`, the entries of the public publications page that have a link |
-| `GET /api/v1/youtube` | the same; the home screen shows it to guests | it sends what the channel's public feed lists; no database |
+| `GET /api/v1/youtube` | the same; the home screen shows it to guests | it sends what the channel's public feed lists, now or as saved in `content.latest_videos` |
 | `GET /articles` (stub) | it was the site spike's list; no reader today | the published rule is in the query of `ListPublishedArticles` |
 
 The `/api/v1/` Library routes answer in the website's shape, `{success, data, meta, pagination}`, and fail as
@@ -76,7 +76,7 @@ outward and no member data. Tests call one tick with a stub handler (`db/tests/E
 | `TSR_CONTENT_DIR` | the worker, each tick; `content-load` |  The content directory inside the container. Unset, empty or missing: every tick keeps the last set with cause `no content directory`. The compose files mount the files read-only at `/var/tsr/content`; the default test stack sets this to that path, the dev stack leaves it empty; production sets it to the copy in the image (`hosts/api/Dockerfile`: the three text folders, not `downloads/`) |
 | `TSR_EVENT_CALENDAR_URL` | `event-calendar-import`, each tick | The calendar's source. Absent (dev and production): the public address in the code. Set to nothing (every test stack and `db/tests`): no call |
 | `TSR_CONTENT_SRC` | `docker-compose.dev.yml` only, never the code | The host directory mounted at `/var/tsr/content`. Default `./db/synthetic/content`; a parity run names the website's own content files |
-| `TSR_YOUTUBE_CHANNEL_ID` | `YouTubeFeed`, and `V1Videos` for `data.meta.channelId` | Absent (dev and production): the channel in the code, `YouTubeFeed.DefaultChannel`, a public id. Present: the channel named. Set to nothing (every test stack and the test host of `db/tests`): no outside call, an empty list |
+| `TSR_YOUTUBE_CHANNEL_ID` | `YouTubeFeed`, `LatestVideos` for the saved list, and `V1Videos` for `data.meta.channelId` | Absent (dev and production): the channel in the code, `YouTubeFeed.DefaultChannel`, a public id. Present: the channel named. Set to nothing (every test stack and the test host of `db/tests`): no outside call, no list saved or served from the database, an empty list |
 | `TSR_YOUTUBE_FEED_URL` | `YouTubeFeed` | The feed's address; `http` or `https` only. Empty: YouTube's own. In no compose file |
 
 None is required: the API starts without them.
@@ -99,7 +99,7 @@ None is required: the API starts without them.
 | Markdown to safe HTML (CommonMark with footnotes, pipe tables and bare web addresses as links, LIB-D18), reading time | `api/domain/ArticleHtml.cs` |
 | One refresh, the half rule, the hash (the reads and the copy run on the shared `NpgsqlDataSource`, `shared/api`) | `api/domain/ContentRefresh.cs` |
 | The two answers written from a value (surahs, the stub list), by a source-generated JSON context | `api/domain/ContentJson.cs` (`ContentJson.Tests.cs` writes them with reflection off) |
-| The feed reader and the 30 minute copy | `api/domain/LatestVideos.cs` |
+| The feed reader, the 30 minute copy and the saved list | `api/domain/LatestVideos.cs` |
 | Database-backed tests | `db/tests/V1*Tests.cs`, `ContentRefreshTests.cs`, `ContentFilesTests.cs`, `LatestVideosTests.cs`, `YouTubeFeedTests.cs`, `LibraryReadsSchemaTests.cs`, `EventCalendarImportTests.cs` |
 | The published content of the repository (published only, LIB-D19; the publication PDFs in `content/downloads/`, LIB-D10, carried by the site image only, LIB-R36): where it comes from, the import, the guard (LIB-R37) | `/content/README.md` (at the repository root), `tools/content-import.sh`, `tools/prove-content-import.sh`, `api/tests/ContentGuard.cs` |
 | The synthetic content files (12 published, 2 drafts) | `db/synthetic/content/` (its `README.md` maps files to cases) |
@@ -112,7 +112,7 @@ None is required: the API starts without them.
 | The fixed pages of the static site (`/<slug>/` for each `content/pages/*.md` but the publications page; read from `content/pages/` at build time, not from the API; the front matter, the text clean-up and the classes are `site/PageFiles.cs`, the markup `site/FixedPage.razor`; the build copies the files beside the program as `content-pages/`) | `site/PageFiles.cs` |
 | The Self-reflection pages of the static site (`/self-reflection/en`, `/ur`, `/gu` and the entry; the words are `site/self-reflection.json`, the rules of what is written are `site/SelfReflection.cs`; scoring and storage are pure functions in `hosts/site/wwwroot/self-reflection.js`) | `site/SelfReflectionPage.razor` |
 | Failure and pool tests of the reads and the copy (Docker) | `db/tests/ContentFailureTests.cs`, `ContentPoolTests.cs` (every route and the copy on a pool of one connection) |
-| Tables | schema `content` in `api/ContentContext.cs` (used by the migrate job only), migrations in `api/Migrations/`, the three row types the copy stores (article, category, publication) in `api/ContentRows.cs`. The tables: `published_articles`, `categories`, `publications`, `refresh_state` (the Library copy); `articles` (the stub); `holy_quran`; `event_calendar` (one row) |
+| Tables | schema `content` in `api/ContentContext.cs` (used by the migrate job only), migrations in `api/Migrations/`, the three row types the copy stores (article, category, publication) in `api/ContentRows.cs`. The tables: `published_articles`, `categories`, `publications`, `refresh_state` (the Library copy); `articles` (the stub); `holy_quran`; `event_calendar` (one row); `latest_videos` (one row) |
 
 Slugs, categories and tags of the Library copy are case-sensitive `text`, the written exception to "every text column
 is citext" (`db/tests/SchemaGuardTests.cs`).

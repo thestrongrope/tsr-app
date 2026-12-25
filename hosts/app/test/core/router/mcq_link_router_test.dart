@@ -115,7 +115,7 @@ void main() {
       AppRoutes.splash,
     );
     expect(to, link);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await pumpEventQueue();
     expect(container.read(pendingDeepLinkProvider), isNull);
   });
 
@@ -148,7 +148,7 @@ void main() {
       AppRoutes.profileCompletion,
     );
     expect(to, link);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await pumpEventQueue();
     expect(container.read(pendingDeepLinkProvider), isNull);
   });
 

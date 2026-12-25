@@ -46,11 +46,15 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
 
   /// The pulse repeats for ever, so it stops when the member has turned
   /// animations off. That is also what lets Patrol's pumpAndSettle finish.
+  /// Android reports that as disableAnimations; iOS only as Reduce Motion.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
+    final animationsOff = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final iosReduceMotion = View.of(
+      context,
+    ).platformDispatcher.accessibilityFeatures.reduceMotion;
+    if (animationsOff || iosReduceMotion) {
       _shimmerController.stop();
       return;
     }

@@ -20,16 +20,28 @@ class FeedbackRepository {
     return FeedbackPage.fromJson(body);
   }
 
-  /// Marks a feedback item handled.
-  Future<FeedbackItem> markHandled(int id) async {
+  /// The longest note the server takes, in Unicode code points.
+  static const maxNoteLength = 500;
+
+  /// Marks a feedback item handled and, when [tellSender], sends its sender a
+  /// message with the optional [note].
+  Future<HandledFeedback> markHandled(
+    int id, {
+    required bool tellSender,
+    String? note,
+  }) async {
     final body = await _apiClient.post<dynamic>(
       AppConstants.adminFeedbackHandleEndpoint(id),
+      data: {'tellSender': tellSender, 'note': note},
     );
     if (body is! Map<String, dynamic> ||
         body['item'] is! Map<String, dynamic>) {
       throw const FormatException('Expected item object in response');
     }
-    return FeedbackItem.fromJson(body['item'] as Map<String, dynamic>);
+    return HandledFeedback(
+      FeedbackItem.fromJson(body['item'] as Map<String, dynamic>),
+      TellResult.fromWire(body['tellResult']),
+    );
   }
 
   /// Marks a feedback item unhandled.
