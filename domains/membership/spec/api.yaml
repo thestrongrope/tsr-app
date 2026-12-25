@@ -536,6 +536,88 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+  /reports/registrations/newly-registered:
+    get:
+      operationId: reportRegistrationsNew
+      summary: The newly registered people, who have never been in a class
+      description: |
+        registrations:read for the gender, as GET /reports/registrations. Answers {gender, complete, registrants[...]}: the people on that list who have never had an enrolment, each item as there, newest registration first, at most 5000; complete is false when there were more. Capability: capabilities/registrations-page.md. Slice: features/report-registrations-new/ReportRegistrationsNew.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: gender, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+  /reports/registrations/newly-registered/download:
+    get:
+      operationId: reportRegistrationsNewDownload
+      summary: The newly registered people, as an xlsx or PDF file
+      description: |
+        format must be xlsx or pdf (422, checked before the sign-in), then registrations:read for the gender (403). The same people as the list, with every column the screen shows. A PDF of more than 1000 people is 422 "This list is too long for a PDF. Share it as Excel."; a PDF that cannot be rendered is 503. Named Registrations-new-Gents-YYYYMMDD. Slice: features/report-registrations-new-download/ReportRegistrationsNewDownload.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
+        - {name: gender, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The file (attachment)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /reports/registrations/removed:
+    get:
+      operationId: reportRegistrationsRemoved
+      summary: The people removed from a class who are in no active class
+      description: |
+        registrations:read for the gender, as GET /reports/registrations. Answers {gender, complete, people[{token, name, email, mobile, city, country, zip, requestedClass, residenceLocation, preferredLocation, workLocation, birthYear, classLevel, classNumber, profession, islamicStudyYears, interests, registeredOn, classCode, teacherName, joinedOn, leftOn, days, reason, earlierClasses[{classCode, teacherName, joinedOn, leftOn, days, reason}]}]}, latest to leave first, at most 5000; complete is false when there were more. days is null when joinedOn is null or after leftOn. Registration fields are null without a form. Slice: features/report-registrations-removed/ReportRegistrationsRemoved.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: gender, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+  /reports/registrations/removed/download:
+    get:
+      operationId: reportRegistrationsRemovedDownload
+      summary: The removed people, as an xlsx or PDF file
+      description: |
+        format must be xlsx or pdf (422, checked before the sign-in), then registrations:read for the gender (403). The same people as the list; the earlier classes are one text cell. A PDF of more than 1000 people is 422 "This list is too long for a PDF. Share it as Excel."; a PDF that cannot be rendered is 503. Named Registrations-removed-Gents-YYYYMMDD. Slice: features/report-registrations-removed-download/ReportRegistrationsRemovedDownload.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
+        - {name: gender, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The file (attachment)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
   /students/{token}:
     get:
       operationId: studentCard

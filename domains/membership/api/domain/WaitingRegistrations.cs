@@ -14,6 +14,8 @@ namespace Tsr.Membership.Api.Domain;
 // that is not removed in an active class, members whose email ends @thestrongrope.com (case-insensitive) and members with no account are left out; the requested class is shown only while that class is active;
 // the gender is the stored text compared with "1" or "2". Deviations: at most 5000 rows (PHP has no bound); ties on the creation time are ordered by id (PHP: undefined); the text MAX uses the "C" collation
 // (MariaDB: case-insensitive).
+// The newly-registered list and file (issue 391) are this query with one more predicate; they are capped at CategoryDownload.MaxPeople and say when they are not complete.
+// The grouped forms are a materialized CTE, and "never in a class" filters inside it: the planner could otherwise regroup the forms once per person while statistics are stale, and pass the 5 s timeout.
 
 internal static class WaitingRegistrations
 {
@@ -46,26 +48,37 @@ internal static class WaitingRegistrations
     }
 
     /// <summary>The waiting people of one gender, whoever asks (PHP <c>getClassRegistrations</c>).</summary>
-    public static async Task<List<Row>> LoadAsync(NpgsqlDataSource source, int gender, CancellationToken ct)
+    public static Task<List<Row>> LoadAsync(NpgsqlDataSource source, int gender, CancellationToken ct) => LoadAsync(source, gender, neverInAClass: false, MaxRows, ct);
+
+    /// <summary>Newly registered (issue 391): the waiting people who have never had an enrolment of any kind, so a part of the waiting list.</summary>
+    public static async Task<Capped<Item>> LoadNewlyAsync(NpgsqlDataSource source, int gender, CancellationToken ct)
+    {
+        var rows = await LoadAsync(source, gender, neverInAClass: true, CategoryDownload.MaxPeople + 1, ct);
+        return CategoryDownload.Cap(rows.ConvertAll(ToItem));
+    }
+
+    private static async Task<List<Row>> LoadAsync(NpgsqlDataSource source, int gender, bool neverInAClass, int limit, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(source);
         var stored = gender.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return await source.ListAsync(
             $"""
-                select r.id as "Id", r.token as "Token", p.name::text as "Name", r.status as "Status", to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD') as "RegisteredOn", f.code::text as "ForClass",
-                       u.email::text as "Email", p.mobile::text as "Mobile", r.residence_location as "Residence", r.preferred_location as "Preferred", r.work_location as "Work", r.class_level as "ClassLevel",
-                       r.class_number as "ClassNumber", r.profession as "Profession", r.birth_year as "BirthYear", r.islamic_study_years as "IslamicYears", r.interests as "Interests",
-                       p.city::text as "City", p.country::text as "Country", p.zip::text as "Zip",
-                       to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as "CreatedAt"
-                from (
+                with r as materialized (
                     select max(id) as id, max(token) as token, max(for_classid) as for_classid, (array_agg(status::text order by rtrim(status::text) collate "geo_ci_ai" desc nulls last, id))[1] as status, max(created_at) as created_at,
                            -- a text column's greatest value as MariaDB's MAX gives it: compared without case, accents or trailing spaces, the first row among equals
                            (array_agg(residence_location::text order by rtrim(residence_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as residence_location, (array_agg(work_location::text order by rtrim(work_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as work_location, (array_agg(preferred_location::text order by rtrim(preferred_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as preferred_location,
                            (array_agg(class_level::text order by rtrim(class_level::text) collate "geo_ci_ai" desc nulls last, id))[1] as class_level, (array_agg(class_number::text order by rtrim(class_number::text) collate "geo_ci_ai" desc nulls last, id))[1] as class_number, max(birth_year) as birth_year,
                            (array_agg(profession::text order by rtrim(profession::text) collate "geo_ci_ai" desc nulls last, id))[1] as profession, max(islamic_study_years) as islamic_study_years, (array_agg(interests::text order by rtrim(interests::text) collate "geo_ci_ai" desc nulls last, id))[1] as interests
                     from membership.class_registrations
+                    where ({neverInAClass} = false or token not in (select e.token_no from classes.v_enrolments e where e.token_no is not null))
                     group by token
-                ) r
+                )
+                select r.id as "Id", r.token as "Token", p.name::text as "Name", r.status as "Status", to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD') as "RegisteredOn", f.code::text as "ForClass",
+                       u.email::text as "Email", p.mobile::text as "Mobile", r.residence_location as "Residence", r.preferred_location as "Preferred", r.work_location as "Work", r.class_level as "ClassLevel",
+                       r.class_number as "ClassNumber", r.profession as "Profession", r.birth_year as "BirthYear", r.islamic_study_years as "IslamicYears", r.interests as "Interests",
+                       p.city::text as "City", p.country::text as "Country", p.zip::text as "Zip",
+                       to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as "CreatedAt"
+                from r
                 join identity.v_users u on u.token = r.token
                 left join membership.member_profiles p on p.user_id = u.id
                 left join classes.v_classes f on f.id = r.for_classid and f.status = 'A'
@@ -76,7 +89,7 @@ internal static class WaitingRegistrations
                   and u.email not ilike '%@thestrongrope.com'
                   and p.gender::text = {stored}
                 order by r.created_at desc, r.id desc
-                limit {MaxRows}
+                limit {limit}
                 """,
             ReadRow,
             ct);
@@ -92,7 +105,7 @@ internal static class WaitingRegistrations
         row.Id, row.Token, row.Name ?? string.Empty, row.Status, row.RegisteredOn, Short(row.ForClass), Short(row.Email), Short(row.Mobile), Free(row.Residence), Free(row.Preferred), Free(row.Work), row.BirthYear,
         Short(row.ClassLevel), Short(row.ClassNumber), Free(row.Profession), row.IslamicYears?.ToString(System.Globalization.CultureInfo.InvariantCulture), Free(row.Interests), Short(row.City), Short(row.Country), Short(row.Zip));
 
-    private static string? Short(string? value) => string.IsNullOrEmpty(value) ? null : value;
+    internal static string? Short(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
-    private static string? Free(string? value) => string.IsNullOrEmpty(value) ? null : PhpText.HtmlDecode(value);
+    internal static string? Free(string? value) => string.IsNullOrEmpty(value) ? null : PhpText.HtmlDecode(value);
 }

@@ -12,8 +12,8 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
 | First call after sign-in | `link-account` (`POST /auth/link`: `{"me": <the GET /me answer>}`, no permission checked, as PHP) |
 | Profile, class request form, guardian self-service | 10; what each does today: `capabilities/profile.md`, `class-request.md`, `guardian-links.md` |
 | A parent's children and the staff parent links | 8: `me-children`, `member-parent-*`, `admin-parent-links` and `admin-parent-link-revoke` (the list and the revoke across members) |
-| Staff reads and the reject | 5: `registration-reject`, `admin-donors`, `subscriber-card`, `student-card` (rules in `domain/CardRules.cs`; the level name comes from `classes.v_classes.level_name`), `report-registrations` (the waiting list) |
-| Downloads (xlsx or PDF through platform's `ReportExport`) | 3: `report-registrations-download`, `report-registrations-allocated-download`, `admin-donors-download` |
+| Staff reads and the reject | 5: `registration-reject`, `admin-donors`, `subscriber-card`, `student-card` (rules in `domain/CardRules.cs`; the level name comes from `classes.v_classes.level_name`), `report-registrations` (the waiting list), `report-registrations-new` and `report-registrations-removed` (the other two categories of the page, `capabilities/registrations-page.md`) |
+| Downloads (xlsx or PDF through platform's `ReportExport`) | 5: `report-registrations-download`, `report-registrations-new-download`, `report-registrations-removed-download`, `report-registrations-allocated-download`, `admin-donors-download` |
 
 **Not PHP on the student card (issue 410):** the class's teacher (`class-students:update`) gets the card, showing the classes they teach, where PHP answers 404; and `birthYear` is added for those who may know it (`spec/api.yaml`).
 
@@ -34,7 +34,7 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
 
 `access`, `identity`, `platform` (`MembershipModule.Dependencies`; platform for `Geo`, `Lookups` and `ReportExport`). `classes` is not a dependency: it will supply `IClassEnrolments`.
 
-This domain's SQL reads `classes.v_enrolments`, `classes.v_classes` (children's classes, waiting registrant, donors, reach, cards) and `identity.v_users`. `classes` already lists membership as a reader of its own views.
+This domain's SQL reads `classes.v_removals` (the removed list; the one reader of it), `classes.v_enrolments`, `classes.v_classes` (children's classes, waiting registrant, donors, reach, cards) and `identity.v_users`. `classes` already lists membership as a reader of its own views.
 
 ## Interfaces
 
@@ -82,11 +82,11 @@ Each takes the caller's `DbTx` and runs on its transaction; one that is already 
 |---|---|
 | A slice (endpoint, handler) | `api/features/<slice>/` |
 | PHP's rules without a database (casts, validation, the form, link rules, views) | `api/domain/` (`ProfileFields`, `PlaceRules`, `RegistrationForm`, `GuardianRules`, `GenderLock`, `LinkRowView`...), tests beside them |
-| The lists behind the downloads | `api/domain/WaitingRegistrations.cs`, `AllocatedRegistrations.cs` (rules unit tested), `DonorList.cs` |
+| The lists behind the downloads | `api/domain/RemovedRegistrations.cs`, `CategoryDownload.cs` (the limits of the two new categories), `WaitingRegistrations.cs`, `AllocatedRegistrations.cs` (rules unit tested), `DonorList.cs` |
 | What a capability does today, with every quirk copied | `capabilities/profile.md`, `class-request.md`, `guardian-links.md` |
 | Words, contract | `spec/glossary.md`, `spec/api.yaml`, `spec/tests/*.hurl` (the PDF cases of the downloads in `*-new-api.hurl`) |
-| Fixtures (the same rows for PHP under the same name in `tools/parity-php/`) | `db/synthetic/membership-fixtures.sql`, `membership-b4b-fixtures.sql`, `membership-b5b-fixtures.sql`, `membership-b5d-fixtures.sql`; `membership-card-fixtures.sql` (the student card's new-API cases, no PHP copy) |
-| Database tests | `db/tests/Membership*Tests.cs`, `ProfileTests.cs`, `ProfileSinkTests.cs`, `RegistrationTests.cs`, `GuardianTests.cs`, `ReportsB5bTests.cs`, `ReportsB5dTests.cs` |
+| Fixtures (the same rows for PHP under the same name in `tools/parity-php/`) | `db/synthetic/membership-fixtures.sql`, `membership-b4b-fixtures.sql`, `membership-b5b-fixtures.sql`, `membership-b5d-fixtures.sql`; `membership-card-fixtures.sql` (the student card's new-API cases, no PHP copy), `membership-regcat-fixtures.sql` (the two categories, no PHP copy) |
+| Database tests | `db/tests/Membership*Tests.cs`, `ProfileTests.cs`, `ProfileSinkTests.cs`, `RegistrationTests.cs`, `GuardianTests.cs`, `ReportsB5bTests.cs`, `ReportsB5dTests.cs`, `RegistrationCategoriesTests*.cs` |
 | Decisions, findings and notes | `docs/specs/initial-build/phase-3b-notes.md`, `php-parity-feedback.md` ("Membership batch 3b-2"), `fill-b4b-notes.md`, `fill-b5b-notes.md`, `fill-b5d-notes.md` |
 
 ## Checks
