@@ -16,7 +16,10 @@ class _FakeFeedbackRepository extends FeedbackRepository {
     this.pageSize = 50,
     this.tellResult = TellResult.told,
     this.answer,
+    this.delay = Duration.zero,
   });
+
+  final Duration delay;
 
   /// What the server says it did, and the item it answers with.
   final TellResult? tellResult;
@@ -52,6 +55,7 @@ class _FakeFeedbackRepository extends FeedbackRepository {
     String? note,
   }) async {
     asked.add((tellSender, note));
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (failOnMutate) throw Exception('Save failed');
     final item = items.firstWhere((i) => i.id == id);
     return HandledFeedback(
@@ -407,6 +411,44 @@ void main() {
           _FakeFeedbackRepository([item()], tellResult: result, answer: answer),
         );
         await tester.tap(_confirm);
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    // Handling moves the card below the unhandled ones, off the screen of a
+    // long list, before the server has answered.
+    testWidgets('the result is shown when the card has left the screen', (
+      tester,
+    ) async {
+      for (final (fails, message) in [
+        (false, 'Marked handled. The sender has been told.'),
+        (true, 'Changes could not be saved'),
+      ]) {
+        final items = [
+          for (var id = 1; id <= 30; id++)
+            FeedbackItem(
+              id: id,
+              text: 'Item $id',
+              createdAt: DateTime(2026, 11, 6, 10, 30),
+              sender: const FeedbackSender(name: 'Fatima Zehra', token: 2341),
+              isHandled: false,
+            ),
+        ];
+        final repo = _FakeFeedbackRepository(
+          items,
+          failOnMutate: fails,
+          delay: const Duration(milliseconds: 500),
+        );
+        await tester.pumpWidget(_wrap(repo));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mark handled').first);
+        await tester.pumpAndSettle();
+        await tester.tap(_confirm);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
         await tester.pumpAndSettle();
 
         expect(find.text(message), findsOneWidget);

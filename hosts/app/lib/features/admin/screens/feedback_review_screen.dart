@@ -231,7 +231,7 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
   Future<void> _handle() async {
     final choice = await showHandleFeedbackDialog(context, widget.item);
     if (choice == null || !mounted) return;
-    await _update(() async {
+    await _update((screen) async {
       final answer = await ref
           .read(feedbackNotifierProvider.notifier)
           .markHandled(
@@ -240,14 +240,14 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
             note: choice.note,
           );
       final message = _toldMessage(answer);
-      if (message != null && mounted) {
-        AppSnackBar.showInfo(context, message: message);
+      if (message != null && screen.mounted) {
+        AppSnackBar.showInfo(screen, message: message);
       }
     });
   }
 
   Future<void> _unhandle() => _update(
-    () => ref
+    (_) => ref
         .read(feedbackNotifierProvider.notifier)
         .markUnhandled(widget.item.id),
   );
@@ -268,13 +268,17 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
     TellResult.notAsked || null => null,
   };
 
-  Future<void> _update(Future<void> Function() save) async {
+  /// [save] gets the context to say its result with. It is not this card's own:
+  /// the change moves the card to the other section at once, and in a long list
+  /// that is off the screen, where the card is disposed before the answer.
+  Future<void> _update(Future<void> Function(BuildContext screen) save) async {
+    final screen = Navigator.of(context).context;
     setState(() => _isUpdating = true);
     try {
-      await save();
+      await save(screen);
     } catch (_) {
-      if (mounted) {
-        AppSnackBar.showError(context, message: 'Changes could not be saved');
+      if (screen.mounted) {
+        AppSnackBar.showError(screen, message: 'Changes could not be saved');
       }
     } finally {
       if (mounted) {
@@ -343,14 +347,15 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                 ],
               ),
               const SizedBox(height: AppTheme.spacingXS),
-              Text(
-                item.toldAt == null
-                    ? 'Sender not told'
-                    : 'Sender told on ${DateFormat.yMMMd().add_jm().format(item.toldAt!.toLocal())}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
-              ),
+              if (!_isUpdating)
+                Text(
+                  item.toldAt == null
+                      ? 'Sender not told'
+                      : 'Sender told on ${DateFormat.yMMMd().add_jm().format(item.toldAt!.toLocal())}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+                ),
               if (item.toldNote != null)
                 Text(
                   'Note: ${item.toldNote}',

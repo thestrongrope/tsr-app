@@ -170,20 +170,37 @@ public sealed class FeedbackToldTests
 
     // TC-FEEDBACK-R38-01
     [Test]
-    public async Task Nothing_the_member_or_the_send_history_reads_names_the_reviewer()
+    public async Task Nothing_the_member_reads_or_the_queue_holds_names_the_reviewer()
     {
         await AddFeedbackAsync(1);
         ExpectResult(await HandleAsync(1, Told), "told");
 
         var inbox = (await InboxAsync()).ToJsonString();
-        var history = await kit.SendAsync(Admin, HttpMethod.Get, "/notifications/history");
         var queue = await TestDatabase.ScalarAsync<string>("select string_agg(o::text, ' ') from platform.outbound_messages o", TestDatabase.OwnerConnection);
 
-        Assert.That(history.Status, Is.EqualTo(HttpStatusCode.OK), history.Body);
-        Assert.That(history.Json!["notifications"]![0]!["audience_summary"]!.GetValue<string>(), Is.EqualTo("Answer to one member's feedback"));
-        foreach (var read in new[] { inbox, history.Body, queue })
+        foreach (var read in new[] { inbox, queue })
         {
             Assert.That(read, Does.Not.Contain(AdminName).And.Not.Contain("929001"));
+        }
+    }
+
+    // TC-FEEDBACK-Q9-01: the send history needs only notifications:broadcast, which can be granted by name.
+    [Test]
+    public async Task The_send_history_leaves_out_the_answers_to_feedback()
+    {
+        await AddFeedbackAsync(1, text: "vexillum text");
+        ExpectResult(await HandleAsync(1, Told), "told");
+        await TestDatabase.ExecuteAsync(
+            $"insert into access.user_permissions (user_id, permission, reason) select id, 'notifications:broadcast:all', 'feedback told test' from identity.users where token = {Other}; "
+            + "insert into notifications.notifications (title, body, target_audience_criteria, created_by) values ('Broadcast', 'b', '{\"type\":\"ALL_USERS\"}', 0), ('No type', 'b', '{}', 0)");
+
+        foreach (var reader in new[] { Other, Admin })
+        {
+            var history = await kit.SendAsync(reader, HttpMethod.Get, "/notifications/history");
+
+            Assert.That(history.Status, Is.EqualTo(HttpStatusCode.OK), history.Body);
+            Assert.That(string.Join("|", history.Json!["notifications"]!.AsArray().Select(n => n!["title"]!.GetValue<string>()).Order()), Is.EqualTo("Broadcast|No type"));
+            Assert.That(history.Body, Does.Not.Contain("vexillum").And.Not.Contain("929004"));
         }
     }
 
@@ -434,6 +451,7 @@ public sealed class FeedbackToldTests
         await deletion;
 
         await ExpectNoTraceAsync();
+        Assert.That(await MembershipTestKit.CountAsync("platform.outbound_messages", "recipient = 'dev-929004-a'"), Is.Zero, "the device id");
     }
 
     private static async Task CompleteDeletionAsync()

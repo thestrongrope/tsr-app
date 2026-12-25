@@ -18,6 +18,9 @@ class _Server extends UserNotificationsNotifier {
   final List<String> titles = ['Older message'];
   final List<int> asked = [];
 
+  /// When set, an answer waits for it.
+  Completer<void>? hold;
+
   @override
   Future<void> fetchUnreadCount() async {}
 
@@ -25,6 +28,7 @@ class _Server extends UserNotificationsNotifier {
   Future<Map<String, dynamic>> fetchPage(int offset) async {
     asked.add(offset);
     final rows = titles.skip(offset).toList();
+    await hold?.future;
     return {
       'notifications': [
         for (final title in rows)
@@ -126,6 +130,30 @@ void main() {
         body: 'Short',
       ),
     );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your feedback to TSR'), findsOneWidget);
+    expect(find.text('Older message'), findsOneWidget);
+  });
+
+  testWidgets('a push tapped during a load is not lost', (tester) async {
+    final app = await pump(tester);
+    app.router.go('/notifications');
+    await tester.pumpAndSettle();
+    final hold = app.server.hold = Completer<void>();
+    unawaited(app.server.fetchNotifications());
+    app.server.titles.insert(0, 'Your feedback to TSR');
+
+    app.taps.controller.add(
+      const NotificationTap(
+        data: {'type': 'feedback_handled', 'action_link': '/notifications'},
+        title: 'Your feedback to TSR',
+        body: 'Short',
+      ),
+    );
+    await tester.pump();
+    app.server.hold = null;
+    hold.complete();
     await tester.pumpAndSettle();
 
     expect(find.text('Your feedback to TSR'), findsOneWidget);
