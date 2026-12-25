@@ -1,0 +1,147 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/features/saved_reports/models/saved_report.dart';
+import 'package:the_strong_rope/features/saved_reports/repositories/saved_reports_repository.dart';
+
+/// Answers every GET with [answer] and records what was asked for.
+class _AnsweringApi implements ApiClient {
+  _AnsweringApi(this.answer);
+
+  final Object answer;
+  final List<(String, Map<String, dynamic>?)> asked = [];
+
+  @override
+  Future<T> get<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    asked.add((path, queryParameters));
+    return answer as T;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Map<String, dynamic> _body() => {
+  'key': 'k',
+  'version': 1,
+  'title': 'T',
+  'description': 'D',
+  'scopeNote': 'Only yours.',
+  'filters': {
+    'gender': {
+      'value': 2,
+      'choices': [1, 2],
+    },
+    'level': {
+      'value': null,
+      'choices': ['AMMAR'],
+    },
+    'search': null,
+  },
+  'columns': [
+    {'key': 'a', 'label': 'A', 'kind': 'text', 'rule': null, 'opens': false},
+    {'key': 'b', 'label': 'B', 'kind': 'percent', 'rule': 'R.', 'opens': true},
+  ],
+  'rows': [
+    {
+      'id': 7,
+      'cells': ['x', 50.0],
+    },
+    {
+      'id': 8,
+      'cells': <dynamic>['y'],
+    },
+    {
+      'cells': <dynamic>['no id'],
+    },
+    'junk',
+  ],
+};
+
+void main() {
+  test('TC-REP-R3-03 the run sends the gender, level and search', () async {
+    final api = _AnsweringApi(_body());
+
+    await SavedReportsRepository(
+      apiClient: api,
+    ).run('mcq-adherence', gender: 2, level: 'AMMAR', search: 'sm');
+
+    final (path, query) = api.asked.single;
+    expect(path, '/saved-reports/mcq-adherence');
+    expect(query, {'gender': 2, 'level': 'AMMAR', 'search': 'sm'});
+  });
+
+  test('a filter that is not set is not sent', () async {
+    final api = _AnsweringApi(_body());
+
+    await SavedReportsRepository(apiClient: api).run('k', search: '');
+
+    expect(api.asked.single.$2, isEmpty);
+  });
+
+  test('the rows and the file send what was asked', () async {
+    final rows = _AnsweringApi({
+      'title': 'SM2',
+      'figure': 'B',
+      'columns': <dynamic>[],
+      'rows': <dynamic>[],
+    });
+    await SavedReportsRepository(
+      apiClient: rows,
+    ).rows('k', 7, figure: 'b', gender: 2);
+    expect(rows.asked.single.$1, '/saved-reports/k/rows/7');
+    expect(rows.asked.single.$2, {'figure': 'b', 'gender': 2});
+
+    final file = _AnsweringApi(<int>[1]);
+    await SavedReportsRepository(
+      apiClient: file,
+    ).download('k', format: 'pdf', gender: 1, level: 'AMMAR', search: 'sm');
+    expect(file.asked.single.$1, '/saved-reports/k/download');
+    expect(file.asked.single.$2, {
+      'format': 'pdf',
+      'gender': 1,
+      'level': 'AMMAR',
+      'search': 'sm',
+    });
+  });
+
+  test('a body that is not a report is refused', () {
+    for (final body in <dynamic>[
+      null,
+      <String, dynamic>{},
+      _body()..remove('filters'),
+      _body()..['columns'] = [1],
+      _body()..remove('rows'),
+    ]) {
+      expect(() => SavedReport.fromJson(body), throwsFormatException);
+    }
+  });
+
+  test('a bad row is left out and a short one is padded', () {
+    final report = SavedReport.fromJson(_body());
+
+    expect(report.rows.map((r) => r.id), [7, 8]);
+    expect(report.rows.last.cells, ['y', null]);
+    expect(report.columns.last.kind, SavedColumnKind.percent);
+  });
+
+  test('cells are written by their kind', () {
+    String text(SavedColumnKind kind, Object? cell) => SavedColumn(
+      key: 'k',
+      label: 'L',
+      kind: kind,
+      rule: null,
+      opens: false,
+    ).format(cell);
+
+    expect(text(SavedColumnKind.percent, 50.0), '50%');
+    expect(text(SavedColumnKind.percent, 33.3), '33.3%');
+    expect(text(SavedColumnKind.number, 3.0), '3');
+    expect(text(SavedColumnKind.text, 'SM2'), 'SM2');
+    expect(text(SavedColumnKind.text, null), '—');
+  });
+}

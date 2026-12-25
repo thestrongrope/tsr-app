@@ -10,7 +10,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-detail` | `GET /saved-reports/{key}/rows/{id}` | built |
 | `report-download` | `GET /saved-reports/{key}/download` | built (xlsx or PDF through platform's `ReportExport`) |
 
-One report: `mcq-adherence`, version 1. The app screen is not built yet. What it does: `capabilities/saved-reports.md`.
+One report: `mcq-adherence`, version 1. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
 ## Owns
 
