@@ -206,6 +206,20 @@ abstract class AppRoutes {
   ).toString();
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
+  static const adminSavedReports = '/admin/reports/saved';
+  static const adminSavedMcqAdherence = '$adminSavedReports/mcq-adherence';
+
+  /// The rows behind one figure. Everything is in the address, so a reload in
+  /// the browser keeps it.
+  static String adminSavedReportRows(
+    String key,
+    int id, {
+    required String figure,
+    required int gender,
+  }) => Uri(
+    path: '$adminSavedReports/$key/rows/$id',
+    queryParameters: {'figure': figure, 'gender': '$gender'},
+  ).toString();
   static const adminActiveTeachers = '/admin/reports/active-teachers';
   static const adminQuranLeaderboard = '/admin/reports/quran-leaderboard';
   static const adminRegistrations = '/admin/reports/registrations';
@@ -273,6 +287,7 @@ abstract class AppRoutes {
     adminClassSessions,
     adminMcqSummary,
     adminMcqAdherence,
+    adminSavedReports,
     adminActiveTeachers,
     adminQuranLeaderboard,
     adminRegistrations,
@@ -569,6 +584,8 @@ abstract class RouteNames {
   static const adminMcqSummaryClass = 'adminMcqSummaryClass';
   static const adminMcqAdherence = 'adminMcqAdherence';
   static const adminMcqAdherenceClass = 'adminMcqAdherenceClass';
+  static const adminSavedReport = 'adminSavedReport';
+  static const adminSavedReportRows = 'adminSavedReportRows';
   static const adminActiveTeachers = 'adminActiveTeachers';
   static const adminQuranLeaderboard = 'adminQuranLeaderboard';
   static const adminRegistrations = 'adminRegistrations';

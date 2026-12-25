@@ -281,6 +281,12 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['standard mcqs'],
   ),
   SearchDestination(
+    title: 'MCQ Adherence (new)',
+    subtitle: 'Report',
+    route: AppRoutes.adminSavedMcqAdherence,
+    allowed: _reports,
+  ),
+  SearchDestination(
     title: 'Active Teachers',
     subtitle: 'Report',
     route: AppRoutes.adminActiveTeachers,

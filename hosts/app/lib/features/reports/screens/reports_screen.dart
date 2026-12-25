@@ -120,6 +120,13 @@ const _reports = [
     route: AppRoutes.adminMcqAdherence,
   ),
   _ReportEntry(
+    title: 'MCQ Adherence (new)',
+    description: 'The same figures from a saved report',
+    icon: Icons.rule_outlined,
+    color: Color(0xFF6D4C41),
+    route: AppRoutes.adminSavedMcqAdherence,
+  ),
+  _ReportEntry(
     title: 'Active Teachers',
     description: 'Who is teaching, what they conduct and what they attend',
     icon: Icons.groups_outlined,

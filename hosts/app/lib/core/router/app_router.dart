@@ -59,6 +59,8 @@ import '../../features/reports/screens/this_week_screen.dart';
 import '../../features/reports/screens/class_sessions_screen.dart';
 import '../../features/reports/screens/conduction_report_screen.dart';
 import '../../features/reports/screens/mcq_adherence_screen.dart';
+import '../../features/saved_reports/screens/saved_report_rows_screen.dart';
+import '../../features/saved_reports/screens/saved_report_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
 import '../../features/reports/screens/pending_report_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
@@ -470,6 +472,7 @@ String? _handleRedirect(
             currentLocation.startsWith(AppRoutes.adminClassSessions) ||
             currentLocation.startsWith(AppRoutes.adminMcqSummary) ||
             currentLocation.startsWith(AppRoutes.adminMcqAdherence) ||
+            currentLocation.startsWith(AppRoutes.adminSavedReports) ||
             currentLocation == AppRoutes.adminActiveTeachers ||
             currentLocation == AppRoutes.adminQuranLeaderboard ||
             currentLocation == AppRoutes.adminRegistrations ||
@@ -1500,6 +1503,26 @@ List<RouteBase> buildRoutes(
                       builder: (context, state) => McqAdherenceClassScreen(
                         classId: int.parse(state.pathParameters['classId']!),
                         args: state.extra as McqAdherenceClassArgs,
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'reports/saved/:key',
+                  name: RouteNames.adminSavedReport,
+                  builder: (context, state) => SavedReportScreen(
+                    reportKey: state.pathParameters['key']!,
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: 'rows/:id',
+                      name: RouteNames.adminSavedReportRows,
+                      redirect: (context, state) =>
+                          savedRowsQueryOf(state) == null
+                          ? AppRoutes.adminReports
+                          : null,
+                      builder: (context, state) => SavedReportRowsScreen(
+                        query: savedRowsQueryOf(state)!,
                       ),
                     ),
                   ],

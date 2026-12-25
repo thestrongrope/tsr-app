@@ -37,6 +37,7 @@ Widget _app({List<String> permissions = const ['reports:read:gender']}) =>
               AppRoutes.adminConductionReport,
               AppRoutes.adminWeeklyReport,
               AppRoutes.adminSummaryReport,
+              AppRoutes.adminSavedMcqAdherence,
             ])
               GoRoute(path: path, builder: (_, _) => Text('opened $path')),
           ],
@@ -120,6 +121,28 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Registrations'), findsOneWidget);
+  });
+
+  testWidgets('the rebuilt MCQ Adherence sits under the old one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    expect(top('MCQ Adherence'), lessThan(top('MCQ Adherence (new)')));
+    expect(top('MCQ Adherence (new)'), lessThan(top('Active Teachers')));
+
+    await tester.tap(find.text('MCQ Adherence (new)'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('opened ${AppRoutes.adminSavedMcqAdherence}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('searching narrows the list by name or description', (

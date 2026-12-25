@@ -129,6 +129,7 @@ class AppConstants {
   static const String reportsMcqAdherenceEndpoint = '/reports/mcq-adherence';
   static const String reportsMcqAdherenceDownloadAllEndpoint =
       '/reports/mcq-adherence/download-all';
+  static const String savedReportsEndpoint = '/saved-reports';
   static const String reportsActiveTeachersEndpoint =
       '/reports/active-teachers';
   static const String reportsActiveTeachersDownloadEndpoint =

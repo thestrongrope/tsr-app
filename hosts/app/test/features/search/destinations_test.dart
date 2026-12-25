@@ -115,6 +115,7 @@ void main() {
       AppRoutes.adminClassSessions,
       AppRoutes.adminMcqSummary,
       AppRoutes.adminMcqAdherence,
+      AppRoutes.adminSavedMcqAdherence,
       AppRoutes.adminActiveTeachers,
       AppRoutes.adminQuranLeaderboard,
       AppRoutes.adminRegistrations,
