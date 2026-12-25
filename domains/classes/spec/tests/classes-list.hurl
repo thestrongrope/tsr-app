@@ -79,7 +79,7 @@ HTTP 200
 [Asserts]
 jsonpath "$" count == 1
 
-# 6. include=managed gives a super admin every active class as managing, with the student count; conducting first, then newest id first
+# 6. include=managed gives a super admin every active class as managing, with the student count
 GET {{base_url}}/classes?include=managed
 Authorization: {{auth_admin}}
 HTTP 200

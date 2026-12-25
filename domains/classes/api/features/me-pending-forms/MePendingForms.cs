@@ -55,9 +55,29 @@ internal static class MePendingFormsSlice
         var now = clock.GetUtcNow();
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var pending = await PendingForms.RecentAsync(db, [.. ids], today, ct);
-        var classes = await ReportClasses.ForIdsAsync(db, [.. pending.Keys], ct);
-        var items = classes.Select(c => new Item(c.Id, c.Code, c.Level, pending[c.Id])).ToList();
+        var items = await ItemsAsync(db, pending, ct);
         var mcqs = (await PendingMcqs.RecentAsync(db, [.. ids], today, now, ct)).Select(m => new McqItem(m.ClassId, m.Code, m.QuizId, m.Name, m.NotAttempted)).ToList();
         return Results.Json(new Answer(items, mcqs), ClassesJson.Answers.MePendingForms);
+    }
+
+    // In the order of the member's own class list (issue 386), not the reports'. A class without a level is left out, as in the reports.
+    private static async Task<List<Item>> ItemsAsync(NpgsqlDataSource db, IReadOnlyDictionary<int, int> pending, CancellationToken ct)
+    {
+        int[] ids = [.. pending.Keys];
+        return await db.ListAsync(
+            $"""
+            select c.id as "Id", c.code::text as "Code", cl.name::text as "Level"
+            from classes.classes c
+            join classes.class_levels cl on cl.id = c.class_level_id
+            where c.id = any({ids})
+            order by cl.sort_order, substring(c.code::text from '([0-9]+)$')::numeric nulls first, c.code::text collate "C", c.id
+            limit {MaxClasses}
+            """,
+            row =>
+            {
+                var id = row.Int("Id");
+                return new Item(id, row.Text("Code"), row.Text("Level"), pending[id]);
+            },
+            ct);
     }
 }

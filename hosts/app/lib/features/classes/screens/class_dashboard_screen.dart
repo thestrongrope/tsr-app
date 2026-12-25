@@ -174,23 +174,6 @@ class _ClassListBodyState extends State<_ClassListBody> {
     ].whereType<String>().any((field) => field.toLowerCase().contains(query));
   }
 
-  /// Course order first (SALMAN, ABUZAR, MIQDAD...), then the number at the
-  /// end of the code, so AG15 comes before AG25 and AG100.
-  static int _byLevelThenNumber(ClassModel a, ClassModel b) {
-    final byLevel = a.level.compareTo(b.level);
-    if (byLevel != 0) return byLevel;
-    final byNumber = _classNumber(a.code).compareTo(_classNumber(b.code));
-    if (byNumber != 0) return byNumber;
-    return a.code.compareTo(b.code);
-  }
-
-  /// The digits at the end of a class code, or 0 when it has none.
-  static int _classNumber(String code) {
-    final digits = RegExp(r'(\d+)$').firstMatch(code)?.group(1);
-    if (digits == null) return 0;
-    return int.parse(digits);
-  }
-
   Widget _searchField() {
     return TextField(
       controller: _searchController,
@@ -216,8 +199,7 @@ class _ClassListBodyState extends State<_ClassListBody> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = widget.classes.where(_matches).toList()
-      ..sort(_byLevelThenNumber);
+    final shown = widget.classes.where(_matches).toList();
     final attending = shown.where((c) => c.isAttending).toList();
     final conducting = shown.where((c) => c.isConducting).toList();
     final managing = shown.where((c) => c.isManaging).toList();
@@ -676,7 +658,10 @@ class ClassDashboardContent extends ConsumerWidget {
         .watch(capabilitiesProvider)
         .canRecordConduction(classModel.id, classGender: classModel.gender);
     final lastRecitation = mayConduct
-        ? (ref.watch(classDetailProvider(classModel.id)).value?.lastRecitation ??
+        ? (ref
+                  .watch(classDetailProvider(classModel.id))
+                  .value
+                  ?.lastRecitation ??
               classModel.lastRecitation)
         : null;
 
