@@ -74,7 +74,9 @@ public static partial class PlatformCommands
             await source.ExecuteAsync(
                 $"""
                 insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows)
-                values ({run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows})
+                select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}
+                from identity.v_users u
+                where u.id = {run.UserId} and coalesce(u.email, '') not like 'deleted-%@deleted.invalid'
                 """,
                 ct);
         }

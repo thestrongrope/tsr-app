@@ -54,7 +54,7 @@ internal static class ReportDownloadSlice
         var mcqs = report.Data.Rows.ToLookup(r => r.ClassId);
         var withMcqs = format == ReportFormat.Xlsx;
         var rows = report.Lines.Count + (withMcqs ? report.Lines.Sum(l => mcqs[l.ClassId].Count()) : 0);
-        if (!limits.AllowsFile(rows, report.Data.Complete))
+        if (!limits.AllowsFile(rows))
         {
             return ReportOpening.TooLarge();
         }

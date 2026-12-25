@@ -4,9 +4,12 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using NUnit.Framework;
 using Tsr.Identity.Api;
+using Tsr.Platform.Api;
 using Tsr.Platform.Api.Domain;
 using Tsr.Shared.Api;
 
@@ -15,8 +18,8 @@ namespace Tsr.Db.Tests;
 /// <summary>
 /// The saved report MCQ Adherence (issue 452), through the API as the limited role on an invented seed: it shows what the old report shows, its files hold what the screen shows,
 /// it never reaches past the reader and each successful run is logged.
-/// Classes (level order SALMAN, ABUZAR, MIQDAD, BILAL): 98501 gents MIQDAD Solo (1 of 2 conducted), 98502 gents ABUZAR Solo (1 of 2, ties with 98501), 98503 gents SALMAN Else (0 of 1), 98504 ladies MIQDAD Lady (2 of 2),
-/// 98505 closed, 98506 the demo class AYD1, 98507 gents MIQDAD Else with no teacher (0 of 2), 98508 gents BILAL with no standard MCQ, 98509 gents MIQDAD Else (1 of 2, ties within one level), 98510 gents MIQDAD Solo (2 of 2).
+/// Classes (level order SALMAN, ABUZAR, MIQDAD, BILAL): 98501 gents MIQDAD Solo (1 of 2 conducted), 98502 gents ABUZAR Solo (1 of 2, ties with 98501), 98503 gents SALMAN Else (0 of 3), 98504 ladies MIQDAD Lady (2 of 2),
+/// 98505 closed, 98506 the demo class AYD1, 98507 gents MIQDAD Else with no teacher (0 of 2), 98508 gents BILAL with no standard MCQ, 98509 gents MIQDAD Else (1 of 2, ties within one level), 98510 gents MIQDAD Solo (2 of 2), 98511 gents SALMAN Else (1 of 3, a fraction).
 /// </summary>
 public sealed partial class SavedReportTests
 {
@@ -84,7 +87,7 @@ public sealed partial class SavedReportTests
         {
             (98501, "T9-G-1", 3, TeacherAlif, 1, "Solo", "A"), (98502, "T9-G-2", 2, TeacherBa, 1, "Solo", "A"), (98503, "T9-G-3", 1, TeacherAlif, 1, "Else", "A"),
             (98504, "T9-L-4", 3, TeacherLady, 2, "Lady", "A"), (98505, "T9-G-5", 3, TeacherAlif, 1, "Solo", "I"), (98506, "AYD1", 3, TeacherAlif, 1, "Solo", "A"),
-            (98507, "T9-G-7", 3, null, 1, "Else", "A"), (98508, "T9-G-8", 4, TeacherAlif, 1, "Solo", "A"), (98509, "T9-G-9", 3, TeacherBa, 1, "Else", "A"), (98510, "T9-G-10", 3, TeacherBa, 1, "Solo", "A"),
+            (98507, "T9-G-7", 3, null, 1, "Else", "A"), (98508, "T9-G-8", 4, TeacherAlif, 1, "Solo", "A"), (98509, "T9-G-9", 3, TeacherBa, 1, "Else", "A"), (98510, "T9-G-10", 3, TeacherBa, 1, "Solo", "A"), (98511, "T9-G-11", 1, TeacherAlif, 1, "Else", "A"),
         };
         var values = string.Join(", ", rows.Select(c =>
             $"({c.Id}, '{c.Code}', 1, 'l{c.Id}', 'Class', {c.Level}, {c.Teacher?.ToString(CultureInfo.InvariantCulture) ?? "null"}, {c.Gender}, 'Offline', '{c.Status}', '{c.City}', 'T9 Hall', {Super}, date '2019-01-07')"));
@@ -95,14 +98,14 @@ public sealed partial class SavedReportTests
     {
         await TestDatabase.ExecuteAsync(
             "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name, sort_order, created_by) values "
-            + "('T9S1', 1, 1, 'Tp', 'S', 'L', 'Salman one', 1, 929001), ('T9A1', 1, 2, 'Tp', 'S', 'L', 'Abuzar one', 1, 929001), ('T9A2', 1, 2, 'Tp', 'S', 'L', 'Abuzar two', 2, 929001), "
+            + "('T9S1', 1, 1, 'Tp', 'S', 'L', 'Salman one', 1, 929001), ('T9S2', 1, 1, 'Tp', 'S', 'L', 'Salman two', 2, 929001), ('T9S3', 1, 1, 'Tp', 'S', 'L', 'Salman three', 3, 929001), ('T9A1', 1, 2, 'Tp', 'S', 'L', 'Abuzar one', 1, 929001), ('T9A2', 1, 2, 'Tp', 'S', 'L', 'Abuzar two', 2, 929001), "
             + "('T9M1', 1, 3, 'Tp', 'B subject', 'L', 'Miqdad one', 1, 929001), ('T9M2', 1, 3, 'Tp', 'A subject', 'L', 'Miqdad two', 2, 929001)");
 
         // (class, code, published): a copy without a publish time is pending; no copy is skipped.
         var copies = new (int Class, string Code, bool Published)[]
         {
             (98501, "T9M1", true), (98501, "T9M2", false), (98502, "T9A1", true), (98504, "T9M1", true), (98504, "T9M2", true), (98505, "T9M1", true), (98506, "T9M1", true),
-            (98507, "T9M1", false), (98509, "T9M2", true), (98510, "T9M1", true), (98510, "T9M2", true),
+            (98507, "T9M1", false), (98509, "T9M2", true), (98510, "T9M1", true), (98510, "T9M2", true), (98511, "T9S1", true),
         };
         var values = string.Join(", ", copies.Select((c, i) =>
             $"({998601 + i}, 'T9Q{i}', '{c.Code}', 1, 3, 'q', {c.Class}, 1, 'Tp', {(c.Published ? "timestamptz '2019-03-10 10:11:12+00'" : "null")}, {(c.Published ? "929011" : "null")}, 929011)"));
@@ -191,32 +194,40 @@ public sealed partial class SavedReportTests
 
     // ---- TC-REP-R40-01: the old and the new report answer alike ----
 
+    // The classes each reader gets, worst first, for each gender asked; a reader locked to one gender gets it whatever is asked. Every one of these reads answers 200 on both reports.
+    private static readonly int[] AllGents = [98503, 98507, 98511, 98502, 98501, 98509, 98510];
+    private static readonly int[] Ladies = [98504];
+    private static readonly int[] Solo = [98502, 98501, 98510];
+
+    private static readonly (int Reader, int Gender, int[] Classes)[] Expected =
+    [
+        (Super, 1, AllGents), (Super, 2, Ladies),
+        (GentsAdmin, 1, AllGents), (GentsAdmin, 2, AllGents),
+        (LadiesAdmin, 1, Ladies), (LadiesAdmin, 2, Ladies),
+        (Coordinator, 1, Solo), (Coordinator, 2, Solo),
+        (BothCoordinator, 1, Solo), (BothCoordinator, 2, Ladies),
+        (Narrow, 1, Solo), (Narrow, 2, []),
+    ];
+
     [Test]
     public async Task TC_REP_R40_01_every_reader_and_gender_gets_the_same_classes_figures_and_order_from_both_reports()
     {
-        foreach (var reader in new[] { Super, GentsAdmin, LadiesAdmin, Coordinator, BothCoordinator, Narrow })
+        foreach (var (reader, gender, classes) in Expected)
         {
-            foreach (var gender in new[] { 1, 2 })
-            {
-                var old = await kit.SendAsync(reader, HttpMethod.Get, $"/reports/mcq-adherence?gender={gender}");
-                var now = await kit.SendAsync(reader, HttpMethod.Get, $"{Route}?gender={gender}");
-                var who = $"reader {reader}, gender {gender}";
+            var old = await kit.SendAsync(reader, HttpMethod.Get, $"/reports/mcq-adherence?gender={gender}");
+            var now = await kit.SendAsync(reader, HttpMethod.Get, $"{Route}?gender={gender}");
+            var who = $"reader {reader}, gender {gender}";
 
-                Assert.That(now.Status, Is.EqualTo(old.Status), who + " " + now.Body);
-                if (old.Status != HttpStatusCode.OK)
-                {
-                    continue;
-                }
-
-                Assert.That(NewLines(now.Json!), Is.EqualTo(OldLines(old.Json!)), who);
-                Assert.That(Cell(now.Json!["filters"]!["gender"]!["value"]), Is.EqualTo(Cell(old.Json!["gender"])), who);
-                Assert.That(Cell(now.Json!["filters"]!["level"]!["choices"]), Is.EqualTo(Cell(old.Json!["levels"])), who);
-            }
+            Assert.That((old.Status, now.Status), Is.EqualTo((HttpStatusCode.OK, HttpStatusCode.OK)), who + " " + old.Body + " " + now.Body);
+            Assert.That(Ids(now.Json!), Is.EqualTo(classes), who);
+            Assert.That(NewLines(now.Json!), Is.EqualTo(OldLines(old.Json!)), who);
+            Assert.That(Cell(now.Json!["filters"]!["gender"]!["value"]), Is.EqualTo(Cell(old.Json!["gender"])), who);
+            Assert.That(Cell(now.Json!["filters"]!["level"]!["choices"]), Is.EqualTo(Cell(old.Json!["levels"])), who);
         }
 
-        // The seed reaches what the comparison is for: ties across and within a level, a class with no teacher, none of the classes left out, a narrower classes:read.
-        Assert.That(Ids(await GetAsync(Super, Route)), Is.EqualTo((int[])[98503, 98507, 98502, 98501, 98509, 98510]));
-        Assert.That(Ids(await GetAsync(Narrow, Route)), Is.EqualTo((int[])[98502, 98501, 98510]));
+        // The seed reaches a fraction: 1 of 3.
+        var fraction = (await GetAsync(Super, Route))["rows"]!.AsArray().Single(r => r!["id"]!.GetValue<int>() == 98511)!;
+        Assert.That(Cell(fraction["cells"]![7]), Is.EqualTo("33.3"));
     }
 
     [Test]
@@ -324,6 +335,7 @@ public sealed partial class SavedReportTests
         const string Filters = "?gender=1&level=MIQDAD&search=alifzed";
         var screen = await GetAsync(Super, Route + Filters);
         var detail = await GetAsync(Super, Route + "/rows/98501?figure=expected&gender=1");
+        var ladies = await GetAsync(Super, Route + "?gender=2");
         using var book = await WorkbookAsync(Super, Route + "/download" + Filters + "&format=xlsx");
         var pdf = await kit.DownloadAsync(Super, Route + "/download" + Filters + "&format=pdf");
         await kit.SendAsync(Plain, HttpMethod.Get, Route);
@@ -341,6 +353,7 @@ public sealed partial class SavedReportTests
         [
             $"{user} mcq-adherence 1 view 1 MIQDAD t {classes} t",
             $"{user} mcq-adherence 1 detail 1 - f {detail["rows"]!.AsArray().Count} t",
+            $"{user} mcq-adherence 1 view 2 - f {ladies["rows"]!.AsArray().Count} t",
             $"{user} mcq-adherence 1 xlsx 1 MIQDAD t {classes + mcqs} t",
             $"{user} mcq-adherence 1 pdf 1 MIQDAD t {classes} t",
         ]));
@@ -382,6 +395,18 @@ public sealed partial class SavedReportTests
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(await MembershipTestKit.CountAsync("platform.report_runs", $"user_id = {target}"), Is.Zero);
         Assert.That(await MembershipTestKit.CountAsync("platform.report_runs", $"user_id = {other}"), Is.EqualTo(1));
+
+        // A file still being drawn when the deletion committed records its run afterwards.
+        await using var source = NpgsqlDataSource.Create(TestDatabase.AppConnection);
+        await using var services = new ServiceCollection().AddSingleton(source).BuildServiceProvider();
+        var request = new DefaultHttpContext { RequestServices = services };
+        foreach (var user in new[] { target, other })
+        {
+            await PlatformCommands.RecordReportRunAsync(request, new ReportRun(user, "mcq-adherence", 1, "pdf", 1, null, false, 1), CancellationToken.None);
+        }
+
+        Assert.That(await MembershipTestKit.CountAsync("platform.report_runs", $"user_id = {target}"), Is.Zero);
+        Assert.That(await MembershipTestKit.CountAsync("platform.report_runs", $"user_id = {other}"), Is.EqualTo(2));
     }
 
     [Test]

@@ -20,9 +20,6 @@ public sealed record McqSyllabusData(int Gender, IReadOnlyList<int> GenderChoice
 /// </summary>
 public sealed class McqSyllabusDataset
 {
-    // McqAdherence.ItemsAsync stops at this many rows.
-    private const int ItemCap = 200000;
-
     private readonly NpgsqlDataSource _db;
     private readonly Permissions _permissions;
 
@@ -51,6 +48,6 @@ public sealed class McqSyllabusDataset
                 c.Id, order, c.Code, c.Level, c.TeacherName.Length == 0 ? null : c.TeacherName, c.Location, i.Code, i.Topic, i.Subject, i.Lesson, i.Name, i.Status, i.PublishedAt)))
             .ToList();
         var locked = (await _permissions.ReachAsync(caller, "reports:read", ct)).GenderLock;
-        return new McqSyllabusData(scope.Gender, locked is int only ? [only] : [1, 2], rows, items.Count < ItemCap);
+        return new McqSyllabusData(scope.Gender, locked is int only ? [only] : [1, 2], rows, items.Count < McqAdherence.MaxItems);
     }
 }

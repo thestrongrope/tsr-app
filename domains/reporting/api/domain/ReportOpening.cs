@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Tsr.Classes.Api;
 using Tsr.Platform.Api;
@@ -13,12 +15,14 @@ internal sealed record OpenedReport(McqSyllabusData Data, ReportTable Table);
 internal sealed record FilteredReport(McqSyllabusData Data, ReportTable Table, string? Level, string? Search, IReadOnlyList<ReportLine> Lines);
 
 /// <summary>What the three routes share: reading the dataset within the time limit, the filters, the refusals and the run log.</summary>
-internal static class ReportOpening
+internal static partial class ReportOpening
 {
     public const string ScopeNote = "Only the classes you may see";
 
     public static IResult TooLarge() =>
         Problem.Detail(StatusCodes.Status422UnprocessableEntity, "This report is too large to show. Choose a level or search for a class.");
+
+    private static IResult Incomplete() => Problem.Detail(StatusCodes.Status422UnprocessableEntity, "This report is too large to show.");
 
     public static IResult UnknownReport() => Problem.Detail(StatusCodes.Status404NotFound, "Report not found");
 
@@ -29,7 +33,7 @@ internal static class ReportOpening
         return values.Count == 0 ? null : values[^1];
     }
 
-    /// <summary>403 without access; 422 when the dataset is not whole or reading and calculating took longer than the limit.</summary>
+    /// <summary>403 without access; 422 when the dataset is not whole; 503 when reading and calculating, or one query, ran out of time.</summary>
     public static async Task<(OpenedReport? Report, IResult? Refusal)> OpenAsync(
         HttpContext context, McqSyllabusDataset dataset, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct)
     {
@@ -49,7 +53,7 @@ internal static class ReportOpening
 
             if (!data.Complete)
             {
-                return (null, TooLarge());
+                return (null, Incomplete());
             }
 
             var table = ReportRunner.Run(definition, data.Rows);
@@ -58,12 +62,12 @@ internal static class ReportOpening
         }
         catch (OperationCanceledException) when (timer.IsCancellationRequested && !ct.IsCancellationRequested)
         {
-            return (null, TooLarge());
+            return (null, OutOfTime(context, definition));
         }
         // A database command that ran into its own timeout.
         catch (NpgsqlException e) when (e.InnerException is TimeoutException)
         {
-            return (null, TooLarge());
+            return (null, OutOfTime(context, definition));
         }
     }
 
@@ -92,6 +96,17 @@ internal static class ReportOpening
     public static Task RecordAsync(
         HttpContext context, Caller caller, ReportDefinition definition, string kind, int gender, string? level, bool searched, int rows, CancellationToken ct) =>
         PlatformCommands.RecordReportRunAsync(context, new ReportRun(caller.UserId, definition.Key, definition.Version, kind, gender, level, searched, rows), ct);
+
+    // No filter helps: the level and the search apply after the read.
+    private static IResult OutOfTime(HttpContext context, ReportDefinition definition)
+    {
+        var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Tsr.Reporting.Api.Domain.ReportOpening");
+        LogOutOfTime(logger, definition.Key);
+        return Problem.Detail(StatusCodes.Status503ServiceUnavailable, "The report could not be prepared in time. Please try again.");
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The saved report {Report} could not be prepared in time")]
+    private static partial void LogOutOfTime(ILogger logger, string report);
 
     private static string? Text(HttpContext context, string name)
     {

@@ -8,7 +8,7 @@ internal sealed record ReportLimits(int ScreenRows, int FileRows, TimeSpan Time)
 {
     public static ReportLimits Default { get; } = new(10_000, 50_000, TimeSpan.FromSeconds(10));
 
-    public bool AllowsScreen(int rows, bool complete) => complete && rows <= ScreenRows;
+    public bool AllowsScreen(int rows) => rows <= ScreenRows;
 
-    public bool AllowsFile(int rows, bool complete) => complete && rows <= FileRows;
+    public bool AllowsFile(int rows) => rows <= FileRows;
 }

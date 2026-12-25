@@ -60,7 +60,7 @@ internal static class ReportDetailSlice
         }
 
         var mcqs = ReportRunner.Behind(figure, report.Data.Rows, line.ClassId);
-        if (!limits.AllowsScreen(mcqs.Count, report.Data.Complete))
+        if (!limits.AllowsScreen(mcqs.Count))
         {
             return ReportOpening.TooLarge();
         }

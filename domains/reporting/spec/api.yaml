@@ -14,8 +14,9 @@ paths:
       operationId: savedReportRun
       summary: Run a saved report
       description: |
-        Guards in order: sign-in (401), the report (404 "Report not found"), access (reports:read for the gender; 403), size and time (422 "This report is too large to show.
-        Choose a level or search for a class.": more than 10,000 rows, or reading and calculating took over 10 seconds), level (422 "Unknown level"). Other query
+        Guards in order: sign-in (401), the report (404 "Report not found"), access (reports:read for the gender; 403), the read, then size, level (422 "Unknown level"). The read: 503 "The report could
+        not be prepared in time. Please try again." when reading and calculating took over 10 seconds, or one database query over 5 seconds; 422 "This report is too large to show." when the read stopped at its own
+        cap of 200,000 rows. More than 10,000 rows on screen: 422 "This report is too large to show. Choose a level or search for a class.". Other query
         parameters are ignored. When a parameter is given twice the last value is read. A reader locked to one gender gets it whatever is asked; else only "2" is ladies.
         Rows are ordered by the report's order, then gender, level order and class id. Slice: features/report-run/ReportRun.cs.
       security:
@@ -74,12 +75,13 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}/rows/{id}:
     get:
       operationId: savedReportRows
       summary: The rows behind one figure of one class
       description: |
-        Guards in order: sign-in (401), the report (404), access (403), size and time (422), figure (422 "Unknown figure": not a column that opens), the class (404 "Class
+        Guards in order: sign-in (401), the report (404), access (403), time (503) and size (422) as the run, figure (422 "Unknown figure": not a column that opens), the class (404 "Class
         not found": not in the reader's report). The level and search filters do not apply. Slice: features/report-detail/ReportDetail.cs.
       security:
         - memberToken: []
@@ -113,13 +115,14 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}/download:
     get:
       operationId: savedReportDownload
       summary: The report as an Excel or PDF file
       description: |
-        Guards in order: format (422, before the sign-in), sign-in (401), the report (404), access (403), size and time (422: more than 50,000 rows in the file), level (422).
-        503 when the PDF renderer is down. Section 1: the classes as on screen under the scope note and the filters. Section 2, Excel only, "Standard MCQs": a row per MCQ of
+        Guards in order: format (422, before the sign-in), sign-in (401), the report (404), access (403), time (503) and size (422) as the run, level (422), then 422 for more than 50,000 rows in the file.
+        503 also when the PDF renderer is down. Section 1: the classes as on screen under the scope note and the filters. Section 2, Excel only, "Standard MCQs": a row per MCQ of
         those classes with the 16 columns of MCQ_adherence.csv. Named MCQ-adherence.xlsx or .pdf. Slice: features/report-download/ReportDownload.cs.
       security:
         - memberToken: []
