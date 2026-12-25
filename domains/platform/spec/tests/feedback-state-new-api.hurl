@@ -39,7 +39,7 @@ GET {{base_url}}/feedback
 Authorization: {{auth_edge_plain}}
 HTTP 200
 [Asserts]
-jsonpath "$.items[?(@.id == {{feedback_id}})]" count == 0
+jsonpath "$.items[?(@.id == {{feedback_id}})]" not exists
 
 POST {{base_url}}/admin/feedback/{{feedback_id}}/start
 Authorization: {{auth_edge_plain}}
