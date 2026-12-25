@@ -18,7 +18,7 @@ content are planned (`domains/CLAUDE.md`).
 | `v1-publications` | `GET /api/v1/publications` | built; public; the publications with their links |
 | `v1-videos` | `GET /api/v1/youtube` | built; public; the channel's latest videos, kept in memory, the last list also saved |
 | `holy-quran` | `GET /holy-quran` | built; sign-in only |
-| `calendar` | `GET /calendar` | built, not released; sign-in only; the last accepted event calendar, the same for every member |
+| `calendar` | `GET /calendar` | built; sign-in only; the last accepted event calendar, the same for every member |
 | `list-published-articles` | `GET /articles` | stub (site spike); public; reads `content.articles` |
 
 **The stub is separate from the Library reads.** `GET /articles` and its table `content.articles` (seeded rows, the
