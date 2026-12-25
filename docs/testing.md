@@ -83,5 +83,7 @@ WEB_SMOKE_APP_URL=http://localhost:8112 WEB_SMOKE_EMAIL=member.gents@example.inv
 
 ## When the PHP reference moves
 
+PHP is stopped and its repository is archived, so it no longer moves; a `parity` run needs a fresh clone of it first (`tools/parity-php/README.md`).
+
 The parity `api` runs the tsr-account checkout itself (`tools/parity-php/README.md`; no copy since 2 Dec 2026): pull `develop` there, apply its new migrations to
 `tsr_synth`, run every `parity` script, and diff `web/api/mobile/index.php` for new routes. What was ported at each move is in `docs/status.md`.

@@ -9,9 +9,9 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ReportPendingDownload;
 
-// Slice: GET /reports/pending/download?format=xlsx|pdf&gender&from&to&level -> a row per pending class, grouped by teacher as the screen lists them. Contract: spec/api.yaml.
-// PHP: routes/reports.php route_reports_pending_download (:877). Order as PHP: format (422, before the sign-in), sign-in, reports:read, months (422), then the same teachers and classes as the screen (domain/PendingReport.cs). No 404: nothing pending is a file with headers only.
-// Title "Pending work: Gents|Ladies, <from>[ to <to>]", file "Pending-Gents|Ladies-<from>-to-<to>.<format>" (always with the "-to-", as PHP). Writes nothing.
+// Slice: GET /reports/pending/download?format=xlsx|pdf&gender&fromDay&toDay&from&to&level -> a row per pending class, grouped by teacher as the screen lists them. Contract: spec/api.yaml.
+// PHP: routes/reports.php route_reports_pending_download (:877). Order as PHP: format (422, before the sign-in), sign-in, reports:read, period (422), then the same teachers and classes as the screen (domain/PendingReport.cs). No 404: nothing pending is a file with headers only.
+// Title "Pending work: Gents|Ladies, <from>[ to <to>]", file "Pending-Gents|Ladies-<from>-to-<to>.<format>" (always with the "-to-", as PHP); from and to are the months when months were sent, else the days counted. Writes nothing.
 
 internal static class ReportPendingDownloadSlice
 {
@@ -44,13 +44,16 @@ internal static class ReportPendingDownloadSlice
         }
 
         var gender = report!.Gender == 2 ? "Ladies" : "Gents";
-        var period = report.From == report.To ? report.From : report.From + " to " + report.To;
+        var (first, last) = report.Period.ByMonths
+            ? (report.Period.From, report.Period.To)
+            : (PendingForms.Day(report.Period.FromDay), PendingForms.Day(report.Period.ToDay));
+        var period = first == last ? first : first + " to " + last;
         IReadOnlyList<IReadOnlyList<object?>> rows =
         [
             .. report.Teachers.SelectMany(t => t.Classes.Select(c =>
                 (IReadOnlyList<object?>)[t.Teacher, c.Class, c.Level, c.NotFilled, c.McqPending, c.McqConducted, c.McqExpected])),
         ];
         var heading = "Class forms not filled in " + period + "; MCQs copied but not conducted, as they stand now";
-        return await export.DownloadAsync(format, $"Pending work: {gender}, {period}", [new ReportSection(heading, Headers, rows)], $"Pending-{gender}-{report.From}-to-{report.To}", ct);
+        return await export.DownloadAsync(format, $"Pending work: {gender}, {period}", [new ReportSection(heading, Headers, rows)], $"Pending-{gender}-{first}-to-{last}", ct);
     }
 }

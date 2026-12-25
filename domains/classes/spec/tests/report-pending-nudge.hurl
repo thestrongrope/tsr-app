@@ -1,6 +1,7 @@
 # POST /reports/pending/nudge {teacher, from?, to?, send?} contract: the DRY RUN (send absent or not exactly true) and the refusals. Runs against any implementation. PHP SENDS a real push on send:true, so every send is in
 # report-pending-nudge-new-api.hurl (new API only, where a send is recorded and queued, never delivered); nothing here sends.
-# Variables: base_url and auth_r2_<alias>. REPORTS2 fixtures (see report-mcq-summary.hurl), the months fixed to 03-2019. Pending is the standard MCQs copied but not conducted (no class has a schedule in the months, so no form is missing):
+# Variables: base_url and auth_r2_<alias>. REPORTS2 fixtures (see report-mcq-summary.hurl), the months fixed to 03-2019. Pending MCQs are the standard MCQs copied but not conducted. The body differs between PHP (no form is counted before November 2021) and the new API (the dates of March 2019, issue 381), so it is asserted in report-pending-nudge-new-api.hurl.
+# The pending MCQs:
 # teacher 921011 has one in 98101 and one in 98102; 921012 one in 98103 (outside r2_coord's reach); 921013 (a LADIES member) one in 98104; 98106's teacher (921099) has no member row and nothing pending.
 # The order of checks, as PHP: sign-in, reports:read for the gender (403), teacher a JSON integer above 0, months, then the teacher must be in the caller's own pending report. A teacher outside the reach, of the other gender or with nothing
 # pending all get the same 422.
@@ -134,7 +135,6 @@ HTTP 200
 jsonpath "$.teacherToken" == 921011
 jsonpath "$.teacher" == "R2 Member 921011"
 jsonpath "$.title" == "Pending C Form Reminder"
-jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-102\nPending MCQ(s): 1\n\nClass Number: R2-G-101\nPending MCQ(s): 1\n\nTSR CC Team"
 jsonpath "$.alreadyReminded" == false
 jsonpath "$.lastReminded" == null
 jsonpath "$.sent" == false
@@ -153,8 +153,6 @@ POST {{base_url}}/reports/pending/nudge
 Authorization: {{auth_r2_one}}
 {"teacher": 921011, "from": "03-2019", "to": "03-2019"}
 HTTP 200
-[Asserts]
-jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-101\nPending MCQ(s): 1\n\nTSR CC Team"
 
 # 6. Outside the reach, the other gender, nothing pending, not a teacher: the same 422 for all, so nothing says whether the teacher exists
 POST {{base_url}}/reports/pending/nudge
@@ -206,7 +204,6 @@ Authorization: {{auth_r2_gadmin}}
 HTTP 200
 [Asserts]
 jsonpath "$.teacher" == "R2 Member 921012"
-jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-G-103\nPending MCQ(s): 1\n\nTSR CC Team"
 
 POST {{base_url}}/reports/pending/nudge?gender=2
 Authorization: {{auth_r2_coord}}
@@ -214,7 +211,6 @@ Authorization: {{auth_r2_coord}}
 HTTP 200
 [Asserts]
 jsonpath "$.teacher" == "R2 Member 921013"
-jsonpath "$.body" == "Salaamun Alaikum\n\nClass Number: R2-L-104\nPending MCQ(s): 1\n\nTSR CC Team"
 jsonpath "$.deviceCount" == 0
 
 POST {{base_url}}/reports/pending/nudge?gender=2

@@ -11,8 +11,10 @@ import '../../../core/services/reminder_telemetry.dart';
 import '../../../core/services/scheduled_notification_service.dart';
 import '../models/models.dart';
 import '../repositories/classes_repository.dart';
+import 'filled_forms_provider.dart';
 import '../utils/topic_codec.dart';
 import '../../../core/utils/user_message.dart';
+import '../../../core/utils/api_datetime.dart';
 
 // ============ Repository Provider ============
 
@@ -94,6 +96,13 @@ class ClassesNotifier extends StateNotifier<ClassesState> {
         loadClasses();
       }
     });
+    // A form saved, queued, refused or discarded re-arms the reminders from the
+    // list in memory, with no call to the server. A sign-out has emptied the
+    // list before it empties the set, so nothing is armed again.
+    _ref.listen(filledFormsProvider, (_, _) {
+      final classes = state.classes;
+      if (classes != null) rescheduleNotifications(classes);
+    });
   }
 
   /// Built here, not read from [capabilitiesProvider], which depends on this
@@ -126,6 +135,8 @@ class ClassesNotifier extends StateNotifier<ClassesState> {
 
   void clear() {
     state = const ClassesState();
+    // The next member must not inherit what this one filled.
+    _ref.invalidate(filledFormsProvider);
     // Cancel all scheduled reminders on clear (e.g. logout).
     ScheduledNotificationService.instance.cancelAll();
   }
@@ -145,6 +156,13 @@ class ClassesNotifier extends StateNotifier<ClassesState> {
             classReminderEnabled: settings.classReminderEnabled,
             conductionReminderEnabled: settings.conductionReminderEnabled,
             remindsConduction: (cls) => remindsConductionFor(capabilities, cls),
+            formFilled: (cls, day) {
+              final iso = isoDay(day);
+              return cls.formDates.contains(iso) ||
+                  _ref
+                      .read(filledFormsProvider)
+                      .contains(filledFormKey(cls.id, iso));
+            },
             classReminderLeadMinutes: settings.classReminderLeadMinutes,
             conductionReminderDelayMinutes:
                 settings.conductionReminderDelayMinutes,

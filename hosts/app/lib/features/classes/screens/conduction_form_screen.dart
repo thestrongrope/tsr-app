@@ -18,6 +18,8 @@ import '../widgets/last_recitation_line.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../providers/providers.dart';
+import '../providers/filled_forms_provider.dart';
+import '../../../core/utils/api_datetime.dart';
 import '../utils/topic_codec.dart';
 import '../widgets/conduction_attendance_sheet.dart';
 import '../../../core/utils/user_message.dart';
@@ -266,6 +268,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
 
   // Form state
   DateTime? _conductedOn;
+  // The day the record being edited was on when it was opened.
+  DateTime? _dayBeforeEdit;
   bool _conducted = true;
   int _duration = 60;
   int? _quranSurahId;
@@ -451,6 +455,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     final session = editData.session;
     if (session != null) {
       _conductedOn = session.conductedOn;
+      _dayBeforeEdit = session.conductedOn;
       _conducted = session.conducted;
       _duration = session.duration ?? 60;
       _quranSurahId = session.quranRecitationSurah;
@@ -1434,11 +1439,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       }
       if (!mounted) return;
       final repo = ref.read(classesRepositoryProvider);
+      // Read before the save, which the teacher may leave the form during.
+      final filled = ref.read(filledFormsProvider.notifier);
       if (widget.isEdit) {
         await repo.updateConduction(widget.classId, widget.sessionId!, payload);
       } else {
         await repo.addConduction(widget.classId, payload);
       }
+      _markFilled(filled, payload['conductedOn'] as String);
 
       ref.invalidate(conductionSessionsProvider);
       // The class page behind the form shows the last recitation.
@@ -1492,6 +1500,16 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
         setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  /// Tells the phone the form of [day] is filled, so its after-class reminder
+  /// is not shown; an edit that moved the record frees the day it left.
+  void _markFilled(FilledFormsNotifier filled, String day) {
+    final before = _dayBeforeEdit;
+    if (before != null && isoDay(before) != day) {
+      unawaited(filled.remove(widget.classId, isoDay(before)));
+    }
+    unawaited(filled.add(widget.classId, day));
   }
 }
 

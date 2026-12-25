@@ -74,7 +74,12 @@ class _ReminderMessages {
 /// Notification type discriminator used in notification IDs and payloads.
 enum _NotifType {
   classReminder(0),
-  conductionReminder(1);
+  conductionReminder(1),
+  // The single reminders that stand in for the weekly one, a week each.
+  conductionWeek1(2),
+  conductionWeek2(3),
+  conductionWeek3(4),
+  conductionWeek4(5);
 
   const _NotifType(this.value);
   final int value;
@@ -96,6 +101,7 @@ class ScheduledNotificationService {
 
   FlutterLocalNotificationsPlugin? _plugin;
   StudentCalendar? _eventCalendar;
+  Future<void> _classWork = Future<void>.value();
   Future<void> _eventWork = Future<void>.value();
   final eventDropped = ValueNotifier<int>(0);
 
@@ -141,15 +147,46 @@ class ScheduledNotificationService {
   /// [classReminderEnabled] / [conductionReminderEnabled]: read from the
   /// settings provider before calling this method.
   /// Returns how many class and conduction reminders it scheduled (#395).
+  ///
+  /// [formFilled] says whether the class form of a day is filled, as far as the
+  /// phone knows. When the next class day is, the weekly conduction reminder is
+  /// replaced by single ones for the four weeks after it (PCF-R5); they count
+  /// as one. [clock] overrides "now" for a test.
+  ///
+  /// Runs one at a time: two overlapping runs would leave both kinds behind.
   Future<({int classReminders, int conductionReminders})> rescheduleAll({
     required List<ClassModel> classes,
     required bool classReminderEnabled,
     required bool conductionReminderEnabled,
     required bool Function(ClassModel cls) remindsConduction,
+    required bool Function(ClassModel cls, DateTime day) formFilled,
+    tz.TZDateTime? clock,
     int classReminderLeadMinutes = 15,
     int conductionReminderDelayMinutes = 45,
+  }) => _classOperation(
+    () => _rescheduleAllNow(
+      classes: classes,
+      classReminderEnabled: classReminderEnabled,
+      conductionReminderEnabled: conductionReminderEnabled,
+      remindsConduction: remindsConduction,
+      formFilled: formFilled,
+      clock: clock,
+      classReminderLeadMinutes: classReminderLeadMinutes,
+      conductionReminderDelayMinutes: conductionReminderDelayMinutes,
+    ),
+  );
+
+  Future<({int classReminders, int conductionReminders})> _rescheduleAllNow({
+    required List<ClassModel> classes,
+    required bool classReminderEnabled,
+    required bool conductionReminderEnabled,
+    required bool Function(ClassModel cls) remindsConduction,
+    required bool Function(ClassModel cls, DateTime day) formFilled,
+    required tz.TZDateTime? clock,
+    required int classReminderLeadMinutes,
+    required int conductionReminderDelayMinutes,
   }) async {
-    await cancelAll();
+    await _cancelAllNow();
 
     if (!classReminderEnabled && !conductionReminderEnabled) {
       if (_eventCalendar != null) await scheduleEvents(_eventCalendar!);
@@ -168,7 +205,7 @@ class ScheduledNotificationService {
         // Not for a class the user only manages: a super admin's list holds
         // every class, and the OS keeps only a few dozen pending alarms.
         if (classReminderEnabled && !cls.isManaging) {
-          await _scheduleWeekly(
+          await _schedule(
             id: _notificationId(cls.id, i, _NotifType.classReminder),
             channelId: _classReminderChannel.id,
             channelName: _classReminderChannel.name,
@@ -178,8 +215,12 @@ class ScheduledNotificationService {
               cls.name,
               classReminderLeadMinutes,
             ),
-            schedule: schedule,
-            offsetMinutes: -classReminderLeadMinutes,
+            at: nextOccurrence(
+              schedule,
+              -classReminderLeadMinutes,
+              clock: clock,
+            ),
+            repeat: DateTimeComponents.dayOfWeekAndTime,
             payloadType: 'class_reminder',
             classId: cls.id,
           );
@@ -188,23 +229,12 @@ class ScheduledNotificationService {
 
         // ── Conduction Reminder (see PermissionsPayload.remindsConduction) ──
         if (conductionReminderEnabled && remindsConduction(cls)) {
-          await _scheduleWeekly(
-            id: _notificationId(cls.id, i, _NotifType.conductionReminder),
-            channelId: _conductionReminderChannel.id,
-            channelName: _conductionReminderChannel.name,
-            title: _ReminderMessages.conductionReminderTitle(
-              cls.code,
-              cls.name,
-            ),
-            body: _ReminderMessages.conductionReminderBody(
-              cls.code,
-              cls.name,
-              conductionReminderDelayMinutes,
-            ),
-            schedule: schedule,
-            offsetMinutes: conductionReminderDelayMinutes,
-            payloadType: 'conduction_reminder',
-            classId: cls.id,
+          await _scheduleConduction(
+            cls,
+            i,
+            conductionReminderDelayMinutes,
+            formFilled,
+            clock,
           );
           conductionReminders++;
         }
@@ -221,8 +251,87 @@ class ScheduledNotificationService {
     );
   }
 
+  /// The weekly conduction reminder of one schedule or, when the next class
+  /// day's form is filled, one for each of the four weeks after it: a repeating
+  /// reminder cannot skip a week. The class day is the schedule's own day in
+  /// its time zone, which is not always the day the reminder fires.
+  Future<void> _scheduleConduction(
+    ClassModel cls,
+    int index,
+    int delayMinutes,
+    bool Function(ClassModel cls, DateTime day) formFilled,
+    tz.TZDateTime? clock,
+  ) async {
+    final schedule = cls.schedules[index];
+    final delay = Duration(minutes: delayMinutes);
+    final next = nextOccurrence(schedule, delayMinutes, clock: clock);
+    final start = next.subtract(delay);
+
+    Future<void> remind(
+      _NotifType type,
+      tz.TZDateTime at,
+      DateTimeComponents? repeat,
+    ) => _schedule(
+      id: _notificationId(cls.id, index, type),
+      channelId: _conductionReminderChannel.id,
+      channelName: _conductionReminderChannel.name,
+      title: _ReminderMessages.conductionReminderTitle(cls.code, cls.name),
+      body: _ReminderMessages.conductionReminderBody(
+        cls.code,
+        cls.name,
+        delayMinutes,
+      ),
+      at: at,
+      repeat: repeat,
+      payloadType: 'conduction_reminder',
+      classId: cls.id,
+    );
+
+    if (!formFilled(cls, DateTime(start.year, start.month, start.day))) {
+      await remind(
+        _NotifType.conductionReminder,
+        next,
+        DateTimeComponents.dayOfWeekAndTime,
+      );
+      return;
+    }
+    const weeks = [
+      _NotifType.conductionWeek1,
+      _NotifType.conductionWeek2,
+      _NotifType.conductionWeek3,
+      _NotifType.conductionWeek4,
+    ];
+    for (var week = 0; week < weeks.length; week++) {
+      final day = DateTime(start.year, start.month, start.day + 7 * (week + 1));
+      // A form can be filled up to a week ahead.
+      if (formFilled(cls, day)) continue;
+      final at = tz.TZDateTime(
+        start.location,
+        day.year,
+        day.month,
+        day.day,
+        schedule.hour,
+        schedule.minute,
+      ).add(delay);
+      await remind(weeks[week], at, null);
+    }
+  }
+
   /// Cancel all scheduled class & conduction reminders.
-  Future<void> cancelAll() async {
+  Future<void> cancelAll() => _classOperation(_cancelAllNow);
+
+  Future<T> _classOperation<T>(Future<T> Function() operation) {
+    final result = _classWork.then((_) => operation());
+    // The returned result reports the error to its caller; the queue must
+    // still accept the next run.
+    _classWork = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stack) {},
+    );
+    return result;
+  }
+
+  Future<void> _cancelAllNow() async {
     final plugin = _plugin;
     if (plugin == null) return;
 
@@ -339,15 +448,15 @@ class ScheduledNotificationService {
 
   // ── Private helpers ─────────────────────────────────────────────────────
 
-  /// Schedule a single weekly-repeating local notification.
-  Future<void> _scheduleWeekly({
+  /// Schedule one local notification: weekly when [repeat] says so, else once.
+  Future<void> _schedule({
     required int id,
     required String channelId,
     required String channelName,
     required String title,
     required String body,
-    required ClassSchedule schedule,
-    required int offsetMinutes,
+    required tz.TZDateTime at,
+    required DateTimeComponents? repeat,
     required String payloadType,
     required int classId,
   }) async {
@@ -356,8 +465,6 @@ class ScheduledNotificationService {
       debugPrint('⚠️ ScheduledNotificationService not initialized');
       return;
     }
-
-    final scheduledTime = nextOccurrence(schedule, offsetMinutes);
 
     final androidDetails = AndroidNotificationDetails(
       channelId,
@@ -388,10 +495,10 @@ class ScheduledNotificationService {
       id,
       title,
       body,
-      scheduledTime,
+      at,
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      matchDateTimeComponents: repeat,
       payload: jsonEncode({
         'type': payloadType,
         'class_id': classId.toString(),

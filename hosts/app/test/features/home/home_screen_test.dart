@@ -754,6 +754,28 @@ void main() {
       },
     );
 
+    testWidgets('TC-PCF-R1-02 the card shows the dates it counts', (
+      tester,
+    ) async {
+      final fake = _FakePendingForms([
+        PendingClassForms(
+          classId: 1,
+          code: 'C1',
+          levelName: 'MIQDAD',
+          formsPending: 3,
+          dates: [
+            DateTime(2026, 12, 2),
+            DateTime(2026, 12, 9),
+            DateTime(2026, 12, 16),
+          ],
+        ),
+      ]);
+      await _pump(tester, _home(classes: [teaching], pendingForms: fake));
+
+      expect(find.text('C1: 3 forms pending'), findsOneWidget);
+      expect(find.text('2 Dec, 9 Dec, 16 Dec'), findsOneWidget);
+    });
+
     testWidgets('HOME-R5 one form is singular', (tester) async {
       final fake = _FakePendingForms(const [
         PendingClassForms(

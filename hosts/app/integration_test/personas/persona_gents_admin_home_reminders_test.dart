@@ -32,7 +32,8 @@ void main() {
       await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
       final mcq = $('PFC1: Patrol reminder quiz: 1 student has not attempted');
-      await mcq.waitUntilVisible(timeout: const Duration(seconds: 30));
+      // The calendar and the "Jump back in" card can push the row below the screen.
+      await mcq.scrollTo();
       await mcq.tap();
       await $.pumpAndSettle(timeout: const Duration(seconds: 30));
       await $(

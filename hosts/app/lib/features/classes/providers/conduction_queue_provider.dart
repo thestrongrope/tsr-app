@@ -9,6 +9,7 @@ import '../../../core/utils/user_message.dart';
 import '../../home/providers/recent_actions_provider.dart';
 import '../services/conduction_queue_store.dart';
 import 'classes_provider.dart';
+import 'filled_forms_provider.dart';
 import '../../../core/services/app_analytics.dart';
 
 /// How often a record still waiting is tried again. The device reporting
@@ -77,16 +78,19 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
         if (i.key != item.key) i,
       item,
     ]);
+    _markFilled(item);
   }
 
   /// Drops a record the teacher chose not to send.
   Future<void> discard(String key) async {
     final token = _token;
     if (token == null) return;
+    final dropped = state.where((i) => i.key == key).toList();
     await _save(token, [
       for (final i in state)
         if (i.key != key) i,
     ]);
+    dropped.forEach(_markNotFilled);
   }
 
   /// Clears a refusal so [replay] tries the record again.
@@ -96,6 +100,7 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
     await _save(token, [
       for (final i in state) i.key == key ? i.withError(null) : i,
     ]);
+    state.where((i) => i.key == key).forEach(_markFilled);
     await replay();
   }
 
@@ -117,6 +122,7 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
             for (final i in state)
               if (i.key != item.key) i,
           ]);
+          _markFilled(item);
           ref.invalidate(conductionSessionsProvider);
           ref.invalidate(classDetailProvider);
         } catch (e) {
@@ -128,11 +134,31 @@ class ConductionQueueNotifier extends Notifier<List<QueuedConduction>> {
             for (final i in state)
               i.key == item.key ? i.withError(userMessage(e)) : i,
           ]);
+          _markNotFilled(item);
         }
       }
     } finally {
       _replaying = false;
     }
+  }
+
+  /// A queued record counts as a filled form until it is refused or dropped.
+  void _markFilled(QueuedConduction item) {
+    if (!ref.mounted) return;
+    unawaited(
+      ref
+          .read(filledFormsProvider.notifier)
+          .add(item.classId, item.conductedOn),
+    );
+  }
+
+  void _markNotFilled(QueuedConduction item) {
+    if (!ref.mounted) return;
+    unawaited(
+      ref
+          .read(filledFormsProvider.notifier)
+          .remove(item.classId, item.conductedOn),
+    );
   }
 
   Future<void> _save(int token, List<QueuedConduction> items) async {

@@ -2,6 +2,7 @@
 # Variables: base_url and auth_<alias>. B5C fixtures (db/synthetic/classes-b5c-fixtures.sql): the coordinator rc_coord reaches the gents classes 9564 (MIQDAD) and 9565 (ABUZAR) and the ladies class 9567 (MIQDAD) only, so its
 # answers are compared in full; it has classes of both genders, so the gender asked for decides. The months are fixed (October 2025) so a run does not depend on today. The MCQ figures ignore the months: MIQDAD has three
 # standard MCQs (a fourth is deleted), ABUZAR one; 9564 copied M1 (two published copies, one deactivated copy ignored) and M2 (not published); 9567 copied "b5c-m1" (case-insensitive match) and M2 (not published).
+# The forms-not-filled figures differ between PHP (slots minus sessions, whole weeks) and the new API (dates, issue 381): they are in report-pending-new-api.hurl.
 # 9566 (SALMAN, outside the coordinator's reach, teacher 901912) and the closed class 9568 are seen only by the administrators.
 
 # 1. Without sign-in: 401; without reports:read: 403
@@ -28,7 +29,6 @@ jsonpath "$.levels[1]" == "MIQDAD"
 jsonpath "$.teachers" count == 1
 jsonpath "$.teachers[0].teacherToken" == 901911
 jsonpath "$.teachers[0].teacher" == "Rc Member 901911"
-jsonpath "$.teachers[0].notFilled" == 8
 jsonpath "$.teachers[0].mcqPending" == 1
 jsonpath "$.teachers[0].classes" count == 2
 jsonpath "$.teachers[0].classes[0].classId" == 9565
@@ -40,7 +40,6 @@ jsonpath "$.teachers[0].classes[0].mcqConducted" == 0
 jsonpath "$.teachers[0].classes[0].mcqExpected" == 1
 jsonpath "$.teachers[0].classes[1].classId" == 9564
 jsonpath "$.teachers[0].classes[1].level" == "MIQDAD"
-jsonpath "$.teachers[0].classes[1].notFilled" == 5
 jsonpath "$.teachers[0].classes[1].mcqPending" == 1
 jsonpath "$.teachers[0].classes[1].mcqConducted" == 1
 jsonpath "$.teachers[0].classes[1].mcqExpected" == 3
@@ -54,11 +53,9 @@ jsonpath "$.gender" == 2
 jsonpath "$.levels" count == 1
 jsonpath "$.teachers" count == 1
 jsonpath "$.teachers[0].teacherToken" == 901913
-jsonpath "$.teachers[0].notFilled" == 8
 jsonpath "$.teachers[0].mcqPending" == 1
 jsonpath "$.teachers[0].classes" count == 1
 jsonpath "$.teachers[0].classes[0].classId" == 9567
-jsonpath "$.teachers[0].classes[0].notFilled" == 8
 jsonpath "$.teachers[0].classes[0].mcqConducted" == 1
 jsonpath "$.teachers[0].classes[0].mcqExpected" == 3
 
@@ -69,7 +66,6 @@ HTTP 200
 [Asserts]
 jsonpath "$.levels" count == 2
 jsonpath "$.teachers" count == 1
-jsonpath "$.teachers[0].notFilled" == 5
 jsonpath "$.teachers[0].mcqPending" == 1
 jsonpath "$.teachers[0].classes" count == 1
 jsonpath "$.teachers[0].classes[0].classId" == 9564
@@ -90,21 +86,18 @@ HTTP 200
 jsonpath "$.levels" count == 2
 jsonpath "$.teachers" count == 0
 
-# 5. A year of months (the longest allowed) counts every missing form since the class began; a month ending with a line break is accepted and echoed
+# 5. A year of months (the longest allowed) is accepted (its figures differ from PHP's: report-pending-new-api.hurl); a month ending with a line break is accepted and echoed
 GET {{base_url}}/reports/pending?from=11-2024&to=10-2025
 Authorization: {{auth_rc_coord}}
 HTTP 200
 [Asserts]
-jsonpath "$.teachers[0].notFilled" == 119
-jsonpath "$.teachers[0].classes[0].notFilled" == 40
-jsonpath "$.teachers[0].classes[1].notFilled" == 79
+jsonpath "$.teachers[0].classes" count == 2
 
 GET {{base_url}}/reports/pending?from=10-2025&to=10-2025%0A
 Authorization: {{auth_rc_coord}}
 HTTP 200
 [Asserts]
 jsonpath "$.to" == "10-2025\n"
-jsonpath "$.teachers[0].notFilled" == 8
 
 # 6. Bad months are 422 in PHP's words
 GET {{base_url}}/reports/pending?from=13-2025&to=10-2025
@@ -141,7 +134,7 @@ Authorization: {{auth_en_gadmin}}
 HTTP 200
 [Asserts]
 jsonpath "$.gender" == 1
-jsonpath "$.teachers[?(@.teacherToken==901911)].classes[?(@.classId==9564)].notFilled" == 5
+jsonpath "$.teachers[?(@.teacherToken==901911)].classes[?(@.classId==9564)].mcqPending" == 1
 jsonpath "$.teachers[?(@.teacherToken==901912)].classes[?(@.classId==9566)].mcqExpected" == 0
 jsonpath "$..classId" not contains 9567
 jsonpath "$..classId" not contains 9568

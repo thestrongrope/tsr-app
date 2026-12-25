@@ -50,6 +50,31 @@ void main() {
     expect(t.classes.first.mcqExpected, 20);
   });
 
+  test('parses the days counted and each class\'s pending dates', () {
+    final body = _body()
+      ..['periodFrom'] = '2026-11-27'
+      ..['periodTo'] = '2026-12-24';
+    final first =
+        (((body['teachers'] as List).first as Map)['classes'] as List).first
+            as Map<String, dynamic>;
+    first['dates'] = ['2026-12-02', '2026-12-09'];
+
+    final report = PendingReport.fromJson(body);
+
+    expect(report.periodFrom, '2026-11-27');
+    expect(report.periodTo, '2026-12-24');
+    final classes = report.teachers.single.classes;
+    expect(classes.first.dates, [DateTime(2026, 12, 2), DateTime(2026, 12, 9)]);
+    expect(classes.last.dates, isEmpty);
+  });
+
+  test('an answer without the days reads as none', () {
+    final report = PendingReport.fromJson(_body());
+
+    expect(report.periodFrom, isNull);
+    expect(report.periodTo, isNull);
+  });
+
   test('a teacher\'s totals are the sum of their classes', () {
     final t = PendingReport.fromJson(_body()).teachers.single;
 

@@ -38,6 +38,9 @@ sealed class ClassModel with _$ClassModel {
     @Default([]) List<String> tags,
     // Enrolled students; the server sends it for managed classes only.
     int? studentCount,
+    // The days (`YYYY-MM-DD`) from yesterday on whose class form is filled;
+    // the server sends them for a taught class only.
+    @Default([]) List<String> formDates,
     @Default([]) List<ClassSchedule> schedules,
     // Where the recitation stopped; only the class detail sends it, and only
     // to whoever may conduct the class.
@@ -76,6 +79,8 @@ sealed class ClassModel with _$ClassModel {
       country: json['country'] as String?,
       tags: (json['tags'] as List?)?.map((t) => t.toString()).toList() ?? [],
       studentCount: json['studentCount'] as int?,
+      formDates:
+          (json['formDates'] as List?)?.map((d) => d.toString()).toList() ?? [],
       schedules: schedules,
       lastRecitation: LastRecitation.fromJson(json['lastRecitation']),
     );

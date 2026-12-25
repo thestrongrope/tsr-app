@@ -33,6 +33,7 @@ PendingClass _class(int id, String code, String level, int forms, int mcq) =>
       level: level,
       className: code,
       notFilled: forms,
+      dates: [for (var i = 0; i < forms; i++) DateTime(2026, 12, 2 + 7 * i)],
       mcqPending: mcq,
       mcqConducted: 4,
       mcqExpected: 20,
@@ -42,6 +43,8 @@ PendingReport _report({List<PendingTeacher>? teachers}) => PendingReport(
   gender: 1,
   from: '09-2026',
   to: '10-2026',
+  periodFrom: '2026-11-27',
+  periodTo: '2026-12-24',
   levels: const ['AMMAR', 'BILAL'],
   teachers:
       teachers ??
@@ -103,7 +106,9 @@ void main() {
     expect(find.text('2 teachers · 5 forms · 5 MCQs pending'), findsOneWidget);
   });
 
-  testWidgets('opens on the previous and the current month', (tester) async {
+  testWidgets('opens with no days chosen and shows the days counted', (
+    tester,
+  ) async {
     final queries = <PendingQuery>[];
     await tester.pumpWidget(
       _wrap((query) async {
@@ -113,10 +118,42 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final now = DateTime.now();
-    String mm(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.year}';
-    expect(queries.single.from, mm(DateTime(now.year, now.month - 1)));
-    expect(queries.single.to, mm(now));
+    expect(queries.single, (gender: null, fromDay: null, toDay: null));
+    expect(find.text('27 Nov to 24 Dec'), findsOneWidget);
+    expect(find.text('Forms from'), findsNothing);
+  });
+
+  testWidgets('the period button asks for the days chosen', (tester) async {
+    tall(tester);
+    final queries = <PendingQuery>[];
+    await tester.pumpWidget(
+      _wrap((query) async {
+        queries.add(query);
+        return _report();
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('27 Nov to 24 Dec'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(queries.last, (
+      gender: null,
+      fromDay: '2026-11-27',
+      toDay: '2026-12-24',
+    ));
+  });
+
+  testWidgets('a refused period says why, on load', (tester) async {
+    await tester.pumpWidget(
+      _wrap((_) async => throw const ApiException('Too long a period', 422)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Too long a period'), findsOneWidget);
+    expect(find.text('Choose dates'), findsOneWidget);
   });
 
   testWidgets('a level chip recounts the totals without a new request', (
@@ -204,7 +241,7 @@ void main() {
     expect(find.text('Ladies'), findsOneWidget);
   });
 
-  testWidgets('Share sends the months and level on screen', (tester) async {
+  testWidgets('Share sends the days and level on screen', (tester) async {
     tall(tester);
     final shared = <(PendingQuery, String?, ReportFormat)>[];
     await tester.pumpWidget(
@@ -226,9 +263,28 @@ void main() {
     expect(shared, hasLength(1));
     final (query, level, format) = shared.single;
     expect(query.gender, 1);
-    expect(query.from, isNot(query.to));
+    expect(query.fromDay, '2026-11-27');
+    expect(query.toDay, '2026-12-24');
     expect(level, 'BILAL');
     expect(format, ReportFormat.xlsx);
+  });
+
+  testWidgets('a refused download says why', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        (_) async => _report(),
+        share: (query, level, format) async =>
+            throw const ApiException('Too long a period', 422),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share as PDF'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Too long a period'), findsOneWidget);
   });
 
   testWidgets('a failed download says so and leaves the report as it was', (
@@ -267,6 +323,38 @@ void main() {
     expect(find.byTooltip('Share'), findsNothing);
   });
 
+  testWidgets('TC-PCF-R7-01 a class row lists its pending dates', (
+    tester,
+  ) async {
+    tall(tester);
+    await tester.pumpWidget(_wrap((_) async => _report()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('A1 · AMMAR'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(find.text('A1: 3 forms not filled'), findsOneWidget);
+    final dates = [
+      for (final t in tester.widgetList<ListTile>(
+        find.descendant(of: sheet, matching: find.byType(ListTile)),
+      ))
+        (t.title! as Text).data,
+    ];
+    expect(dates, ['2 Dec', '9 Dec', '16 Dec']);
+  });
+
+  testWidgets('a row with only MCQs pending does not open', (tester) async {
+    tall(tester);
+    await tester.pumpWidget(_wrap((_) async => _report()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('A2 · AMMAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
   group('Remind', () {
     PendingNudge answer({
       bool already = false,
@@ -290,6 +378,53 @@ void main() {
       calls.add((teacherToken, send));
       return reply(send);
     };
+
+    testWidgets('TC-PCF-R6-02 preview and send carry the days on screen', (
+      tester,
+    ) async {
+      tall(tester);
+      final asked = <(String?, String?, bool)>[];
+      await tester.pumpWidget(
+        _wrap(
+          (_) async => _report(),
+          nudge: (query, teacherToken, {required send}) async {
+            asked.add((query.fromDay, query.toDay, send));
+            return answer(sent: send);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Remind').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+
+      expect(asked, [
+        ('2026-11-27', '2026-12-24', false),
+        ('2026-11-27', '2026-12-24', true),
+      ]);
+    });
+
+    testWidgets('a refused preview says why', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(
+        _wrap(
+          (_) async => _report(),
+          nudge: (query, teacherToken, {required send}) async =>
+              throw const ApiException(
+                'Nothing is pending for this teacher',
+                422,
+              ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Remind').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing is pending for this teacher'), findsOneWidget);
+    });
 
     testWidgets('shows the exact message and, on Cancel, sends nothing', (
       tester,

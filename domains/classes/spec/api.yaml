@@ -141,18 +141,18 @@ paths:
   /me/pending-forms:
     get:
       operationId: listMyPendingForms
-      summary: For Home, the caller's own classes with conduction forms not filed in the last 15 days, and their recent MCQs not attempted by every student
+      summary: For Home, the caller's own classes with conduction forms not filed in the last 28 days, and their recent MCQs not attempted by every student
       description: |
         Any signed-in member (401 without). The classes are the caller's own, taught or class admin of (the MCQ flag), each allowing sessions:create; a member with none gets an
-        empty list, never another class's figures. A form is pending by the rule of GET /reports/pending (the slots a class had minus the sessions recorded) over the 15 days before
-        today (UTC); today is not counted. Only classes with something pending are listed, in the report's class order.
+        empty list, never another class's figures. dates are the pending dates of GET /reports/pending (see there) in the 28 days before today (UTC), oldest first, and formsPending is
+        their number; today is not counted. Only classes with something pending are listed, in the order of GET /classes.
         mcqs lists, for the same classes, each live MCQ published from the start of the day 7 days before today until now that some current students (the roster's: not removed, status A,
         a member with a profile) have not attempted (no submission and no response), newest published first, at most 50; notAttempted is always at least 1. Slice: features/me-pending-forms/MePendingForms.cs.
       security:
         - memberToken: []
       responses:
         "200":
-          description: "{items: [{classId, code, levelName, formsPending}], mcqs: [{classId, code, quizId, name, notAttempted}]}"
+          description: "{items: [{classId, code, levelName, formsPending, dates}], mcqs: [{classId, code, quizId, name, notAttempted}]}"
           content:
             application/json:
               schema:
@@ -163,12 +163,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [classId, code, levelName, formsPending]
+                      required: [classId, code, levelName, formsPending, dates]
                       properties:
                         classId: {type: integer}
                         code: {type: string}
                         levelName: {type: string}
                         formsPending: {type: integer, minimum: 1}
+                        dates: {type: array, items: {type: string, format: date}, minItems: 1}
                   mcqs:
                     type: array
                     maxItems: 50
@@ -214,9 +215,9 @@ paths:
       operationId: listMyClasses
       summary: The caller's active classes (taught, attended, and with include=managed the ones their reach covers)
       description: |
-        Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first, then newest id first.
+        Permission classes:read; no gender needed. Query include=managed, level, language (int casts), q (LIKE on code or name; "0" is empty). Conducting classes first; each part by level, then the number at the end of the code (a code without one first), then the code.
         role is conducting, attending or managing; studentCount only for managing; joinUrl is the public join page (TSR_PUBLIC_WEB_BASE plus /join/<the class link>) for the teacher and whoever reaches the class, null for a student, without a link or when the setting is not set (also on GET /classes/{id} and in the manage payload).
-        Each item ends with mcqAdmin: true when the caller attends the class (role attending) and their own active enrolment row has the MCQ-admin flag, false otherwise (PHP's list has no such key).
+        Each item has mcqAdmin: true when the caller attends the class (role attending) and their own active enrolment row has the MCQ-admin flag, false otherwise, and ends with formDates: for a class the caller teaches, the days (YYYY-MM-DD, ascending) from yesterday (UTC) on that have a record not deleted; empty for any other (PHP's list has neither key).
         Slice: features/classes-list/ClassesList.cs.
       security:
         - memberToken: []
@@ -338,7 +339,7 @@ paths:
         - {name: pageSize, in: query, schema: {type: integer}}
       responses:
         "200":
-          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page}"
+          description: "{class: {id, code, name, level, levelName, gender, status, teacherName, students, extraStudents, totalStudents, format}, sessions: [session, each with sessionKind], totalRecords, totalPages, page, conductedRecords (of all totalRecords, whatever the page)}"
           content:
             application/json:
               schema: {type: object}
@@ -506,7 +507,7 @@ paths:
       operationId: listClassStudents
       summary: A class's active roster
       description: |
-        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. birthYear (not in PHP, issue 410) is the extra student's year of birth, null unless the caller holds classes:update and the student is an extra student; the same key is on each student of every roster answer. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL; the app shows its remove control from it.
+        Active complete class (404), class-students:read on it (403). email, mobile and notes are null unless the caller holds classes:update on the class. birthYear (not in PHP, issue 410) is the extra student's year of birth, null unless the caller holds classes:update and the student is an extra student; the same key is on each student of every roster answer. canChangeStudents (not in PHP, issue 390) is whether the caller may add one student and remove one in this class: students:enrol on it (a teacher's right to do it, issue 390, is switched off); the app shows its remove control from it.
         Slice: features/class-students/ClassStudents.cs.
       security:
         - memberToken: []
@@ -525,8 +526,7 @@ paths:
       operationId: addClassStudent
       summary: Enrol one member in a class
       description: |
-        Body {token}. Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390, capabilities/teacher-enrol.md) (403), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
-        A teacher (not a holder of students:enrol) is limited to 30 adds an hour across their classes (429 "Too many students added. Please wait a while and try again.").
+        Body {token}. Active complete class (404), students:enrol on it (403; a teacher's right, issue 390, is switched off: capabilities/teacher-enrol.md), token a JSON integer above 0 (422), already on the roster is a no-op, a non-member or a known gender other than the class's is 422. Answers with the roster payload.
         Slice: features/class-student-add/ClassStudentAdd.cs. Event: classes.student_enrolled (source added).
       security:
         - memberToken: []
@@ -685,7 +685,7 @@ paths:
       operationId: removeClassStudent
       summary: Take a student off a class
       description: |
-        Body {reason} (trimmed, 1 to 500 characters, 422). Active complete class (404), students:enrol on it, or the teacher of it when its level is MIQDAD, AMMAR or BILAL (class-students:enrol; issue 390) (403), the member is on the active roster (404). Writes every enrolment row of the pair. Answers with the roster payload.
+        Body {reason} (trimmed, 1 to 500 characters, 422). Active complete class (404), students:enrol on it (403; a teacher's right, issue 390, is switched off: capabilities/teacher-enrol.md), the member is on the active roster (404). Writes every enrolment row of the pair. Answers with the roster payload.
         Slice: features/class-student-remove/ClassStudentRemove.cs. Event: classes.student_removed.
       security:
         - memberToken: []
@@ -1067,7 +1067,7 @@ paths:
       operationId: listChildClasses
       summary: Every class a linked child is or was enrolled in
       description: |
-        children-performance:read (403); an active guardian link to the child (404 "Child not found"). No status filter. Slice: features/child-classes/ChildClasses.cs.
+        children-performance:read (403); an active guardian link to the child (404 "Child not found"). No status filter; by level, then the number at the end of the code, then the code. Slice: features/child-classes/ChildClasses.cs.
       security:
         - memberToken: []
       parameters:
@@ -2060,12 +2060,14 @@ paths:
       operationId: reportPendingDownload
       summary: The pending work report as an xlsx or PDF file
       description: |
-        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), then the months (422). The same teachers and classes as GET /reports/pending, a row per pending class (Teacher, Class, Level, Forms not filled, MCQs pending, MCQs conducted, MCQs in the syllabus). Named Pending-Gents-MM-YYYY-to-MM-YYYY. A PDF that cannot be rendered is 503. Slice: features/report-pending-download/ReportPendingDownload.cs.
+        format must be xlsx or pdf (422, checked before the sign-in), then reports:read for the gender (403), then the period (422). The same period, teachers and classes as GET /reports/pending, a row per pending class (Teacher, Class, Level, Forms not filled, MCQs pending, MCQs conducted, MCQs in the syllabus). Named Pending-Gents-<from>-to-<to>: the months MM-YYYY when months were sent, else the days counted YYYY-MM-DD. A PDF that cannot be rendered is 503. Slice: features/report-pending-download/ReportPendingDownload.cs.
       security:
         - memberToken: []
       parameters:
         - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
         - {name: gender, in: query, required: false, schema: {type: string}}
+        - {name: fromDay, in: query, required: false, schema: {type: string}}
+        - {name: toDay, in: query, required: false, schema: {type: string}}
         - {name: from, in: query, required: false, schema: {type: string}}
         - {name: to, in: query, required: false, schema: {type: string}}
         - {name: level, in: query, required: false, schema: {type: string}}
@@ -2225,11 +2227,13 @@ paths:
       operationId: reportPending
       summary: Per teacher, the class forms not filled and the MCQs copied but not conducted
       description: |
-        reports:read for the gender (403); from and to are months MM-YYYY (default last month to this month, at most 12 months, else 422). Answers {gender, from, to, levels, teachers[{teacherToken, teacher, notFilled, mcqPending, classes[{classId, level, class, notFilled, mcqPending, mcqConducted, mcqExpected}]}]}: only teachers and classes with something pending, most forms then most MCQs first; level narrows the teachers (levels lists every level before it). The MCQ figures ignore the months. Slice: features/report-pending/ReportPending.cs.
+        reports:read for the gender (403), then the period (422). The period is days (fromDay and toDay, YYYY-MM-DD, both or neither, fromDay not after toDay, at most 366 days apart; they win over months), else months (from and to, MM-YYYY, at most 12, one not sent is last month or this month; first day of from to last day of to), else the 28 days to yesterday. Answers {gender, from, to, levels, teachers[{teacherToken, teacher, notFilled, mcqPending, classes[{classId, level, class, notFilled, mcqPending, mcqConducted, mcqExpected, dates}]}], periodFrom, periodTo}. dates (YYYY-MM-DD, oldest first) are the class's schedule days in the period, from its first day (started_on, else its creation day) to shutdown_on and completed_on and never after yesterday (UTC), that have no record of their own and no record in the same ISO week that was held or says why not; notFilled is their number. periodFrom and periodTo are the days counted, the last never after yesterday unless the whole period is (then nothing is pending and periodTo is the day asked for); from and to are the months sent, else those of periodFrom and periodTo. Only teachers and classes with something pending, most forms then most MCQs first; level narrows the teachers (levels lists every level before it). The MCQ figures ignore the period. Slice: features/report-pending/ReportPending.cs.
       security:
         - memberToken: []
       parameters:
         - {name: gender, in: query, required: false, schema: {type: string}}
+        - {name: fromDay, in: query, required: false, schema: {type: string}}
+        - {name: toDay, in: query, required: false, schema: {type: string}}
         - {name: from, in: query, required: false, schema: {type: string}}
         - {name: to, in: query, required: false, schema: {type: string}}
         - {name: level, in: query, required: false, schema: {type: string}}
@@ -2247,7 +2251,7 @@ paths:
       operationId: reportPendingNudge
       summary: A coordinator reminds a teacher of the pending class forms and MCQs
       description: |
-        reports:read for the gender (403). Body {teacher (a JSON integer above 0, else 422 "teacher must be a member token"), send (only true sends), from, to (months MM-YYYY, default last month to this month, at most 12 months, else 422)}.
+        reports:read for the gender (403). Body {teacher (a JSON integer above 0, else 422 "teacher must be a member token"), send (only true sends), fromDay, toDay, from, to (the period of GET /reports/pending, else 422)}. body lists each class's pending dates under its count, at most 500 characters: what does not fit is said as "and N more" dates and "…and N more classes (M forms)".
         The teacher must be in the caller's own pending report, else 422 "Nothing is pending for this teacher" (also outside the caller's reach). Without send, answers {teacherToken, teacher, title, body, alreadyReminded, lastReminded, sent: false, deviceCount: 0}.
         With send: 429 when the teacher was reminded in the last 24 hours, 429 over 30 reminders an hour per sender; else the reminder is recorded, put in the teacher's inbox and its pushes queued (nothing is sent here): 200 {sent: true, deviceCount (devices queued for), lastReminded, ...}. Slice: features/report-pending-nudge/ReportPendingNudge.cs.
       security:
@@ -2613,7 +2617,8 @@ components:
             surah: {type: integer}
             surahName: {type: [string, "null"]}
             verse: {type: [integer, "null"]}
-        mcqAdmin: {type: boolean, description: "GET /classes only, the last key: the caller attends the class and their own enrolment row has the MCQ-admin flag"}
+        mcqAdmin: {type: boolean, description: "GET /classes only: the caller attends the class and their own enrolment row has the MCQ-admin flag"}
+        formDates: {type: array, items: {type: string, format: date}, description: "GET /classes only, the last key: for a taught class, the days from yesterday on that have a record"}
         schedules:
           type: array
           items:

@@ -9,8 +9,8 @@
 # little there (the app registers its device); the sending workers are off on production.
 # Nothing is reset and no data is loaded: the reviewer cohort must already be on production.
 #
-# The reviewer's Firebase password is read from tsr-account's git-ignored file (TSR_ACCOUNT_DIR, default ~/Projects/tsr-account:
-# .secrets/reviewer-credentials.env, setting TSR_REVIEWER_PASSWORD). It is handed to the test build on this machine, which types
+# The reviewer's Firebase password is read from a private file outside every repository (TSR_REVIEWER_CREDENTIALS, default
+# ~/Projects/tsr-account-keep/files/.secrets/reviewer-credentials.env, setting TSR_REVIEWER_PASSWORD). It is handed to the test build on this machine, which types
 # it into the app's login screen; it is never printed, and nothing is set on production or in Firebase.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -40,7 +40,7 @@ else
 fi
 for target in "${TARGETS[@]}"; do [ -f "hosts/app/$target" ] || die "no such journey: hosts/app/$target"; done
 
-CREDS="${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}/.secrets/reviewer-credentials.env"
+CREDS="${TSR_REVIEWER_CREDENTIALS:-$HOME/Projects/tsr-account-keep/files/.secrets/reviewer-credentials.env}"
 [ -f "$CREDS" ] || die "no reviewer credentials file at $CREDS"
 TSR_REVIEWER_PASSWORD="$(sed -n 's/^TSR_REVIEWER_PASSWORD=//p' "$CREDS" | head -1)"
 [ -n "$TSR_REVIEWER_PASSWORD" ] || die "TSR_REVIEWER_PASSWORD is not set in $CREDS"

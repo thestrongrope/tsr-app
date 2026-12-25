@@ -32,15 +32,21 @@ ConductionSession _session(int id, int day, {String? kind, bool held = true}) =>
 
 Future<void> _pump(
   WidgetTester tester,
-  List<ConductionSession> sessions,
-) async {
+  List<ConductionSession> sessions, {
+  int totalRecords = 0,
+  int conductedRecords = 0,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         recentActionsMemberProvider.overrideWithValue(100),
         conductionQueueStoreProvider.overrideWithValue(_MemoryStore()),
         conductionSessionsProvider(_classId).overrideWith(
-          (ref) async => ConductionListResponse(sessions: sessions),
+          (ref) async => ConductionListResponse(
+            sessions: sessions,
+            totalRecords: totalRecords,
+            conductedRecords: conductedRecords,
+          ),
         ),
       ],
       child: const MaterialApp(home: ConductionListScreen(classId: _classId)),
@@ -75,5 +81,41 @@ void main() {
       find.descendant(of: labels.last, matching: find.text('In person')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the counts cover every record of the class, not only the '
+      'loaded ones (issue 402)', (tester) async {
+    await _pump(
+      tester,
+      [_session(1, 12), _session(2, 5, held: false)],
+      totalRecords: 265,
+      conductedRecords: 240,
+    );
+
+    for (final (label, value) in [
+      ('Total', '265'),
+      ('Conducted', '240'),
+      ('Missed', '25'),
+    ]) {
+      final chip = find.ancestor(
+        of: find.text(value),
+        matching: find.byType(Column),
+      );
+      expect(
+        find.descendant(of: chip.first, matching: find.text(label)),
+        findsOneWidget,
+        reason: '$label $value',
+      );
+    }
+  });
+
+  test('the conducted count is read from the answer', () {
+    final answer = ConductionListResponse.fromJson(const {
+      'sessions': <dynamic>[],
+      'totalRecords': 265,
+      'conductedRecords': 240,
+    });
+    expect(answer.conductedRecords, 240);
+    expect(answer.missedRecords, 25);
   });
 }

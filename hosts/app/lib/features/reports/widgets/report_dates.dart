@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-String _isoDay(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+import '../../../core/utils/api_datetime.dart';
 
 /// Asks for a period, starting on [from] to [to] (`YYYY-MM-DD`) when they name
 /// one; the days chosen, in the same form, or null.
@@ -29,5 +28,5 @@ Future<({String from, String to})?> pickReportDates(
     initialDateRange: shown,
   );
   if (range == null) return null;
-  return (from: _isoDay(range.start), to: _isoDay(range.end));
+  return (from: isoDay(range.start), to: isoDay(range.end));
 }

@@ -119,11 +119,9 @@ void main() {
     expect(find.text('Managing'), findsOneWidget);
   });
 
-  testWidgets('a section lists its classes by level, then by class number', (
-    tester,
-  ) async {
-    // The server's order, as a teacher saw it: SM10, AG34, AG25, MK50, AG15.
-    // SALMAN (1) comes before ABUZAR (2) and MIQDAD (3) in the course.
+  testWidgets('a section keeps the order the server sends', (tester) async {
+    // The server orders them (db/tests/ClassOrderTests.cs, issue 386); an order
+    // it would not send shows that the screen does not sort again.
     await pump(
       tester,
       shown: [
@@ -170,7 +168,7 @@ void main() {
       ],
     );
 
-    final order = ['SM10', 'AG15', 'AG25', 'AG34', 'MK50'];
+    final order = ['SM10', 'AG34', 'AG25', 'MK50', 'AG15'];
     for (var i = 1; i < order.length; i++) {
       expect(
         top(tester, order[i - 1]),
