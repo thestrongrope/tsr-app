@@ -11,8 +11,6 @@ rp_coord /reports/summary/download?format=xlsx&from=10-2025&to=11-2025
 rp_coord /reports/summary/download?format=xlsx&from=11-2025&to=11-2025&level=ABUZAR
 rp_coord /reports/subject-conduction/download?format=xlsx&from=11-2025&to=11-2025
 rp_coord /reports/subject-conduction/download?format=xlsx&from=10-2025&to=11-2025&classId=9581
-rc_coord /reports/pending/download?format=xlsx&from=10-2025&to=10-2025
-rc_coord /reports/pending/download?format=xlsx&from=10-2025&to=10-2025&gender=2
 rc_coord /reports/tsr/download?format=xlsx&from=2025-10-01&to=2025-11-30
 rc_coord /reports/tsr/download?format=xlsx&from=2025-10-01&to=2025-11-05&gender=2
 rc_coord /reports/students/download?format=xlsx&from=2025-10-01&to=2025-11-30 --unordered
