@@ -90,16 +90,14 @@ public sealed class AccessEngineTests
         Assert.That(AccessEngine.HeldScopes(teaches, "reports:read"), Is.Empty);
     }
 
+    // Issue 390: the right is in the catalog but switched off, so teaching a class no longer gives it.
     [Test]
-    public void Enrolling_in_a_class_is_held_through_teaching_that_class_only()
+    public void Teaching_a_class_does_not_give_the_right_to_change_its_students()
     {
         var teaches = Resolve(memberships: new([3], [], []));
-        var flagged = Resolve(memberships: new([], [4], []));
 
-        Assert.That(teaches.Permissions, Does.Contain("class-students:enrol:taught"));
-        Assert.That(flagged.Permissions, Does.Not.Contain("class-students:enrol:taught"));
-        Assert.That(AccessEngine.Check(teaches, "class-students:enrol", AccessTarget.ForClass(3), Class(3, 1)), Is.True);
-        Assert.That(AccessEngine.Check(teaches, "class-students:enrol", AccessTarget.ForClass(9), Class(9, 1)), Is.False);
+        Assert.That(teaches.Permissions, Does.Not.Contain("class-students:enrol:taught"));
+        Assert.That(AccessEngine.Check(teaches, "class-students:enrol", AccessTarget.ForClass(3), Class(3, 1)), Is.False);
         Assert.That(AccessEngine.Check(teaches, "students:enrol", AccessTarget.ForClass(3), Class(3, 1)), Is.False);
     }
 
