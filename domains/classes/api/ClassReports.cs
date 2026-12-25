@@ -49,6 +49,7 @@ public sealed record ClassReportResult(ClassReportData? Data, bool NoAccess, str
 /// <summary>
 /// The class data that classes publishes to the saved reports. The scope is applied here, once for every source (the gender lock, <c>reports:read</c>, then an assigned-only <c>classes:read</c>), and the loaders are
 /// those of the reports these replace (PendingReport, WeekReview, McqAdherence): the caller only filters, counts and orders.
+/// A class is given once, also when two accounts hold its teacher's number and the loaders return it twice (the old reports list it twice).
 /// </summary>
 public sealed class ClassReports
 {
@@ -126,7 +127,7 @@ public sealed class ClassReports
             """,
             r => new PlaceRow(r.Int("Id"), r.TextOrNull("City"), r.TextOrNull("Country")),
             ct)).ToDictionary(p => p.Id);
-        return [.. classes.Select(c => new ReportClass(
+        return [.. classes.DistinctBy(c => c.Id).Select(c => new ReportClass(
             c.Id, c.Code, c.Level, c.TeacherName.Length == 0 ? null : c.TeacherName, c.Location, places.GetValueOrDefault(c.Id)?.City, places.GetValueOrDefault(c.Id)?.Country))];
     }
 
@@ -150,7 +151,7 @@ public sealed class ClassReports
     {
         var period = new PendingReport.Period(PendingReport.Month(days.From), PendingReport.Month(days.To), days.From, days.To, ByMonths: false);
         var teachers = await PendingReport.TeachersAsync(_db, ids, period, today, ct);
-        var classes = teachers.SelectMany(t => t.Classes).ToList();
+        var classes = teachers.SelectMany(t => t.Classes).DistinctBy(c => c.ClassId).ToList();
         var mcqs = await McqAdherence.ItemsAsync(_db, [.. classes.Select(c => c.ClassId)], ct);
         var forms = classes.SelectMany(c => c.Dates.Select(d => new ReportItem(c.ClassId, "form", DateOnly.ParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture), null, null, null, null, null, null)));
         return new Found([.. classes.Select(c => new ListedClass(c.ClassId, null))], [.. forms, .. mcqs.Select(ItemOf)], mcqs.Count < McqAdherence.MaxItems);
@@ -169,7 +170,7 @@ public sealed class ClassReports
     // The four lists of the weekly check are This Week's own, without any teacher's number.
     private static Found Weekly(ClassReportSource source, WeekReview.Loaded review)
     {
-        var screen = WeekReview.Assemble(review, NoMobiles);
+        var screen = WeekReview.Assemble(review with { Classes = [.. review.Classes.DistinctBy(c => c.Id)] }, NoMobiles);
         return source switch
         {
             ClassReportSource.FormsNotFilled => new Found(ListedWith(screen.Stages.Cform), [], review.Complete),

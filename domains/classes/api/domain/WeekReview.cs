@@ -43,7 +43,8 @@ internal static class WeekReview
         var attendance = await AttendanceAsync(db, ids, last.Min, last.Max, ct);
 
         var allWeeks = months.SelectMany(m => m.Weeks).ToList();
-        var cells = classes.ToDictionary(
+        // DistinctBy: a teacher's number held by two accounts gives the class twice, and This Week lists it twice, as PHP.
+        var cells = classes.DistinctBy(c => c.Id).ToDictionary(
             c => c.Id,
             c =>
             {

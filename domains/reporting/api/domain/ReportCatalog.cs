@@ -43,7 +43,7 @@ internal static class ReportCatalog
         McqAdherence,
         Weekly(
             "forms-not-filled", "Forms not filled", "Classes with no form recorded in the last completed week.", ClassReportSource.FormsNotFilled,
-            Words("No form of any kind was recorded for the class in the week shown (Sunday to Saturday); its schedule is not looked at. A class with no teacher on record is always listed.", null)),
+            Words("No form of any kind was recorded for the class in the week shown (Sunday to Saturday); its schedule is not looked at. A class that has started and has no teacher on record is always listed.", null)),
         new(
             "forms-late", 1, "Forms filled late", "Classes with forms filled late, most first.", ClassReportSource.LateForms, PeriodKind.Last28Days,
             [

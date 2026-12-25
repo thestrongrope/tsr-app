@@ -44,7 +44,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R40 | Every difference from an old number SHALL be written down and approved by the owner | | Must | Test: DB `TC_REP_R40_01...`; DB week `TC_REP_R41_01...`, `TC_REP_R42_01...`; differences in section 9 |
 | REP-R41 | The system SHALL offer Pending work with the same classes, order, numbers and dates as today's pending report for the same period | One of the weekly points | Must | Test: DB week `TC_REP_R41_01...` |
 | REP-R42 | The system SHALL offer Forms not filled, Classes not held, Subjects not taught and Low attendance, each with the classes, order and wording of This Week's list | The rest of the weekly check | Must | Test: DB week `TC_REP_R42_01...` |
-| REP-R43 | The system SHALL offer Forms filled late: the forms filled more than 3 days after the class's date, with both dates and the days between | "Not on time" | Must | Test: `domains/classes/api/domain/LateForms.Tests.cs`; DB week `TC_REP_R43_03...`, `_04`; Hurl `report-weekly.hurl` |
+| REP-R43 | The system SHALL offer Forms filled late: the forms filled more than 3 days after the class's date, with both dates and the days between | "Not on time" | Must | Test: `domains/classes/api/domain/LateForms.Tests.cs`; DB week `TC_REP_R43_02...` to `_04`; Hurl `report-weekly.hurl` |
 | REP-R44 | The system SHALL list the weekly reports together, in the order of the weekly check | One place | Must | Test: App (`reports_screen_test.dart`, `destinations_test.dart`) |
 | REP-R45 | The system SHALL offer country and city as filters, with only the choices inside the reader's access | "Region" | Must | Test: DB week `TC_REP_R45_01...`, `_02`; Hurl `report-weekly.hurl` |
 | REP-R46 | WHERE a figure can be opened, the system SHALL list exactly the dates, weeks, sessions or MCQs it counts | A number can be checked (was REP-R9) | Must | Test: DB week `TC_REP_R46_01...`, `_02`; DB limits `The_rows_behind_a_figure_are_the_MCQs_it_counts`; Hurl `report-detail.hurl` |
@@ -88,6 +88,7 @@ Differences from the reports they replace:
 - A week with two held days followed by a day not held counts as not held, as in This Week.
 - The pending report writes a missing teacher as empty text; the cell here is empty.
 - Level choices are all the reader's levels, not only those listed.
+- A class whose teacher's number two accounts hold is listed and counted once; the old reports list it twice.
 
 Gaps:
 - Forms entered in bulk after their classes (loaded history) show as late, under the class's present teacher.

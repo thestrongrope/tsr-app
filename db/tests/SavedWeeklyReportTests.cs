@@ -325,6 +325,81 @@ public sealed partial class SavedWeeklyReportTests
         }
     }
 
+    [Test]
+    public async Task TC_REP_R45_02_the_city_alone_narrows_the_classes_however_it_is_spelled()
+    {
+        await TestDatabase.ExecuteAsync("update classes.classes set city = ' Else ' where id = 98607");
+
+        Assert.That(Ids(await GetAsync(Super, Route("forms-not-filled"))), Is.EquivalentTo((int[])[98602, 98607]));
+        Assert.That(Ids(await GetAsync(Super, Route("forms-not-filled") + "?city=else")), Is.EqualTo((int[])[98607]));
+        Assert.That(Ids(await GetAsync(Super, Route("forms-not-filled") + "?city=Solo")), Is.EqualTo((int[])[98602]));
+    }
+
+    [Test]
+    public async Task TC_REP_R45_01_the_levels_offered_are_those_of_the_readers_classes_in_level_order()
+    {
+        foreach (var key in Six)
+        {
+            var gents = await GetAsync(Super, Route(key));
+            var ladies = await GetAsync(LadiesAdmin, Route(key));
+
+            Assert.That(gents["filters"]!["level"]!["choices"]!.ToJsonString(), Is.EqualTo("""["SALMAN","ABUZAR","MIQDAD","BILAL"]"""), key);
+            Assert.That(ladies["filters"]!["level"]!["choices"]!.ToJsonString(), Is.EqualTo("""["MIQDAD"]"""), key);
+        }
+    }
+
+    /// <summary>Two accounts can hold one number (identity.users.token is not unique), and the class then joins its teacher twice.</summary>
+    [Test]
+    public async Task TC_REP_R41_01_and_R42_01_a_class_whose_teachers_number_two_accounts_hold_is_listed_once()
+    {
+        async Task<Dictionary<string, string>> AnswersAsync()
+        {
+            var answers = new Dictionary<string, string>();
+            foreach (var key in Six.Append("mcq-adherence"))
+            {
+                answers[key] = (await GetAsync(Super, Route(key)))["rows"]!.ToJsonString();
+            }
+
+            return answers;
+        }
+
+        var before = await AnswersAsync();
+        await TestDatabase.ExecuteAsync(
+            "insert into identity.users (token, email) select token, 'second.' || token || '@example.invalid' from identity.users where token in (929111, 929112); "
+            + "insert into membership.member_profiles (user_id, name, gender) select u.id, first.name, first.gender from identity.users u "
+            + "join identity.users one on one.token = u.token and one.id <> u.id join membership.member_profiles first on first.user_id = one.id where u.email like 'second.%'");
+
+        Assert.That((await kit.SendAsync(Super, HttpMethod.Get, "/reports/this-week")).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await AnswersAsync(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task TC_REP_R43_02_the_day_a_form_was_filled_is_that_of_the_oldest_schedule_slot_that_is_not_deleted()
+    {
+        // 98601: three days after at 20:00 UTC is the fourth day in Kolkata. 98602: four days after at 02:00 UTC is still the third day in New York.
+        await TestDatabase.ExecuteAsync(
+            "update classes.class_schedules set timezone = 'America/New_York', deleted_at = now() where class_id = 98601; "
+            + "insert into classes.class_schedules (class_id, day, hour, minute, timezone, created_by) values (98601, 1, 18, 0, 'Asia/Kolkata', 929101); "
+            + "insert into classes.class_schedules (class_id, day, hour, minute, timezone, created_by) values (98601, 2, 18, 0, 'America/New_York', 929101); "
+            + "update classes.class_schedules set timezone = 'America/New_York' where class_id = 98602; "
+            + "update classes.class_sessions set created_at = (conducted_on + 3) + time '20:00' at time zone 'UTC' where class_id = 98601; "
+            + "update classes.class_sessions set created_at = (conducted_on + 4) + time '02:00' at time zone 'UTC' where class_id = 98602");
+
+        var listed = Ids(await GetAsync(Super, Route("forms-late")));
+
+        Assert.That(listed, Does.Contain(98601));
+        Assert.That(listed, Does.Not.Contain(98602));
+    }
+
+    [Test]
+    public async Task TC_REP_R48_01_a_reader_of_assigned_classes_granted_all_reports_cannot_open_another_class()
+    {
+        const string Rows = "/rows/98603?figure=finding";
+
+        Assert.That((await kit.SendAsync(Super, HttpMethod.Get, Route("classes-not-held") + Rows)).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await kit.SendAsync(Narrow, HttpMethod.Get, Route("classes-not-held") + Rows)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
     // ---- TC-REP-R46: a figure lists what it counts ----
 
     [GeneratedRegex("([0-9]+) weeks")]
