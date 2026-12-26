@@ -609,7 +609,7 @@ void main() {
     testWidgets('a Grand quiz offers only the Grand reveal', (tester) async {
       await _open(tester, _grandBody());
 
-      expect(find.text('Reveal Grand winners, episode 1'), findsOneWidget);
+      expect(find.text('Reveal Grand winners'), findsOneWidget);
       expect(_key('quiz-reveal-mega'), findsNothing);
       expect(_key('quiz-reveal-mega_student'), findsNothing);
       expect(find.textContaining('Reveal daily winners'), findsNothing);

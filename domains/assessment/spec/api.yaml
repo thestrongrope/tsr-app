@@ -330,7 +330,7 @@ paths:
       summary: Download the episodes responses and rebuild the scoreboard
       description: |
         Permission quiz:admin (403) first. A change holds the quiz admin lock: 409 "Another quiz admin action is running. Try again in a moment.".
-        409 until the settings were loaded; 502 "Episode N could not be read from the sheet. Nothing was changed.". Answers {outcome, message, changed, quiz_day, submissions[{episode, submissions}]}. Slice: features/admin-quiz-download/AdminQuizDownload.cs.
+        409 until the settings were loaded; 502 "Episode N could not be read from the sheet. Nothing was changed.". When the winners on record were drawn before this quiz's first episode started, they are moved to the replaced-winners record, so generate draws for this quiz. Answers {outcome, message, changed, quiz_day, submissions[{episode, submissions}]}. Slice: features/admin-quiz-download/AdminQuizDownload.cs.
       security:
         - memberToken: []
       responses:

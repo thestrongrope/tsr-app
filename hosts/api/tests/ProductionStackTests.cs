@@ -12,7 +12,7 @@ public sealed partial class ProductionStackTests
     private static readonly string[] RequiredSettings =
         ["TSR_DB_OWNER_PASSWORD", "TSR_APP_DB_PASSWORD", "TSR_ELASTICSEARCH_PASSWORD", "TSR_FIREBASE_PROJECT_ID"];
 
-    private static readonly string[] LongRunningServices = ["db", "db-backup", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
+    private static readonly string[] LongRunningServices = ["db", "db-backup", "db-backup-offsite", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
 
     /// <summary>The file without its comments: a comment may name what the stack must not contain.</summary>
     private static readonly string Stack = string.Join(
@@ -471,6 +471,39 @@ public sealed partial class ProductionStackTests
             Assert.That(backup, Does.Match(@"migrate:\s+condition: service_completed_successfully"), "never beside a schema change");
         });
     }
+
+    /// <summary>
+    /// The copy off the server leaves encrypted, is checked, and can neither change the dumps nor reach the database. Its settings are
+    /// optional, so a missing one never stops a release, but it says so in its log and never reports success.
+    /// </summary>
+    [Test]
+    public void The_dumps_are_copied_off_the_server_encrypted_and_checked()
+    {
+        var offsite = Service("db-backup-offsite");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(offsite, Does.Match(@"image: rclone/rclone:\d+\.\d+\.\d+\n"), "the version is pinned");
+            Assert.That(offsite, Does.Contain("- db-backups:/backups:ro\n"), "it must not be able to change or remove a dump");
+            Assert.That(Regex.Count(offsite, @"(?m)^      - \S+:/"), Is.EqualTo(1), "it reaches no other volume");
+            Assert.That(offsite, Does.Not.Contain("TSR_DB").And.Not.Contain("PGPASSWORD"), "it needs no way into the database");
+            Assert.That(offsite, Does.Contain("RCLONE_CONFIG_OFFSITE_TYPE: crypt"), "a dump leaves the server only encrypted");
+            Assert.That(offsite, Does.Match(@"timeout \S+ rclone copy /backups offsite: "), "copied through the encrypted remote, with a limit");
+            Assert.That(offsite, Does.Match(@"timeout \S+ rclone cryptcheck /backups offsite: "), "a copy counts only after it was compared");
+            Assert.That(offsite, Does.Not.Match(@"rclone (sync|move|delete|purge)"), "a dump lost here must not be removed there");
+            Assert.That(offsite, Does.Contain("-mmin -"), "an old dump alone must not report success");
+            Assert.That(offsite, Does.Contain("db-backup-offsite: OFF").And.Contain("db-backup-offsite: FAILED"));
+        });
+    }
+
+    [TestCase("TSR_BACKUP_R2_ENDPOINT")]
+    [TestCase("TSR_BACKUP_R2_BUCKET")]
+    [TestCase("TSR_BACKUP_R2_KEY_ID")]
+    [TestCase("TSR_BACKUP_R2_SECRET")]
+    [TestCase("TSR_BACKUP_PASSWORD")]
+    [TestCase("TSR_BACKUP_PING_URL")]
+    public void A_missing_offsite_backup_setting_does_not_stop_the_stack(string name) =>
+        Assert.That(Service("db-backup-offsite"), Does.Contain("${" + name + ":-}"));
 
     [Test]
     public void No_port_is_published() =>

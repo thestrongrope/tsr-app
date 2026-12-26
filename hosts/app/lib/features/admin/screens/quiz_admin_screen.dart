@@ -568,12 +568,12 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
         _revealButton(
           key: 'quiz-reveal-episode-$episode',
           label: grand
-              ? 'Reveal Grand winners, episode $episode'
+              ? 'Reveal Grand winners'
               : 'Reveal daily winners, episode $episode',
           onPressed: () => _openReveal(
             state,
             grand
-                ? 'Grand winners, episode $episode'
+                ? 'Grand winners'
                 : 'Daily winners, episode $episode',
             w.byEpisode[episode]!,
           ),
