@@ -95,6 +95,27 @@ public sealed partial class ProductionStackTests
         });
     }
 
+    /// <summary>
+    /// A browser that has opened the web app once keeps to https for it, so an http link never ends at its "no secure connection" page (26 Dec 2026).
+    /// nginx drops the server's own add_header lines in a location that has one, so each such location repeats the header.
+    /// </summary>
+    [Test]
+    public void The_web_app_s_server_tells_browsers_to_keep_to_https_on_every_answer()
+    {
+        const string KeepToHttps = @"add_header Strict-Transport-Security ""max-age=2592000"" always;";
+        var config = File.ReadAllText(Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app", "nginx.conf"));
+        var app = Regex.Match(config, @"(?ms)^server \{\n(?<body>.*?)^\}").Groups["body"].Value;
+        var withHeaders = Regex.Matches(app, @"(?ms)^    location (?<name>[^\n]+) \{\n(?<body>.*?)^    \}").Where(m => m.Groups["body"].Value.Contains("add_header", StringComparison.Ordinal)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(app, Does.Match("(?m)^    " + Regex.Escape(KeepToHttps)), "the server itself does not send the header");
+            Assert.That(withHeaders, Has.Count.EqualTo(2), "the locations with headers of their own");
+            Assert.That(withHeaders.Where(m => !m.Groups["body"].Value.Contains(KeepToHttps, StringComparison.Ordinal)).Select(m => m.Groups["name"].Value), Is.Empty, "locations that drop the header");
+            Assert.That(config, Does.Not.Contain("includeSubDomains").And.Not.Contain("preload"), "the rule is for the web app's own address only");
+        });
+    }
+
     [Test]
     public void The_site_server_answers_an_unknown_address_with_the_site_s_own_page()
     {
