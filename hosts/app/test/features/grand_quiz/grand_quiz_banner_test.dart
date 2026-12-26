@@ -25,6 +25,16 @@ void main() {
     );
   }
 
+  testWidgets('a live quiz says LIVE once and its button is the quiz link', (
+    tester,
+  ) async {
+    await pumpBanner(tester, reduceMotion: true);
+    await tester.pump();
+
+    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Quiz Link'), findsOneWidget);
+  });
+
   testWidgets('with animations off the live banner stands still', (
     tester,
   ) async {
@@ -69,6 +79,13 @@ class _LiveQuiz extends StateNotifier<GrandQuizState>
           quizInfo: QuizInfo.fromJson(const {
             'status': 'live',
             'name': 'Grand Quiz',
+            'episodes': {
+              'total': 1,
+              'current_episode': 1,
+              'list': [
+                {'id': 1, 'number': 1, 'status': 'live', 'form_id': 'FORM1'},
+              ],
+            },
           }),
         ),
       );

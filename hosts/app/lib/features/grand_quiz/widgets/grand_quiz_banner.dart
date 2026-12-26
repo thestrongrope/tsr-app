@@ -147,7 +147,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
 
   String _getActionText(QuizInfo quizInfo) {
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
-      return 'Open Episode Form';
+      return 'Quiz Link';
     }
     if (quizInfo.isLive) return 'Watch Live Now';
     if (quizInfo.isRegistered) return 'Go to YouTube Channel';
@@ -215,7 +215,10 @@ class _QuizBannerCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Top row: Badge + Status
-                    _TopRow(quizInfo: quizInfo),
+                    _TopRow(
+                      quizInfo: quizInfo,
+                      shimmerController: shimmerController,
+                    ),
                     const SizedBox(height: 10),
 
                     // Quiz name
@@ -280,14 +283,6 @@ class _QuizBannerCard extends StatelessWidget {
                   child: _BackgroundDecorations(colors: quizInfo.colors),
                 ),
               ),
-
-              // Live indicator overlay
-              if (quizInfo.isLive)
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: _LivePulse(shimmerController: shimmerController),
-                ),
             ],
           ),
         ),
@@ -361,8 +356,9 @@ class _BackgroundDecorations extends StatelessWidget {
 /// Top row with quiz type badge and mode
 class _TopRow extends StatelessWidget {
   final QuizInfo quizInfo;
+  final AnimationController shimmerController;
 
-  const _TopRow({required this.quizInfo});
+  const _TopRow({required this.quizInfo, required this.shimmerController});
 
   @override
   Widget build(BuildContext context) {
@@ -401,40 +397,24 @@ class _TopRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        // Mode badge (Live/etc)
-        if (quizInfo.mode.isNotEmpty)
+        // Mode badge: the live pulse while live, else the mode (Live/UAT)
+        if (quizInfo.isLive)
+          _LivePulse(shimmerController: shimmerController)
+        else if (quizInfo.mode.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: quizInfo.isLive
-                  ? Colors.red
-                  : Colors.white.withValues(alpha: 0.15),
+              color: Colors.white.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (quizInfo.isLive) ...[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  quizInfo.isLive ? 'LIVE' : quizInfo.mode.toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
+            child: Text(
+              quizInfo.mode.toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
       ],
