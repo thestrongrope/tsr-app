@@ -11,7 +11,7 @@ internal sealed record InfoCaller(int Token, bool IsSuperuser, bool CanTakePart)
 /// The body of GET /quiz/info (PHP api/quiz_info.php getQuizInfo, buildGrandQuizResponse, buildMegaQuizResponse, buildParticipationData), pure: the settings document, the clock and the caller in, the answer out.
 /// PHP compares the wall clock (get_current_time adds the IST offset and keeps the UTC label) with the sheet's dates as plain numbers, so "now" is the IST wall time labelled +00:00 (<see cref="QuizAdmin.WallLabelledUtc"/>),
 /// the sheet's dates are read as +00:00 unless they carry an offset, and every date is written as PHP's format('c'). A date PHP compares with null (no registration start, no quiz stop) behaves as PHP's comparison does.
-/// Deviations: a signed-out caller is never "registered" (see Registration); dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
+/// Deviations: a signed-out caller is never "registered" (see Registration); a live grand quiz also carries "episodes" (see Grand); dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
 /// </summary>
 internal static class QuizInfoBody
 {
@@ -106,12 +106,17 @@ internal static class QuizInfoBody
     /// <summary>PHP's <c>$today &gt;= $bound</c>, which is true when the bound is null.</summary>
     private static bool Reached(DateTimeOffset today, DateTimeOffset? bound) => bound is null || today >= bound;
 
+    /// <summary>
+    /// A live grand quiz also answers "episodes", a list of one: the installed apps read the form only there, never from "episode", and without it their button opens YouTube.
+    /// Only while live, because the app offers the form of any episode it is given.
+    /// </summary>
     private static JsonObject Grand(QuizSettings settings, DateTimeOffset today, Timeline timeline, InfoCaller? caller)
     {
         var episode = timeline.Episodes[0];
         var status = "upcoming";
         string? message = null;
         JsonNode? participation = null;
+        JsonObject? liveList = null;
         if (Reached(today, timeline.QuizStop) || today >= episode.Stop)
         {
             (status, message) = ("ended", EndedMessage);
@@ -120,6 +125,7 @@ internal static class QuizInfoBody
         {
             (status, message) = ("live", "Quiz is now live! Click the link to participate.");
             participation = caller is null ? null : Participation(episode.FormId, settings);
+            liveList = new JsonObject { ["total"] = 1, ["current_day"] = 1, ["current_episode"] = 1, ["next_episode"] = null, ["list"] = new JsonArray(ListItem(episode with { Number = 1 }, status, participation?.DeepClone())) };
         }
         else if (Reached(today, timeline.RegistrationStart))
         {
@@ -141,8 +147,26 @@ internal static class QuizInfoBody
             ["participation"] = participation,
             ["form_id"] = episode.FormId,
         };
-        return Assemble(settings, "grand", status, message, caller, timing, "episode", episodeBody);
+        var answer = Assemble(settings, "grand", status, message, caller, timing, "episode", episodeBody);
+        if (liveList is not null)
+        {
+            answer["episodes"] = liveList;
+        }
+
+        return answer;
     }
+
+    private static JsonNode ListItem(Episode episode, string status, JsonNode? participation) => new JsonObject
+    {
+        ["id"] = episode.Number,
+        ["number"] = episode.Number,
+        ["status"] = status,
+        ["is_accessible"] = status != "upcoming",
+        ["start"] = QuizAdmin.Stamp(episode.Start),
+        ["end"] = QuizAdmin.Stamp(episode.Stop),
+        ["participation"] = participation,
+        ["form_id"] = episode.FormId,
+    };
 
     private static JsonObject Mega(QuizSettings settings, DateTimeOffset today, Timeline timeline, InfoCaller? caller)
     {
@@ -179,17 +203,7 @@ internal static class QuizInfoBody
                 (nextEpisode, nextStart) = (episode.Number, episode.Start);
             }
 
-            list.Add((JsonNode)new JsonObject
-            {
-                ["id"] = episode.Number,
-                ["number"] = episode.Number,
-                ["status"] = status,
-                ["is_accessible"] = status != "upcoming",
-                ["start"] = QuizAdmin.Stamp(episode.Start),
-                ["end"] = QuizAdmin.Stamp(episode.Stop),
-                ["participation"] = participation,
-                ["form_id"] = episode.FormId,
-            });
+            list.Add(ListItem(episode, status, participation));
         }
 
         var started = Reached(today, timeline.RegistrationStart) && timeline.QuizStop is { } quizStop && today <= quizStop;
