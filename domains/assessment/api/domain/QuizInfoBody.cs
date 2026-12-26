@@ -4,8 +4,8 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Domain;
 
-/// <summary>Who is asking: a signed-in member (token, whether they hold quiz:admin, whether the draw's rules let them take part). Signed out is null.</summary>
-internal sealed record InfoCaller(int Token, bool IsSuperuser, bool CanTakePart);
+/// <summary>Who is asking: a signed-in member (token, name, whether they hold quiz:admin, whether the draw's rules let them take part). Signed out is null.</summary>
+internal sealed record InfoCaller(int Token, string? Name, bool IsSuperuser, bool CanTakePart);
 
 /// <summary>
 /// The body of GET /quiz/info (PHP api/quiz_info.php getQuizInfo, buildGrandQuizResponse, buildMegaQuizResponse, buildParticipationData), pure: the settings document, the clock and the caller in, the answer out.
@@ -124,7 +124,7 @@ internal static class QuizInfoBody
         else if (today >= episode.Start)
         {
             (status, message) = ("live", "Quiz is now live! Click the link to participate.");
-            participation = caller is null ? null : Participation(episode.FormId, settings);
+            participation = caller is null ? null : Participation(episode.FormId, settings, caller);
             liveList = new JsonObject { ["total"] = 1, ["current_day"] = 1, ["current_episode"] = 1, ["next_episode"] = null, ["list"] = new JsonArray(ListItem(episode with { Number = 1 }, status, participation?.DeepClone())) };
         }
         else if (Reached(today, timeline.RegistrationStart))
@@ -190,13 +190,13 @@ internal static class QuizInfoBody
             if (today >= episode.Stop)
             {
                 status = "ended";
-                participation = caller is null ? null : Participation(episode.FormId, settings);
+                participation = caller is null ? null : Participation(episode.FormId, settings, caller);
             }
             else if (today >= episode.Start)
             {
                 status = "live";
                 currentEpisode = episode.Number;
-                participation = caller is null ? null : Participation(episode.FormId, settings);
+                participation = caller is null ? null : Participation(episode.FormId, settings, caller);
             }
             else if (nextEpisode is null || episode.Start < nextStart)
             {
@@ -238,8 +238,11 @@ internal static class QuizInfoBody
 
     private static string? Stamp(DateTimeOffset? date) => date is null ? null : QuizAdmin.Stamp(date.Value);
 
-    /// <summary>PHP buildParticipationData: null without a form; else the form and the template's address without its query, with the sheet's {QUIZ_ID} filled in (the app fills only {form_id}).</summary>
-    private static JsonObject? Participation(string? formId, QuizSettings settings)
+    /// <summary>
+    /// PHP buildParticipationData: null without a form; else the form and the sheet's link template with the form, the member's token and their name filled in, as PHP's website did (index_quiz.php).
+    /// The app opens the address as it is and fills only {form_id}, so a placeholder with no value here is blanked, never sent.
+    /// </summary>
+    private static JsonObject? Participation(string? formId, QuizSettings settings, InfoCaller caller)
     {
         if (!Filled(formId))
         {
@@ -247,9 +250,16 @@ internal static class QuizInfoBody
         }
 
         var template = settings.Str("link_template");
-        var query = template?.IndexOf('?', StringComparison.Ordinal) ?? -1;
-        var baseUrl = !Filled(template) ? null : query >= 0 ? template![..query] : template;
-        return new JsonObject { ["form_id"] = formId, ["form_base_url"] = baseUrl?.Replace("{QUIZ_ID}", formId, StringComparison.Ordinal) };
+        var address = !Filled(template)
+            ? null
+            : template!
+                .Replace("{QUIZ_ID}", formId, StringComparison.Ordinal)
+                .Replace("{TOKEN}", caller.Token.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                .Replace("{NAME}", Uri.EscapeDataString(caller.Name ?? string.Empty), StringComparison.Ordinal)
+                .Replace("{EMAIL}", string.Empty, StringComparison.Ordinal)
+                .Replace("{CITY}", string.Empty, StringComparison.Ordinal)
+                .Replace("{MOBILE}", string.Empty, StringComparison.Ordinal);
+        return new JsonObject { ["form_id"] = formId, ["form_base_url"] = address };
     }
 
     private static JsonObject Assemble(QuizSettings settings, string type, string status, string? message, InfoCaller? caller, JsonObject timing, string middleKey, JsonObject middle)

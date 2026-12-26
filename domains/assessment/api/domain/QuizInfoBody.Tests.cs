@@ -13,7 +13,7 @@ internal sealed class QuizInfoBodyTests
     }
 
     private static readonly TimeProvider Clock = new FixedClock(DateTimeOffset.Parse("2026-12-02T06:30:00+00:00", System.Globalization.CultureInfo.InvariantCulture));
-    private static readonly InfoCaller Member = new(900001, false, true);
+    private static readonly InfoCaller Member = new(900001, "Zahra Ali & Sons", false, true);
 
     private static QuizSettings Settings(string json) => new((JsonObject)JsonNode.Parse(json)!);
 
@@ -70,7 +70,7 @@ internal sealed class QuizInfoBodyTests
     }
 
     [Test]
-    public void A_live_grand_quiz_gives_a_signed_in_member_the_form_without_its_query_and_a_signed_out_caller_none()
+    public void A_live_grand_quiz_gives_a_signed_in_member_the_form_and_a_signed_out_caller_none()
     {
         var live = Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00");
 
@@ -80,7 +80,7 @@ internal sealed class QuizInfoBodyTests
         Assert.That(signedIn["status"]!.GetValue<string>(), Is.EqualTo("live"));
         Assert.That(signedIn["message"]!.GetValue<string>(), Is.EqualTo("Quiz is now live! Click the link to participate."));
         Assert.That(signedIn["episode"]!["participation"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
-        Assert.That(signedIn["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/f"));
+        Assert.That(signedIn["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/f?usp=pp&token="));
         Assert.That(signedOut["episode"]!["participation"], Is.Null);
         Assert.That(signedOut["episode"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
     }
@@ -99,7 +99,7 @@ internal sealed class QuizInfoBodyTests
         Assert.That(only["number"]!.GetValue<int>(), Is.EqualTo(1));
         Assert.That(only["status"]!.GetValue<string>(), Is.EqualTo("live"));
         Assert.That(only["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
-        Assert.That(only["participation"]?["form_base_url"]?.GetValue<string>(), Is.EqualTo(signedIn ? "https://forms.invalid/f" : null));
+        Assert.That(only["participation"]?["form_base_url"]?.GetValue<string>(), Is.EqualTo(signedIn ? "https://forms.invalid/f?usp=pp&token=" : null));
     }
 
     [TestCase(true)]
@@ -112,7 +112,20 @@ internal sealed class QuizInfoBodyTests
 
         var live = Info(text, Member)["episodes"]!["list"]!.AsArray().Single(e => e!["status"]!.GetValue<string>() == "live")!;
 
-        Assert.That(live["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/" + (grand ? "FORM1" : "F2") + "/view"));
+        Assert.That(live["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/" + (grand ? "FORM1/view?usp=pp&token=" : "F2/view")));
+    }
+
+    [TestCase("Zahra Ali & Sons", "Zahra%20Ali%20%26%20Sons")]
+    [TestCase(null, "")]
+    public void The_form_address_is_prefilled_with_the_members_token_and_name_and_any_other_placeholder_is_blank(string? name, string expected)
+    {
+        var text = Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00").Replace("usp=pp&token=", "usp=pp_url&entry.1={TOKEN}&entry.2={NAME}&entry.3={EMAIL}{CITY}{MOBILE}", StringComparison.Ordinal);
+
+        var info = Info(text, new InfoCaller(900001, name, false, true));
+
+        var address = info["episodes"]!["list"]![0]!["participation"]!["form_base_url"]!.GetValue<string>();
+        Assert.That(address, Is.EqualTo("https://forms.invalid/f?usp=pp_url&entry.1=900001&entry.2=" + expected + "&entry.3="));
+        Assert.That(info["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo(address));
     }
 
     /// <summary>The app offers the form of any episode it is given, so the list is sent only while the form is open.</summary>
@@ -172,7 +185,7 @@ internal sealed class QuizInfoBodyTests
     [Test]
     public void The_can_take_part_flag_is_the_callers_and_true_when_signed_out()
     {
-        Assert.That(Info(Grand(), new InfoCaller(900001, false, false))["can_take_part"]!.GetValue<bool>(), Is.False);
+        Assert.That(Info(Grand(), new InfoCaller(900001, null, false, false))["can_take_part"]!.GetValue<bool>(), Is.False);
         Assert.That(Info(Grand())["can_take_part"]!.GetValue<bool>(), Is.True);
     }
 
@@ -252,7 +265,7 @@ internal sealed class QuizInfoBodyTests
 
         var hidden = Info(uat, Member);
         var signedOut = Info(uat);
-        var admin = Info(uat, new InfoCaller(900002, true, true));
+        var admin = Info(uat, new InfoCaller(900002, null, true, true));
 
         Assert.That(hidden.ToJsonString(), Is.EqualTo("""{"status":"offline","message":"Quiz is in testing mode"}"""));
         Assert.That(signedOut["status"]!.GetValue<string>(), Is.EqualTo("offline"));
