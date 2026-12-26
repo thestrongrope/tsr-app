@@ -57,10 +57,16 @@ class _RecordRequestScreenState extends ConsumerState<RecordRequestScreen> {
   Future<void> _find() async {
     final term = _search.text.trim();
     if (term.isEmpty || _searching) return;
+    // The server searches no single letter; "not found" would be wrong.
+    final tooShort = term.length < 2 && int.tryParse(term) == null;
     setState(() {
-      _searching = true;
-      _searchError = null;
+      _found = null;
+      _searching = !tooShort;
+      _searchError = tooShort
+          ? 'Type at least two letters of the name, or the whole number.'
+          : null;
     });
+    if (tooShort) return;
     try {
       final found = await ref
           .read(feedbackRepositoryProvider)
@@ -68,10 +74,7 @@ class _RecordRequestScreenState extends ConsumerState<RecordRequestScreen> {
       if (mounted) setState(() => _found = found);
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _found = null;
-          _searchError = userMessage(e);
-        });
+        setState(() => _searchError = userMessage(e));
       }
     } finally {
       if (mounted) setState(() => _searching = false);
@@ -173,6 +176,11 @@ class _RecordRequestScreenState extends ConsumerState<RecordRequestScreen> {
         contentPadding: EdgeInsets.zero,
         title: Text(member.displayName),
         onTap: () => setState(() => _member = member),
+      ),
+    if ((_found?.length ?? 0) >= FeedbackRepository.maxMembers)
+      const Text(
+        'Only the first ${FeedbackRepository.maxMembers} are shown. '
+        'Type more of the name, or the whole number.',
       ),
   ];
 

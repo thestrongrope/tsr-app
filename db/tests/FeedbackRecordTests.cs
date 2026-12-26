@@ -315,7 +315,24 @@ public sealed class FeedbackRecordTests
         Assert.That(await MembershipTestKit.CountAsync("platform.outbox"), Is.EqualTo(1));
     }
 
-    // TC-FEEDBACK-R50-02: the two members have different locks, so the unique index decides.
+    // TC-FEEDBACK-R50-02: another recording has written its row and not committed; the unique index makes this one wait, then refuses it.
+    [Test]
+    public async Task A_client_id_being_used_for_another_member_is_refused_when_that_commits()
+    {
+        await using var connection = await LockedAsync();
+        await ExecuteAsync(connection, $"insert into platform.feedback (user_id, recorded_by, client_id, message) values ({await UserIdAsync(Twin)}, {adminId}, 'rec-1', '{Request}')");
+
+        var recording = RecordAsync(Body());
+        await WaitForWaitersAsync(1);
+        await ExecuteAsync(connection, "commit");
+
+        ExpectRefusal(await recording, HttpStatusCode.Conflict, OtherDetails);
+        Assert.That(await MembershipTestKit.CountAsync("platform.feedback"), Is.EqualTo(1));
+        Assert.That(await MembershipTestKit.CountAsync("platform.outbox"), Is.Zero);
+        Assert.That(await MembershipTestKit.CountAsync("notifications.notifications"), Is.Zero);
+    }
+
+    // TC-FEEDBACK-R50-02: the two members have different locks, so neither waits for the other's.
     [Test]
     public async Task One_client_id_sent_at_once_for_two_members_stores_one()
     {
@@ -474,17 +491,21 @@ public sealed class FeedbackRecordTests
         await ExpectRowsAsync(0, 0, 0);
     }
 
-    // TC-FEEDBACK-Q11-02, the other way round: a recording has the lock and has written; the deletion waits for it and erases it.
+    // TC-FEEDBACK-Q11-02, the other way round: a recording has written its item and its inbox message and waits to queue the push; the deletion waits for it and erases all three.
     [Test]
     public async Task A_deletion_that_meets_a_recording_in_progress_erases_it()
     {
-        await using var connection = await LockedAsync(askerId);
-        await ExecuteAsync(connection, $"insert into platform.feedback (user_id, recorded_by, client_id, message) values ({askerId}, {adminId}, 'rec-1', 'vexillum text')");
+        await using var connection = await LockedAsync();
+        await ExecuteAsync(connection, "lock table platform.outbound_messages in share mode");
 
-        var deletion = CompleteDeletionAsync();
+        var recording = RecordAsync(Body(text: "vexillum text"));
         await WaitForWaitersAsync(1);
+        var deletion = CompleteDeletionAsync();
+        await WaitForWaitersAsync(2);
         await ExecuteAsync(connection, "commit");
         await deletion;
+
+        Assert.That((await recording).Status, Is.EqualTo(HttpStatusCode.Created));
 
         await ExpectNoTraceAsync();
     }
@@ -591,6 +612,6 @@ public sealed class FeedbackRecordTests
             await Task.Delay(50);
         }
 
-        Assert.Fail($"{count} requests never waited on the member's lock");
+        Assert.Fail($"{count} requests never waited on a lock");
     }
 }

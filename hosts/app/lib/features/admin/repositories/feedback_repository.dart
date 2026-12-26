@@ -24,6 +24,9 @@ class FeedbackRepository {
   /// The longest request the server takes, in Unicode code points.
   static const maxRequestLength = 2000;
 
+  /// The most members one search answers.
+  static const maxMembers = 20;
+
   /// The members with an account whose name holds [q], or whose number it is
   /// (#460).
   Future<List<FeedbackMember>> searchMembers(String q) async {

@@ -1347,6 +1347,9 @@ List<RouteBase> buildRoutes(
                     GoRoute(
                       path: 'record',
                       name: RouteNames.adminFeedbackRecord,
+                      // Over the tabs: a tab pressed while a request is being
+                      // saved would drop its answer.
+                      parentNavigatorKey: rootNavigatorKey,
                       builder: (context, state) => const RecordRequestScreen(),
                     ),
                   ],

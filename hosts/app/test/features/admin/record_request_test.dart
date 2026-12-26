@@ -164,6 +164,27 @@ void main() {
     expect(find.text('No member with an account was found.'), findsOneWidget);
   });
 
+  testWidgets('one letter is not searched, and a full list says so', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()
+      ..members = [
+        for (var i = 1; i <= 20; i++) FeedbackMember(token: i, name: 'Ali'),
+      ];
+    await _open(tester, repo);
+
+    await _find(tester, 'a');
+    expect(repo.searches, isEmpty);
+    expect(find.textContaining('Type at least two letters'), findsOneWidget);
+
+    await _find(tester, 'ali');
+    expect(repo.searches, ['ali']);
+    expect(find.textContaining('Only the first 20 are shown.'), findsOneWidget);
+
+    await _find(tester, '7');
+    expect(repo.searches, ['ali', '7']);
+  });
+
   testWidgets('a refused search shows its reason and keeps the term', (
     tester,
   ) async {

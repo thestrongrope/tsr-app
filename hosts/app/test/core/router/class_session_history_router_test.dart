@@ -8,7 +8,10 @@ import 'package:the_strong_rope/core/router/route_config.dart';
 void main() {
   test('the address a figure builds is the history page', () {
     // The route table alone: the router itself needs Firebase.
-    final router = GoRouter(routes: buildRoutes(NavigatorObserver.new));
+    final router = GoRouter(
+      navigatorKey: rootNavigatorKey,
+      routes: buildRoutes(NavigatorObserver.new),
+    );
     addTearDown(router.dispose);
 
     final address = AppRoutes.classSessionsPath(
