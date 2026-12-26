@@ -28,7 +28,7 @@ commands the server's SSH key. No password or key is written in any file here.
 3. `https://app.thestrongrope.com/` and `https://thestrongrope.com/` open.
 4. GitHub, Actions, **outside-check**: it asks 1 and 3 every 15 minutes and mails the owner when one fails.
 5. Dokploy, stack `app`, **Containers**: `api`, `workers`, `app`, `site`, `db`, `notifier`, `elasticsearch`, `embeddings`,
-   `gotenberg` and `db-backup` are running. `migrate`, `db-role`, `content-load` and `site-build` have exited: they run
+   `gotenberg`, `db-backup` and `db-backup-offsite` are running. `migrate`, `db-role`, `content-load` and `site-build` have exited: they run
    once at each deploy and that is right.
 6. Dokploy, stack `app`, **Logs**, container `workers`: the line `Worker mode: running ...` names the workers of
    "The workers" below, and no error follows it.
@@ -87,6 +87,7 @@ The API is replaced in about a minute. Then:
 | The event calendar is empty or out of date | the `workers` log for `Event calendar import: kept the last list: <cause>`; the row of `content.event_calendar` | The import is failing when `last_failure_at` is later than `accepted_at` (or `accepted_at` is empty); `last_failure_cause` says why. No row at all: the worker has not run; check the `Worker mode: running ...` line. The last good list stays on screen. The fix is in the calendar's source. If the corrected list is then refused as "under half ... of the last list", see "A wrong calendar list was accepted". Nothing alerts anyone |
 | The MCQ video answers "not found" | was there a deploy? | step 2 of "After every deploy" |
 | The website or a Library screen is empty | `https://thestrongrope.com/api/v1/articles` | Not JSON: the `site` or `api` container; Deploy on the `app` stack |
+| A notice that the backup check is down | the logs of `db-backup-offsite` and `db-backup` | `db-backup: FAILED`: the dump itself fails; call the owner. `db-backup-offsite: FAILED`: the lines above it say why (the token, the bucket, a copy that differs). Remove nothing in the bucket |
 | Data looks wrong or lost | do not change anything | Call the owner. The backups are in the volume `db-backups` on the server, one a day, 14 days; restoring is `docs/deployment.md`, "Backups", and is done only on the owner's word |
 
 Going back to PHP is not possible once members have written to the new side (`docs/specs/cutover/plan.md`, decision 6):
@@ -116,5 +117,6 @@ this order:
   with an old build. A report of any of the three is useful either way.
 - `https://account.thestrongrope.com/guide.php?guide=<slug>` forwards to the web app; whether the guide then opens was not checked.
 - Changing the minimum build needs a release, about ten minutes, because the file is inside the API image.
-- The backups are on the same server as the database; there is no copy elsewhere and no notice when one fails.
+- The backups are on the same server as the database, with no copy elsewhere and no notice when one fails, until the owner sets the six
+  `TSR_BACKUP_` settings (`docs/deployment.md`, "Backups"). The log of `db-backup-offsite` says `OFF` until then.
 - The PHP stack's `mysql`, `elasticsearch` and `redis` containers still run and are left alone.
