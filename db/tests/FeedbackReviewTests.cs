@@ -112,7 +112,7 @@ public sealed class FeedbackReviewTests
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         var items = reply.Json!["items"]!.AsArray();
         Assert.That(items, Has.Count.EqualTo(2));
-        Assert.That(items[0]!.AsObject().Select(p => p.Key), Is.EqualTo(["id", "text", "createdAt", "isHandled", "handledAt", "handledBy", "sender", "toldAt", "toldNote", "state", "senderHasAccount"]));
+        Assert.That(items[0]!.AsObject().Select(p => p.Key), Is.EqualTo(["id", "text", "createdAt", "isHandled", "handledAt", "handledBy", "sender", "toldAt", "toldNote", "state", "recordedBy", "isOperational", "senderHasAccount"]));
         Assert.That(items[0]!["id"]!.GetValue<int>(), Is.EqualTo(11));
         Assert.That(items[0]!["text"]!.GetValue<string>(), Is.EqualTo("zorvath & more"));
         Assert.That(items[0]!["createdAt"]!.GetValue<string>(), Is.EqualTo("2026-01-06T10:00:00"));
