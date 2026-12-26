@@ -53,7 +53,9 @@ internal static class QuizInfoSlice
         }
 
         var isSuperuser = await permissions.CanAsync(caller, "quiz:admin", AccessTarget.None, ct);
-        var countries = await source.ListAsync($"""select country as "Value" from membership.v_members where token = {caller.Token}""", row => row.TextOrNull("Value"), ct);
-        return new InfoCaller(caller.Token, isSuperuser, QuizEligibility.CanTakePart(settings, caller.Token, countries.Count == 0 ? null : countries[0]));
+        var members = await source.ListAsync(
+            $"""select name as "Name", country as "Country" from membership.v_members where token = {caller.Token}""", row => (Name: row.TextOrNull("Name"), Country: row.TextOrNull("Country")), ct);
+        var (name, country) = members.Count == 0 ? (null, null) : members[0];
+        return new InfoCaller(caller.Token, name, isSuperuser, QuizEligibility.CanTakePart(settings, caller.Token, country));
     }
 }
