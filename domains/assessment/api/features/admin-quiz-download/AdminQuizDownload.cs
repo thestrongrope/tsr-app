@@ -16,7 +16,7 @@ namespace Tsr.Assessment.Api.Features.AdminQuizDownload;
 // the lock (409 "Another quiz admin action is running. Try again in a moment."); then per episode 1..total_quizzes (a Grand quiz: episode 1 only, whatever total_quizzes was left at by a Mega cycle; its sheet has one responses tab) the range "Form Responses <i>!<response_range>" of the sheet named by <mode>responses_sheet_id (mode live: no prefix, else "<mode>_"),
 // ALL read before anything is written; a failed read (including no credential) is 502 "Episode <i> could not be read from the sheet. Nothing was changed.". A row counts when it has more cells than response_score_column; its token is the cell
 // at response_token_column and its score the cell at response_score_column. quiz_day is the number of episodes with at least one row. With quiz day 0 only the participants, the day and the timestamps are saved; otherwise the scoreboard is rebuilt from the
-// feasibility rules (domain/QuizEligibility.cs). A row whose number was retired by an extra-student link is saved as the member's (domain/LinkedTokens.cs). A Mega quiz honours today_override for its timestamps, a Grand quiz does not. Event: assessment.quiz_state_changed {action: download}.
+// feasibility rules (domain/QuizEligibility.cs). A row whose number was retired by an extra-student link is saved as the member's (domain/LinkedTokens.cs). The first download of a new quiz puts the previous quiz's winners in the replaced-winners record as "new_quiz" (domain/QuizCycle.cs; PHP kept them). A Mega quiz honours today_override for its timestamps, a Grand quiz does not. Event: assessment.quiz_state_changed {action: download}.
 
 internal static partial class AdminQuizDownloadSlice
 {
@@ -57,7 +57,15 @@ internal static partial class AdminQuizDownloadSlice
 
         var curTime = settings.IsMega ? QuizAdmin.NowOrOverride(settings, clock) : QuizAdmin.Wall(clock);
         var timestamps = await QuizStateStore.LoadObjectAsync(tx, QuizStateStore.Timestamps, ct);
-        timestamps["scoreboard_downloaded_by"] = await QuizAdmin.ActorLabelAsync(tx, caller!, ct);
+        var actor = await QuizAdmin.ActorLabelAsync(tx, caller!, ct);
+        var newQuiz = QuizCycle.WinnersAreFromAnEarlierQuiz(settings, timestamps, clock) && await QuizCycle.ArchiveWinnersAsync(tx, "new_quiz", actor, clock, ct);
+        if (newQuiz)
+        {
+            await QuizStateStore.DeleteAsync(tx, [QuizStateStore.Winners], ct);
+            QuizCycle.RemoveWinnerStamps(timestamps);
+        }
+
+        timestamps["scoreboard_downloaded_by"] = actor;
         timestamps["last_run"] = QuizAdmin.Stamp(curTime);
         var day = participants.Values.Count(rows => rows.Count > 0);
         var summary = new JsonObject();
@@ -87,7 +95,8 @@ internal static partial class AdminQuizDownloadSlice
             new JsonObject
             {
                 ["outcome"] = "complete",
-                ["message"] = day > 0 ? $"Downloaded the submissions. Quiz day {day}." : "Downloaded the submissions. No episode has started yet.",
+                ["message"] = (day > 0 ? $"Downloaded the submissions. Quiz day {day}." : "Downloaded the submissions. No episode has started yet.")
+                    + (newQuiz ? " The previous quiz's winners were put away." : string.Empty),
                 ["changed"] = true,
                 ["quiz_day"] = day,
                 ["submissions"] = QuizOverview.SubmissionsPerEpisode(timestamps),

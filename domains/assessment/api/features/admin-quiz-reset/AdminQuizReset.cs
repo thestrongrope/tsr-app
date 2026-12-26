@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -42,32 +41,10 @@ internal static class AdminQuizResetSlice
             return QuizAdmin.Busy();
         }
 
-        await ArchiveWinnersAsync(tx, caller!, clock, ct);
+        await QuizCycle.ArchiveWinnersAsync(tx, "delete_all", await QuizAdmin.ActorLabelAsync(tx, caller!, ct), clock, ct);
         await QuizStateStore.DeleteAsync(tx, QuizStateStore.CycleDocuments, ct);
         await QuizAdmin.EventAsync(tx, "reset", clock, ct);
         await tx.CommitAsync(ct);
         return Results.Json(new JsonObject { ["outcome"] = "complete", ["message"] = "All quiz data was deleted.", ["changed"] = true }, AssessmentJson.Answers.JsonObject);
-    }
-
-    private static async Task ArchiveWinnersAsync(DbTx tx, Caller caller, TimeProvider clock, CancellationToken ct)
-    {
-        var winners = await QuizStateStore.LoadObjectAsync(tx, QuizStateStore.Winners, ct);
-        var entries = winners.Where(e => e.Value is JsonArray { Count: > 0 } or JsonObject { Count: > 0 }).ToList();
-        if (entries.Count == 0)
-        {
-            return;
-        }
-
-        var at = QuizAdmin.Stamp(QuizAdmin.Wall(clock));
-        var actor = await QuizAdmin.ActorLabelAsync(tx, caller, ct);
-        var record = await QuizStateStore.LoadArrayAsync(tx, QuizStateStore.WinnersReplaced, ct);
-        foreach (var (key, entry) in entries)
-        {
-            JsonNode episode = int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : key;
-            JsonNode kept = entry is JsonObject ? new JsonArray(entry.DeepClone()) : entry!.DeepClone();
-            record.Add((JsonNode)new JsonObject { ["at"] = at, ["by"] = actor, ["kind"] = "delete_all", ["episode"] = episode, ["winners"] = kept });
-        }
-
-        await QuizStateStore.SaveAsync(tx, QuizStateStore.WinnersReplaced, record, clock, ct);
     }
 }
