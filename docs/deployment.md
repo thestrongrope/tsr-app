@@ -11,6 +11,7 @@ seven images are built on GitHub and pulled at each deploy ("Images built on Git
 | `db-role` | creates the API's limited role `tsr_app` and sets its password | once per start |
 | `migrate` | the API's JIT build (`hosts/api/Dockerfile` target `migrate`; Entity Framework cannot be native) with `--migrate`: applies the migrations not applied yet | once per start |
 | `db-backup` | PostgreSQL 18's own tools in a loop: a dump of the database at each start and once a day, kept only after it restored; 14 days in the volume `db-backups` ("Backups" below) | always |
+| `db-backup-offsite` | rclone in a loop: every hour it copies the dumps, encrypted, to a private Cloudflare R2 bucket and compares them; it reads `db-backups` and nothing else. Without its settings it does nothing and says so in its log ("Backups" below) | always |
 | `content-load` | the native API image with `--load-content`: copies the published content baked into the image (`/var/tsr/content`) into the database, then stops; exit 1 when it could not (the last set is kept) | once per start, after `migrate`; retried up to five times |
 | `api` | the API, the native image (`hosts/api/Dockerfile` target `native`: one binary on a chiseled base: no .NET runtime, no shell and no package manager, so `docker exec ... sh` does not work; it opens one database connection before it listens); port 8080 | always |
 | `workers` | the native API image with `--workers`: runs the workers named in `TSR_WORKERS` | always |
@@ -35,6 +36,7 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_APP_DB_PASSWORD` | yes | the API's role. Letters and digits only (it sits inside a connection string). Changing it takes effect at the next start |
 | `TSR_ELASTICSEARCH_PASSWORD` | yes | fixed once the index volume exists |
 | `TSR_FIREBASE_PROJECT_ID` | yes | the Firebase project whose sign-ins the API accepts |
+| `TSR_BACKUP_R2_ENDPOINT`, `TSR_BACKUP_R2_BUCKET`, `TSR_BACKUP_R2_KEY_ID`, `TSR_BACKUP_R2_SECRET`, `TSR_BACKUP_PASSWORD`, `TSR_BACKUP_PING_URL` | no | the copy of the backups off the server: all six or none ("Backups" below). With one missing the copy is off; the start is not stopped |
 | `TSR_IMAGE_TAG` | no | which published set of our seven images the stack runs. Unset: `latest`, the set of the last push to `main`. To pin or roll back, set `sha-<the full commit of main>` and deploy; remove it to follow `latest` again |
 | `TSR_WORKERS` | no | comma-separated worker names. Empty runs none: a deploy alone sends nothing. `push-drain` and `class-schedules` send to members' phones, `whatsapp-reminders` sends WhatsApp messages to teachers. `library-search-feed` fills both Library search indexes (articles and lectures) and sends nothing outward. `event-calendar-import` reads the event calendar's source hourly and sends nothing outward. **Add it only after the release that knows the name is deployed: an unknown name stops the whole `workers` container, push included.** Then check `GET /calendar` before the app build that shows the calendar goes out |
 | `TSR_EVENT_CALENDAR_URL` | no | not in the stack: `docker-compose.yml` does not pass it, so production asks the address in the code (the calendar's source). Setting it in the deployment tool does nothing |
@@ -134,12 +136,27 @@ then once a day. Before a dump is kept it is restored into a scratch database, `
 with the source; the scratch database is then dropped. So every dump in the volume has restored once. Dumps older than 14 days are removed.
 
 **Where it is kept: the volume `db-backups`, on the same server** (the owner's choice, 12 Dec 2026, "for now"). It protects against a bad
-release, a bad migration, a mistaken delete and a lost container. **It does not protect against a lost server or a lost disk.** A copy off
-the server is not built.
+release, a bad migration, a mistaken delete and a lost container. **It does not protect against a lost server or a lost disk**; the copy
+below does, once it is switched on.
+
+**The copy off the server.** Every hour the service `db-backup-offsite` encrypts the dumps, copies the new ones to a private Cloudflare R2
+bucket and compares every copy with its dump. It never deletes or overwrites a copy: the bucket's own rules clean up. Until its six
+settings are set its log says `db-backup-offsite: OFF`. To switch it on (the owner):
+
+1. Cloudflare: enable R2, create a private bucket, add a bucket lock of 30 days (no copy can be deleted earlier, not even with the
+   server's key) and a lifecycle rule that deletes after 90 days.
+2. Create an R2 API token, "Object Read & Write", for this bucket only. It gives the key id, the secret and the endpoint
+   (`https://<account id>.r2.cloudflarestorage.com`).
+3. Create a check at healthchecks.io (period 1 hour, grace 2 hours) and see that its test notice arrives. Its address is
+   `TSR_BACKUP_PING_URL`.
+4. Choose a long password for `TSR_BACKUP_PASSWORD` and first save it in a password manager **outside this server**: without it no copy
+   can ever be opened. Do not change it later: older copies stay encrypted with the old one and the comparison fails.
+5. Set the six settings, deploy, and look for `db-backup-offsite: copied and compared` in the log and for the dump in the bucket.
 
 **How a failure shows.** The service writes one line per run to its log: `db-backup: kept <file> (<bytes> bytes), restored and compared`,
-or `db-backup: FAILED for <file>, nothing kept`. Nothing sends a notice: the outside check below sees only the public addresses. Read the
-log in Dokploy (the stack's Logs, service `db-backup`) after a release and from time to time.
+or `db-backup: FAILED for <file>, nothing kept`. With the copy off the server switched on, the ping stops when no dump is younger than
+26 hours, when a copy fails or differs, and when the server is gone; healthchecks.io then sends the notice. Without it nothing sends one:
+read the log in Dokploy (the stack's Logs, service `db-backup`) after a release and from time to time.
 
 **To restore** (on the server, in the stack's folder; the owner's decision, each time). List the dumps, restore the chosen one into a new
 database, check it, and only then point the stack at it or copy from it:
@@ -148,6 +165,29 @@ database, check it, and only then point the stack at it or copy from it:
 docker compose exec db-backup sh -c 'ls -l /backups'
 docker compose exec db-backup sh -c 'createdb -h db -U tsr tsr_restored && pg_restore --exit-on-error -h db -U tsr -d tsr_restored /backups/<file>'
 ```
+
+**To restore when the server is gone** (any computer with Docker). Write a file `restore.env` with the values from the password manager:
+
+```
+RCLONE_CONFIG_R2_TYPE=s3
+RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+RCLONE_CONFIG_R2_REGION=auto
+RCLONE_CONFIG_R2_ENDPOINT=<TSR_BACKUP_R2_ENDPOINT>
+RCLONE_CONFIG_R2_ACCESS_KEY_ID=<TSR_BACKUP_R2_KEY_ID>
+RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<TSR_BACKUP_R2_SECRET>
+RCLONE_CONFIG_OFFSITE_TYPE=crypt
+RCLONE_CONFIG_OFFSITE_REMOTE=r2:<TSR_BACKUP_R2_BUCKET>
+RCLONE_CONFIG_OFFSITE_FILENAME_ENCRYPTION=off
+TSR_BACKUP_PASSWORD=<TSR_BACKUP_PASSWORD>
+```
+
+Then fetch and decrypt the copies into the folder `restored`, and use `pg_restore` as above on a PostgreSQL 18:
+
+```bash
+docker run --rm --env-file restore.env -v "$PWD/restored:/restored" --entrypoint sh rclone/rclone:1.76.1 -c 'RCLONE_CONFIG_OFFSITE_PASSWORD="$(printf %s "$TSR_BACKUP_PASSWORD" | rclone obscure -)" rclone copy offsite: /restored'
+```
+
+`restore.env` holds secrets and `restored` holds real member data: delete both when the restore is done.
 
 A dump does not undo a migration by itself: restore the dump taken before that release (each deploy takes one after `migrate`, so the
 last dump of the release before) and pin the images to that release (`TSR_IMAGE_TAG`, "Images built on GitHub").

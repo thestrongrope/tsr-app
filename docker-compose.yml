@@ -103,6 +103,51 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # The copy off this server: every hour the dumps of db-backup go, encrypted here, to a private Cloudflare R2 bucket, and each copy is
+  # compared with its dump. Success pings TSR_BACKUP_PING_URL; that service tells the owner when the pings stop, so a failed dump, a failed
+  # copy and a lost server are all noticed. The volume is read-only here. A missing setting switches the copy off and the log says so: it
+  # must not stop a release. Settings and restoring: docs/deployment.md, "Backups". $$ is a literal $ for the shell.
+  db-backup-offsite:
+    image: rclone/rclone:1.76.1
+    restart: unless-stopped
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          if [ -z "$$RCLONE_CONFIG_R2_ENDPOINT" ] || [ -z "$$TSR_BACKUP_R2_BUCKET" ] || [ -z "$$RCLONE_CONFIG_R2_ACCESS_KEY_ID" ] \
+            || [ -z "$$RCLONE_CONFIG_R2_SECRET_ACCESS_KEY" ] || [ -z "$$TSR_BACKUP_PASSWORD" ] || [ -z "$$TSR_BACKUP_PING_URL" ]
+          then
+            echo "db-backup-offsite: OFF, a TSR_BACKUP_ setting is missing; the dumps are on this server only" >&2
+          elif export RCLONE_CONFIG_OFFSITE_PASSWORD="$$(printf %s "$$TSR_BACKUP_PASSWORD" | rclone obscure -)" \
+            && [ -n "$$(find /backups -name 'tsr-*.dump' -mmin -1560)" ] \
+            && timeout 1800 rclone copy /backups offsite: --include 'tsr-*.dump' --ignore-existing \
+            && timeout 1800 rclone cryptcheck /backups offsite: --include 'tsr-*.dump' --one-way
+          then
+            echo "db-backup-offsite: copied and compared"
+            wget -q -T 20 -O /dev/null "$$TSR_BACKUP_PING_URL" || echo "db-backup-offsite: the ping FAILED" >&2
+          else
+            echo "db-backup-offsite: FAILED, or no dump is younger than 26 hours" >&2
+          fi
+          sleep 3600
+        done
+    environment:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      RCLONE_CONFIG_R2_ENDPOINT: ${TSR_BACKUP_R2_ENDPOINT:-}
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${TSR_BACKUP_R2_KEY_ID:-}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${TSR_BACKUP_R2_SECRET:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: crypt
+      RCLONE_CONFIG_OFFSITE_REMOTE: r2:${TSR_BACKUP_R2_BUCKET:-}
+      # The names stay readable (they are only dates), so the bucket shows which days it holds. The contents are encrypted.
+      RCLONE_CONFIG_OFFSITE_FILENAME_ENCRYPTION: "off"
+      TSR_BACKUP_R2_BUCKET: ${TSR_BACKUP_R2_BUCKET:-}
+      TSR_BACKUP_PASSWORD: ${TSR_BACKUP_PASSWORD:-}
+      TSR_BACKUP_PING_URL: ${TSR_BACKUP_PING_URL:-}
+    volumes:
+      - db-backups:/backups:ro
+
   # HTML to PDF for the report downloads. Only the api reaches it. The image ships curl (verified with docker run for the dev stack).
   gotenberg:
     image: gotenberg/gotenberg:8
