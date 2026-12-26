@@ -37,6 +37,8 @@ class FeedbackItem {
     this.toldAt,
     this.toldNote,
     this.senderHasAccount = true,
+    this.recordedBy,
+    this.isOperational = false,
   });
 
   final int id;
@@ -59,6 +61,14 @@ class FeedbackItem {
   /// Whether a message can reach the sender. A blank name also reads "Former
   /// member", so this cannot be taken from [sender].
   final bool senderHasAccount;
+
+  /// The reviewer who recorded a request made on WhatsApp (#460); null when the
+  /// member sent it in the app.
+  final FeedbackSender? recordedBy;
+
+  /// Whether a person does it, such as closing a class, rather than a change to
+  /// the app.
+  final bool isOperational;
 
   FeedbackState get state {
     if (isHandled) return FeedbackState.closed;
@@ -88,10 +98,13 @@ class FeedbackItem {
       toldAt: toldAt,
       toldNote: toldNote,
       senderHasAccount: senderHasAccount,
+      recordedBy: recordedBy,
+      isOperational: isOperational,
     );
   }
 
   factory FeedbackItem.fromJson(Map<String, dynamic> json) {
+    final recordedByJson = json['recordedBy'] as Map<String, dynamic>?;
     final senderJson = json['sender'] as Map<String, dynamic>? ?? {};
     final createdAtRaw = json['createdAt'] as String?;
     final handledAtRaw = json['handledAt'] as String?;
@@ -109,6 +122,10 @@ class FeedbackItem {
       toldAt: parseApiDateTime(json['toldAt'] as String?),
       toldNote: json['toldNote'] as String?,
       senderHasAccount: json['senderHasAccount'] as bool? ?? true,
+      recordedBy: recordedByJson == null
+          ? null
+          : FeedbackSender.fromJson(recordedByJson),
+      isOperational: json['isOperational'] as bool? ?? false,
     );
   }
 }

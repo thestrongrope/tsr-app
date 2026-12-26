@@ -140,10 +140,20 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("handled_by");
 
+                    b.Property<bool>("IsOperational")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_operational");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("citext")
                         .HasColumnName("message");
+
+                    b.Property<int?>("RecordedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("recorded_by");
 
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -166,6 +176,11 @@ namespace Tsr.Platform.Api.Migrations
 
                     b.HasIndex("HandledAt", "CreatedAt")
                         .HasDatabaseName("idx_feedback_handled_created");
+
+                    b.HasIndex("RecordedBy", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_feedback_recorder_client")
+                        .HasFilter("recorded_by is not null");
 
                     b.HasIndex("UserId", "ClientId")
                         .IsUnique()

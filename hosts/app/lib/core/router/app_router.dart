@@ -45,6 +45,7 @@ import '../../features/admin/screens/quiz_admin_screen.dart';
 import '../../features/admin/screens/standard_mcqs_screen.dart';
 import '../../features/admin/screens/donors_screen.dart';
 import '../../features/admin/screens/feedback_review_screen.dart';
+import '../../features/admin/screens/record_request_screen.dart';
 import '../../features/admin/screens/admin_parent_links_screen.dart';
 import '../../features/admin/screens/guide_editor_screen.dart';
 import '../../features/admin/screens/guides_admin_screen.dart';
@@ -546,7 +547,7 @@ String? _handleRedirect(
             debugPrint('🚫 No deletion-requests permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
-        } else if (currentLocation == AppRoutes.adminFeedback) {
+        } else if (_isAtOrUnder(currentLocation, AppRoutes.adminFeedback)) {
           if (!hasFeedbackReview) {
             debugPrint('🚫 No feedback:review permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
@@ -1342,6 +1343,13 @@ List<RouteBase> buildRoutes(
                   path: 'feedback',
                   name: RouteNames.adminFeedback,
                   builder: (context, state) => const FeedbackReviewScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'record',
+                      name: RouteNames.adminFeedbackRecord,
+                      builder: (context, state) => const RecordRequestScreen(),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'parent-links',

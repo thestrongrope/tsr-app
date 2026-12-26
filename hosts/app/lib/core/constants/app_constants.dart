@@ -75,6 +75,9 @@ class AppConstants {
       '/admin/deletion-requests/$id/complete';
   // Feedback review queue (#891)
   static const String adminFeedbackEndpoint = '/admin/feedback';
+  static const String adminFeedbackMembersEndpoint = '/admin/feedback/members';
+  static const String feedbackEndpoint = '/feedback';
+  static const String userNotificationsEndpoint = '/user/notifications';
   static String adminFeedbackHandleEndpoint(int id) =>
       '/admin/feedback/$id/handle';
   static String adminFeedbackUnhandleEndpoint(int id) =>

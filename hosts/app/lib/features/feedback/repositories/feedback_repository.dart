@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/my_feedback_item.dart';
 
@@ -9,7 +10,7 @@ class FeedbackRepository {
   FeedbackRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient();
 
-  static const endpoint = '/feedback';
+  static const endpoint = AppConstants.feedbackEndpoint;
 
   /// The most the server accepts in one message.
   static const maxLength = 2000;

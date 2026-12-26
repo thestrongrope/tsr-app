@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Tsr.Platform.Api.Domain;
 using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api;
@@ -101,11 +102,13 @@ public static partial class PlatformCommands
 
     /// <summary>
     /// PHP <c>AccountDeletionModel::complete</c>: <c>delete from feedback where user_id = :user_id</c>. Feedback is free text that may name the member. Also empties the payload of every queued push that quotes it
-    /// (<see cref="FeedbackNotice"/>), sent or not, and redacts its recipient: a mark in progress queues its pushes after <see cref="RedactRecipientsAsync"/> has run. The delete comes first: it waits for that mark, so its pushes are seen. Run inside the caller's transaction.
+    /// (<see cref="FeedbackNotice"/>), sent or not, and redacts its recipient: a mark in progress queues its pushes after <see cref="RedactRecipientsAsync"/> has run. The delete comes first: it waits for that mark, so its pushes are seen.
+    /// The lock before it waits for a request being recorded for the member, and stops the next one until the deletion ends. Run inside the caller's transaction.
     /// </summary>
     public static async Task EraseFeedbackAsync(DbTx tx, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
+        await FeedbackLock.TakeAsync(tx, userId, ct);
         var keys = await tx.ListAsync($"delete from platform.feedback where user_id = {userId} returning id", row => FeedbackNotice.DedupePrefix + row.Int("id") + ":", ct);
         foreach (var key in keys)
         {

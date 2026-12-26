@@ -9,6 +9,8 @@ using Tsr.Platform.Api.Features.AdminAccessLog;
 using Tsr.Platform.Api.Features.AdminAccessLogDownload;
 using Tsr.Platform.Api.Features.AdminFeedbackList;
 using Tsr.Platform.Api.Features.AdminFeedbackMark;
+using Tsr.Platform.Api.Features.AdminFeedbackMembers;
+using Tsr.Platform.Api.Features.AdminFeedbackRecord;
 using Tsr.Platform.Api.Features.AdminFeedbackStart;
 using Tsr.Platform.Api.Features.AppVersion;
 using Tsr.Platform.Api.Features.GeoCities;
@@ -48,7 +50,7 @@ public static class PlatformModule
     {
         services.AddTsrDataSource();
         services.AddScoped<SubmitFeedbackHandler>();
-        // Notifications supplies the real one (a project cycle forbids referencing it); without it, telling a sender fails and the item stays unhandled.
+        // Notifications supplies the real one (a project cycle forbids referencing it); without it, telling a member fails and nothing is marked or recorded.
         services.TryAddScoped<IFeedbackNotice, NoFeedbackNotice>();
         services.AddSingleton<AppCatalogSource>();
         services.AddScoped<AppVersionHandler>();
@@ -86,6 +88,8 @@ public static class PlatformModule
         routes.MapAdminFeedbackList();
         routes.MapAdminFeedbackMark();
         routes.MapAdminFeedbackStart();
+        routes.MapAdminFeedbackMembers();
+        routes.MapAdminFeedbackRecord();
         return routes;
     }
 }

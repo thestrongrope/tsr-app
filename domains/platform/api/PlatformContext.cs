@@ -53,6 +53,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             feedback.Property(f => f.CreatedAt).HasDefaultValueSql("now()");
             feedback.Property(f => f.ToldNote).HasMaxLength(500);
             feedback.HasIndex(f => new { f.UserId, f.ClientId }).IsUnique().HasDatabaseName("uq_feedback_user_client");
+            feedback.Property(f => f.IsOperational).HasDefaultValue(false);
+            feedback.HasIndex(f => new { f.RecordedBy, f.ClientId }).IsUnique().HasFilter("recorded_by is not null").HasDatabaseName("uq_feedback_recorder_client");
             feedback.HasIndex(f => new { f.HandledAt, f.CreatedAt }).HasDatabaseName("idx_feedback_handled_created");
         });
 
@@ -221,6 +223,12 @@ internal sealed class Feedback
     public DateTimeOffset? ToldAt { get; set; }
 
     public string? ToldNote { get; set; }
+
+    /// <summary>The reviewer (users.id) who recorded a request made on WhatsApp for this member; null when the member sent it.</summary>
+    public int? RecordedBy { get; set; }
+
+    /// <summary>A person does it (closing a class, giving access); it is not a change to the app.</summary>
+    public bool IsOperational { get; set; }
 }
 
 /// <summary>One successful run of a saved report, append only: who, which report, what was asked and how many rows came out. The search text is never stored, only that one was used.</summary>

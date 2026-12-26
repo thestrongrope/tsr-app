@@ -43,6 +43,7 @@ FILES=(
   domains/platform/spec/tests/feedback-review.hurl
   domains/platform/spec/tests/feedback-told-new-api.hurl
   domains/platform/spec/tests/feedback-state-new-api.hurl
+  domains/platform/spec/tests/feedback-record-new-api.hurl
 )
 
 # alias=email: the fixture members (Hurl variable auth_edge_<alias>); the tokens are in db/synthetic/edge-fixtures.sql.
@@ -122,5 +123,5 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-# One file at a time, in the order above: hurl runs test files side by side, and the two feedback files share one queue.
+# One file at a time, in the order above: hurl runs test files side by side, and the feedback files share one queue.
 hurl --test --jobs 1 --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"

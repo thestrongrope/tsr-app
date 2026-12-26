@@ -220,6 +220,8 @@ GET,/admin/donors/download,membership,create,built
 GET,/admin/access-log,platform,create,built
 GET,/admin/access-log/download,platform,create,built
 GET,/admin/feedback,platform,member,built
+POST,/admin/feedback,platform,member,built
+GET,/admin/feedback/members,platform,member,built
 POST,/admin/feedback/{id}/handle,platform,member,built
 POST,/admin/feedback/{id}/unhandle,platform,member,built
 POST,/admin/feedback/{id}/start,platform,member,built
