@@ -85,6 +85,42 @@ internal sealed class QuizInfoBodyTests
         Assert.That(signedOut["episode"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_live_grand_quiz_also_sends_its_episode_as_a_list_of_one_where_the_app_reads_the_form(bool signedIn)
+    {
+        var info = Info(Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00"), signedIn ? Member : null);
+
+        var episodes = info["episodes"]!;
+        Same(episodes.AsObject().Select(p => p.Key), "total", "current_day", "current_episode", "next_episode", "list");
+        Assert.That(episodes["current_episode"]!.GetValue<int>(), Is.EqualTo(1));
+        var only = episodes["list"]!.AsArray().Single()!;
+        Same(only.AsObject().Select(p => p.Key), "id", "number", "status", "is_accessible", "start", "end", "participation", "form_id");
+        Assert.That(only["number"]!.GetValue<int>(), Is.EqualTo(1));
+        Assert.That(only["status"]!.GetValue<string>(), Is.EqualTo("live"));
+        Assert.That(only["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
+        Assert.That(only["participation"]?["form_base_url"]?.GetValue<string>(), Is.EqualTo(signedIn ? "https://forms.invalid/f" : null));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void The_form_address_has_the_form_in_place_of_the_sheets_QUIZ_ID(bool grand)
+    {
+        var text = grand
+            ? Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00").Replace("https://forms.invalid/f?", "https://forms.invalid/{QUIZ_ID}/view?", StringComparison.Ordinal)
+            : MegaText.Replace("https://forms.invalid/m", "https://forms.invalid/{QUIZ_ID}/view", StringComparison.Ordinal);
+
+        var live = Info(text, Member)["episodes"]!["list"]!.AsArray().Single(e => e!["status"]!.GetValue<string>() == "live")!;
+
+        Assert.That(live["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/" + (grand ? "FORM1" : "F2") + "/view"));
+    }
+
+    /// <summary>The app offers the form of any episode it is given, so the list is sent only while the form is open.</summary>
+    [TestCase("2026-12-05 20:00:00", "2026-12-05 22:00:00")]
+    [TestCase("2026-12-02 08:00:00", "2026-12-02 10:00:00")]
+    public void A_grand_quiz_that_is_not_live_sends_no_episode_list(string start, string stop) =>
+        Assert.That(Info(Grand(start: start, stop: stop), Member).ContainsKey("episodes"), Is.False);
+
     [Test]
     public void A_grand_quiz_is_ended_after_its_episode_and_after_the_quiz_stop()
     {
