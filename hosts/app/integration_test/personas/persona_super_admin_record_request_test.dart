@@ -45,7 +45,8 @@ void main() {
     ).containing(find.textContaining('Persona Super Admin (')).tap();
     await $('Change').waitUntilVisible(timeout: slow);
     await $(const Key('requestText')).enterText(request);
-    await $(const Key('recordButton')).scrollTo().tap();
+    final button = await $(const Key('recordButton')).scrollTo();
+    await button.tap();
 
     await $(
       'Recorded. The member has been told.',
