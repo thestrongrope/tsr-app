@@ -156,7 +156,7 @@ internal static class QuizInfoBody
         return answer;
     }
 
-    private static JsonNode ListItem(Episode episode, string status, JsonNode? participation) => new JsonObject
+    private static JsonObject ListItem(Episode episode, string status, JsonNode? participation) => new JsonObject
     {
         ["id"] = episode.Number,
         ["number"] = episode.Number,
@@ -203,7 +203,7 @@ internal static class QuizInfoBody
                 (nextEpisode, nextStart) = (episode.Number, episode.Start);
             }
 
-            list.Add(ListItem(episode, status, participation));
+            list.Add((JsonNode)ListItem(episode, status, participation));
         }
 
         var started = Reached(today, timeline.RegistrationStart) && timeline.QuizStop is { } quizStop && today <= quizStop;
@@ -238,7 +238,7 @@ internal static class QuizInfoBody
 
     private static string? Stamp(DateTimeOffset? date) => date is null ? null : QuizAdmin.Stamp(date.Value);
 
-    /// <summary>PHP buildParticipationData: null without a form; else the form and the template's address without its query.</summary>
+    /// <summary>PHP buildParticipationData: null without a form; else the form and the template's address without its query, with the sheet's {QUIZ_ID} filled in (the app fills only {form_id}).</summary>
     private static JsonObject? Participation(string? formId, QuizSettings settings)
     {
         if (!Filled(formId))
@@ -249,7 +249,7 @@ internal static class QuizInfoBody
         var template = settings.Str("link_template");
         var query = template?.IndexOf('?', StringComparison.Ordinal) ?? -1;
         var baseUrl = !Filled(template) ? null : query >= 0 ? template![..query] : template;
-        return new JsonObject { ["form_id"] = formId, ["form_base_url"] = baseUrl };
+        return new JsonObject { ["form_id"] = formId, ["form_base_url"] = baseUrl?.Replace("{QUIZ_ID}", formId, StringComparison.Ordinal) };
     }
 
     private static JsonObject Assemble(QuizSettings settings, string type, string status, string? message, InfoCaller? caller, JsonObject timing, string middleKey, JsonObject middle)

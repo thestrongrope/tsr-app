@@ -102,6 +102,19 @@ internal sealed class QuizInfoBodyTests
         Assert.That(only["participation"]?["form_base_url"]?.GetValue<string>(), Is.EqualTo(signedIn ? "https://forms.invalid/f" : null));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void The_form_address_has_the_form_in_place_of_the_sheets_QUIZ_ID(bool grand)
+    {
+        var text = grand
+            ? Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00").Replace("https://forms.invalid/f?", "https://forms.invalid/{QUIZ_ID}/view?", StringComparison.Ordinal)
+            : MegaText.Replace("https://forms.invalid/m", "https://forms.invalid/{QUIZ_ID}/view", StringComparison.Ordinal);
+
+        var live = Info(text, Member)["episodes"]!["list"]!.AsArray().Single(e => e!["status"]!.GetValue<string>() == "live")!;
+
+        Assert.That(live["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/" + (grand ? "FORM1" : "F2") + "/view"));
+    }
+
     /// <summary>The app offers the form of any episode it is given, so the list is sent only while the form is open.</summary>
     [TestCase("2026-12-05 20:00:00", "2026-12-05 22:00:00")]
     [TestCase("2026-12-02 08:00:00", "2026-12-02 10:00:00")]
