@@ -115,16 +115,18 @@ internal sealed class QuizInfoBodyTests
         Assert.That(live["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/" + (grand ? "FORM1/view?usp=pp&token=" : "F2/view")));
     }
 
-    [TestCase("Zahra Ali & Sons", "Zahra%20Ali%20%26%20Sons")]
-    [TestCase(null, "")]
-    public void The_form_address_is_prefilled_with_the_members_token_and_name_and_any_other_placeholder_is_blank(string? name, string expected)
+    [TestCase("Zahra Ali & Sons", "z+1@example.invalid", "Pune", "India", "+91 1", "Zahra%20Ali%20%26%20Sons&entry.3=z%2B1%40example.invalid&entry.4=Pune%2C%20India&entry.5=%2B91%201")]
+    [TestCase("Zahra", null, null, "India", null, "Zahra&entry.3=&entry.4=India&entry.5=")]
+    [TestCase(null, null, "", null, null, "&entry.3=&entry.4=&entry.5=")]
+    public void The_form_address_is_prefilled_with_the_members_own_details_and_a_missing_one_is_blank(string? name, string? email, string? city, string? country, string? mobile, string expected)
     {
-        var text = Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00").Replace("usp=pp&token=", "usp=pp_url&entry.1={TOKEN}&entry.2={NAME}&entry.3={EMAIL}{CITY}{MOBILE}", StringComparison.Ordinal);
+        var text = Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00")
+            .Replace("usp=pp&token=", "usp=pp_url&entry.1={TOKEN}&entry.2={NAME}&entry.3={EMAIL}&entry.4={CITY}&entry.5={MOBILE}", StringComparison.Ordinal);
 
-        var info = Info(text, new InfoCaller(900001, name, false, true));
+        var info = Info(text, new InfoCaller(900001, name, false, true) { Email = email, City = city, Country = country, Mobile = mobile });
 
         var address = info["episodes"]!["list"]![0]!["participation"]!["form_base_url"]!.GetValue<string>();
-        Assert.That(address, Is.EqualTo("https://forms.invalid/f?usp=pp_url&entry.1=900001&entry.2=" + expected + "&entry.3="));
+        Assert.That(address, Is.EqualTo("https://forms.invalid/f?usp=pp_url&entry.1=900001&entry.2=" + expected));
         Assert.That(info["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo(address));
     }
 
@@ -234,7 +236,7 @@ internal sealed class QuizInfoBodyTests
     }
 
     [Test]
-    public void A_mega_quiz_between_episodes_has_a_current_day_but_no_current_episode_and_a_missing_total_counts_the_episodes()
+    public void A_mega_quiz_between_episodes_names_the_latest_one_started_and_a_missing_total_counts_the_episodes()
     {
         var between = MegaText.Replace("2026-12-02 11:00:00", "2026-12-02 09:00:00", StringComparison.Ordinal).Replace("2026-12-02 23:00:00", "2026-12-02 10:00:00", StringComparison.Ordinal)
             .Replace("\"total_quizzes\":\"4\",", string.Empty, StringComparison.Ordinal);
@@ -242,8 +244,43 @@ internal sealed class QuizInfoBodyTests
         var episodes = Info(between)["episodes"]!;
 
         Assert.That(episodes["current_day"]!.GetValue<int>(), Is.EqualTo(2));
-        Assert.That(episodes["current_episode"], Is.Null);
+        Assert.That(episodes["current_episode"]!.GetValue<int>(), Is.EqualTo(2));
         Assert.That(episodes["total"]!.GetValue<int>(), Is.EqualTo(4));
+    }
+
+    private static string?[] Forms(JsonObject info) => [.. info["episodes"]!["list"]!.AsArray().Select(e => e!["form_id"]?.GetValue<string>())];
+
+    /// <summary>The installed apps open the form of the current episode, else the next, else the first in the list, so a form is sent only for an episode a member may open.</summary>
+    [Test]
+    public void A_mega_episode_sends_its_form_only_once_it_has_started_and_an_ended_one_only_to_a_member()
+    {
+        Same(Forms(Info(MegaText, Member)), "F1", "F2", null, null);
+        Same(Forms(Info(MegaText)), null, "F2", null, null);
+    }
+
+    [Test]
+    public void A_mega_quiz_with_no_episode_started_names_no_current_episode_and_sends_no_form()
+    {
+        var before = Info(MegaText.Replace("\"mode\":\"Live\"", "\"mode\":\"Live\",\"today_override\":\"2026-11-25 12:00:00\"", StringComparison.Ordinal), Member);
+
+        Assert.That(before["status"]!.GetValue<string>(), Is.EqualTo("registered"));
+        Assert.That(before["episodes"]!["current_episode"], Is.Null);
+        Same(Forms(before), null, null, null, null);
+    }
+
+    /// <summary>Episode 3 starts after episode 4, which is listed last: the latest is by its start, not by its place in the list.</summary>
+    [Test]
+    public void After_its_last_episode_a_mega_quiz_names_the_one_that_started_last_until_it_stops_and_then_sends_no_form()
+    {
+        var over = MegaText.Replace("\"mode\":\"Live\"", "\"mode\":\"Live\",\"today_override\":\"2026-12-05 12:00:00\"", StringComparison.Ordinal);
+        var open = Info(over, Member);
+        var stopped = Info(over.Replace("2026-12-10 00:00:00", "2026-12-05 00:00:00", StringComparison.Ordinal), Member);
+
+        Assert.That(open["episodes"]!["current_episode"]!.GetValue<int>(), Is.EqualTo(3));
+        Same(Forms(open), "F1", "F2", "", "F4");
+        Assert.That(stopped["status"]!.GetValue<string>(), Is.EqualTo("ended"));
+        Same(Forms(stopped), null, null, null, null);
+        Assert.That(stopped["episodes"]!["list"]!.AsArray().Select(e => e!["participation"]), Is.All.Null);
     }
 
     [Test]

@@ -55,6 +55,19 @@ public sealed partial class TestSheetsTests
     }
 
     [Test]
+    public async Task The_form_asks_for_and_gets_the_members_own_email_place_and_mobile()
+    {
+        await TestDatabase.ExecuteAsync($"update membership.member_profiles set city = 'Pune', country = 'India', mobile = '+910000000000' where user_id = (select id from identity.users where token = {McqEditor})");
+        var settings = InfoSettings();
+        settings["link_template"] = "https://forms.invalid/{QUIZ_ID}?t={TOKEN}&e={EMAIL}&c={CITY}&m={MOBILE}";
+        await PutSettingsAsync(settings);
+
+        var member = (await Info(McqEditor)).Json!;
+
+        Assert.That(member["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/FORM1?t=923003&e=m923003%40example.invalid&c=Pune%2C%20India&m=%2B910000000000"));
+    }
+
+    [Test]
     public async Task A_signed_in_member_gets_participation_their_token_and_whether_the_draw_lets_them_take_part_and_a_quiz_admin_sees_a_UAT_quiz()
     {
         await PutSettingsAsync(InfoSettings());
