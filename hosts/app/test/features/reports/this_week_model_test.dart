@@ -209,17 +209,57 @@ void _messageTests() {
       );
     });
 
-    test('TC-1188-R1-03: without quiet subjects the row detail is the line', () {
+    test(
+      'TC-1188-R1-03: without quiet subjects the row detail is the line',
+      () {
+        expect(
+          thisWeekMessage(
+            'conduction',
+            _messageRow(detail: 'No class for 4 weeks'),
+          ),
+          contains('Class Number: C1\nNo class for 4 weeks\n'),
+        );
+        expect(
+          thisWeekMessage('attendance', _messageRow(detail: 'Attendance 40%')),
+          contains('Class Number: C1\nAttendance 40%\n'),
+        );
+      },
+    );
+
+    test('TC-REP-R24-01: each stage has the text the saved report sends', () {
+      // The same strings as the server's, in TeacherMessages.Tests.cs.
+      String message(List<String> lines) =>
+          'Salaamun Alaikum\n\nClass Number: C1\n${lines.join('\n')}\n\nTSR CC Team';
+
+      expect(
+        thisWeekMessage('cform', _messageRow(detail: 'Form not submitted')),
+        message(['Pending C Form(s): 1']),
+      );
       expect(
         thisWeekMessage(
           'conduction',
           _messageRow(detail: 'No class for 4 weeks'),
         ),
-        contains('Class Number: C1\nNo class for 4 weeks\n'),
+        message(['No class for 4 weeks']),
       );
       expect(
         thisWeekMessage('attendance', _messageRow(detail: 'Attendance 40%')),
-        contains('Class Number: C1\nAttendance 40%\n'),
+        message(['Attendance 40%']),
+      );
+      expect(
+        thisWeekMessage(
+          'conduction',
+          _messageRow(
+            quiet: const [
+              QuietSubject(subject: 'arabic', weeks: 3),
+              QuietSubject(subject: 'aqaed', weeks: 2),
+            ],
+          ),
+        ),
+        message([
+          'Arabic not taught for 3 weeks',
+          'Aqaed not taught for 2 weeks',
+        ]),
       );
     });
 

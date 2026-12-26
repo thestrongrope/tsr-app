@@ -19,7 +19,10 @@ void main() {
   ]) {
     test('$path is a page under its report', () {
       // The route table alone: the router itself needs Firebase.
-      final router = GoRouter(routes: buildRoutes(NavigatorObserver.new));
+      final router = GoRouter(
+        navigatorKey: rootNavigatorKey,
+        routes: buildRoutes(NavigatorObserver.new),
+      );
       addTearDown(router.dispose);
 
       final match = router.configuration.findMatch(Uri.parse(path));

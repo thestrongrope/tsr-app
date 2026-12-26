@@ -26,7 +26,7 @@ Schema `identity`: `users` (identity columns only; the profile columns, `gender`
 ## Dependencies
 
 `access`, `platform`, `notifications` (`IdentityModule.Dependencies`: permissions, and the erasure commands
-`PlatformCommands.EraseFeedbackAsync` / `RedactRecipientsAsync`, `NotificationsErasure.EraseDevicesAsync` and
+`PlatformCommands.EraseFeedbackAsync` / `EraseReportRunsAsync` / `RedactRecipientsAsync`, `ReportMessages.EraseAsync`, `NotificationsErasure.EraseDevicesAsync` and
 `EraseFeedbackNoticesAsync` and `EraseEventSettingsAsync`). `membership` is not listed: it references identity, so identity reads its published view
 `membership.v_members` (name, mobile, zip) and declares the second port `IMemberErasure`, which membership implements
 (`MembershipCommands.EraseMemberAsync`). Other domains read the caller from `HttpContext.GetCaller()` (shared plumbing).
@@ -96,6 +96,6 @@ tools/contract-deletion.sh test|parity     # the deletion and debug-token Hurl f
 | View | Columns | Known readers |
 |---|---|---|
 | `v_users` | id, token, email, created_on, has_firebase_link (a uid that is not only white space: PHP trims it; migration `TrimFirebaseLink`), has_signed_in (`lastlogin` is set) | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email); classes (the extra-student link and the roster flag) |
-| `v_completed_deletions` | token (distinct; the tokens of completed account deletions) | platform (feedback review: a sender whose deletion is complete reads "Former member") |
+| `v_completed_deletions` | token (distinct; the tokens of completed account deletions) | platform (feedback review: a sender whose deletion is complete reads "Former member", and nothing is recorded for them) |
 | `v_token_aliases` | old_token, member_token | classes (from issue 169 part 3: an old number's member); `has_signed_in` of `v_users` is read there too |
 | `v_link_blockers` | token, user_id (null), source (`account_deletion_requests.token`, citext; a request of any status, completed or cancelled included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169: a row for the extra student blocks the link) |

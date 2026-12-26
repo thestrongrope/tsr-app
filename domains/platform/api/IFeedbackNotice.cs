@@ -3,13 +3,13 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api;
 
-/// <summary>The message that tells a member their feedback is handled: the whole text for the inbox, a short one for the phone's notification. Both hold member-written text: never log them.</summary>
-public sealed record FeedbackNotice(int FeedbackId, int Token, string Title, string InboxBody, string PushBody)
+/// <summary>A message to a member about one item of their feedback: that it is handled or, with <paramref name="Recorded"/>, that their WhatsApp request was recorded. The whole text is for the inbox, a short one for the phone's notification. Both hold member-written text: never log them.</summary>
+public sealed record FeedbackNotice(int FeedbackId, int Token, string Title, string InboxBody, string PushBody, bool Recorded = false)
 {
     internal const string DedupePrefix = "feedback-handled:";
 
-    /// <summary>The key of the queued pushes. <see cref="PlatformCommands.EraseFeedbackAsync"/> finds them again by it.</summary>
-    public string DedupeKey => DedupePrefix + FeedbackId.ToString(CultureInfo.InvariantCulture);
+    /// <summary>The key of the queued pushes: one for each of the two messages, so both are delivered. <see cref="PlatformCommands.EraseFeedbackAsync"/> finds both by the part they share.</summary>
+    public string DedupeKey => DedupePrefix + FeedbackId.ToString(CultureInfo.InvariantCulture) + (Recorded ? ":recorded" : string.Empty);
 }
 
 /// <summary>
@@ -21,7 +21,7 @@ public interface IFeedbackNotice
     Task SendAsync(DbTx tx, FeedbackNotice notice, CancellationToken ct);
 }
 
-/// <summary>The default when no domain supplies the port: it fails, so an item is never marked as told when nothing was sent.</summary>
+/// <summary>The default when no domain supplies the port: it fails, so an item is never marked as told, or recorded, when nothing was sent.</summary>
 internal sealed class NoFeedbackNotice : IFeedbackNotice
 {
     public Task SendAsync(DbTx tx, FeedbackNotice notice, CancellationToken ct) =>

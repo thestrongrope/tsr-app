@@ -9,7 +9,10 @@ Use these words in code, tests, screens and messages. If a word is missing, add 
 | **Client id** | An id the app makes (a UUID) for one message before it sends it. 1 to 36 letters, digits or hyphens. | `ClientId`; JSON `clientId`; column `client_id` |
 | **Replay** | A second send of the same message by the same member with the same client id, usually because the first reply was lost. It returns the stored id; it never stores a second row. | `StoreOnceAsync` |
 | **Submitted** | The moment a new feedback row commits. A replay is not a new submission and publishes nothing. | event `platform.feedback_submitted` |
-| **Handled** | A reviewer has dealt with the feedback. Not built yet (issue 891). | columns `handled_at`, `handled_by` |
+| **Handled** | A reviewer has dealt with the feedback. The member sees it as Closed. | columns `handled_at`, `handled_by` |
+| **State** | Where an item stands: **Received**, **In progress** (a reviewer has started work) or **Closed** (handled). Worked out from two times, never stored. | `FeedbackState`; JSON `state`; column `started_at` |
+| **Recorded request** | A request a member made on WhatsApp that a reviewer stored as that member's feedback. | `AdminFeedbackRecord`; column `recorded_by`; JSON `recordedBy` |
+| **Operational** | A recorded request that a person carries out (closing a class, giving access), not a change to the app. | column `is_operational`; JSON `isOperational` |
 | **Reviewer** | Someone holding `feedback:review:all` (role 1 by default). | permission |
 | **Member** | A signed-in user. Defined by `identity` and `membership`; platform only sees the caller's user id. | `Caller.UserId` |
 | **Health** | Whether the API process is up. Says nothing about the database. | `GET /health` |

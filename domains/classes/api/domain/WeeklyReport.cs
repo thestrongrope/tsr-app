@@ -43,7 +43,7 @@ internal static class WeeklyReport
         var ids = await ReportScope.KeepAssignedAsync(await scope!.ClassIdsAsync(db, 0, ct), permissions, caller, ct);
         var classes = await ClassesAsync(db, ids, ct);
         var (start, end) = ReportCalendar.Window(from, to, today);
-        var sessions = await WeeklySessions.ByClassAndDayAsync(db, ids, start, end, ct);
+        var (sessions, _) = await WeeklySessions.ByClassAndDayAsync(db, ids, start, end, ct);
         var months = WeeklyGrid.Months(start, end);
 
         var level = ReportScope.LevelOf(context);

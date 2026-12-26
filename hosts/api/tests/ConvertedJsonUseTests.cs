@@ -24,6 +24,7 @@ public sealed partial class ConvertedJsonUseTests
         new("membership", "MembershipJson.", []),
         new("assessment", "AssessmentJson.", []),
         new("classes", "ClassesJson.", []),
+        new("reporting", "ReportingJson.", []),
     ];
 
     // The call, up to the end of its statement: a statement may run over several lines, and its type info is often on the last.

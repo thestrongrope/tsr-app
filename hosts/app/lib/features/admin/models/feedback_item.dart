@@ -1,4 +1,5 @@
 import '../../../core/utils/api_datetime.dart';
+import '../../feedback/models/feedback_state.dart';
 
 // A submitted feedback item in the reviewer queue (#891, #892, #893).
 
@@ -30,11 +31,14 @@ class FeedbackItem {
     required this.createdAt,
     required this.sender,
     required this.isHandled,
+    this.isStarted = false,
     this.handledAt,
     this.handledBy,
     this.toldAt,
     this.toldNote,
     this.senderHasAccount = true,
+    this.recordedBy,
+    this.isOperational = false,
   });
 
   final int id;
@@ -42,6 +46,10 @@ class FeedbackItem {
   final DateTime createdAt;
   final FeedbackSender sender;
   final bool isHandled;
+
+  /// Whether work had started (#459). It says nothing once [isHandled]; read
+  /// [state] instead.
+  final bool isStarted;
   final DateTime? handledAt;
   final int? handledBy;
 
@@ -54,12 +62,26 @@ class FeedbackItem {
   /// member", so this cannot be taken from [sender].
   final bool senderHasAccount;
 
+  /// The reviewer who recorded a request made on WhatsApp (#460); null when the
+  /// member sent it in the app.
+  final FeedbackSender? recordedBy;
+
+  /// Whether a person does it, such as closing a class, rather than a change to
+  /// the app.
+  final bool isOperational;
+
+  FeedbackState get state {
+    if (isHandled) return FeedbackState.closed;
+    return isStarted ? FeedbackState.inProgress : FeedbackState.received;
+  }
+
   FeedbackItem copyWith({
     int? id,
     String? text,
     DateTime? createdAt,
     FeedbackSender? sender,
     bool? isHandled,
+    bool? isStarted,
     DateTime? handledAt,
     int? handledBy,
     bool clearHandled = false,
@@ -70,15 +92,19 @@ class FeedbackItem {
       createdAt: createdAt ?? this.createdAt,
       sender: sender ?? this.sender,
       isHandled: isHandled ?? this.isHandled,
+      isStarted: isStarted ?? this.isStarted,
       handledAt: clearHandled ? null : handledAt ?? this.handledAt,
       handledBy: clearHandled ? null : handledBy ?? this.handledBy,
       toldAt: toldAt,
       toldNote: toldNote,
       senderHasAccount: senderHasAccount,
+      recordedBy: recordedBy,
+      isOperational: isOperational,
     );
   }
 
   factory FeedbackItem.fromJson(Map<String, dynamic> json) {
+    final recordedByJson = json['recordedBy'] as Map<String, dynamic>?;
     final senderJson = json['sender'] as Map<String, dynamic>? ?? {};
     final createdAtRaw = json['createdAt'] as String?;
     final handledAtRaw = json['handledAt'] as String?;
@@ -89,11 +115,17 @@ class FeedbackItem {
       createdAt: parseApiDateTime(createdAtRaw) ?? DateTime.now(),
       sender: FeedbackSender.fromJson(senderJson),
       isHandled: json['isHandled'] as bool? ?? false,
+      isStarted:
+          FeedbackState.fromWire(json['state']) == FeedbackState.inProgress,
       handledAt: parseApiDateTime(handledAtRaw),
       handledBy: json['handledBy'] as int?,
       toldAt: parseApiDateTime(json['toldAt'] as String?),
       toldNote: json['toldNote'] as String?,
       senderHasAccount: json['senderHasAccount'] as bool? ?? true,
+      recordedBy: recordedByJson == null
+          ? null
+          : FeedbackSender.fromJson(recordedByJson),
+      isOperational: json['isOperational'] as bool? ?? false,
     );
   }
 }

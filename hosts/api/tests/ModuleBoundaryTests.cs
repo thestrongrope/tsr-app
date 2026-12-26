@@ -11,6 +11,7 @@ using Tsr.Identity.Api;
 using Tsr.Membership.Api;
 using Tsr.Notifications.Api;
 using Tsr.Platform.Api;
+using Tsr.Reporting.Api;
 using Tsr.Search.Api;
 using Tsr.Shared.Api;
 using NUnit.Framework;
@@ -108,6 +109,9 @@ public sealed class ModuleBoundaryTests
                 break;
             case "notifications":
                 services.AddNotifications();
+                break;
+            case "reporting":
+                services.AddReporting();
                 break;
             default:
                 throw new InvalidOperationException("Unknown module " + module + ": add it to Register().");

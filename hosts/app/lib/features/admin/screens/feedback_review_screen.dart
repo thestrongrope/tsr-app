@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_section.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../feedback/models/feedback_state.dart';
 import '../models/feedback_item.dart';
 import '../providers/feedback_provider.dart';
 import '../widgets/handle_feedback_dialog.dart';
@@ -23,6 +26,7 @@ class FeedbackReviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final feedbackAsync = ref.watch(feedbackNotifierProvider);
+    void openRecord() => context.push(AppRoutes.adminFeedbackRecord);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -52,12 +56,14 @@ class FeedbackReviewScreen extends ConsumerWidget {
         data: (queue) {
           final items = queue.items;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(AppTheme.spacingLG),
+                padding: const EdgeInsets.all(AppTheme.spacingLG),
                 child: AppEmptySection(
                   icon: Icons.rate_review_outlined,
                   message: 'No feedback submitted yet',
+                  actionLabel: 'Record a request',
+                  onAction: openRecord,
                 ),
               ),
             );
@@ -77,6 +83,15 @@ class FeedbackReviewScreen extends ConsumerWidget {
                 _SummaryChips(
                   unhandledCount: queue.unhandledCount,
                   handledCount: queue.handledCount,
+                ),
+                const SizedBox(height: AppTheme.spacingSM),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.add_comment_outlined, size: 18),
+                    label: const Text('Record a request'),
+                    onPressed: openRecord,
+                  ),
                 ),
                 const SizedBox(height: AppTheme.spacingMD),
                 if (unhandled.isNotEmpty) ...[
@@ -252,6 +267,12 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
         .markUnhandled(widget.item.id),
   );
 
+  Future<void> _setStarted(bool started) => _update(
+    (_) => ref
+        .read(feedbackNotifierProvider.notifier)
+        .setStarted(widget.item.id, started: started),
+  );
+
   /// Worded from what the server did, not from what was asked.
   String? _toldMessage(HandledFeedback? answer) => switch (answer?.tellResult) {
     TellResult.told => 'Marked handled. The sender has been told.',
@@ -320,6 +341,18 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                 ),
               ],
             ),
+            if (item.recordedBy != null)
+              Text(
+                'From WhatsApp, recorded by ${item.recordedBy!.name}',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+              ),
+            if (item.isOperational)
+              const Chip(
+                label: Text('Operational'),
+                visualDensity: VisualDensity.compact,
+              ),
             const SizedBox(height: AppTheme.spacingSM),
             SelectableText(
               item.text,
@@ -365,10 +398,34 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                 ),
               const SizedBox(height: AppTheme.spacingSM),
             ],
+            if (item.state == FeedbackState.inProgress) ...[
+              Text(
+                FeedbackState.inProgress.label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppTheme.primaryGreen,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppTheme.spacingSM),
+            ],
             Align(
               alignment: Alignment.centerRight,
-              child: item.isHandled
-                  ? OutlinedButton.icon(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AppTheme.spacingSM,
+                runSpacing: AppTheme.spacingSM,
+                children: [
+                  if (!item.isHandled)
+                    TextButton(
+                      onPressed: _isUpdating
+                          ? null
+                          : () => _setStarted(!item.isStarted),
+                      child: Text(
+                        item.isStarted ? 'Back to received' : 'Start work',
+                      ),
+                    ),
+                  if (item.isHandled)
+                    OutlinedButton.icon(
                       icon: _isUpdating
                           ? const SizedBox(
                               width: 14,
@@ -379,7 +436,8 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                       label: const Text('Mark unhandled'),
                       onPressed: _isUpdating ? null : _unhandle,
                     )
-                  : ElevatedButton.icon(
+                  else
+                    ElevatedButton.icon(
                       icon: _isUpdating
                           ? const SizedBox(
                               width: 14,
@@ -393,6 +451,8 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                       label: const Text('Mark handled'),
                       onPressed: _isUpdating ? null : _handle,
                     ),
+                ],
+              ),
             ),
           ],
         ),

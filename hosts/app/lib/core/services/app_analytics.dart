@@ -150,6 +150,7 @@ enum Report {
   classSessions('class_sessions'),
   mcqSummary('mcq_summary'),
   mcqAdherence('mcq_adherence'),
+  savedReport('saved_report'),
   activeTeachers('active_teachers'),
   quranLeaderboard('quran_leaderboard'),
   registrations('registrations');
@@ -176,6 +177,8 @@ const _reportRoutes = <String, Report>{
   RouteNames.adminMcqSummaryClass: Report.mcqSummary,
   RouteNames.adminMcqAdherence: Report.mcqAdherence,
   RouteNames.adminMcqAdherenceClass: Report.mcqAdherence,
+  RouteNames.adminSavedReport: Report.savedReport,
+  RouteNames.adminSavedReportRows: Report.savedReport,
   RouteNames.adminActiveTeachers: Report.activeTeachers,
   RouteNames.adminQuranLeaderboard: Report.quranLeaderboard,
   RouteNames.adminRegistrations: Report.registrations,

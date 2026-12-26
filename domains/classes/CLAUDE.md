@@ -23,7 +23,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | Part | State |
 |---|---|
 | Schema `classes`, 19 tables: `classes`, `class_levels`, `tags`, `class_tags`, `class_schedules`, `topics`, `class_schedule_topics`, `class_sessions`, `class_attendance`, `class_students` (enrolment), `student_transfers`, `class_audit_log`, `teachers`, `teachers_history`, `syllabus`, `guides`, `class_events`, `class_events_registration`, `student_claims` (the claim links; migration `StudentClaims`) | built; migration `Initial` |
-| Port `IClassScopes` (access), supplied from `api/ClassScopes.cs` (`Services.Replace`, because `AddAccess` registers first) | built; `IClassEnrolments` (membership) not yet: membership uses its default. No other public interface yet |
+| Port `IClassScopes` (access), supplied from `api/ClassScopes.cs` (`Services.Replace`, because `AddAccess` registers first) | built; `IClassEnrolments` (membership) not yet: membership uses its default. The other public interface: `ClassReports`, below |
 | PHP's trigger on `classes` (the share `link`) | not ported as a trigger: `POST /classes` draws the link (ten random base-36 characters) |
 
 ## Owns
@@ -57,6 +57,10 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | `AssessmentCommands.MoveQuizRecordsAsync` | assessment | the extra-student link |
 | `NotificationsCommands.DeleteInboxAsync` | notifications | the extra-student link |
 | `AccessCommands.RemoveRoleAsync` | access | the extra-student link |
+
+## Published interface
+
+`ClassReports` (`api/ClassReports.cs`; `ReadAsync(source, caller, ask)`): the data of `reporting`'s saved reports, one source each (MCQ syllabus, pending work, forms not filled, classes not held, subjects not taught, low attendance, late forms): the classes the reader may see, those the report lists and the items behind each figure. The scope is applied there once for all sources; the loaders are those of the pending report, This Week and the MCQ adherence report, so the numbers cannot differ; `OnlyClass` reads that class only. `MessageAsync(source, caller, ask)` gives the WhatsApp message to that one class's teacher (texts `domain/TeacherMessages.cs`, the pending reminder `domain/PendingMessage.cs`, shared with the nudge) and the number only when the reader may see it (`domain/TeacherMobiles.cs`, shared with This Week); a number held by two accounts is never given.
 
 ## Rules specific to this domain
 
@@ -110,6 +114,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | The extra-student link: who is an extra student, the reach, the people and the check, the conflicts, the preview | `api/domain/ExtraStudent.cs`, `LinkReach.cs`, `StudentLink.cs`, `LinkConflicts.cs`, `LinkPreview.cs`; `LinkResolutions.cs`, `MemberLock.cs`; slices `features/admin-extra-student-link-preview/` and `features/admin-extra-student-link/`; database tests `db/tests/LinkPreviewTests.cs`, `LinkRosterTests.cs`, `LinkMoveTests.cs`, `LinkCommandsTests.cs`, `LinkSearchTests.cs` |
 | Reports: reach, months, weeks (PHP's `calendar_table` without the table), dates, CSV, figures | `api/domain/ReportScope.cs` (also `KeepAssignedAsync`), `ReportMonths.cs`, `ReportCalendar.cs`, `ReportDates.cs`, `ReportCsv.cs`, `ReportFigures.cs`, `NaturalCompare.cs` (PHP `strnatcmp`) |
 | One report's query and rules | `api/domain/<Name>Report.cs` with its `*Rules`, `*Figures`, `*Weeks` or `*Grid` file; also `ActiveTeachers`, `ClassSessionHistory`, `SyllabusCatalogue`, `TeacherView`; `PendingForms` (the pending dates: Home, the pending report, its download and the reminder; the rule is `MissingConductionRules`), `SummaryRows` is the Class summary's |
+| The saved reports' data: `api/ClassReports.cs`; This Week's loading and rules `api/domain/WeekReview.cs`, `ThisWeekRules.cs` (+ `.Tests.cs`), late forms `LateForms.cs` (+ `.Tests.cs`); the messages `TeacherMessages.cs`, `PendingMessage.cs` (+ `.Tests.cs` each) and `TeacherMobiles.cs`; `db/tests/ReportMessageTests.cs`; database tests `db/tests/SavedWeeklyReportTests.cs` |
 | MCQ reports and the leaderboard | `api/domain/McqSummaryReport.cs`, `McqAdherenceReport.cs`, `McqAdherence.cs` (the pending report's MCQ query too), `ReportClasses.cs`, `AskedClassIds.cs`, `QuranLeaderboard.cs` (shared with the students report) |
 | Fixtures: which file, its tokens and ids, what resets | the header of `tools/classes-contract.sh` and of each `db/synthetic/classes-*-fixtures.sql` (PHP side: `tools/parity-php/classes-*-fixtures.sql`); `classes-bulk-cleanup.sql` first deletes the members a bulk add created |
 | The claim link: the claim's rules and reads, the move the link and the accept share | `api/domain/StudentClaims.cs` (+ `.Tests.cs`), `LinkMove.cs`; slices `features/admin-extra-student-claim-share/`, `admin-extra-student-claim-state/`, `claim-inspect/`, `claim-accept/`; database tests `db/tests/ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs`, `ClaimFailureTests.cs`, `ClaimTableTests.cs`, `LinkClaimsTests.cs`; Hurl `spec/tests/admin-extra-student-claim-share.hurl`, `admin-extra-student-claim-state.hurl`, `claim-inspect.hurl`, `claim-accept.hurl` (fixtures: tokens 902670 to 902698 in the link fixtures, claims C11 to C33) |
@@ -171,6 +176,7 @@ Consumed: none.
 |---|---|---|
 | `v_classes` | id, code, name, class_level_id, gender, teacher, status, city, country, level_name (migration `ClassViewLevelName`), extra_students (migration `ClassViewExtraStudents`), language_id and level_sort_order (migration `ClassViewLanguageLevelOrder`) | access (scopes), membership (waiting list, gender lock, the student card: level name, the placed-registrations file: extra students), assessment (the class code of the open quizzes, the manage and copy routes: the class code, level, city, language and level order), assessment reports |
 | `v_class_levels` | id, code, name, sort_order (migration `ClassLevelsView`) | access (class access: the levels a rule can use, and the check that a level exists), notifications (history: audience words) |
+| `v_removals` | id, class_id, token_no, joined_on, removed_at, removed_reason: the removed enrolments (migration `RemovalsView`) | membership only (the removed list; held by `hosts/api/tests/RemovalsViewReaderTests.cs`: the reason is free text about a person) |
 | `v_enrolments` | id, class_id, token_no, status, removed_at, mcq_admin | access (mcq scope), membership (placed, gender lock), assessment (every quiz route: who is a current student), assessment reports, notifications (class audience) |
 | `v_teachers` | token, status (migration `TeacherView`) | search (the teacher re-check: an active teacher, and whether a member teaches) |
 | `v_guides` | level_id, language_id, level_name, has_text (whether the guide is non-blank; the text is not published; migration `GuideView`) | search (the guide re-check: a counting guide and its level's name) |

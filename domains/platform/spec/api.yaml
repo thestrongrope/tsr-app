@@ -32,6 +32,31 @@ paths:
                     type: string
                     const: ok
   /feedback:
+    get:
+      operationId: listMyFeedback
+      summary: The caller's own feedback, newest first
+      description: |
+        Needs feedback:create:self (403 "Not allowed"): whoever may send may see what they sent. Not in PHP. Reads the caller's own rows only; no parameter changes whose. Names no reviewer.
+        page and pageSize are read as GET /admin/feedback reads them (50 when absent, at most 100). A database failure is 500 "Something went wrong. Try again.".
+        Slice: features/my-feedback/MyFeedback.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: string}}
+        - {name: pageSize, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFeedbackPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
     post:
       operationId: submitFeedback
       summary: A member sends feedback
@@ -284,13 +309,81 @@ paths:
           $ref: "#/components/responses/Problem"
         "500":
           $ref: "#/components/responses/Problem"
+    post:
+      operationId: recordFeedback
+      summary: Record a WhatsApp request as a member's feedback
+      description: |
+        Permission feedback:review (403). Not in PHP. Stores the request as the feedback of the member with memberToken, publishes platform.feedback_submitted and sends the member one message that quotes it, all or nothing.
+        Shares the marks' limit of 120 calls an hour per reviewer (429). The same clientId from the same reviewer with the same content is a retry: 201 with the stored item, nothing written or sent; with other content it is
+        409 "This request was already recorded with other details. Look for it in the list before you record it again.". 404 "There is no member with this number."; 409 "This member has no account in the app." or
+        "This member has no account any more.". tellResult is null: the message does not say that the item is handled. Slice: features/admin-feedback-record/AdminFeedbackRecord.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordFeedbackRequest"
+      responses:
+        "201":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackItemAnswer"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "413":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+  /admin/feedback/members:
+    get:
+      operationId: findFeedbackMembers
+      summary: The members a request can be recorded for
+      description: |
+        Permission feedback:review (403). Not in PHP. Members with an account whose name holds q (two characters or more) or whose member number is q; one result for each number, at most 20, by name then number.
+        Never searches or answers email or mobile. A shorter q that is not a number finds nobody. A member with a blank name is found by number. Its own limit of 120 calls an hour per reviewer (429). A NUL character is 422 "q must be text".
+        Slice: features/admin-feedback-members/AdminFeedbackMembers.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: q, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackMembersAnswer"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
   /admin/feedback/{id}/handle:
     post:
       operationId: handleAdminFeedback
       summary: Mark a feedback item handled
       description: |
         Permission feedback:review (403). A malformed id (not 1 to 18 ASCII digits, or 0) is 404 "Feedback item not found" before anything is recorded; a well-formed id of no item is 404 after the admin audit row and
-        the count. Handle and unhandle share a limit of 120 calls an hour per reviewer (429). Repeating a mark changes nothing and answers the item as it is.
+        the count. Handle, unhandle, start, unstart and record share a limit of 120 calls an hour per reviewer (429). Repeating a mark changes nothing and answers the item as it is.
         The optional body asks to tell the sender (not in PHP): one inbox message and a queued push for each device, recorded with the mark or not at all. No body is "do not tell".
         After the count, a body that is not JSON, a wrong type or a note over 500 characters is 422 and changes nothing.
         Slice: features/admin-feedback-mark/AdminFeedbackMark.cs.
@@ -323,11 +416,70 @@ paths:
           $ref: "#/components/responses/Problem"
         "500":
           $ref: "#/components/responses/Problem"
+  /admin/feedback/{id}/start:
+    post:
+      operationId: startAdminFeedback
+      summary: Say that work on a feedback item has started
+      description: |
+        The same checks and limit as handle; no body; not in PHP. The item's state becomes in_progress and nothing is sent to the member. A closed item is 409 "This feedback is closed. Mark it unhandled first.".
+        A repeat changes nothing. tellResult is null. Slice: features/admin-feedback-start/AdminFeedbackStart.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackItemAnswer"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+  /admin/feedback/{id}/unstart:
+    post:
+      operationId: unstartAdminFeedback
+      summary: Put a feedback item back to received
+      description: |
+        The same as start, the other way: the state becomes received.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackItemAnswer"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
   /admin/feedback/{id}/unhandle:
     post:
       operationId: unhandleAdminFeedback
       summary: Mark a feedback item unhandled
-      description: The same checks, limit and answers as handle; clears handledAt and handledBy, keeps toldAt and toldNote, and ignores a body. tellResult is null.
+      description: The same checks, limit and answers as handle; clears handledAt and handledBy, keeps toldAt and toldNote, and ignores a body. A handled item is received again, also when work had started. tellResult is null.
       security:
         - memberToken: []
       parameters:
@@ -510,10 +662,45 @@ components:
       type: string
       minLength: 1
       maxLength: 2000
+    FeedbackState:
+      type: string
+      enum: [received, in_progress, closed]
+      description: closed when the item is handled, else in_progress when work has started, else received.
+    MyFeedbackPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, text, createdAt, state, note]
+            properties:
+              id: {type: integer, minimum: 1}
+              text: {type: string, description: "The message, HTML-decoded"}
+              createdAt: {type: string, description: "UTC, yyyy-MM-ddTHH:mm:ss, no zone"}
+              state:
+                $ref: "#/components/schemas/FeedbackState"
+              note: {type: [string, "null"], description: "What the member was told, only while the item is closed"}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
     FeedbackReviewItem:
       type: object
-      required: [id, text, createdAt, isHandled, handledAt, handledBy, sender, toldAt, toldNote, senderHasAccount]
+      required: [id, text, createdAt, isHandled, handledAt, handledBy, sender, toldAt, toldNote, state, recordedBy, isOperational, senderHasAccount]
       properties:
+        recordedBy:
+          description: The reviewer who recorded a request made on WhatsApp, named by the rule of sender; null when the member sent it.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [name, token]
+              properties:
+                name: {type: string}
+                token: {type: [integer, "null"]}
+        isOperational: {type: boolean, description: "A person does it, such as closing a class, rather than a change to the app"}
+        state:
+          $ref: "#/components/schemas/FeedbackState"
         toldAt: {type: [string, "null"], description: "When the sender was told that it is handled; UTC, as createdAt. Stays when the item is marked unhandled"}
         toldNote: {type: [string, "null"], description: "The reviewer's note that was sent"}
         senderHasAccount: {type: boolean, description: "Whether a message can reach the sender. True for a member with a blank name, whom sender calls Former member"}
@@ -555,7 +742,30 @@ components:
         tellResult:
           type: [string, "null"]
           enum: [told, not_asked, already_handled, already_told, no_account, null]
-          description: What became of telling the sender; null for unhandle.
+          description: What became of telling the sender; null for the other marks and for a recording.
+    RecordFeedbackRequest:
+      type: object
+      required: [clientId, memberToken, text]
+      properties:
+        clientId:
+          $ref: "#/components/schemas/ClientId"
+        memberToken: {type: integer, minimum: 1, description: The member number of the one who asked}
+        text:
+          $ref: "#/components/schemas/FeedbackText"
+        operational: {type: [boolean, "null"], description: "Absent or null: false"}
+    FeedbackMembersAnswer:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [token, name]
+            properties:
+              token: {type: integer, minimum: 1}
+              name: {type: string, description: "Can be blank"}
     HandleFeedbackRequest:
       type: object
       properties:

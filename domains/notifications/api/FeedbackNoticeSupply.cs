@@ -12,24 +12,24 @@ internal sealed class FeedbackNoticeSupply : IFeedbackNotice
 {
     /// <summary>
     /// How the stored criteria of these messages start, and how they end for one member. Queries match this text: a <c>jsonb</c> cast fails on some JSON the column accepts (<c>\u0000</c>), and one such row would
-    /// then break the query for everyone.
+    /// then break the query for everyone. The marker means "about one member's feedback": the message that a request was recorded has it too, so the send history leaves it out and account deletion finds it.
     /// </summary>
     public const string CriteriaStart = "{\"type\":\"FEEDBACK_HANDLED\",";
 
-
-    private static readonly Dictionary<string, string?> PushData = new() { ["type"] = "feedback_handled", ["action_link"] = "/notifications" };
+    private static Dictionary<string, string> PushData(string type) => new() { ["type"] = type, ["action_link"] = "/notifications" };
 
     public static string CriteriaEnd(int member) => string.Create(CultureInfo.InvariantCulture, $",\"member\":{member}}}");
 
     public Task SendAsync(DbTx tx, FeedbackNotice notice, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(notice);
+        var type = notice.Recorded ? "feedback_recorded" : "feedback_handled";
         return NotificationsCommands.AnnounceAsync(
             tx,
-            new Announcement(notice.Title, notice.InboxBody, ActionLink: null, PushData["type"]!, notice.DedupeKey, [notice.Token])
+            new Announcement(notice.Title, notice.InboxBody, ActionLink: null, type, notice.DedupeKey, [notice.Token])
             {
                 Criteria = string.Create(CultureInfo.InvariantCulture, $"{CriteriaStart}\"feedback\":{notice.FeedbackId}{CriteriaEnd(notice.Token)}"),
-                Data = PushData!,
+                Data = PushData(type),
                 ReuseExisting = false,
                 PushBody = notice.PushBody,
             },

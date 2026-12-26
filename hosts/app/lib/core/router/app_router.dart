@@ -45,6 +45,7 @@ import '../../features/admin/screens/quiz_admin_screen.dart';
 import '../../features/admin/screens/standard_mcqs_screen.dart';
 import '../../features/admin/screens/donors_screen.dart';
 import '../../features/admin/screens/feedback_review_screen.dart';
+import '../../features/admin/screens/record_request_screen.dart';
 import '../../features/admin/screens/admin_parent_links_screen.dart';
 import '../../features/admin/screens/guide_editor_screen.dart';
 import '../../features/admin/screens/guides_admin_screen.dart';
@@ -59,6 +60,8 @@ import '../../features/reports/screens/this_week_screen.dart';
 import '../../features/reports/screens/class_sessions_screen.dart';
 import '../../features/reports/screens/conduction_report_screen.dart';
 import '../../features/reports/screens/mcq_adherence_screen.dart';
+import '../../features/saved_reports/screens/saved_report_rows_screen.dart';
+import '../../features/saved_reports/screens/saved_report_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
 import '../../features/reports/screens/pending_report_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
@@ -91,6 +94,7 @@ import '../version/release_notes_screen.dart';
 import '../../features/about/screens/about_screen.dart';
 import '../../features/about/screens/accreditation_screen.dart';
 import '../../features/about/screens/contact_screen.dart';
+import '../../features/feedback/screens/my_feedback_screen.dart';
 import '../../features/feedback/screens/send_feedback_screen.dart';
 import '../../features/wordpress/screens/library_screen.dart';
 import '../../features/profile/presentation/me_screen.dart';
@@ -470,6 +474,7 @@ String? _handleRedirect(
             currentLocation.startsWith(AppRoutes.adminClassSessions) ||
             currentLocation.startsWith(AppRoutes.adminMcqSummary) ||
             currentLocation.startsWith(AppRoutes.adminMcqAdherence) ||
+            currentLocation.startsWith(AppRoutes.adminSavedReports) ||
             currentLocation == AppRoutes.adminActiveTeachers ||
             currentLocation == AppRoutes.adminQuranLeaderboard ||
             currentLocation == AppRoutes.adminRegistrations ||
@@ -542,7 +547,7 @@ String? _handleRedirect(
             debugPrint('🚫 No deletion-requests permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
-        } else if (currentLocation == AppRoutes.adminFeedback) {
+        } else if (_isAtOrUnder(currentLocation, AppRoutes.adminFeedback)) {
           if (!hasFeedbackReview) {
             debugPrint('🚫 No feedback:review permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
@@ -1338,6 +1343,16 @@ List<RouteBase> buildRoutes(
                   path: 'feedback',
                   name: RouteNames.adminFeedback,
                   builder: (context, state) => const FeedbackReviewScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'record',
+                      name: RouteNames.adminFeedbackRecord,
+                      // Over the tabs: a tab pressed while a request is being
+                      // saved would drop its answer.
+                      parentNavigatorKey: rootNavigatorKey,
+                      builder: (context, state) => const RecordRequestScreen(),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'parent-links',
@@ -1505,6 +1520,26 @@ List<RouteBase> buildRoutes(
                   ],
                 ),
                 GoRoute(
+                  path: 'reports/saved/:key',
+                  name: RouteNames.adminSavedReport,
+                  builder: (context, state) => SavedReportScreen(
+                    reportKey: state.pathParameters['key']!,
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: 'rows/:id',
+                      name: RouteNames.adminSavedReportRows,
+                      redirect: (context, state) =>
+                          savedRowsQueryOf(state) == null
+                          ? AppRoutes.adminReports
+                          : null,
+                      builder: (context, state) => SavedReportRowsScreen(
+                        query: savedRowsQueryOf(state)!,
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
                   path: 'reports/active-teachers',
                   name: RouteNames.adminActiveTeachers,
                   builder: (context, state) => const ActiveTeachersScreen(),
@@ -1569,6 +1604,15 @@ List<RouteBase> buildRoutes(
                 title: 'Send feedback',
                 message: 'Sign in to send us feedback.',
                 child: SendFeedbackScreen(),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.myFeedback,
+              name: RouteNames.myFeedback,
+              builder: (context, state) => const SignedInOnly(
+                title: 'My feedback',
+                message: 'Sign in to see your feedback.',
+                child: MyFeedbackScreen(),
               ),
             ),
             // === PROFILE ROUTES (Nested for back-stack) ===

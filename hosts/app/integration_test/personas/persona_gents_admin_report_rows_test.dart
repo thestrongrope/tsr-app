@@ -23,6 +23,7 @@ void main() {
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await admin.reportsCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await admin.summaryReportCard.scrollTo();
     await admin.summaryReportCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await _showOnlyTheClass($);
@@ -59,6 +60,7 @@ void main() {
 
     await popRoute($);
     await popRoute($);
+    await admin.conductionReportCard.scrollTo();
     await admin.conductionReportCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await _showOnlyTheClass($);

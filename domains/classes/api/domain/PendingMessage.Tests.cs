@@ -1,10 +1,8 @@
 using NUnit.Framework;
-using Tsr.Classes.Api.Domain;
-
-namespace Tsr.Classes.Api.Features.ReportPendingNudge;
+namespace Tsr.Classes.Api.Domain;
 
 [TestFixture]
-public sealed class ReportPendingNudgeTests
+public sealed class PendingMessageTests
 {
     private static PendingRules.PendingTeacher Teacher(params PendingRules.PendingClass[] classes) => new(5, "T", 0, 0, classes);
 
@@ -16,7 +14,7 @@ public sealed class ReportPendingNudgeTests
     private static PendingRules.PendingClass Dated(int id, string code, int mcqs, params DateOnly[] dates) =>
         new(id, "L", code, dates.Length, mcqs, 0, 0, [.. dates.Select(PendingForms.Day)]);
 
-    private static (string Title, string Body) Message(PendingRules.PendingTeacher teacher) => ReportPendingNudgeSlice.Message(teacher, PeriodEnd);
+    private static (string Title, string Body) Message(PendingRules.PendingTeacher teacher) => PendingMessage.Of(teacher, PeriodEnd);
 
     private static string March(int day) => day.ToString(System.Globalization.CultureInfo.InvariantCulture) + " Mar";
 
@@ -115,7 +113,7 @@ public sealed class ReportPendingNudgeTests
     {
         var teacher = Teacher(Dated(1, "A1", 0, new(2025, 12, 30), new(2026, 1, 6)));
 
-        var (_, body) = ReportPendingNudgeSlice.Message(teacher, new DateOnly(2026, 1, 20));
+        var (_, body) = PendingMessage.Of(teacher, new DateOnly(2026, 1, 20));
 
         Assert.That(body, Does.Contain("\n30 Dec 2025, 6 Jan\n"));
     }

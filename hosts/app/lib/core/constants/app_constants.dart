@@ -75,10 +75,17 @@ class AppConstants {
       '/admin/deletion-requests/$id/complete';
   // Feedback review queue (#891)
   static const String adminFeedbackEndpoint = '/admin/feedback';
+  static const String adminFeedbackMembersEndpoint = '/admin/feedback/members';
+  static const String feedbackEndpoint = '/feedback';
+  static const String userNotificationsEndpoint = '/user/notifications';
   static String adminFeedbackHandleEndpoint(int id) =>
       '/admin/feedback/$id/handle';
   static String adminFeedbackUnhandleEndpoint(int id) =>
       '/admin/feedback/$id/unhandle';
+  static String adminFeedbackStartEndpoint(int id) =>
+      '/admin/feedback/$id/start';
+  static String adminFeedbackUnstartEndpoint(int id) =>
+      '/admin/feedback/$id/unstart';
   // Staff parent links (GRD-R20, GRD-R21)
   static const String adminParentLinksEndpoint = '/admin/parent-links';
   static String adminParentLinkEndpoint(int id) => '/admin/parent-links/$id';
@@ -129,6 +136,7 @@ class AppConstants {
   static const String reportsMcqAdherenceEndpoint = '/reports/mcq-adherence';
   static const String reportsMcqAdherenceDownloadAllEndpoint =
       '/reports/mcq-adherence/download-all';
+  static const String savedReportsEndpoint = '/saved-reports';
   static const String reportsActiveTeachersEndpoint =
       '/reports/active-teachers';
   static const String reportsActiveTeachersDownloadEndpoint =
@@ -140,6 +148,14 @@ class AppConstants {
       '/reports/registrations/download';
   static const String reportsAllocatedRegistrationsDownloadEndpoint =
       '/reports/registrations/allocated/download';
+  static const String reportsNewRegistrationsEndpoint =
+      '/reports/registrations/newly-registered';
+  static const String reportsNewRegistrationsDownloadEndpoint =
+      '/reports/registrations/newly-registered/download';
+  static const String reportsRemovedRegistrationsEndpoint =
+      '/reports/registrations/removed';
+  static const String reportsRemovedRegistrationsDownloadEndpoint =
+      '/reports/registrations/removed/download';
   static const String registrationsEndpoint = '/registrations';
   static const String reportsQuranLeaderboardEndpoint =
       '/reports/quran-leaderboard';

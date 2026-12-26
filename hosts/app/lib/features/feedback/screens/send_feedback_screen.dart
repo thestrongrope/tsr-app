@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/reading_width.dart';
 import '../../../core/providers/connectivity_provider.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/user_message.dart';
 import '../providers/feedback_queue_provider.dart';
+import '../providers/my_feedback_provider.dart';
 import '../repositories/feedback_repository.dart';
 import '../services/feedback_queue_store.dart';
 
@@ -49,6 +52,8 @@ class _SendFeedbackScreenState extends ConsumerState<SendFeedbackScreen> {
     }
     try {
       await ref.read(feedbackRepositoryProvider).send(_clientId, text);
+      // My feedback may be open below this screen, holding the older list.
+      if (mounted) ref.invalidate(myFeedbackProvider);
       _finish('Received. Thank you.');
     } catch (e) {
       if (!mounted) return;
@@ -73,7 +78,15 @@ class _SendFeedbackScreenState extends ConsumerState<SendFeedbackScreen> {
   Widget build(BuildContext context) {
     final pending = ref.watch(feedbackQueueProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Send feedback')),
+      appBar: AppBar(
+        title: const Text('Send feedback'),
+        actions: [
+          TextButton(
+            onPressed: () => context.push(AppRoutes.myFeedback),
+            child: const Text('My feedback'),
+          ),
+        ],
+      ),
       body: ReadingWidth(
         child: ListView(
           padding: const EdgeInsets.all(AppTheme.screenPadding),

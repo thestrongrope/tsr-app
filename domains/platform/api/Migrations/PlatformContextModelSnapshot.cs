@@ -140,10 +140,24 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("handled_by");
 
+                    b.Property<bool>("IsOperational")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_operational");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("citext")
                         .HasColumnName("message");
+
+                    b.Property<int?>("RecordedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
 
                     b.Property<DateTimeOffset?>("ToldAt")
                         .HasColumnType("timestamp with time zone")
@@ -162,6 +176,11 @@ namespace Tsr.Platform.Api.Migrations
 
                     b.HasIndex("HandledAt", "CreatedAt")
                         .HasDatabaseName("idx_feedback_handled_created");
+
+                    b.HasIndex("RecordedBy", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_feedback_recorder_client")
+                        .HasFilter("recorded_by is not null");
 
                     b.HasIndex("UserId", "ClientId")
                         .IsUnique()
@@ -568,6 +587,123 @@ namespace Tsr.Platform.Api.Migrations
                     b.ToTable("outbox", "platform", t =>
                         {
                             t.HasCheckConstraint("ck_outbox_event_type_length", "char_length(\"event_type\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.ReportMessageEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ReportKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("report_key");
+
+                    b.Property<int>("TeacherToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("teacher_token");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherToken")
+                        .HasDatabaseName("idx_report_messages_teacher");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("idx_report_messages_user");
+
+                    b.HasIndex("ClassId", "ReportKey", "CreatedAt")
+                        .HasDatabaseName("idx_report_messages_class");
+
+                    b.ToTable("report_messages", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_messages_report_key_length", "char_length(\"report_key\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.ReportRunEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("level");
+
+                    b.Property<string>("ReportKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("report_key");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("integer")
+                        .HasColumnName("rows");
+
+                    b.Property<bool>("Searched")
+                        .HasColumnType("boolean")
+                        .HasColumnName("searched");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_report_runs_user");
+
+                    b.ToTable("report_runs", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_runs_kind_length", "char_length(\"kind\") <= 10");
+
+                            t.HasCheckConstraint("ck_report_runs_level_length", "char_length(\"level\") <= 100");
+
+                            t.HasCheckConstraint("ck_report_runs_report_key_length", "char_length(\"report_key\") <= 100");
                         });
                 });
 #pragma warning restore 612, 618

@@ -9,7 +9,7 @@ namespace Tsr.Classes.Api.Domain;
 /// </summary>
 internal static class McqAdherence
 {
-    private const int MaxItems = 200000;
+    internal const int MaxItems = 200000;
 
     internal sealed record Figures(int ClassId, int Expected, int Conducted, int Pending);
 

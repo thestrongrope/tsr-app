@@ -23,13 +23,17 @@ public sealed class PublicSurfaceTests
             "AccessModule", "Permissions", "AccessTarget", "Reach", "SearchReach", "UserAccess", "AccessScopes",
             "IClassScopes", "ClassMemberships", "ClassFacts", "AccessCommands",
         ],
-        // platform: the module; Lookups and Geo (read interfaces) with the two records Geo returns (GeoCountryInfo, GeoPlace); PlatformCommands (published commands: the admin audit row, the delivery queue's claim and result commands) with the record the claim returns (ClaimedMessage); ReportExport (xlsx and PDF downloads) with the types in its signatures (ReportFormat, ReportSection); IFeedbackNotice with its record, the port notifications supplies to tell a member their feedback is handled.
-        ["platform"] = ["PlatformModule", "Lookups", "Geo", "GeoCountryInfo", "GeoPlace", "PlatformCommands", "ClaimedMessage", "ReportExport", "ReportFormat", "ReportSection", "IFeedbackNotice", "FeedbackNotice"],
+        // platform: the module; Lookups and Geo (read interfaces) with the two records Geo returns (GeoCountryInfo, GeoPlace); PlatformCommands (published commands: the admin audit row, the delivery queue's claim and result commands) with the record the claim returns (ClaimedMessage) and the one a report run takes (ReportRun); ReportMessages (the record of the WhatsApp messages opened from the saved reports) with the record it takes, its result and the last opening it answers; ReportExport (xlsx and PDF downloads) with the types in its signatures (ReportFormat, ReportSection); IFeedbackNotice with its record, the port notifications supplies to tell a member that their feedback is handled or their request recorded.
+        ["platform"] = ["PlatformModule", "Lookups", "Geo", "GeoCountryInfo", "GeoPlace", "PlatformCommands", "ClaimedMessage", "ReportExport", "ReportFormat", "ReportSection", "IFeedbackNotice", "FeedbackNotice", "ReportRun", "ReportMessages", "ReportMessageOpened", "ReportMessageResult", "ReportMessageOpening"],
         // membership: the module; MemberNames (read interface); IClassEnrolments, the one port classes will supply; MembershipCommands (published commands).
         ["membership"] = ["MembershipModule", "MemberNames", "IClassEnrolments", "MembershipCommands"],
         ["content"] = ["ContentModule"],
-        // Tables and placeholder routes only so far: the module class and nothing else.
-        ["classes"] = ["ClassesModule"],
+        // classes: the module; ClassReports (the class data reporting runs its saved reports over, already limited to the reader) with its source, what is asked of it and the records it returns.
+        ["classes"] =
+        [
+            "ClassesModule", "ClassReports", "ClassReportSource", "ClassReportAsk", "ClassReportData", "ClassReportResult", "ReportClass", "ListedClass", "ReportItem", "McqItem", "TeacherMessage", "TeacherMessageResult",
+        ],
+        ["reporting"] = ["ReportingModule"],
         // assessment: the module; AssessmentCommands (published commands: moving a member's quiz records).
         ["assessment"] = ["AssessmentModule", "AssessmentCommands"],
         // notifications: the module; NotificationsErasure (account deletion deletes a member's devices); NotificationsCommands (announce to members) with the record it takes (Announcement) and the one it answers (AnnounceResult); IConductionReport with its two records is the port classes supplies for the WhatsApp reminder runs.

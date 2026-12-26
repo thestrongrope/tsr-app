@@ -11,7 +11,8 @@ internal sealed record FeedbackSender(string Name, int? Token);
 
 /// <summary>One item as the review answers it. <c>AccountToken</c> (not in the answer) is the member number a message can go to: set for a member with an account even when a blank name makes them read "Former member".</summary>
 internal sealed record FeedbackReviewItem(
-    int Id, string Text, string CreatedAt, bool IsHandled, string? HandledAt, int? HandledBy, FeedbackSender Sender, string? ToldAt, string? ToldNote, [property: JsonIgnore] int? AccountToken)
+    int Id, string Text, string CreatedAt, bool IsHandled, string? HandledAt, int? HandledBy, FeedbackSender Sender, string? ToldAt, string? ToldNote, string State,
+    FeedbackSender? RecordedBy, bool IsOperational, [property: JsonIgnore] int? AccountToken)
 {
     public bool SenderHasAccount => AccountToken is not null;
 }
@@ -24,7 +25,7 @@ internal sealed record FeedbackPage(IReadOnlyList<FeedbackReviewItem> Items, Fee
 internal sealed record FeedbackItemAnswer(FeedbackReviewItem Item, string? TellResult);
 
 /// <summary>
-/// The feedback review queue (GET /admin/feedback and the two marks). PHP: models/feedback.php (listPage, markHandled, markUnhandled, formatItem) and routes/feedback_admin.php.
+/// The feedback review queue (GET /admin/feedback, the two marks, and start and unstart). PHP: models/feedback.php (listPage, markHandled, markUnhandled, formatItem) and routes/feedback_admin.php.
 /// </summary>
 internal static partial class FeedbackReview
 {
@@ -87,7 +88,7 @@ internal static partial class FeedbackReview
         userId is null or 0 || token is null or 0 || PhpText.Trim(name ?? string.Empty).Length == 0 || deleted;
 
     // PHP api_cast 'datetime': Y-m-d\TH:i:s, no zone (stored times are UTC).
-    private static string? Stamp(DateTimeOffset? value) => value?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+    public static string? Stamp(DateTimeOffset? value) => value?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
 
     // PHP formatItem and api_feedback_format_item: the text is HTML-decoded (the 'text' cast), handledByName is not sent, a former member is checked on the raw name and then decoded.
     public static FeedbackReviewItem ItemOf(DbRow row)
@@ -99,7 +100,7 @@ internal static partial class FeedbackReview
         var deleted = row.Bool("member_deleted");
         var former = IsFormerMember(userId, token, name, deleted);
         var hasAccount = userId is > 0 && token is > 0 && !deleted;
-        var sender = former ? new FeedbackSender(FormerMember, null) : new FeedbackSender(PhpText.HtmlDecode(name!), token);
+        var sender = PersonOf(former, token, name);
         var handledAt = row.InstantOrNull("handled_at");
         return new FeedbackReviewItem(
             row.Int("id"),
@@ -111,18 +112,37 @@ internal static partial class FeedbackReview
             sender,
             Stamp(row.InstantOrNull("told_at")),
             row.TextOrNull("told_note"),
+            FeedbackState.Of(handledAt, row.InstantOrNull("started_at")),
+            RecorderOf(row),
+            row.Bool("is_operational"),
             hasAccount ? token : null);
     }
+
+    /// <summary>Who recorded an item that came from WhatsApp, named by the sender's rule; null for one the member sent.</summary>
+    private static FeedbackSender? RecorderOf(DbRow row)
+    {
+        var recorder = row.IntOrNull("recorded_by");
+        var token = row.IntOrNull("recorder_token");
+        var name = row.TextOrNull("recorder_name");
+        var deleted = row.Bool("recorder_deleted");
+        return recorder is null ? null : PersonOf(IsFormerMember(recorder, token, name, deleted), token, name);
+    }
+
+    private static FeedbackSender PersonOf(bool former, int? token, string? name) =>
+        former ? new FeedbackSender(FormerMember, null) : new FeedbackSender(PhpText.HtmlDecode(name!), token);
 
     // PHP's ORDER BY, whole: unhandled first (newest sent first), then handled (newest handled first), then newest sent, then the higher id.
     public static async Task<IReadOnlyList<FeedbackReviewItem>> PageAsync(NpgsqlDataSource source, long offset, int limit, CancellationToken ct) =>
         await source.ListAsync(
             $"""
-            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.told_at, f.told_note::text as told_note, f.user_id,
+            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.user_id,
                    m.token as member_token, m.name::text as member_name,
-                   exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted
+                   exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted,
+                   f.recorded_by, f.is_operational, r.token as recorder_token, r.name::text as recorder_name,
+                   exists (select 1 from identity.v_completed_deletions d where d.token = r.token) as recorder_deleted
             from platform.feedback f
             left join membership.v_members m on m.user_id = f.user_id
+            left join membership.v_members r on r.user_id = f.recorded_by
             order by case when f.handled_at is null then 0 else 1 end,
                      case when f.handled_at is null then f.created_at end desc nulls last,
                      f.handled_at desc nulls last,
@@ -138,11 +158,14 @@ internal static partial class FeedbackReview
         ArgumentNullException.ThrowIfNull(tx);
         var rows = await tx.ListAsync(
             $"""
-            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.told_at, f.told_note::text as told_note, f.user_id,
+            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.user_id,
                    m.token as member_token, m.name::text as member_name,
-                   exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted
+                   exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted,
+                   f.recorded_by, f.is_operational, r.token as recorder_token, r.name::text as recorder_name,
+                   exists (select 1 from identity.v_completed_deletions d where d.token = r.token) as recorder_deleted
             from platform.feedback f
             left join membership.v_members m on m.user_id = f.user_id
+            left join membership.v_members r on r.user_id = f.recorded_by
             where f.id = {id}
             limit 1
             """,

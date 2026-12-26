@@ -103,13 +103,19 @@ internal static class PendingReport
     {
         ArgumentNullException.ThrowIfNull(scope);
         var ids = await ReportScope.KeepAssignedAsync(await scope.ClassIdsAsync(db, 0, ct), permissions, caller, ct);
+        var teachers = await TeachersAsync(db, ids, period, today, ct);
+        var levels = teachers.SelectMany(t => t.Classes).Select(c => c.Level).Distinct().ToList();
+        return new Loaded(scope.Gender, period, levels, level.Length == 0 ? teachers : PendingRules.InLevel(teachers, level));
+    }
+
+    /// <summary>The teachers with something pending among the classes of <paramref name="ids"/>, which the caller has already narrowed to what the reader may see.</summary>
+    public static async Task<List<PendingRules.PendingTeacher>> TeachersAsync(NpgsqlDataSource db, int[] ids, Period period, DateOnly today, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(period);
         var classes = await ReportClasses.ForIdsAsync(db, ids, ct);
         var dates = await PendingForms.DatesAsync(db, ids, new MissingConductionRules.DateWindow(period.FromDay, period.ToDay), today, ct);
         var mcqs = (await McqAdherence.FiguresAsync(db, ids, ct)).ToDictionary(r => r.ClassId, r => new PendingRules.Mcq(r.Expected, r.Conducted, r.Pending));
-
-        var teachers = PendingRules.Group(classes, dates, mcqs);
-        var levels = teachers.SelectMany(t => t.Classes).Select(c => c.Level).Distinct().ToList();
-        return new Loaded(scope.Gender, period, levels, level.Length == 0 ? teachers : PendingRules.InLevel(teachers, level));
+        return PendingRules.Group(classes, dates, mcqs);
     }
 
     internal static string Month(DateOnly day) => day.ToString("MM-yyyy", CultureInfo.InvariantCulture);

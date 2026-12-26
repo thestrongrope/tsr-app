@@ -36,6 +36,10 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<OutboundMessage> OutboundMessages => Set<OutboundMessage>();
 
+    public DbSet<ReportRunEntry> ReportRuns => Set<ReportRunEntry>();
+
+    public DbSet<ReportMessageEntry> ReportMessages => Set<ReportMessageEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -49,6 +53,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             feedback.Property(f => f.CreatedAt).HasDefaultValueSql("now()");
             feedback.Property(f => f.ToldNote).HasMaxLength(500);
             feedback.HasIndex(f => new { f.UserId, f.ClientId }).IsUnique().HasDatabaseName("uq_feedback_user_client");
+            feedback.Property(f => f.IsOperational).HasDefaultValue(false);
+            feedback.HasIndex(f => new { f.RecordedBy, f.ClientId }).IsUnique().HasFilter("recorded_by is not null").HasDatabaseName("uq_feedback_recorder_client");
             feedback.HasIndex(f => new { f.HandledAt, f.CreatedAt }).HasDatabaseName("idx_feedback_handled_created");
         });
 
@@ -63,6 +69,26 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             lookup.Property(l => l.CreatedAt).HasDefaultValueSql("now()");
             lookup.HasIndex(l => new { l.Type, l.Code }).IsUnique().HasDatabaseName("uniq_type_code");
             lookup.HasIndex(l => new { l.Type, l.IsActive, l.SortOrder }).HasDatabaseName("idx_type_active_sort");
+        });
+
+        modelBuilder.Entity<ReportRunEntry>(run =>
+        {
+            run.ToTable("report_runs");
+            run.Property(r => r.ReportKey).HasMaxLength(100);
+            run.Property(r => r.Kind).HasMaxLength(10);
+            run.Property(r => r.Level).HasMaxLength(100);
+            run.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
+            run.HasIndex(r => r.UserId).HasDatabaseName("idx_report_runs_user");
+        });
+
+        modelBuilder.Entity<ReportMessageEntry>(message =>
+        {
+            message.ToTable("report_messages");
+            message.Property(m => m.ReportKey).HasMaxLength(100);
+            message.Property(m => m.CreatedAt).HasDefaultValueSql("now()");
+            message.HasIndex(m => new { m.UserId, m.CreatedAt }).HasDatabaseName("idx_report_messages_user");
+            message.HasIndex(m => new { m.ClassId, m.ReportKey, m.CreatedAt }).HasDatabaseName("idx_report_messages_class");
+            message.HasIndex(m => m.TeacherToken).HasDatabaseName("idx_report_messages_teacher");
         });
 
         modelBuilder.Entity<OutboxMessage>(outbox =>
@@ -189,12 +215,60 @@ internal sealed class Feedback
 
     public DateTimeOffset? HandledAt { get; set; }
 
+    public DateTimeOffset? StartedAt { get; set; }
+
     public int? HandledBy { get; set; }
 
     /// <summary>When the sender was told that it is handled; stays when the item is marked unhandled, so nobody is told twice.</summary>
     public DateTimeOffset? ToldAt { get; set; }
 
     public string? ToldNote { get; set; }
+
+    /// <summary>The reviewer (users.id) who recorded a request made on WhatsApp for this member; null when the member sent it.</summary>
+    public int? RecordedBy { get; set; }
+
+    /// <summary>A person does it (closing a class, giving access); it is not a change to the app.</summary>
+    public bool IsOperational { get; set; }
+}
+
+/// <summary>One successful run of a saved report, append only: who, which report, what was asked and how many rows came out. The search text is never stored, only that one was used.</summary>
+internal sealed class ReportRunEntry
+{
+    public long Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string ReportKey { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public int Gender { get; set; }
+
+    public string? Level { get; set; }
+
+    public bool Searched { get; set; }
+
+    public int Rows { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>One opening of a WhatsApp message from a saved report: who, to which teacher, for which class, from which report and when. Never the number or the text.</summary>
+internal sealed class ReportMessageEntry
+{
+    public long Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public int TeacherToken { get; set; }
+
+    public int ClassId { get; set; }
+
+    public string ReportKey { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>Domain event waiting to be relayed. Payloads carry ids, never message text. Written with SQL by shared Outbox.</summary>

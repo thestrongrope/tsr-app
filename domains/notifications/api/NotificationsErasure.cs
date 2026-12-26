@@ -30,7 +30,7 @@ public static class NotificationsErasure
     }
 
     /// <summary>
-    /// Deletes the messages that told the member their feedback was handled (<see cref="FeedbackNoticeSupply"/>): they quote the member's own words. The inbox rows go with them. Call it after
+    /// Deletes the messages that told the member that their feedback was handled or their request recorded (<see cref="FeedbackNoticeSupply"/>): they quote the member's own words. The inbox rows go with them. Call it after
     /// <c>PlatformCommands.EraseFeedbackAsync</c>, which waits for a mark in progress. Run inside the caller's transaction.
     /// </summary>
     public static async Task<int> EraseFeedbackNoticesAsync(DbTx tx, int token, CancellationToken ct)
