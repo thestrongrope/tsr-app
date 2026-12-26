@@ -1,6 +1,8 @@
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter_test/flutter_test.dart'
+    show FakeAccessibilityFeatures, addTearDown;
 import 'package:patrol/patrol.dart';
 import 'package:the_strong_rope/main.dart' as app;
 
@@ -26,6 +28,15 @@ void patrolAppTest(
     // waits out its time limit with no message (#943). Keep the test
     // framework's handler and put it back once the app has installed its own.
     final testErrorHandler = FlutterError.onError;
+
+    // The quiz banner on Home pulses for ever unless the member has asked for
+    // less motion, and then no settle ends. Ask for it here, so a journey does
+    // not depend on the simulator's own setting.
+    final dispatcher = $.tester.platformDispatcher;
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      reduceMotion: true,
+    );
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
 
     app.main();
 
