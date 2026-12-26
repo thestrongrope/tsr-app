@@ -126,7 +126,7 @@ internal static partial class AppCatalog
         var latest = releases.FirstOrDefault(r => r.BuildFor(platform) == recommended);
         if (latest is not null)
         {
-            block["latest"] = new JsonObject { ["version"] = latest.Version, ["notes"] = NotesJson(latest.Notes) };
+            block["latest"] = new JsonObject { ["version"] = latest.Version, ["notes"] = StringsJson(latest.Notes.Select(n => n.Text)) };
         }
 
         return block;
@@ -181,13 +181,32 @@ internal static partial class AppCatalog
             return null;
         }
 
-        var notes = new List<string>();
+        var notes = new List<Note>();
         if (Member(entry, "notes") is { } rawNotes && IsContainer(rawNotes))
         {
-            notes.AddRange(Values(rawNotes).Select(n => AsNonEmptyString(n)).OfType<string>());
+            notes.AddRange(Values(rawNotes).Select(ReadNote).OfType<Note>());
         }
 
         return new Release(version, date, notes, AsInt(Member(builds.Value, "android")), AsInt(Member(builds.Value, "ios")));
+    }
+
+    /// <summary>A note is a string, or <c>{"text": "...", "for": ["teachers"]}</c>. Which audience words mean something is the app's rule: every string is passed on.</summary>
+    private static Note? ReadNote(JsonElement entry)
+    {
+        if (AsNonEmptyString(entry) is { } plain)
+        {
+            return new Note(plain, []);
+        }
+
+        if (AsNonEmptyString(Member(entry, "text")) is not { } text)
+        {
+            return null;
+        }
+
+        var audience = Member(entry, "for") is { ValueKind: JsonValueKind.Array } words
+            ? words.EnumerateArray().Select(w => AsNonEmptyString(w)).OfType<string>().ToList()
+            : [];
+        return new Note(text, audience);
     }
 
     private static JsonObject? ReadAnnouncement(JsonElement root, ILogger logger)
@@ -259,12 +278,12 @@ internal static partial class AppCatalog
         return long.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
-    private static JsonArray NotesJson(IReadOnlyList<string> notes)
+    private static JsonArray StringsJson(IEnumerable<string> values)
     {
         var array = new JsonArray();
-        foreach (var note in notes)
+        foreach (var value in values)
         {
-            array.Add((JsonNode?)JsonValue.Create(note));
+            array.Add((JsonNode?)JsonValue.Create(value));
         }
 
         return array;
@@ -292,7 +311,10 @@ internal static partial class AppCatalog
     [GeneratedRegex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.None, 1000)]
     private static partial Regex DateShape();
 
-    private sealed record Release(string Version, string Date, IReadOnlyList<string> Notes, long? Android, long? Ios)
+    /// <summary>One note and who it is for; no audience means everyone.</summary>
+    private sealed record Note(string Text, IReadOnlyList<string> For);
+
+    private sealed record Release(string Version, string Date, IReadOnlyList<Note> Notes, long? Android, long? Ios)
     {
         public long? BuildFor(string platform) => platform == "android" ? Android : Ios;
 
@@ -316,7 +338,20 @@ internal static partial class AppCatalog
                 builds = object_;
             }
 
-            return new JsonObject { ["version"] = Version, ["date"] = Date, ["notes"] = NotesJson(Notes), ["builds"] = builds };
+            var audiences = new JsonArray();
+            foreach (var note in Notes)
+            {
+                audiences.Add((JsonNode?)StringsJson(note.For));
+            }
+
+            return new JsonObject
+            {
+                ["version"] = Version,
+                ["date"] = Date,
+                ["notes"] = StringsJson(Notes.Select(n => n.Text)),
+                ["builds"] = builds,
+                ["audiences"] = audiences,
+            };
         }
     }
 }

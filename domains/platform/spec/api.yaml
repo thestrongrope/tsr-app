@@ -560,7 +560,7 @@ components:
           description: The catalog's string, else "".
     Release:
       type: object
-      required: [version, date, notes, builds]
+      required: [version, date, notes, builds, audiences]
       properties:
         version:
           type: string
@@ -571,6 +571,15 @@ components:
           type: array
           items:
             type: string
+        audiences:
+          type: array
+          description: |
+            Who each note is for: one list per entry of `notes`, in the same order. Empty means everyone. Words in use:
+            everyone, students, parents, teachers, coordinators, admins, list-only (prompts nobody). A reader treats a word it does not know as everyone.
+          items:
+            type: array
+            items:
+              type: string
         builds:
           description: Integer build numbers per platform; platforms without one are left out. EMPTY IS THE LIST [], not an object.
           oneOf:

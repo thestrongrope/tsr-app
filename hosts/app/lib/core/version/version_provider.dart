@@ -24,6 +24,11 @@ String? currentVersionPlatform() {
   return null;
 }
 
+/// [currentVersionPlatform], replaceable in a test.
+final versionPlatformProvider = Provider<String?>(
+  (ref) => currentVersionPlatform(),
+);
+
 /// What one `/app-version` fetch yields: this platform's policy, and the
 /// announcement if there is a readable one.
 typedef VersionInfo = ({VersionPolicy policy, Announcement? announcement});

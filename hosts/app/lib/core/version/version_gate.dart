@@ -23,35 +23,6 @@ enum VersionStatus {
   updateRequired,
 }
 
-/// The notes of one release, for the startup alert.
-class ReleaseNotes {
-  final String version;
-
-  /// Short strings, shown as a list. Empty is allowed: the update is still
-  /// offered, without a notes section.
-  final List<String> notes;
-
-  const ReleaseNotes({required this.version, required this.notes});
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ReleaseNotes &&
-          other.version == version &&
-          _sameNotes(other.notes, notes);
-
-  @override
-  int get hashCode => Object.hash(version, Object.hashAll(notes));
-
-  static bool _sameNotes(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-}
-
 /// A message the team wants members to see once, such as a new initiative.
 /// A new [id] is what makes it show again.
 class Announcement {
@@ -77,15 +48,10 @@ class VersionPolicy {
   /// Where to send someone who needs to update.
   final String storeUrl;
 
-  /// What changed in [recommendedBuild], when the server has notes for it.
-  /// Null is normal: it only means the startup alert has nothing to say.
-  final ReleaseNotes? latest;
-
   const VersionPolicy({
     required this.minimumBuild,
     required this.recommendedBuild,
     required this.storeUrl,
-    this.latest,
   });
 
   /// The policy that permits everything.
@@ -105,12 +71,10 @@ class VersionPolicy {
       other is VersionPolicy &&
           other.minimumBuild == minimumBuild &&
           other.recommendedBuild == recommendedBuild &&
-          other.storeUrl == storeUrl &&
-          other.latest == latest;
+          other.storeUrl == storeUrl;
 
   @override
-  int get hashCode =>
-      Object.hash(minimumBuild, recommendedBuild, storeUrl, latest);
+  int get hashCode => Object.hash(minimumBuild, recommendedBuild, storeUrl);
 
   @override
   String toString() =>
@@ -174,27 +138,6 @@ VersionPolicy policyFromJson(dynamic body, String platform) {
     minimumBuild: minimum,
     recommendedBuild: recommended is int ? recommended : minimum,
     storeUrl: storeUrl is String ? storeUrl : '',
-    latest: _releaseNotesFrom(entry['latest']),
-  );
-}
-
-/// This platform's `latest` entry, or null for every way of being unreadable.
-/// Only the notes part is lost: the policy around it is never affected.
-ReleaseNotes? _releaseNotesFrom(dynamic latest) {
-  if (latest is! Map) return null;
-
-  final version = latest['version'];
-  if (version is! String || version.isEmpty) return null;
-
-  final notes = latest['notes'];
-  return ReleaseNotes(
-    version: version,
-    notes: notes is List
-        ? [
-            for (final note in notes)
-              if (note is String && note.isNotEmpty) note,
-          ]
-        : const [],
   );
 }
 

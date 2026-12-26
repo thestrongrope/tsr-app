@@ -6,22 +6,37 @@ import '../network/api_client.dart';
 
 /// The release history shown from the version row in the Me tab.
 ///
-/// The server owns the wording (`web/data/app_versions.json`, served by the
-/// public `GET /release-notes`). Unlike the startup alert, which swallows every
-/// failure, this screen must tell "no notes yet" (an empty list) from "could
-/// not read the answer" (an exception), so [releasesFromJson] throws.
+/// The server owns the wording (`domains/platform/app_versions.json`, served by
+/// the public `GET /release-notes`). The startup alert reads the same list to
+/// decide whether to offer an update (`update_audience.dart`). That alert
+/// swallows every failure; this screen must tell "no notes yet" (an empty list)
+/// from "could not read the answer" (an exception), so [releasesFromJson]
+/// throws.
 
-/// One release: its version name, date (YYYY-MM-DD) and what it changed.
+/// One line of a release, and the audience words the server gave it.
+class ReleaseNote {
+  const ReleaseNote(this.text, {this.audience = const []});
+
+  final String text;
+
+  /// Empty means everyone. What the words mean: `update_audience.dart`.
+  final List<String> audience;
+}
+
+/// One release: its version name, date (YYYY-MM-DD), what it changed and its
+/// build number on each platform (`android`, `ios`).
 class Release {
   const Release({
     required this.version,
     required this.date,
     required this.notes,
+    this.builds = const {},
   });
 
   final String version;
   final String date;
-  final List<String> notes;
+  final List<ReleaseNote> notes;
+  final Map<String, int> builds;
 
   /// Whether this is the release the member has installed. Matched on the
   /// version name: build numbers differ per platform and are not shown.
@@ -44,10 +59,31 @@ List<Release> releasesFromJson(dynamic body) {
         Release(
           version: entry['version'] as String,
           date: entry['date'] is String ? entry['date'] as String : '',
-          notes: [
-            if (entry['notes'] is List)
-              for (final note in entry['notes'] as List)
-                if (note is String && note.isNotEmpty) note,
+          notes: _notesFrom(entry['notes'], entry['audiences']),
+          builds: {
+            if (entry['builds'] case final Map builds)
+              for (final MapEntry(:key, :value) in builds.entries)
+                if (key is String && value is int) key: value,
+          },
+        ),
+  ];
+}
+
+/// The notes with their audiences, which the server lists beside them in the
+/// same order. A list of another length cannot be matched up (or comes from a
+/// server without it), so every note is then for everyone.
+List<ReleaseNote> _notesFrom(dynamic notes, dynamic audiences) {
+  if (notes is! List) return const [];
+  final matched = audiences is List && audiences.length == notes.length;
+
+  return [
+    for (final (index, note) in notes.indexed)
+      if (note is String && note.isNotEmpty)
+        ReleaseNote(
+          note,
+          audience: [
+            if (matched && audiences[index] is List)
+              ...(audiences[index] as List).whereType<String>(),
           ],
         ),
   ];
