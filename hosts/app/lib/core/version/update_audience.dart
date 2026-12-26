@@ -5,7 +5,7 @@
 /// startup alert host's job.
 library;
 
-import '../models/permissions_payload.dart';
+import '../utils/api_datetime.dart';
 import 'release_notes.dart';
 
 /// Who a release note can be for. The names are the server's words.
@@ -26,24 +26,6 @@ class UpdateOffer {
 
   final String version;
   final List<String> notes;
-}
-
-/// The audiences of a signed-in member. A null [payload] (the server could not
-/// be asked) leaves everyone, and parents when they have a linked child.
-Set<Audience> audiencesOf(
-  PermissionsPayload? payload, {
-  required bool hasChildren,
-}) {
-  final scopes = payload?.scopes ?? const PermissionScopes();
-  final managesEveryClass = payload?.can('classes:read') ?? false;
-  return {
-    Audience.everyone,
-    if (scopes.enrolled.isNotEmpty) Audience.students,
-    if (hasChildren) Audience.parents,
-    if (scopes.taught.isNotEmpty) Audience.teachers,
-    if (scopes.assigned.isNotEmpty) Audience.coordinators,
-    if (scopes.gender != null || managesEveryClass) Audience.admins,
-  };
 }
 
 /// The releases a member has not got yet, newest first: after
@@ -112,8 +94,8 @@ UpdateOffer? offerFor({
 /// cannot be read is not.
 bool _isFarBehind(Release? installed, Release recommended) {
   if (installed == null) return true;
-  final from = DateTime.tryParse('${installed.date}T00:00:00Z');
-  final to = DateTime.tryParse('${recommended.date}T00:00:00Z');
+  final from = parseApiDateTime('${installed.date}T00:00:00');
+  final to = parseApiDateTime('${recommended.date}T00:00:00');
   if (from == null || to == null) return false;
   return to.difference(from) > _askAnywayAfter;
 }

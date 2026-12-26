@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/parent/providers/parent_provider.dart';
+import '../permissions/capabilities.dart';
+import '../permissions/capabilities_updates.dart';
 import '../providers/permissions_provider.dart';
 import '../router/app_router.dart';
 import 'play_update.dart';
@@ -136,10 +138,10 @@ class _StartupAlertHostState extends ConsumerState<StartupAlertHost> {
       platform: platform,
       installedBuild: installedBuild,
       recommendedBuild: policy.recommendedBuild,
-      audiences: audiencesOf(
-        permissions.isMemberAnswer ? permissions.payload : null,
-        hasChildren: await _hasChildren(newer),
-      ),
+      audiences: Capabilities.of(
+        payload: permissions.isMemberAnswer ? permissions.payload : null,
+        classes: null,
+      ).updateAudiences(hasChildren: await _hasChildren(newer)),
     );
   }
 

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
+import 'package:the_strong_rope/core/permissions/capabilities.dart';
+import 'package:the_strong_rope/core/permissions/capabilities_updates.dart';
 import 'package:the_strong_rope/core/version/release_notes.dart';
 import 'package:the_strong_rope/core/version/update_audience.dart';
 
@@ -35,6 +37,14 @@ void main() {
   );
 
   const teacher = {Audience.everyone, Audience.teachers};
+
+  Set<Audience> audiencesOf(
+    PermissionsPayload? payload, {
+    required bool hasChildren,
+  }) => Capabilities.of(
+    payload: payload,
+    classes: null,
+  ).updateAudiences(hasChildren: hasChildren);
 
   group('audiencesOf', () {
     PermissionsPayload payload({
