@@ -6,6 +6,8 @@
 #   up     starts lane n (tools/test-stack.sh up), gives its API the real app-version catalog (domains/platform/app_versions.json) (the synthetic
 #          contract catalog demands a build the app does not have, so the app would show its update gate), and builds
 #          the cohort source.
+#          TSR_PATROL_CATALOG=<file, relative to the repo root> at up gives the lane another catalog: the update prompt
+#          journeys need db/synthetic/patrol-app-versions.json (an update always waits). Run only those two on such a lane.
 #   reset  puts the lane's database back to the reviewer demo cohort and nothing else, and makes sure the reviewer can
 #          sign in at the lane's Auth emulator. The runner calls it before every journey.
 #   run    calls tools/patrol/run.sh, pointed at the lane (it resets before each journey).
@@ -41,7 +43,7 @@ case "${TSR_STACK:-}" in [1-8]) ;; *) echo "patrol-lane: set TSR_STACK to a lane
 USAGE="usage: TSR_STACK=n tools/patrol-lane.sh up|reset|run [journey] (or up-personas|reset-personas|run-personas [journeys])"
 COMMAND="${1:?$USAGE}"
 COHORT="db/synthetic/cohort-source/reviewer-demo-cohort.sql"
-CATALOG="$ROOT/domains/platform/app_versions.json"
+CATALOG="$ROOT/${TSR_PATROL_CATALOG:-domains/platform/app_versions.json}"
 PERSONA_TEARDOWN="db/synthetic/cohort-source/persona-cohort-teardown.sql"
 PERSONA_SEED="db/synthetic/cohort-source/persona-cohort.sql"
 REVIEWER=appreview@demo.invalid

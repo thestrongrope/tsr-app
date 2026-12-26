@@ -22,6 +22,12 @@ HTTP 200
 jsonpath "$.releases[0].notes" count == 2
 jsonpath "$.releases[0].notes[1]" == "Third note"
 jsonpath "$.releases[1].notes" count == 0
+# audiences stands beside notes, in the same order; a plain note has none and a word is passed on as written (issue 470)
+jsonpath "$.releases[0].audiences" count == 2
+jsonpath "$.releases[0].audiences[0]" count == 0
+jsonpath "$.releases[0].audiences[1][0]" == "teachers"
+jsonpath "$.releases[0].audiences[1][1]" == "wizards"
+jsonpath "$.releases[1].audiences" count == 0
 body contains "\"notes\":[]"
 
 # 3. Builds keep integer values only; a quoted "51" is dropped

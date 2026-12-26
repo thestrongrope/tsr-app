@@ -134,7 +134,10 @@ fi
 echo "running on $DEVICE"
 
 # persona_super_admin_whatsapp_link_test needs a WhatsApp sender.
-OPTIONAL="integration_test/personas/persona_super_admin_whatsapp_link_test.dart"
+# The two update prompt journeys need a lane started with TSR_PATROL_CATALOG=db/synthetic/patrol-app-versions.json.
+OPTIONAL="integration_test/personas/persona_super_admin_whatsapp_link_test.dart
+integration_test/personas/persona_member_update_prompt_test.dart
+integration_test/personas/persona_ladies_teacher_update_prompt_test.dart"
 
 # One patrol call per journey: several --target in one call build one bundle that runs the other journeys' bodies too and
 # takes Gradle down after the first (seen on patrol 4.9.0).
@@ -142,7 +145,7 @@ if [ $# -gt 0 ]; then
   TARGETS="$*"
 else
   TARGETS="$(cd "$APP_DIR" && ls "integration_test/$MODE"/*_test.dart)"
-  # Optional journeys need a service a lane never has, so a run of every journey leaves them out; name one to run it.
+  # Optional journeys need something the usual lane does not have, so a run of every journey leaves them out; name one to run it.
   for optional in $OPTIONAL; do TARGETS="$(printf '%s\n' "$TARGETS" | grep -v -x "$optional")"; done
 fi
 

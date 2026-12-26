@@ -1,0 +1,54 @@
+{
+  "_comment": "SYNTHETIC catalog for the two update prompt Patrol journeys (issue 470; tools/patrol-lane.sh, TSR_PATROL_CATALOG): every build has an update waiting, 13 days after its own release, with nothing for a member who only attends.",
+  "releases": [
+    {
+      "version": "99.0.0",
+      "date": "2030-02-02",
+      "notes": [
+        {
+          "text": "Patrol note for teachers",
+          "for": [
+            "teachers"
+          ]
+        },
+        {
+          "text": "Patrol note for admins",
+          "for": [
+            "admins"
+          ]
+        },
+        {
+          "text": "Patrol small note",
+          "for": [
+            "list-only"
+          ]
+        }
+      ],
+      "builds": {
+        "android": 9999,
+        "ios": 9999
+      }
+    },
+    {
+      "version": "1.0.0",
+      "date": "2030-01-20",
+      "notes": [
+        "Patrol first release"
+      ],
+      "builds": {
+        "android": 1,
+        "ios": 1
+      }
+    }
+  ],
+  "android": {
+    "minimumBuild": 1,
+    "recommendedBuild": 9999,
+    "storeUrl": "https://example.invalid/android"
+  },
+  "ios": {
+    "minimumBuild": 1,
+    "recommendedBuild": 9999,
+    "storeUrl": "https://example.invalid/ios"
+  }
+}
