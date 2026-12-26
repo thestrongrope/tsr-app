@@ -14,6 +14,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 | `submit-feedback` | `POST /feedback` | built; mirrors the PHP route in tsr-account |
 | `admin-feedback-list`, `admin-feedback-mark` | `GET /admin/feedback`, `POST /admin/feedback/{id}/handle` and `/unhandle` | built (issue 168); `feedback:review`; mirrors PHP `feedback_admin.php`; shared reads and rules `api/domain/FeedbackReview.cs`. Handle can tell the sender (issue 437, not PHP): texts `api/domain/FeedbackReply.cs`, delivery through the port `IFeedbackNotice` |
 | `admin-feedback-start`, `my-feedback` | `POST /admin/feedback/{id}/start` and `/unstart`, `GET /feedback` | built (issue 459, not PHP); the state of an item (`api/domain/FeedbackState.cs`: worked out, never stored) and a member's own list; tests `db/tests/FeedbackStateTests.cs`, `spec/tests/feedback-state-new-api.hurl` |
+| `admin-feedback-record`, `admin-feedback-members` | `POST /admin/feedback`, `GET /admin/feedback/members` | built (issue 460, not PHP); a WhatsApp request stored as the asker's feedback, with a message to them; reading and texts `api/domain/FeedbackRecord.cs`, who has an account `api/domain/FeedbackMembers.cs`, the lock shared with account deletion `api/domain/FeedbackLock.cs`; tests `db/tests/FeedbackRecordTests.cs`, `spec/tests/feedback-record-new-api.hurl` |
 | `app-version` | `GET /app-version` | built; public; reads a JSON file, fails open; same answers as PHP |
 | `release-notes` | `GET /release-notes` | built; public; same file and rules |
 | `geo-countries`, `geo-postal`, `geo-cities` | `GET /geo/countries`, `POST /geo/postal`, `POST /geo/cities` | built; signed in, rate limited |
@@ -31,7 +32,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 - As platform tables with no domain: `outbox`, `outbound_messages`, `admin_access_log` (PHP's `schema_migrations` is not ported: EF's history tables replace it). `outbox` holds domain events and is written inside the caller's transaction by `shared/api/Outbox.cs`; `outbound_messages` is the delivery queue (push, WhatsApp, search), its `payload` JSON kept as text.
 - `genders` and `languages` are their own tables here, not rows of `lookups`: other tables store their ids, so a straight copy is simpler (design decision 5).
 - The geo tables hold public GeoNames data (CC BY 4.0), never member data; the dev seed holds a small synthetic set (`db/synthetic/geo-fixtures.sql`, shared with the PHP parity stack). The full GeoNames loader is not built.
-- `feedback.user_id` and `handled_by` are plain integers (no foreign key to identity, rule 3).
+- `feedback.user_id`, `handled_by` and `recorded_by` are plain integers (no foreign key to identity, rule 3).
 
 ## Public routes (no sign-in), and why
 
@@ -57,11 +58,11 @@ Static methods of `PlatformCommands`; the doc comment of each states its SQL and
 - `RecordAdminAccessAsync(httpContext, userId, token, roleId, ct)` (`api/PlatformCommands.cs`): PHP's `api_log_admin_action`. One `admin_access_log` row for a caller whose role is 1, 3, 4, 5 or 7. It finds the `NpgsqlDataSource` in the request's services and commits at once on its own pooled connection, so it is never part of the caller's transaction. A failed write is logged (Warning, no request values) and never fails the request; a cancelled one is not caught. Used by `classes` and `notifications`; proved by `db/tests/AdminAuditTests.cs`.
 - `RecordReportRunAsync(httpContext, ReportRun, ct)`: one `report_runs` row, committed at once as the audit row; a failed write is logged without values and never fails the report; no row for an account that is gone or anonymised (read from `identity.v_users`). Used by `reporting`. `EraseReportRunsAsync(tx, userId, ct)`: account deletion (`identity`). Proved by `db/tests/SavedReportTests.cs`.
 - `ReportMessages` (`api/ReportMessages.cs`, its own class): `OpenAsync` records an opening in one transaction under advisory locks (class 7400001 by opener, then 7400002 by teacher): the hourly limit, and no row for a deleted account. `LastOpenedAsync` answers the latest opening of 7 days per class for its present teacher. `EraseAsync(tx, userIds, token)`: account deletion (`identity`), same locks in the same order. Used by `reporting`; proved by `db/tests/ReportMessageTests.cs`.
-- `QueueMessagesAsync` (queues `outbound_messages` rows, sends nothing; used by `notifications`), `EraseFeedbackAsync` (also empties the pushes that quote the feedback) and `RedactRecipientsAsync` (account deletion; used by `identity`): same file.
+- `QueueMessagesAsync` (queues `outbound_messages` rows, sends nothing; used by `notifications`), `EraseFeedbackAsync` (takes the lock on the user's feedback, advisory class 7400003, that a recording holds; also empties the pushes that quote the feedback) and `RedactRecipientsAsync` (account deletion; used by `identity`): same file.
 - `ClaimMessagesAsync`, `MarkSentAsync`, `MarkFailedAsync`, `ReleaseMessageAsync`, `MarkDeadAsync` (`api/PlatformCommands.Queue.cs`): the delivery queue, below. Used by `notifications` (the push drain); proved by `db/tests/TestPushDrainTests.cs`.
 
-**The port platform declares:** `IFeedbackNotice` with `FeedbackNotice` (`api/IFeedbackNotice.cs`): tells a member their feedback is handled, on the caller's `DbTx`. Notifications supplies it (it already references platform, so platform
-cannot call it). The default throws, so an item is never marked told when nothing was sent.
+**The port platform declares:** `IFeedbackNotice` with `FeedbackNotice` (`api/IFeedbackNotice.cs`): tells a member that their feedback is handled, or that their WhatsApp request was recorded (`Recorded`), on the caller's `DbTx`. Notifications supplies it (it already references platform, so platform
+cannot call it). The default throws, so an item is never marked told, or recorded, when nothing was sent.
 
 **The delivery queue for a worker** (column `outbound_messages.claimed_at`, migration `AddOutboundClaimedAt`). Each
 command takes the `NpgsqlDataSource` and runs ONE statement on its own pooled connection, outside a transaction, so it commits at once (a claim is stored before anything is sent; a
@@ -91,7 +92,7 @@ A download route calls `ReportExport.TryGetFormat` (and passes `ReportExport.For
 
 ## Dependencies
 
-`access`, `membership`, `identity` (`PlatformModule.Dependencies`). `access`: feedback (`Permissions.CanAsync(caller, "feedback:create", AccessTarget.None, ct)`; an action has no scope) the access log (`audit-log:read`) and the feedback review (`feedback:review`). `membership` and `identity` are read through their views only: by the access log (`membership.v_members` for the name, `identity.v_users` for the email) and by the feedback review (`membership.v_members` for the sender, `identity.v_completed_deletions` for a completed deletion). The app-version, release-notes and geo slices check no permission (PHP does not either: geo is open to any signed-in member). The caller comes from `identity`'s middleware through `HttpContext.GetCaller()`; that is shared plumbing, not a dependency.
+`access`, `membership`, `identity` (`PlatformModule.Dependencies`). `access`: feedback (`Permissions.CanAsync(caller, "feedback:create", AccessTarget.None, ct)`; an action has no scope) the access log (`audit-log:read`) and the feedback review (`feedback:review`). `membership` and `identity` are read through their views only: by the access log (`membership.v_members` for the name, `identity.v_users` for the email) and by the feedback review (`membership.v_members` for the sender, `identity.v_completed_deletions` for a completed deletion, `identity.v_users` for who has an account). The app-version, release-notes and geo slices check no permission (PHP does not either: geo is open to any signed-in member). The caller comes from `identity`'s middleware through `HttpContext.GetCaller()`; that is shared plumbing, not a dependency.
 
 ## Where things are
 
@@ -120,7 +121,7 @@ until a consumer exists. Payloads are camelCase JSON, like the API, and carry id
 
 | Event type | When | Payload |
 |---|---|---|
-| `platform.feedback_submitted` | A new feedback row commits. A replay of the same `clientId` publishes nothing. | `feedbackId` (int ≥ 1), `userId` (int ≥ 1, `users.id`), `submittedAt` (UTC date-time, the API's clock) |
+| `platform.feedback_submitted` | A new feedback row commits, sent by the member or recorded for them (`userId` is the member). A replay of the same `clientId` publishes nothing. | `feedbackId` (int ≥ 1), `userId` (int ≥ 1, `users.id`), `submittedAt` (UTC date-time, the API's clock) |
 
 ## Rules specific to this domain
 

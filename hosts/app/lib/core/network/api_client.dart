@@ -324,7 +324,7 @@ class ApiClient {
     // Add logging interceptor in debug mode
     if (kDebugMode) {
       _dio.interceptors.add(
-        _QrSafeLogInterceptor(
+        PrivacySafeLogInterceptor(
           requestBody: true,
           responseBody: true,
           logPrint: (object) {
@@ -638,11 +638,13 @@ String redactClaimCode(String path) => path.replaceFirstMapped(
 
 /// What Crashlytics receives for a failed request. A claim request's exception
 /// can print the full address, code included (an `HttpException` prints its
-/// uri), so for a claim only the redacted [reason] is sent.
+/// uri), and so can a member search for feedback, typed name included (#460).
+/// For these only the [reason], which has neither, is sent.
 @visibleForTesting
 Object reportableApiError(DioException error, String reason) {
   final path = error.requestOptions.path;
-  if (redactClaimCode(path) == path) {
+  if (redactClaimCode(path) == path &&
+      path != AppConstants.adminFeedbackMembersEndpoint) {
     return error;
   }
   return Exception(reason);
@@ -727,8 +729,9 @@ class ApiException implements Exception {
   bool get isClientError => statusCode >= 400 && statusCode < 500;
 }
 
-/// Whether the answer of [path] holds a credential (the WhatsApp link's QR
-/// code, #693, or a claim) or member data, which must never reach a log.
+/// Whether what [path] is sent or answers holds a credential (the WhatsApp
+/// link's QR code, #693, or a claim), member data or a member's own words,
+/// which must never reach a log.
 @visibleForTesting
 bool hasPrivateBody(String path) =>
     path == AppConstants.adminWhatsappLinkQrEndpoint ||
@@ -736,17 +739,44 @@ bool hasPrivateBody(String path) =>
     path.startsWith(AppConstants.adminExtraStudentsPrefix) ||
     path.startsWith(AppConstants.claimsPrefix) ||
     path.startsWith(AppConstants.reportsRegistrationsEndpoint) ||
+    _isUnder(path, AppConstants.adminFeedbackEndpoint) ||
+    path == AppConstants.feedbackEndpoint ||
+    // Its messages quote feedback.
+    _isUnder(path, AppConstants.userNotificationsEndpoint) ||
     // A teacher's number (458).
     (path.startsWith('${AppConstants.savedReportsEndpoint}/') &&
         path.endsWith('/message'));
 
-/// The debug log of every response body, except those [hasPrivateBody].
-class _QrSafeLogInterceptor extends LogInterceptor {
-  _QrSafeLogInterceptor({
+bool _isUnder(String path, String endpoint) =>
+    path == endpoint || path.startsWith('$endpoint/');
+
+/// The debug log of every request, answer and error, except on the paths of
+/// [hasPrivateBody]: there the address can hold a typed name.
+@visibleForTesting
+class PrivacySafeLogInterceptor extends LogInterceptor {
+  PrivacySafeLogInterceptor({
     super.requestBody,
     super.responseBody,
     super.logPrint,
   });
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (hasPrivateBody(options.path)) {
+      handler.next(options);
+      return;
+    }
+    super.onRequest(options, handler);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    if (hasPrivateBody(err.requestOptions.path)) {
+      handler.next(err);
+      return;
+    }
+    super.onError(err, handler);
+  }
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_section.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -24,6 +26,7 @@ class FeedbackReviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final feedbackAsync = ref.watch(feedbackNotifierProvider);
+    void openRecord() => context.push(AppRoutes.adminFeedbackRecord);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -53,12 +56,14 @@ class FeedbackReviewScreen extends ConsumerWidget {
         data: (queue) {
           final items = queue.items;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(AppTheme.spacingLG),
+                padding: const EdgeInsets.all(AppTheme.spacingLG),
                 child: AppEmptySection(
                   icon: Icons.rate_review_outlined,
                   message: 'No feedback submitted yet',
+                  actionLabel: 'Record a request',
+                  onAction: openRecord,
                 ),
               ),
             );
@@ -78,6 +83,15 @@ class FeedbackReviewScreen extends ConsumerWidget {
                 _SummaryChips(
                   unhandledCount: queue.unhandledCount,
                   handledCount: queue.handledCount,
+                ),
+                const SizedBox(height: AppTheme.spacingSM),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.add_comment_outlined, size: 18),
+                    label: const Text('Record a request'),
+                    onPressed: openRecord,
+                  ),
                 ),
                 const SizedBox(height: AppTheme.spacingMD),
                 if (unhandled.isNotEmpty) ...[
@@ -327,6 +341,18 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                 ),
               ],
             ),
+            if (item.recordedBy != null)
+              Text(
+                'From WhatsApp, recorded by ${item.recordedBy!.name}',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+              ),
+            if (item.isOperational)
+              const Chip(
+                label: Text('Operational'),
+                visualDensity: VisualDensity.compact,
+              ),
             const SizedBox(height: AppTheme.spacingSM),
             SelectableText(
               item.text,

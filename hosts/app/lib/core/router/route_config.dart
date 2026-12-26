@@ -162,6 +162,7 @@ abstract class AppRoutes {
   static const adminAccessLog = '/admin/access-log';
   static const adminDeletionRequests = '/admin/deletion-requests';
   static const adminFeedback = '/admin/feedback';
+  static const adminFeedbackRecord = '/admin/feedback/record';
   static const adminParentLinks = '/admin/parent-links';
   static const adminSearchReport = '/admin/search-report';
   static const adminStandardMcqs = '/admin/standard-mcqs';
@@ -287,6 +288,7 @@ abstract class AppRoutes {
     adminAccessLog,
     adminDeletionRequests,
     adminFeedback,
+    adminFeedbackRecord,
     adminParentLinks,
     adminSearchReport,
     adminStandardMcqs,
@@ -580,6 +582,7 @@ abstract class RouteNames {
   static const adminGuideEditor = 'adminGuideEditor';
   static const adminDeletionRequests = 'adminDeletionRequests';
   static const adminFeedback = 'adminFeedback';
+  static const adminFeedbackRecord = 'adminFeedbackRecord';
   static const adminParentLinks = 'adminParentLinks';
   static const adminSearchReport = 'adminSearchReport';
   static const adminStandardMcqs = 'adminStandardMcqs';

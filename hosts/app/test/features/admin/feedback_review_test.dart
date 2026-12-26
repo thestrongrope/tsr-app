@@ -265,6 +265,49 @@ void main() {
     expect(find.text('Load more', skipOffstage: false), findsNothing);
   });
 
+  // TC-FEEDBACK-R53-02 and R54-01
+  testWidgets('a recorded item says who recorded it, also after its marks', (
+    tester,
+  ) async {
+    Map<String, dynamic> json(int id) => {
+      'id': id,
+      'text': 'Request $id',
+      'createdAt': '2026-12-2${id}T10:00:00',
+      'isHandled': false,
+      'sender': {'name': 'Fatima Zehra', 'token': 2341},
+    };
+    final recorded = FeedbackItem.fromJson({
+      ...json(1),
+      'recordedBy': {'name': 'Quillon Reviewer', 'token': 9},
+      'isOperational': true,
+    });
+    const from = 'From WhatsApp, recorded by Quillon Reviewer';
+
+    // An older server sends neither field.
+    await tester.pumpWidget(
+      _wrap(_FakeFeedbackRepository([FeedbackItem.fromJson(json(2))])),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('From WhatsApp'), findsNothing);
+    expect(find.text('Operational'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_wrap(_FakeFeedbackRepository([recorded])));
+    await tester.pumpAndSettle();
+    expect(find.text(from), findsOneWidget);
+    expect(find.text('Operational'), findsOneWidget);
+
+    await tester.tap(find.text('Start work'));
+    await tester.pumpAndSettle();
+    expect(find.text(from), findsOneWidget);
+    await _openQuestion(tester);
+    await tester.tap(_confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('1 handled'), findsOneWidget);
+    expect(find.text(from), findsOneWidget);
+    expect(find.text('Operational'), findsOneWidget);
+  });
+
   group('telling the sender (#437)', () {
     FeedbackItem item({
       bool isHandled = false,

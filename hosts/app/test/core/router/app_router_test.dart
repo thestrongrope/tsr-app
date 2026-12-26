@@ -542,6 +542,23 @@ void main() {
       );
     });
 
+    // TC-FEEDBACK-R47-02
+    test('/admin/feedback and recording under it: need feedback:review', () {
+      final reviewer = held(['feedback:review:all']);
+      final syllabusOnly = held(['syllabus:update:all']);
+      for (final path in [
+        AppRoutes.adminFeedback,
+        AppRoutes.adminFeedbackRecord,
+      ]) {
+        expect(redirectFor(reviewer, path), isNull, reason: path);
+        expect(
+          redirectFor(syllabusOnly, path),
+          equals(AppRoutes.admin),
+          reason: path,
+        );
+      }
+    });
+
     test('/admin/syllabus: needs syllabus:update', () {
       expect(
         redirectFor(held(['syllabus:update:all']), AppRoutes.adminSyllabus),

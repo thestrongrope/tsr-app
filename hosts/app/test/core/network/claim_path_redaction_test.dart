@@ -42,6 +42,21 @@ void main() {
     },
   );
 
+  test('a failed member search for feedback reports no typed name', () {
+    final error = DioException(
+      requestOptions: RequestOptions(path: '/admin/feedback/members'),
+      type: DioExceptionType.connectionError,
+      error: HttpException(
+        'Connection closed',
+        uri: Uri.parse('https://api.invalid/admin/feedback/members?q=zorvath'),
+      ),
+    );
+
+    final reported = reportableApiError(error, 'API GET search -> failed');
+
+    expect(reported.toString(), isNot(contains('zorvath')));
+  });
+
   test('any other failed request is reported as the exception itself', () {
     final error = DioException(
       requestOptions: RequestOptions(path: '/classes/27'),
