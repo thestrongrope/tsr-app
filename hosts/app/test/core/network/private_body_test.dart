@@ -14,4 +14,16 @@ void main() {
     }
     expect(hasPrivateBody('/reports/this-week'), isFalse);
   });
+
+  test(
+    'TC-REP-R28-02 a message answer, which holds a number, is never logged',
+    () {
+      expect(
+        hasPrivateBody('/saved-reports/forms-late/rows/7/message'),
+        isTrue,
+      );
+      expect(hasPrivateBody('/saved-reports/forms-late/rows/7'), isFalse);
+      expect(hasPrivateBody('/saved-reports/forms-late'), isFalse);
+    },
+  );
 }

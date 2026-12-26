@@ -305,6 +305,8 @@ internal static class AdminDeletionCompleteSlice
             await PlatformCommands.EraseReportRunsAsync(tx, row.Id, ct);
         }
 
+        await ReportMessages.EraseAsync(tx, [.. members.Select(m => m.Id)], token, ct);
+
         // After the feedback: that delete waits for a review mark in progress, whose message is then seen here.
         await NotificationsErasure.EraseFeedbackNoticesAsync(tx, token, ct);
     }

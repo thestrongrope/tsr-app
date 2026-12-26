@@ -5,7 +5,8 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Domain;
 
 /// <summary>One class of a run report. <paramref name="Cells"/> are in the definition's column order: text (or null), whole numbers and one-decimal numbers.</summary>
-internal sealed record ReportLine(int ClassId, string ClassCode, string Level, string? Teacher, string Location, string? City, string? Country, IReadOnlyList<object?> Cells);
+internal sealed record ReportLine(
+    int ClassId, string ClassCode, string Level, string? Teacher, string Location, string? City, string? Country, IReadOnlyList<object?> Cells, int? TeacherToken, bool CanMessage);
 
 /// <summary>Every line in the report's order, and the choices of level, country and city.</summary>
 internal sealed record ReportTable(IReadOnlyList<string> Levels, IReadOnlyList<string> Countries, IReadOnlyList<string> Cities, IReadOnlyList<ReportLine> Lines);
@@ -80,7 +81,7 @@ internal static class ReportRunner
             }
         }
 
-        return new ReportLine(of.Id, of.Code, of.Level, of.Teacher, of.Location, of.City, of.Country, cells);
+        return new ReportLine(of.Id, of.Code, of.Level, of.Teacher, of.Location, of.City, of.Country, cells, of.TeacherToken, of.CanMessage);
     }
 
     private static object? CellOf(ReportColumn column, ReportClass of, ListedClass listed, IReadOnlyList<ReportItem> items) => column.Value switch

@@ -24,8 +24,11 @@ public enum ClassReportSource
 /// </summary>
 public sealed record ClassReportAsk(int? Gender, string? From, string? To, int? OnlyClass);
 
-/// <summary>A class the reader may see. <paramref name="Teacher"/> is null when the class has no teacher name.</summary>
-public sealed record ReportClass(int Id, string Code, string Level, string? Teacher, string Location, string? City, string? Country);
+/// <summary>
+/// A class the reader may see. <paramref name="Teacher"/> is null when the class has no teacher name. <paramref name="TeacherToken"/> and <paramref name="CanMessage"/> (the reader may be given the teacher's number) are for the server:
+/// neither is ever part of an answer as it is, and no number is here.
+/// </summary>
+public sealed record ReportClass(int Id, string Code, string Level, string? Teacher, string Location, string? City, string? Country, int? TeacherToken, bool CanMessage);
 
 /// <summary>A class the report lists. <paramref name="Finding"/> is what the report says of it, for a source that says it in words.</summary>
 public sealed record ListedClass(int ClassId, string? Finding);
@@ -46,10 +49,16 @@ public sealed record ClassReportData(
 /// <summary>The data, or why there is none: the reader has no access, or the dates are refused (<paramref name="Invalid"/>).</summary>
 public sealed record ClassReportResult(ClassReportData? Data, bool NoAccess, string? Invalid);
 
+/// <summary>The message to one class's teacher. <paramref name="Number"/> is null when the reader may not have it.</summary>
+public sealed record TeacherMessage(string ClassCode, string Text, int? TeacherToken, string? Number);
+
+/// <summary>The message, or why there is none: <see cref="ClassReportResult"/>'s reasons, data that is not whole, or (nothing else said) a class that is not in the reader's report.</summary>
+public sealed record TeacherMessageResult(TeacherMessage? Message, bool NoAccess, string? Invalid, bool Complete);
+
 /// <summary>
 /// The class data that classes publishes to the saved reports. The scope is applied here, once for every source (the gender lock, <c>reports:read</c>, then an assigned-only <c>classes:read</c>), and the loaders are
 /// those of the reports these replace (PendingReport, WeekReview, McqAdherence): the caller only filters, counts and orders.
-/// A class is given once, also when two accounts hold its teacher's number and the loaders return it twice (the old reports list it twice).
+/// A class is given once, also when two accounts hold its teacher's number and the loaders return it twice (the old reports list it twice); such a teacher's number is never given, because whose it is cannot be told.
 /// </summary>
 public sealed class ClassReports
 {
@@ -74,29 +83,58 @@ public sealed class ClassReports
 
     private sealed record PlaceRow(int Id, string? City, string? Country);
 
-    public async Task<ClassReportResult> ReadAsync(ClassReportSource source, Caller caller, ClassReportAsk ask, CancellationToken ct)
+    public async Task<ClassReportResult> ReadAsync(ClassReportSource source, Caller caller, ClassReportAsk ask, CancellationToken ct) =>
+        (await OpenAsync(source, caller, ask, ct)).Result;
+
+    /// <summary>
+    /// The message to the teacher of the one class of <paramref name="ask"/> (<see cref="ClassReportAsk.OnlyClass"/>, 1 or more), read again as it is now, with the number only when the reader may see it.
+    /// The MCQ syllabus has no message.
+    /// </summary>
+    public async Task<TeacherMessageResult> MessageAsync(ClassReportSource source, Caller caller, ClassReportAsk ask, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        var (result, mobiles) = await OpenAsync(source, caller, ask with { OnlyClass = ask.OnlyClass ?? 0 }, ct);
+        if (result.Data is not { } data)
+        {
+            return new TeacherMessageResult(null, result.NoAccess, result.Invalid, Complete: true);
+        }
+
+        var listed = data.Listed.FirstOrDefault(l => l.ClassId == ask.OnlyClass);
+        if (listed is null || !data.Complete)
+        {
+            return new TeacherMessageResult(null, NoAccess: false, null, data.Complete);
+        }
+
+        var of = data.InScope.Single(c => c.Id == listed.ClassId);
+        var text = TeacherMessages.For(source, of.Code, listed.Finding, [.. data.Items.Where(i => i.ClassId == of.Id)], data.To!.Value);
+        var number = of.CanMessage ? mobiles[of.TeacherToken!.Value] : null;
+        return new TeacherMessageResult(new TeacherMessage(of.Code, text, of.TeacherToken, number), NoAccess: false, null, Complete: true);
+    }
+
+    // The numbers stay here: they never go into the data.
+    private async Task<(ClassReportResult Result, IReadOnlyDictionary<int, string> Mobiles)> OpenAsync(ClassReportSource source, Caller caller, ClassReportAsk ask, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(ask);
         var (scope, _) = await ReportScope.OpenAsync(ask.Gender == 2 ? "2" : null, _permissions, caller, ct);
         if (scope is null)
         {
-            return new ClassReportResult(null, NoAccess: true, null);
+            return (new ClassReportResult(null, NoAccess: true, null), NoMobiles);
         }
 
         var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
         var (days, invalid) = PeriodOf(source, ask, today);
         if (invalid is not null)
         {
-            return new ClassReportResult(null, NoAccess: false, invalid);
+            return (new ClassReportResult(null, NoAccess: false, invalid), NoMobiles);
         }
 
         var ids = await IdsAsync(scope, caller, ask.OnlyClass, ct);
-        var inScope = await InScopeAsync(ids, ct);
+        var (inScope, mobiles) = await InScopeAsync(source, caller, ids, ct);
         var found = await FindAsync(source, ids, inScope, days, today, ct);
         var locked = (await _permissions.ReachAsync(caller, "reports:read", ct)).GenderLock;
         var data = new ClassReportData(scope.Gender, locked is int only ? [only] : [1, 2], days?.From, days?.To, inScope, found.Listed, found.Items, found.Complete);
-        return new ClassReportResult(data, NoAccess: false, null);
+        return (new ClassReportResult(data, NoAccess: false, null), mobiles);
     }
 
     private static (Days? Days, string? Invalid) PeriodOf(ClassReportSource source, ClassReportAsk ask, DateOnly today)
@@ -118,17 +156,24 @@ public sealed class ClassReports
     private async Task<int[]> IdsAsync(ReportScope scope, Caller caller, int? onlyClass, CancellationToken ct) =>
         onlyClass < 1 ? [] : await ReportScope.KeepAssignedAsync(await scope.ClassIdsAsync(_db, onlyClass ?? 0, ct), _permissions, caller, ct);
 
-    private async Task<IReadOnlyList<ReportClass>> InScopeAsync(int[] ids, CancellationToken ct)
+    private async Task<(IReadOnlyList<ReportClass> Classes, IReadOnlyDictionary<int, string> Mobiles)> InScopeAsync(ClassReportSource source, Caller caller, int[] ids, CancellationToken ct)
     {
-        var classes = await ReportClasses.ForIdsAsync(_db, ids, ct);
+        var rows = await ReportClasses.ForIdsAsync(_db, ids, ct);
         var places = (await _db.ListAsync(
             $"""
             select id as "Id", city::text as "City", country::text as "Country" from classes.classes where id = any({ids}) limit {MaxClasses}
             """,
             r => new PlaceRow(r.Int("Id"), r.TextOrNull("City"), r.TextOrNull("Country")),
             ct)).ToDictionary(p => p.Id);
-        return [.. classes.DistinctBy(c => c.Id).Select(c => new ReportClass(
-            c.Id, c.Code, c.Level, c.TeacherName.Length == 0 ? null : c.TeacherName, c.Location, places.GetValueOrDefault(c.Id)?.City, places.GetValueOrDefault(c.Id)?.Country))];
+
+        // A class given twice has a teacher's number held by two accounts: the number's visibility and the number itself could come from different people.
+        var shared = rows.GroupBy(c => c.Id).Where(g => g.Count() > 1).Select(g => g.First().Teacher).ToHashSet();
+        var mobiles = source == ClassReportSource.McqSyllabus
+            ? NoMobiles
+            : await TeacherMobiles.LoadAsync(_db, _permissions, caller, [.. rows.Select(c => c.Teacher).Where(t => t > 0 && !shared.Contains(t)).Distinct()], ct);
+        return ([.. rows.DistinctBy(c => c.Id).Select(c => new ReportClass(
+            c.Id, c.Code, c.Level, c.TeacherName.Length == 0 ? null : c.TeacherName, c.Location, places.GetValueOrDefault(c.Id)?.City, places.GetValueOrDefault(c.Id)?.Country,
+            c.Teacher > 0 ? c.Teacher : null, mobiles.ContainsKey(c.Teacher)))], mobiles);
     }
 
     private async Task<Found> FindAsync(ClassReportSource source, int[] ids, IReadOnlyList<ReportClass> inScope, Days? days, DateOnly today, CancellationToken ct) => source switch

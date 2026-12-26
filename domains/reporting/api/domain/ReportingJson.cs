@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Tsr.Reporting.Api.Features.ReportDetail;
+using Tsr.Reporting.Api.Features.ReportMessage;
 using Tsr.Reporting.Api.Features.ReportRun;
 using Tsr.Shared.Api;
 
@@ -11,6 +12,7 @@ namespace Tsr.Reporting.Api.Domain;
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(ReportRunSlice.Answer), TypeInfoPropertyName = "RunAnswer")]
 [JsonSerializable(typeof(ReportDetailSlice.Answer), TypeInfoPropertyName = "DetailAnswer")]
+[JsonSerializable(typeof(ReportMessageSlice.Answer), TypeInfoPropertyName = "MessageAnswer")]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(PhpFloat))]

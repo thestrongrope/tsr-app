@@ -357,7 +357,7 @@ public sealed partial class SavedWeeklyReportTests
             var answers = new Dictionary<string, string>();
             foreach (var key in Six.Append("mcq-adherence"))
             {
-                answers[key] = (await GetAsync(Super, Route(key)))["rows"]!.ToJsonString();
+                answers[key] = string.Join('\n', (await GetAsync(Super, Route(key)))["rows"]!.AsArray().Select(r => Id(r) + "|" + r!["cells"]!.ToJsonString()));
             }
 
             return answers;
@@ -371,6 +371,8 @@ public sealed partial class SavedWeeklyReportTests
 
         Assert.That((await kit.SendAsync(Super, HttpMethod.Get, "/reports/this-week")).Status, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await AnswersAsync(), Is.EqualTo(before));
+        var buttons = (await GetAsync(Super, Route("forms-not-filled")))["rows"]!.AsArray().Where(r => Id(r) == 98602).Select(r => r!["message"]!["canOpen"]!.GetValue<bool>());
+        Assert.That(buttons, Is.EqualTo((bool[])[false]));
     }
 
     [Test]

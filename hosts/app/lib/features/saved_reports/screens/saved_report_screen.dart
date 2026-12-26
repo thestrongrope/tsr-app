@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/width_class.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/router/route_config.dart';
@@ -18,6 +19,7 @@ import '../models/saved_report.dart';
 import '../providers/saved_reports_provider.dart';
 import '../widgets/saved_failure.dart';
 import '../widgets/saved_table.dart';
+import '../widgets/teacher_message.dart';
 
 /// How long the typing has to stop before a class search is sent.
 const _searchPause = Duration(milliseconds: 500);
@@ -332,6 +334,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
         SavedTable(
           columns: report.columns,
           rows: [for (final r in report.rows) r.cells],
+          action: _messageAction(report),
           onOpen: (row, column) => context.push(
             AppRoutes.adminSavedReportRows(
               widget.reportKey,
@@ -344,6 +347,47 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
           ),
         ),
     ];
+  }
+
+  /// Null when no row has a button or an opening to show.
+  Widget Function(int row)? _messageAction(SavedReport report) {
+    final any = report.rows.any(
+      (r) => r.message?.canOpen == true || r.message?.openedAt != null,
+    );
+    if (!any) return null;
+    final wide = isWideLayout(context, ref);
+    return (index) {
+      final row = report.rows[index];
+      final message = row.message;
+      if (message == null) return const SizedBox.shrink();
+      return TeacherMessageAction(
+        message: message,
+        oneLine: wide,
+        rowName: report.columns.first.format(row.cells.first),
+        onPressed: () => _writeToTeacher(report.filters, row.id),
+      );
+    };
+  }
+
+  void _writeToTeacher(SavedFilters filters, int id) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => TeacherMessageDialog(
+        request: (
+          reportKey: widget.reportKey,
+          id: id,
+          gender: filters.gender,
+          from: _changeable(filters)?.from,
+          to: _changeable(filters)?.to,
+          open: false,
+        ),
+        // The row then says who opened it.
+        onOpened: () {
+          if (mounted) ref.invalidate(savedReportProvider(_query));
+        },
+      ),
+    );
   }
 
   void _showRules(List<SavedColumn> columns) {

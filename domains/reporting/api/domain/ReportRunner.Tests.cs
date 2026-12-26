@@ -17,7 +17,7 @@ public sealed class ReportRunnerTests
     // The classes in the source's order, each listed.
     private static ClassReportData Data(params Of[] classes) => new(
         1, [1, 2], null, null,
-        [.. classes.Select(c => new ReportClass(c.Id, "T-" + c.Id, c.Level, c.Teacher, "Hall", null, null))],
+        [.. classes.Select(c => new ReportClass(c.Id, "T-" + c.Id, c.Level, c.Teacher, "Hall", null, null, null, false))],
         [.. classes.Select(c => new ListedClass(c.Id, null))],
         [.. classes.SelectMany(Items)],
         Complete: true);

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Reporting.Api.Features.ReportDetail;
 using Tsr.Reporting.Api.Features.ReportDownload;
+using Tsr.Reporting.Api.Features.ReportMessage;
 using Tsr.Reporting.Api.Features.ReportRun;
 
 namespace Tsr.Reporting.Api;
@@ -28,6 +29,7 @@ public static class ReportingModule
         routes.MapReportRun();
         routes.MapReportDetail();
         routes.MapReportDownload();
+        routes.MapReportMessage();
         return routes;
     }
 }

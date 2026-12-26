@@ -66,7 +66,7 @@ in force, each requirement linked to the test that proves it.
 | `reporting` | saved reports: their definitions, running them and their downloads; no tables | none (not in PHP) |
 
 Platform-owned tables (no domain): `outbox`, `outbound_messages` (PHP's `schema_migrations` is replaced by EF's history tables),
-`admin_access_log`, `report_runs`.
+`admin_access_log`, `report_runs`, `report_messages`.
 
 ## Rules for code in domains/
 

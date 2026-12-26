@@ -78,6 +78,23 @@ class SavedReportsRepository {
     return SavedRows.fromJson(body);
   }
 
+  /// The message for one class. With [open] the server records the opening and
+  /// adds the number; without it nothing is recorded.
+  Future<SavedMessage> message(
+    String key,
+    int id, {
+    required int gender,
+    String? from,
+    String? to,
+    required bool open,
+  }) async {
+    final body = await _apiClient.post<dynamic>(
+      '${_path(key)}/rows/$id/message',
+      data: {'gender': gender, 'from': ?from, 'to': ?to, 'open': open},
+    );
+    return SavedMessage.fromJson(body);
+  }
+
   /// The report as a file, `xlsx` or `pdf`, with the same filters as [run].
   Future<List<int>> download(
     String key, {

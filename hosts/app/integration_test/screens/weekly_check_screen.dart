@@ -32,4 +32,20 @@ class WeeklyCheckScreenObject {
       $(Card).containing($(code)).$(RegExp('^$label: \\d+\$'));
 
   PatrolFinder get rowCards => $(Card);
+
+  /// A class's "Message" button on its card.
+  PatrolFinder messageButton(String code) =>
+      $(Card).containing($(code)).$(OutlinedButton).containing($('Message'));
+
+  /// The message's dialog, by its heading.
+  PatrolFinder get messageHeading => $('Message the teacher');
+
+  /// The text shown, found by its "Class Number" line.
+  PatrolFinder messageText(String code) =>
+      $(AlertDialog).$(RegExp('Class Number: $code'));
+
+  /// Shown, never tapped: it would open WhatsApp.
+  PatrolFinder get openWhatsApp => $('Open WhatsApp');
+
+  PatrolFinder get cancel => $(AlertDialog).$('Cancel');
 }

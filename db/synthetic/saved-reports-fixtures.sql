@@ -1,5 +1,5 @@
 /*
- * Fixtures of the weekly check's saved reports (domains/reporting/spec/tests/report-weekly.hurl). New API only. Loaded by tools/contract-reports2.sh after reports2-fixtures.sql, and reset on every run. Synthetic only.
+ * Fixtures of the weekly check's saved reports (domains/reporting/spec/tests/report-weekly.hurl and report-message.hurl). New API only. Loaded by tools/contract-reports2.sh after reports2-fixtures.sql, and reset on every run. Synthetic only.
  * Callers: 921009 coordinator "r2_week" (role 5; gents classes of city R2week). Teachers: 921014 (gents), 921015 (a ladies member teaching a gents class, so that the coordinator may not see the number).
  * Classes 98111 to 98116 (MIQDAD, language 72 with no standard MCQ, a new city, so r2_coord's counts do not change); week 0 is the last completed week, Sunday to Saturday, of today (UTC):
  *   98111 no form in week 0, meets Mondays (also in the pending report)   98112 not held in weeks 0 to 2   98113 Arabic not taught in weeks 0 and 1   98114 1 of 3 present in week 0, and a form of week 1 filled 3 days after
@@ -22,6 +22,8 @@ DELETE FROM access.class_access_rule_conditions WHERE rule_id = 9710006;
 DELETE FROM access.class_access_rules WHERE id = 9710006;
 INSERT INTO access.class_access_rules (id, token, gender, note, created_at) VALUES (9710006, 921009, 1, 'R2 week R2week', now());
 INSERT INTO access.class_access_rule_conditions (rule_id, field, negate, value) VALUES (9710006, 'city', false, 'R2week');
+
+DELETE FROM platform.report_messages WHERE class_id BETWEEN 98111 AND 98116 OR user_id IN (SELECT id FROM identity.users WHERE token = 921009);
 
 DELETE FROM classes.class_attendance WHERE session_id BETWEEN 9710610 AND 9710699;
 DELETE FROM classes.class_sessions WHERE id BETWEEN 9710610 AND 9710699 OR class_id BETWEEN 98111 AND 98116;
