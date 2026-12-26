@@ -51,10 +51,22 @@ internal sealed class QuizInfoBodyTests
     [Test]
     public void A_grand_quiz_after_registration_opens_is_registered_and_names_the_date()
     {
-        var info = Info(Grand());
+        var info = Info(Grand(), Member);
 
         Assert.That(info["status"]!.GetValue<string>(), Is.EqualTo("registered"));
         Assert.That(info["message"]!.GetValue<string>(), Is.EqualTo("You are registered. The quiz will be telecast live from our YouTube channel on 5 Dec"));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_signed_out_caller_is_told_to_sign_in_to_register_and_never_that_they_are_registered(bool grand)
+    {
+        var mega = MegaText.Replace("2026-12-01 20:00:00", "2026-12-07 20:00:00", StringComparison.Ordinal).Replace("2026-12-02 11:00:00", "2026-12-08 11:00:00", StringComparison.Ordinal);
+
+        var info = Info(grand ? Grand() : mega);
+
+        Assert.That(info["status"]!.GetValue<string>(), Is.EqualTo("upcoming"));
+        Assert.That(info["message"]!.GetValue<string>(), Is.EqualTo("Sign in to register. The quiz will be telecast live from our YouTube channel on " + (grand ? "5 Dec" : "1 to 6 Dec")));
     }
 
     [Test]
@@ -166,8 +178,8 @@ internal sealed class QuizInfoBodyTests
         var upcoming = registered.Replace("2026-11-20 09:00:00", "2026-12-03 09:00:00", StringComparison.Ordinal);
         var ended = MegaText.Replace("2026-12-10 00:00:00", "2026-12-02 11:59:00", StringComparison.Ordinal);
 
-        Assert.That(Info(registered)["status"]!.GetValue<string>(), Is.EqualTo("registered"));
-        Assert.That(Info(registered)["message"]!.GetValue<string>(), Does.StartWith("You are registered."));
+        Assert.That(Info(registered, Member)["status"]!.GetValue<string>(), Is.EqualTo("registered"));
+        Assert.That(Info(registered, Member)["message"]!.GetValue<string>(), Does.StartWith("You are registered."));
         Assert.That(Info(upcoming)["status"]!.GetValue<string>(), Is.EqualTo("upcoming"));
         Assert.That(Info(ended)["status"]!.GetValue<string>(), Is.EqualTo("ended"));
     }
