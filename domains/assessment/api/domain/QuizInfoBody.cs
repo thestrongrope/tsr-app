@@ -11,7 +11,7 @@ internal sealed record InfoCaller(int Token, bool IsSuperuser, bool CanTakePart)
 /// The body of GET /quiz/info (PHP api/quiz_info.php getQuizInfo, buildGrandQuizResponse, buildMegaQuizResponse, buildParticipationData), pure: the settings document, the clock and the caller in, the answer out.
 /// PHP compares the wall clock (get_current_time adds the IST offset and keeps the UTC label) with the sheet's dates as plain numbers, so "now" is the IST wall time labelled +00:00 (<see cref="QuizAdmin.WallLabelledUtc"/>),
 /// the sheet's dates are read as +00:00 unless they carry an offset, and every date is written as PHP's format('c'). A date PHP compares with null (no registration start, no quiz stop) behaves as PHP's comparison does.
-/// Deviation: dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
+/// Deviations: a signed-out caller is never "registered" (see Registration); dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
 /// </summary>
 internal static class QuizInfoBody
 {
@@ -123,7 +123,7 @@ internal static class QuizInfoBody
         }
         else if (Reached(today, timeline.RegistrationStart))
         {
-            (status, message) = ("registered", Registered(settings));
+            (status, message) = Registration(settings, caller);
         }
 
         var timing = new JsonObject
@@ -193,14 +193,14 @@ internal static class QuizInfoBody
         }
 
         var started = Reached(today, timeline.RegistrationStart) && timeline.QuizStop is { } quizStop && today <= quizStop;
-        var (overall, message) = MegaStatus(settings, today, timeline, currentDay, started);
+        var (overall, message) = MegaStatus(settings, today, timeline, currentDay, started, caller);
         var timing = new JsonObject { ["registration_start"] = Stamp(timeline.RegistrationStart), ["quiz_stop"] = Stamp(timeline.QuizStop) };
         var total = settings.Str("total_quizzes") is null ? timeline.Episodes.Count : (int)Math.Clamp(settings.Int("total_quizzes"), int.MinValue, int.MaxValue);
         var episodes = new JsonObject { ["total"] = total, ["current_day"] = currentDay, ["current_episode"] = currentEpisode, ["next_episode"] = nextEpisode, ["list"] = list };
         return Assemble(settings, "mega", overall, message, caller, timing, "episodes", episodes);
     }
 
-    private static (string Status, string? Message) MegaStatus(QuizSettings settings, DateTimeOffset today, Timeline timeline, int currentDay, bool started)
+    private static (string Status, string? Message) MegaStatus(QuizSettings settings, DateTimeOffset today, Timeline timeline, int currentDay, bool started, InfoCaller? caller)
     {
         if (Reached(today, timeline.QuizStop))
         {
@@ -212,11 +212,15 @@ internal static class QuizInfoBody
             return ("live", "Quiz is ongoing! Check the episodes list for participation links.");
         }
 
-        return started ? ("registered", Registered(settings)) : ("upcoming", null);
+        return started ? Registration(settings, caller) : ("upcoming", null);
     }
 
-    private static string Registered(QuizSettings settings) =>
-        "You are registered. The quiz will be telecast live from our YouTube channel on " + settings.Str("quiz_date");
+    /// <summary>Signing in is what registers a person, so only a member is "registered" (PHP said it to everyone, issue 472). The app titles "upcoming" as "Registration Open", in installed builds too.</summary>
+    private static (string Status, string Message) Registration(QuizSettings settings, InfoCaller? caller)
+    {
+        var telecast = "The quiz will be telecast live from our YouTube channel on " + settings.Str("quiz_date");
+        return caller is null ? ("upcoming", "Sign in to register. " + telecast) : ("registered", "You are registered. " + telecast);
+    }
 
     private static string? Stamp(DateTimeOffset? date) => date is null ? null : QuizAdmin.Stamp(date.Value);
 
