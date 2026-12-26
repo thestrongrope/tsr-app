@@ -156,7 +156,7 @@ internal static class QuizInfoBody
         return answer;
     }
 
-    private static JsonNode ListItem(Episode episode, string status, JsonNode? participation) => new JsonObject
+    private static JsonObject ListItem(Episode episode, string status, JsonNode? participation) => new JsonObject
     {
         ["id"] = episode.Number,
         ["number"] = episode.Number,
@@ -203,7 +203,7 @@ internal static class QuizInfoBody
                 (nextEpisode, nextStart) = (episode.Number, episode.Start);
             }
 
-            list.Add(ListItem(episode, status, participation));
+            list.Add((JsonNode)ListItem(episode, status, participation));
         }
 
         var started = Reached(today, timeline.RegistrationStart) && timeline.QuizStop is { } quizStop && today <= quizStop;
