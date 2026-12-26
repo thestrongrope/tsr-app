@@ -4,14 +4,23 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Domain;
 
-/// <summary>Who is asking: a signed-in member (token, name, whether they hold quiz:admin, whether the draw's rules let them take part). Signed out is null.</summary>
-internal sealed record InfoCaller(int Token, string? Name, bool IsSuperuser, bool CanTakePart);
+/// <summary>Who is asking: a signed-in member (token, name, whether they hold quiz:admin, whether the draw's rules let them take part), and the contact details that only prefill their own form. Signed out is null.</summary>
+internal sealed record InfoCaller(int Token, string? Name, bool IsSuperuser, bool CanTakePart)
+{
+    public string? Email { get; init; }
+
+    public string? City { get; init; }
+
+    public string? Country { get; init; }
+
+    public string? Mobile { get; init; }
+}
 
 /// <summary>
 /// The body of GET /quiz/info (PHP api/quiz_info.php getQuizInfo, buildGrandQuizResponse, buildMegaQuizResponse, buildParticipationData), pure: the settings document, the clock and the caller in, the answer out.
 /// PHP compares the wall clock (get_current_time adds the IST offset and keeps the UTC label) with the sheet's dates as plain numbers, so "now" is the IST wall time labelled +00:00 (<see cref="QuizAdmin.WallLabelledUtc"/>),
 /// the sheet's dates are read as +00:00 unless they carry an offset, and every date is written as PHP's format('c'). A date PHP compares with null (no registration start, no quiz stop) behaves as PHP's comparison does.
-/// Deviations: a signed-out caller is never "registered" (see Registration); a live grand quiz also carries "episodes" (see Grand); dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
+/// Deviations: a signed-out caller is never "registered" (see Registration); a live grand quiz also carries "episodes" (see Grand); a mega quiz sends an episode's form only when it may be opened, and names the latest started episode as the current one (see Mega); dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
 /// </summary>
 internal static class QuizInfoBody
 {
@@ -156,6 +165,16 @@ internal static class QuizInfoBody
         return answer;
     }
 
+    private static string EpisodeStatus(Episode episode, DateTimeOffset today)
+    {
+        if (today >= episode.Stop)
+        {
+            return "ended";
+        }
+
+        return today >= episode.Start ? "live" : "upcoming";
+    }
+
     private static JsonObject ListItem(Episode episode, string status, JsonNode? participation) => new JsonObject
     {
         ["id"] = episode.Number,
@@ -168,11 +187,17 @@ internal static class QuizInfoBody
         ["form_id"] = episode.FormId,
     };
 
+    /// <summary>
+    /// The installed apps' one button opens the form of current_episode, else of next_episode, else of the first in the list, and a form without its participation unfilled. So current_episode is the live episode or, between
+    /// episodes and after the last, the one that started last (the website set that one in bold), and an episode carries its form only while it may be opened: started, the quiz not stopped, and for an ended one the caller signed in.
+    /// </summary>
     private static JsonObject Mega(QuizSettings settings, DateTimeOffset today, Timeline timeline, InfoCaller? caller)
     {
         var list = new JsonArray();
         var currentDay = 0;
+        var stopped = Reached(today, timeline.QuizStop);
         int? currentEpisode = null;
+        var currentRank = (Live: false, Start: DateTimeOffset.MinValue);
         int? nextEpisode = null;
         var nextStart = default(DateTimeOffset);
         DateTimeOffset? previousStart = null;
@@ -185,25 +210,22 @@ internal static class QuizInfoBody
             }
 
             previousStart = episode.Start;
-            var status = "upcoming";
-            JsonNode? participation = null;
-            if (today >= episode.Stop)
+            var status = EpisodeStatus(episode, today);
+            if (status == "upcoming")
             {
-                status = "ended";
-                participation = caller is null ? null : Participation(episode.FormId, settings, caller);
+                if (nextEpisode is null || episode.Start < nextStart)
+                {
+                    (nextEpisode, nextStart) = (episode.Number, episode.Start);
+                }
             }
-            else if (today >= episode.Start)
+            else if (currentEpisode is null || (status == "live", episode.Start).CompareTo(currentRank) > 0)
             {
-                status = "live";
-                currentEpisode = episode.Number;
-                participation = caller is null ? null : Participation(episode.FormId, settings, caller);
-            }
-            else if (nextEpisode is null || episode.Start < nextStart)
-            {
-                (nextEpisode, nextStart) = (episode.Number, episode.Start);
+                (currentEpisode, currentRank) = (episode.Number, (status == "live", episode.Start));
             }
 
-            list.Add((JsonNode)ListItem(episode, status, participation));
+            var opens = !stopped && (status == "live" || (status == "ended" && caller is not null));
+            var participation = opens && caller is not null ? Participation(episode.FormId, settings, caller) : null;
+            list.Add((JsonNode)ListItem(opens ? episode : episode with { FormId = null }, status, participation));
         }
 
         var started = Reached(today, timeline.RegistrationStart) && timeline.QuizStop is { } quizStop && today <= quizStop;
@@ -239,8 +261,8 @@ internal static class QuizInfoBody
     private static string? Stamp(DateTimeOffset? date) => date is null ? null : QuizAdmin.Stamp(date.Value);
 
     /// <summary>
-    /// PHP buildParticipationData: null without a form; else the form and the sheet's link template with the form, the member's token and their name filled in, as PHP's website did (index_quiz.php).
-    /// The app opens the address as it is and fills only {form_id}, so a placeholder with no value here is blanked, never sent.
+    /// PHP buildParticipationData: null without a form; else the form and the sheet's link template with the form and the member's own details filled in, as PHP's website did (index_quiz.php; {CITY} is "city, country").
+    /// The app opens the address as it is and fills only {form_id}, so a placeholder the member has no value for is blanked, never sent.
     /// </summary>
     private static JsonObject? Participation(string? formId, QuizSettings settings, InfoCaller caller)
     {
@@ -255,12 +277,14 @@ internal static class QuizInfoBody
             : template!
                 .Replace("{QUIZ_ID}", formId, StringComparison.Ordinal)
                 .Replace("{TOKEN}", caller.Token.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-                .Replace("{NAME}", Uri.EscapeDataString(caller.Name ?? string.Empty), StringComparison.Ordinal)
-                .Replace("{EMAIL}", string.Empty, StringComparison.Ordinal)
-                .Replace("{CITY}", string.Empty, StringComparison.Ordinal)
-                .Replace("{MOBILE}", string.Empty, StringComparison.Ordinal);
+                .Replace("{NAME}", Escaped(caller.Name), StringComparison.Ordinal)
+                .Replace("{EMAIL}", Escaped(caller.Email), StringComparison.Ordinal)
+                .Replace("{CITY}", Escaped(string.Join(", ", new[] { caller.City, caller.Country }.Where(part => !string.IsNullOrWhiteSpace(part)))), StringComparison.Ordinal)
+                .Replace("{MOBILE}", Escaped(caller.Mobile), StringComparison.Ordinal);
         return new JsonObject { ["form_id"] = formId, ["form_base_url"] = address };
     }
+
+    private static string Escaped(string? value) => Uri.EscapeDataString(value ?? string.Empty);
 
     private static JsonObject Assemble(QuizSettings settings, string type, string status, string? message, InfoCaller? caller, JsonObject timing, string middleKey, JsonObject middle)
     {

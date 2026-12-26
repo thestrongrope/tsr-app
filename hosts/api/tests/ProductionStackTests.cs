@@ -59,6 +59,22 @@ public sealed partial class ProductionStackTests
     public void No_second_proxy() =>
         Assert.That(Stack, Does.Not.Match(@"(?m)^  gateway:").And.Not.Contain("hosts/gateway").And.Not.Contain("conf.d"));
 
+    /// <summary>The older links PHP's website shared keep their class, MCQ, invite or guide: the text half. The other half asks nginx for each address in the "selftest" stage of hosts/app/Dockerfile.</summary>
+    [Test]
+    public void The_account_host_sends_the_older_shared_links_to_the_page_they_meant()
+    {
+        var folder = Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app");
+        var config = File.ReadAllText(Path.Combine(folder, "nginx.conf"));
+
+        Assert.That(config, Does.Contain("return 302 https://app.thestrongrope.com/$old_link;"));
+        foreach (var page in new[] { "#/join/$class", "#/mcq/$mcq", "#/link/$invite", "#/guide.php?guide=$slug", "#/class-registration" })
+        {
+            Assert.That(config, Does.Contain($"\"{page}\";"));
+        }
+
+        Assert.That(File.ReadAllText(Path.Combine(folder, "Dockerfile")), Does.Contain("FROM server AS selftest").And.Contain("sh /selftest.sh"));
+    }
+
     /// <summary>
     /// TC-SITE-R15-01, the text half: the site's server is built from hosts/site/Dockerfile.server, whose one setting answers an
     /// unknown address with the site's own not-found page. The other half runs inside that file's "selftest" build stage.

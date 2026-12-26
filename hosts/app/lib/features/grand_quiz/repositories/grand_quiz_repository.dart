@@ -202,6 +202,14 @@ class GrandQuizRepository {
                         'is_accessible': e.isAccessible,
                         'start': e.start?.toIso8601String(),
                         'end': e.end?.toIso8601String(),
+                        // Without it the copy would open the form unfilled.
+                        'participation': switch (e.participation) {
+                          null => null,
+                          final p => {
+                            'form_id': p.formId,
+                            'form_base_url': p.formBaseUrl,
+                          },
+                        },
                         'form_id': e.formId,
                       },
                     )

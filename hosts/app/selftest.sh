@@ -1,0 +1,45 @@
+#!/bin/sh
+# Run only inside the "selftest" stage of the Dockerfile (BusyBox sh, nc and grep; nginx already started on port 80).
+# Asks the account host's server for each old address. check <address> [page]: it must answer 302 to that page of the web app,
+# or to the web app's first page when none is given.
+set -eu
+
+check() {
+    want="Location: https://app.thestrongrope.com/${2:-}"
+    answer=$({ printf 'GET %s HTTP/1.0\r\nHost: account.thestrongrope.com\r\n\r\n' "$1"; sleep 0; } | nc -w 5 127.0.0.1 80 | tr -d '\r')
+    if ! echo "$answer" | head -n 1 | grep -q '^HTTP/1.1 302 ' || ! echo "$answer" | grep -qxF "$want"; then
+        echo "SELFTEST FAILED: $1 did not answer 302 with: $want"
+        echo "$answer"
+        exit 1
+    fi
+    echo "ok $1"
+}
+
+# The links shared today.
+check /join/ABC123 '#/join/ABC123'
+check /mcq/ABC123 '#/mcq/ABC123'
+check '/guide.php?guide=abuzar' '#/guide.php?guide=abuzar'
+
+# The links PHP's website shared before those, and still forwarded.
+check '/?c=ABC123' '#/join/ABC123'
+check '/index.php?c=ABC123&fbclid=x' '#/join/ABC123'
+check '/join.php?c=ABC123' '#/join/ABC123'
+check '/?sq=ABC123' '#/mcq/ABC123'
+check '/?utm_source=x&sq=ABC123' '#/mcq/ABC123'
+check '/mcq.php?sq=ABC123' '#/mcq/ABC123'
+check '/spot_quiz.php?sq=ABC123' '#/mcq/ABC123'
+check '/link.php?c=ABC123' '#/link/ABC123'
+check '/?guide=abu-zar' '#/guide.php?guide=abu-zar'
+check '/?register=class' '#/class-registration'
+check '/?student-profile' '#/class-registration'
+check /tsr_class.php '#/class-registration'
+
+# Not a link: a code of another shape, a code on another page, and every other address.
+check '/?c=a/../b'
+check '/?c=ABC%0d%0aX'
+check '/?abc=ABC123'
+check '/reports.php?c=ABC123'
+check '/?c=ABC123456789012345678901234567890123'
+check /
+check /class_sessions.php
+echo "all addresses answered as expected"
