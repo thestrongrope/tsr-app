@@ -15,7 +15,7 @@ public sealed partial class TestSheetsTests
     private static JsonObject InfoSettings(string title = "Info Quiz", string mode = "Live", string extra = "") => (JsonObject)JsonNode.Parse(
         """
         {"mode":"__MODE__","quiz_type":"GRAND","quiz_title":"__TITLE__","quiz_series":"S1","quiz_date":"2 Dec","quiz_registration":"2026-12-01 09:00:00","quiz_stop":"2026-12-03 00:00:00",
-            "link_template":"https://forms.invalid/f?usp=pp","excluded_tokens":"923004","episodes":{"1":{"start":"2026-12-02 11:00:00","stop":"2026-12-02 13:00:00","form_id":"FORM1"}}__EXTRA__}
+            "link_template":"https://forms.invalid/{QUIZ_ID}?usp=pp_url&t={TOKEN}&n={NAME}","excluded_tokens":"923004","episodes":{"1":{"start":"2026-12-02 11:00:00","stop":"2026-12-02 13:00:00","form_id":"FORM1"}}__EXTRA__}
         """
             .Replace("__MODE__", mode, StringComparison.Ordinal).Replace("__TITLE__", title, StringComparison.Ordinal).Replace("__EXTRA__", extra, StringComparison.Ordinal))!;
 
@@ -65,7 +65,7 @@ public sealed partial class TestSheetsTests
         var uatMember = (await Info(McqEditor)).Json!;
         var uatAdmin = (await Info(Admin)).Json!;
 
-        Assert.That(member["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/f"));
+        Assert.That(member["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/FORM1?usp=pp_url&t=923003&n=Sheet%20Mcq%20Editor"));
         Assert.That((member["auth"]!["method"]!.GetValue<string>(), member["auth"]!["can_register"]!.GetValue<bool>(), member["auth"]!["user_token"]!.GetValue<int>()), Is.EqualTo(("firebase", true, McqEditor)));
         Assert.That((member["is_superuser"]!.GetValue<bool>(), member["can_take_part"]!.GetValue<bool>()), Is.EqualTo((false, true)));
         Assert.That(excluded["can_take_part"]!.GetValue<bool>(), Is.False, "token 923004 is excluded by the settings");
