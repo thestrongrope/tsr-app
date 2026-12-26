@@ -74,6 +74,21 @@ public sealed partial class TestSheetsTests
     }
 
     [Test]
+    public async Task While_registration_is_open_a_member_is_registered_and_a_signed_out_caller_is_told_to_sign_in()
+    {
+        var settings = InfoSettings();
+        settings["episodes"]!["1"]!["start"] = "2026-12-02 20:00:00";
+        settings["episodes"]!["1"]!["stop"] = "2026-12-02 22:00:00";
+        await PutSettingsAsync(settings);
+
+        var member = (await Info(McqEditor)).Json!;
+        var signedOut = JsonNode.Parse((await InfoSignedOutAsync()).Body)!;
+
+        Assert.That((member["status"]!.GetValue<string>(), member["message"]!.GetValue<string>()), Is.EqualTo(("registered", "You are registered. The quiz will be telecast live from our YouTube channel on 2 Dec")));
+        Assert.That((signedOut["status"]!.GetValue<string>(), signedOut["message"]!.GetValue<string>()), Is.EqualTo(("upcoming", "Sign in to register. The quiz will be telecast live from our YouTube channel on 2 Dec")));
+    }
+
+    [Test]
     public async Task A_bad_bearer_or_a_bearer_of_no_member_is_401_authentication_failed_and_no_credentials_is_not_refused()
     {
         await PutSettingsAsync(InfoSettings());
