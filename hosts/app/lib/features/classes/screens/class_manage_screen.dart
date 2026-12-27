@@ -8,6 +8,7 @@ import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../reports/widgets/report_search.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../models/class_manage.dart';
@@ -154,10 +155,19 @@ class ClassManageScreen extends ConsumerWidget {
 /// so (`canChangeStudents`: a teacher of an open level, or a coordinator), each
 /// row can remove its student and the bar offers adding one by token number
 /// (a teacher has no member search); the server decides again on every call.
-class ClassRosterScreen extends ConsumerWidget {
+class ClassRosterScreen extends ConsumerStatefulWidget {
   final int classId;
 
   const ClassRosterScreen({super.key, required this.classId});
+
+  @override
+  ConsumerState<ClassRosterScreen> createState() => _ClassRosterScreenState();
+}
+
+class _ClassRosterScreenState extends ConsumerState<ClassRosterScreen> {
+  String _query = '';
+
+  int get classId => widget.classId;
 
   Future<void> _remove(
     BuildContext context,
@@ -202,7 +212,7 @@ class ClassRosterScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final roster = ref.watch(classRosterProvider(classId));
     final canChange = roster.value?.canChangeStudents ?? false;
     final canOpenCard = ref
@@ -232,54 +242,72 @@ class ClassRosterScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: roster.when(
-        loading: () => const ClassLoadingSkeleton(),
-        error: (e, _) => AppErrorView(
-          error: e,
-          onRetry: () => ref.invalidate(classRosterProvider(classId)),
-        ),
-        data: (roster) {
-          final students = roster.students;
-          if (students.isEmpty) {
-            return const Center(child: Text('No students in this class.'));
-          }
-          return ListView.separated(
-            itemCount: students.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, i) => ListTile(
-              leading: students[i].mcqAdmin
-                  ? Icon(Icons.verified_user, color: AppTheme.primaryGreen)
-                  : const Icon(Icons.person_outline),
-              title: Text(students[i].name),
-              subtitle: Text('Token ${students[i].token}'),
-              onTap: canOpenCard
-                  ? () => context.push(
-                      AppRoutes.studentCardPath(students[i].token),
-                    )
-                  : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    key: Key('copy-student-${students[i].token}'),
-                    tooltip: 'Copy ${students[i].name}',
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: () => copyStudents(context, [
-                      students[i],
-                    ], withContacts: false),
-                  ),
-                  if (roster.canChangeStudents)
-                    IconButton(
-                      key: Key('remove-student-${students[i].token}'),
-                      tooltip: 'Remove ${students[i].name}',
-                      icon: const Icon(Icons.person_remove_outlined),
-                      onPressed: () => _remove(context, ref, students[i]),
-                    ),
-                ],
-              ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: ReportSearchField(
+              hint: 'Search name or token',
+              onChanged: (value) => setState(() => _query = value),
             ),
-          );
-        },
+          ),
+          Expanded(
+            child: roster.when(
+              loading: () => const ClassLoadingSkeleton(),
+              error: (e, _) => AppErrorView(
+                error: e,
+                onRetry: () => ref.invalidate(classRosterProvider(classId)),
+              ),
+              data: (data) => _list(context, data, canOpenCard),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context, TeacherRoster roster, bool canOpenCard) {
+    if (roster.students.isEmpty) {
+      return const Center(child: Text('No students in this class.'));
+    }
+    final students = [
+      for (final s in roster.students)
+        if (matchesSearch(_query, [s.name, '${s.token}'])) s,
+    ];
+    if (students.isEmpty) {
+      return const Center(child: Text('No student matches your search.'));
+    }
+    return ListView.separated(
+      itemCount: students.length,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, i) => ListTile(
+        leading: students[i].mcqAdmin
+            ? Icon(Icons.verified_user, color: AppTheme.primaryGreen)
+            : const Icon(Icons.person_outline),
+        title: Text(students[i].name),
+        subtitle: Text('Token ${students[i].token}'),
+        onTap: canOpenCard
+            ? () => context.push(AppRoutes.studentCardPath(students[i].token))
+            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: Key('copy-student-${students[i].token}'),
+              tooltip: 'Copy ${students[i].name}',
+              icon: const Icon(Icons.copy_rounded),
+              onPressed: () =>
+                  copyStudents(context, [students[i]], withContacts: false),
+            ),
+            if (roster.canChangeStudents)
+              IconButton(
+                key: Key('remove-student-${students[i].token}'),
+                tooltip: 'Remove ${students[i].name}',
+                icon: const Icon(Icons.person_remove_outlined),
+                onPressed: () => _remove(context, ref, students[i]),
+              ),
+          ],
+        ),
       ),
     );
   }

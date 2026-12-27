@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/unfinished_draft_card.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../classes/providers/providers.dart';
+import '../../reports/widgets/report_search.dart';
 import '../models/mcq_manage.dart';
 import '../providers/mcq_manage_provider.dart';
 import '../../../core/utils/user_message.dart';
@@ -44,32 +47,41 @@ class McqManageListScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: quizzesAsync.when(
-        data: (data) => _McqManageListBody(classId: classId, data: data),
-        loading: () => const _McqManageSkeleton(),
-        error: (error, _) => ListView(
-          padding: withTabBarInset(
-            context,
-            const EdgeInsets.fromLTRB(
-              AppTheme.screenPadding,
-              AppTheme.spacing4XL,
-              AppTheme.screenPadding,
-              AppTheme.spacing3XL,
-            ),
-          ),
-          children: [
-            _McqDrafts(
-              classId: classId,
-              access: draftAccessFor(loaded: false, error: error),
-            ),
-            AppSurfaceCard(
-              child: AppErrorView(
-                error: error,
-                onRetry: () => ref.invalidate(mcqManageListProvider(classId)),
+      body: Column(
+        children: [
+          // Outside the list, so it keeps its text while the list reloads.
+          _McqSearchField(classId: classId),
+          Expanded(
+            child: quizzesAsync.when(
+              data: (data) => _McqManageListBody(classId: classId, data: data),
+              loading: () => const _McqManageSkeleton(),
+              error: (error, _) => ListView(
+                padding: withTabBarInset(
+                  context,
+                  const EdgeInsets.fromLTRB(
+                    AppTheme.screenPadding,
+                    AppTheme.spacing4XL,
+                    AppTheme.screenPadding,
+                    AppTheme.spacing3XL,
+                  ),
+                ),
+                children: [
+                  _McqDrafts(
+                    classId: classId,
+                    access: draftAccessFor(loaded: false, error: error),
+                  ),
+                  AppSurfaceCard(
+                    child: AppErrorView(
+                      error: error,
+                      onRetry: () =>
+                          ref.invalidate(mcqManageListProvider(classId)),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       floatingActionButton: TabBarFabLift(
         child: FloatingActionButton.extended(
@@ -84,6 +96,91 @@ class McqManageListScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Searches the class's quizzes on the server, once the typing pauses.
+class _McqSearchField extends ConsumerStatefulWidget {
+  const _McqSearchField({required this.classId});
+
+  final int classId;
+
+  @override
+  ConsumerState<_McqSearchField> createState() => _McqSearchFieldState();
+}
+
+class _McqSearchFieldState extends ConsumerState<_McqSearchField> {
+  static const _debounce = Duration(milliseconds: 350);
+
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _onChanged(String text) {
+    _timer?.cancel();
+    _timer = Timer(_debounce, () {
+      ref.read(mcqManageSearchProvider(widget.classId).notifier).state = text
+          .trim();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: ReportSearchField(
+      hint: 'Search name, topic or class code',
+      onChanged: _onChanged,
+    ),
+  );
+}
+
+/// The foot of a list with more pages. It is built only when the list's end is
+/// in reach (also when a page does not fill the window), and then fetches the
+/// next one.
+class _McqLoadMore extends ConsumerStatefulWidget {
+  const _McqLoadMore({super.key, required this.classId});
+
+  final int classId;
+
+  @override
+  ConsumerState<_McqLoadMore> createState() => _McqLoadMoreState();
+}
+
+class _McqLoadMoreState extends ConsumerState<_McqLoadMore> {
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() => _failed = false);
+    try {
+      await ref.read(mcqManageListProvider(widget.classId).notifier).loadMore();
+    } catch (_) {
+      // Logged by the repository; the Retry button is what the member sees.
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: _failed
+        ? TextButton(
+            onPressed: _load,
+            child: const Text('Could not load more. Retry'),
+          )
+        : const Padding(
+            padding: EdgeInsets.all(12),
+            child: CircularProgressIndicator(),
+          ),
+  );
 }
 
 /// The class's unfinished quizzes (new or being edited), offered to continue.
@@ -125,6 +222,7 @@ class _McqManageListBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final searching = ref.watch(mcqManageSearchProvider(classId)).isNotEmpty;
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(mcqManageListProvider(classId));
@@ -137,7 +235,9 @@ class _McqManageListBody extends ConsumerWidget {
           _McqDrafts(classId: classId, access: DraftAccess.granted),
           _buildHeader(context),
           const SizedBox(height: 16),
-          if (data.items.isEmpty)
+          if (data.items.isEmpty && searching)
+            const Center(child: Text('No quiz matches your search.'))
+          else if (data.items.isEmpty)
             _McqEmptyState(classId: classId)
           else
             CardColumns(
@@ -146,6 +246,10 @@ class _McqManageListBody extends ConsumerWidget {
                   _McqQuizCard(classId: classId, quiz: quiz),
               ],
             ),
+          // A new foot for each list received (a next page, or a reload), so
+          // each one fetches once.
+          if (data.hasNext)
+            _McqLoadMore(key: ObjectKey(data), classId: classId),
           const SizedBox(height: 80),
         ],
       ),

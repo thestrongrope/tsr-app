@@ -362,6 +362,104 @@ public sealed class FeedbackToldTests
         }
     }
 
+    private const string WithVersion = """{"tellSender":true,"releasedVersion":"2.0.4"}""";
+
+    private async Task<JsonNode> MineAsync() =>
+        (await kit.SendAsync(Sender, HttpMethod.Get, "/feedback")).Json!["items"]![0]!;
+
+    private async Task<JsonNode> ListedAsync() =>
+        (await kit.SendAsync(Named, HttpMethod.Get, "/admin/feedback")).Json!["items"]![0]!;
+
+    // TC-FEEDBACK-R67-01
+    [Test]
+    public async Task The_version_is_answered_to_the_reviewer_and_to_the_member()
+    {
+        await AddFeedbackAsync(1);
+
+        var reply = await HandleAsync(1, """{"tellSender":false,"releasedVersion":"  2.0.4  "}""");
+
+        ExpectResult(reply, "not_asked");
+        Assert.That(reply.Json!["item"]!["releasedVersion"]?.GetValue<string>(), Is.EqualTo("2.0.4"));
+        Assert.That((await ListedAsync())["releasedVersion"]?.GetValue<string>(), Is.EqualTo("2.0.4"));
+        Assert.That((await MineAsync())["releasedVersion"]?.GetValue<string>(), Is.EqualTo("2.0.4"));
+        await ExpectNothingSentAsync();
+    }
+
+    // TC-FEEDBACK-R67-02: what an app that does not know the field sends, and a blank one.
+    [TestCase(null)]
+    [TestCase("""{"tellSender":true}""")]
+    [TestCase("""{"tellSender":true,"releasedVersion":null}""")]
+    [TestCase("""{"tellSender":true,"releasedVersion":"   "}""")]
+    public async Task Without_a_version_the_item_has_none(string? json)
+    {
+        await AddFeedbackAsync(1);
+
+        var reply = await HandleAsync(1, json);
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(reply.Json!["item"]!.AsObject().ContainsKey("releasedVersion"), Is.True);
+        Assert.That(reply.Json["item"]!["releasedVersion"], Is.Null);
+        Assert.That((await MineAsync())["releasedVersion"], Is.Null);
+    }
+
+    // TC-FEEDBACK-R68-01
+    [TestCase("\"2.0\"")]
+    [TestCase("\"v2.0.4\"")]
+    [TestCase("\"2.0.4+10\"")]
+    [TestCase("\"2.0.4.1\"")]
+    [TestCase("\"12345.0.0\"")]
+    [TestCase("\"2.0.\\u0664\"")]
+    [TestCase("204")]
+    public async Task A_value_that_is_not_a_version_is_refused_and_changes_nothing(string value)
+    {
+        await AddFeedbackAsync(1);
+
+        var reply = await HandleAsync(1, $$"""{"tellSender":true,"releasedVersion":{{value}}}""");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity), reply.Body);
+        Assert.That(reply.Detail, Is.EqualTo("releasedVersion must be a version like 2.0.4"));
+        await ExpectUnhandledAsync(1);
+        await ExpectNothingSentAsync();
+    }
+
+    // TC-FEEDBACK-R69-01
+    [Test]
+    public async Task The_one_message_names_the_version_before_the_note()
+    {
+        await AddFeedbackAsync(1);
+
+        ExpectResult(await HandleAsync(1, """{"tellSender":true,"note":"It is in the app","releasedVersion":"2.0.4"}"""), "told");
+
+        const string Body = "Thank you for your feedback: \"I would like an Islamic calendar\". Released in version 2.0.4. It is in the app";
+        var inbox = await InboxAsync();
+        Assert.That(inbox, Has.Count.EqualTo(1));
+        Assert.That(inbox[0]!["body"]!.GetValue<string>(), Is.EqualTo(Body));
+        Assert.That((await PushAsync())["body"]!.GetValue<string>(), Is.EqualTo(Body));
+        Assert.That(await PushesAsync(), Is.EqualTo(2));
+    }
+
+    // TC-FEEDBACK-R70-01: a repeat changes nothing; unhandle clears the version, so the next mark can give another, with no second message.
+    [Test]
+    public async Task The_version_changes_only_by_unhandling_and_sends_nothing_again()
+    {
+        await AddFeedbackAsync(1);
+        ExpectResult(await HandleAsync(1, WithVersion), "told");
+
+        var repeat = await HandleAsync(1, """{"tellSender":true,"releasedVersion":"2.0.5"}""");
+        ExpectResult(repeat, "already_handled");
+        Assert.That(repeat.Json!["item"]!["releasedVersion"]?.GetValue<string>(), Is.EqualTo("2.0.4"));
+
+        var unhandled = await UnhandleAsync(1);
+        Assert.That(unhandled.Json!["item"]!["releasedVersion"], Is.Null);
+        Assert.That((await MineAsync())["releasedVersion"], Is.Null);
+
+        var again = await HandleAsync(1, """{"tellSender":true,"releasedVersion":"2.0.5"}""");
+        ExpectResult(again, "already_told");
+        Assert.That(again.Json!["item"]!["releasedVersion"]?.GetValue<string>(), Is.EqualTo("2.0.5"));
+        Assert.That(await InboxAsync(), Has.Count.EqualTo(1));
+        Assert.That(await PushesAsync(), Is.EqualTo(2));
+    }
+
     // TC-FEEDBACK-R43-01
     [TestCase(null)]
     [TestCase("{}")]

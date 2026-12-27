@@ -19,6 +19,11 @@ import 'package:the_strong_rope/features/classes/widgets/manage_students_tab.dar
 
 import '../../support/content_width.dart';
 
+final _dialogField = find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.byType(TextField),
+);
+
 Widget _host(Widget home, List<Override> overrides) {
   return ProviderScope(
     overrides: overrides,
@@ -274,7 +279,7 @@ void main() {
       await tester.tap(find.byKey(const Key('add-student')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '900123');
+      await tester.enterText(_dialogField, '900123');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
@@ -291,7 +296,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('add-student')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '0');
+      await tester.enterText(_dialogField, '0');
       await tester.pump();
 
       final add = tester.widget<FilledButton>(
@@ -315,7 +320,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('remove-student-1')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Moved away');
+      await tester.enterText(_dialogField, 'Moved away');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
       await tester.pumpAndSettle();

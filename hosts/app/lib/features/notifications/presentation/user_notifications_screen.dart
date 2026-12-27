@@ -53,6 +53,11 @@ class _UserNotificationsScreenState
   Widget build(BuildContext context) {
     final state = ref.watch(userNotificationsProvider);
     final filteredNotifications = _filterNotifications(state.notifications);
+    // Unread filters only what is loaded, so older unread ones need loading.
+    final loadedUnread = state.notifications.where((n) => !n.isRead).length;
+    final canLoadMore =
+        state.hasMore &&
+        (_selectedFilter == 'All' || state.unreadCount > loadedUnread);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -138,7 +143,8 @@ class _UserNotificationsScreenState
               ? const Center(child: CircularProgressIndicator())
               : state.error != null && state.notifications.isEmpty
               ? _buildErrorState(context, state.error!)
-              : filteredNotifications.isEmpty
+              : filteredNotifications.isEmpty &&
+                    (state.notifications.isEmpty || !canLoadMore)
               ? _buildEmptyState(context)
               : ListView.builder(
                   padding: withTabBarInset(
@@ -148,31 +154,20 @@ class _UserNotificationsScreenState
                   itemCount:
                       (state.isSavedCopy ? 1 : 0) +
                       filteredNotifications.length +
-                      (state.hasMore && _selectedFilter == 'All' ? 1 : 0),
+                      (canLoadMore ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (state.isSavedCopy) {
                       if (index == 0) return const _SavedCopyNotice();
                       index -= 1;
                     }
                     if (index == filteredNotifications.length) {
-                      return state.isLoading
-                          ? const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(16),
-                                child: CircularProgressIndicator(),
-                              ),
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Center(
-                                child: TextButton(
-                                  onPressed: () => ref
-                                      .read(userNotificationsProvider.notifier)
-                                      .fetchNotifications(),
-                                  child: const Text('Load More'),
-                                ),
-                              ),
-                            );
+                      return _LoadMoreRow(
+                        isLoading: state.isLoading,
+                        noneShown: filteredNotifications.isEmpty,
+                        onPressed: () => ref
+                            .read(userNotificationsProvider.notifier)
+                            .fetchNotifications(),
+                      );
                     }
 
                     final isLastItem =
@@ -304,6 +299,40 @@ class _UserNotificationsScreenState
             },
             child: const Text('Retry'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The row under the list that loads the next page.
+class _LoadMoreRow extends StatelessWidget {
+  const _LoadMoreRow({
+    required this.isLoading,
+    required this.noneShown,
+    required this.onPressed,
+  });
+
+  final bool isLoading;
+
+  /// True when the filter hides every loaded row.
+  final bool noneShown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        children: [
+          if (noneShown) const Text('No unread notifications loaded yet'),
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: CircularProgressIndicator(),
+            )
+          else
+            TextButton(onPressed: onPressed, child: const Text('Load More')),
         ],
       ),
     );

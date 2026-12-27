@@ -28,6 +28,7 @@ class _FakeRepository extends McqManageRepository {
     int classId, {
     int page = 1,
     int pageSize = 20,
+    String? search,
   }) async {
     if (listFails) throw Exception('offline');
     return const McqManageListResponse(

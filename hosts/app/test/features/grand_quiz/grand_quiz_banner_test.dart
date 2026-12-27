@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
 import 'package:the_strong_rope/features/grand_quiz/models/quiz_info.dart';
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
@@ -43,6 +44,51 @@ void main() {
     expect(find.text('LIVE'), findsOneWidget);
     expect(find.text('Quiz Link'), findsOneWidget);
   });
+
+  for (final status in ['live', 'upcoming']) {
+    testWidgets('signed out, the button of a quiz that is $status leads to '
+        'the sign-in screen', (tester) async {
+      final opened = <String>[];
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: SingleChildScrollView(
+                child: GrandQuizBanner(open: (url) async => opened.add(url)),
+              ),
+            ),
+          ),
+          GoRoute(path: '/login', builder: (_, _) => const Text('login')),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            grandQuizProvider.overrideWith(
+              (ref) => _LiveQuiz({
+                'status': status,
+                'youtube_url': 'https://youtube.invalid',
+                'auth': {'method': 'none'},
+              }),
+            ),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('Sign in to take part'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('login'), findsOneWidget);
+      expect(opened, isEmpty);
+    });
+  }
 
   group('a mega quiz', () {
     testWidgets('each episode that has a form opens its own, prefilled', (
@@ -124,6 +170,7 @@ void main() {
 }
 
 const _grand = <String, dynamic>{
+  'auth': {'method': 'firebase'},
   'status': 'live',
   'name': 'Grand Quiz',
   'episodes': {
@@ -137,6 +184,7 @@ const _grand = <String, dynamic>{
 
 /// Episode 1 has ended, 2 is live and 3 has not started.
 Map<String, dynamic> _mega() => {
+  'auth': {'method': 'firebase'},
   'type': 'mega',
   'status': 'live',
   'name': 'Mega Quiz',

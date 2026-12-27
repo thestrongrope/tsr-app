@@ -27,7 +27,8 @@ HTTP 200
 jsonpath "$.*" count == 4
 jsonpath "$.page" == 1
 jsonpath "$.pageSize" == 50
-jsonpath "$.items[0].*" count == 5
+jsonpath "$.items[0].*" count == 6
+jsonpath "$.items[0].releasedVersion" == null
 jsonpath "$.items[0].id" == {{feedback_id}}
 jsonpath "$.items[0].text" == "Please sort the list by date"
 jsonpath "$.items[0].createdAt" matches /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/

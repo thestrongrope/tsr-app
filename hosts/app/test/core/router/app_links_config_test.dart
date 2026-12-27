@@ -181,7 +181,12 @@ void main() {
         r'return 302 https://app.thestrongrope.com/#/guide.php$is_args$args;',
       ),
     );
-    expect(account, contains('return 302 https://app.thestrongrope.com/;'));
+    // The older link forms go to their page, any other address to the first
+    // page (each one is asked for in hosts/app/selftest.sh).
+    expect(
+      account,
+      contains(r'return 302 https://app.thestrongrope.com/$old_link;'),
+    );
     expect(account, contains('root /usr/share/nginx/account;'));
 
     final aasa = File(

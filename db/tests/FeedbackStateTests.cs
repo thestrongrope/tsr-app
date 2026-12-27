@@ -261,7 +261,7 @@ public sealed class FeedbackStateTests
         Assert.That(items[2]!["note"]!.GetValue<string>(), Is.EqualTo("It is in version 2.0.3."));
         foreach (var item in items)
         {
-            Assert.That(item!.AsObject().Select(p => p.Key), Is.EqualTo(["id", "text", "createdAt", "state", "note"]));
+            Assert.That(item!.AsObject().Select(p => p.Key), Is.EqualTo(["id", "text", "createdAt", "state", "note", "releasedVersion"]));
         }
     }
 

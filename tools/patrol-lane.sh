@@ -164,6 +164,11 @@ load_patrol_quiz_stats() {
 # A drawable quiz with nothing drawn (after the stats load: it sets quiz_day).
 load_patrol_quiz_winners() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_QUIZ_WINNERS" > /dev/null
+  # Only the quiz sign-in journey starts signed out, and a UAT quiz is hidden from a guest.
+  if [ "${TSR_PATROL_JOURNEY:-}" = persona_member_quiz_sign_in_test.dart ]; then
+    echo "update assessment.quiz_state set document = jsonb_set(document, '{mode}', '\"Live\"') where name = 'settings'" \
+      | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
+  fi
 }
 
 # One dedicated class holding legacy extra-student text (code XST1), for the extra-students migration journey.
