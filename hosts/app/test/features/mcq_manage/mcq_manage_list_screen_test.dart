@@ -27,6 +27,7 @@ class _FakeRepository extends McqManageRepository {
     int classId, {
     int page = 1,
     int pageSize = 20,
+    String? search,
   }) async => McqManageListResponse(
     total: 2,
     page: 1,
