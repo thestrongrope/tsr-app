@@ -226,6 +226,10 @@ load_patrol_report_rows() {
 # Two sent notifications that once stopped the send history from loading, for the send history journey.
 load_patrol_notification_history() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_NOTIFICATION_HISTORY" > /dev/null
+}
+
+# The two standard MCQs the class form's offer journey picks from.
+load_patrol_mcq_after_form() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_AFTER_FORM" > /dev/null
 }
 
@@ -298,6 +302,7 @@ YML
     load_patrol_missing_details
     load_patrol_report_rows
     load_patrol_notification_history
+    load_patrol_mcq_after_form
     load_patrol_teacher_class
     load_patrol_event_calendar
     load_patrol_matrix_sessions
