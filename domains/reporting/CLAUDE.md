@@ -12,7 +12,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-download` | `GET /saved-reports/{key}/download` | built (xlsx or PDF through platform's `ReportExport`) |
 | `report-message` | `POST /saved-reports/{key}/rows/{id}/message` | built; the WhatsApp text, and with `open` the teacher's number after the record |
 
-Nine reports, all version 1: `class-summary`, `conduction`, `mcq-adherence` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
+Ten reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
 ## Owns
 
@@ -34,7 +34,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 
 ## Rules specific to this domain
 
-- A new report goes on a shelf (`ReportCatalog.Shelves`): that lists it in every app that knows its layout. A new way of drawing needs a new `layout` word, never `table`.
+- A new report goes on a shelf (`ReportCatalog.Shelves`): that lists it in every app that knows its layout. A new way of drawing needs a new `ReportLayout`, never `table`. With `weeks` the week columns are added at each run (`ReportRunner.For`): read a run's columns from `FilteredReport.Definition`, never from the catalog.
 - The domain that owns the question owns the data, its rules and its access rule; `reporting` owns definitions, running and downloads. It writes no SQL over another domain's data.
 - A change to what a report asks (columns, figures, rules, order) is a new version of its definition.
 - The MCQ adherence report here and `GET /reports/mcq-adherence` (classes) must answer alike: `db/tests/SavedReportTests.cs` `TC_REP_R40_01...` compares them over HTTP. Every difference needs the owner's approval (REP-R40).
@@ -42,7 +42,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 - The run log never holds the search text or the rows.
 - A teacher's number leaves only in the answer to `open: true`, after the record is committed; never log it, the text or a name.
 - A `Count` figure counts the items its `Behind` names, so never give a count its own source of truth.
-- A `Figure` is worked out by the source (`ClassFigures` in classes); one that opens must have as many items behind it (`SavedClassReportTests.cs` counts them). Class summary and Conduction answer as `GET /reports/summary` and `/conduction` do, compared over HTTP there.
+- A `Figure` is worked out by the source (`ClassFigures` in classes); one that opens must have as many items behind it (`SavedClassReportTests.cs` counts them). Class summary and Conduction answer as `GET /reports/summary` and `/conduction` do, and the Weekly report as `/weekly`, compared over HTTP there.
 - A share is named by what it is a share of, never "Conduction %" (REP-R53).
 - The weekly reports answer as This Week and the pending report do: `db/tests/SavedWeeklyReportTests.cs` compares them over HTTP.
 

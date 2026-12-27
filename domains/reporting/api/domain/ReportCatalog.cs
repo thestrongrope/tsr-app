@@ -118,6 +118,11 @@ internal static class ReportCatalog
         ],
         Order: null);
 
+    // The weeks are added at each run (ReportRunner.For).
+    private static ReportDefinition WeekByWeek { get; } = new(
+        "weekly", 1, "Weekly report", "Which classes were held, not held or have no form, week by week.", ClassReportSource.Weekly, PeriodKind.LastFourWeeks,
+        [.. ClassColumns()], Order: null, Layout: ReportLayout.Weeks);
+
     /// <summary>The reports as a reader's list shows them, in order. Every report there is stands on one shelf.</summary>
     public static IReadOnlyList<ReportShelf> Shelves { get; } =
     [
@@ -135,6 +140,7 @@ internal static class ReportCatalog
             new(ClassSummary, "Class summary (new)", "How each class did over a period, and what was taught"),
             new(Conduction, "Conduction (new)", "Weeks held, not held and not filled, class by class"),
             new(McqAdherence, "MCQ Adherence (new)", "The same figures from a saved report"),
+            new(WeekByWeek, "Weekly report (new)", "Which classes were held, week by week"),
         ]),
     ];
 

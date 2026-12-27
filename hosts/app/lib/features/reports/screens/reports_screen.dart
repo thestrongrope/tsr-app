@@ -50,7 +50,10 @@ const _savedLooks = <String, (IconData, Color)>{
   'subjects-not-taught': (Icons.menu_book_outlined, Color(0xFF5E35B1)),
   'low-attendance': (Icons.trending_down_outlined, Color(0xFF00838F)),
   'pending-work': (Icons.pending_actions_outlined, Color(0xFF6D4C41)),
+  'class-summary': (Icons.summarize_outlined, Color(0xFF1565C0)),
+  'conduction': (Icons.event_available_outlined, Color(0xFF2E7D32)),
   'mcq-adherence': (Icons.rule_outlined, Color(0xFF6D4C41)),
+  'weekly': (Icons.calendar_view_week_outlined, Color(0xFF00695C)),
 };
 const _newReportLook = (Icons.insert_chart_outlined, Color(0xFF455A64));
 

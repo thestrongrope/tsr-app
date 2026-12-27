@@ -5,8 +5,8 @@ using Tsr.Access.Api;
 namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
-/// Class summary and Conduction for the saved reports (issue 504): the queries and the arithmetic of the two reports they replace (<see cref="SummaryRows"/>, <see cref="SummaryFigures"/>, <see cref="ConductionReport"/>),
-/// with both shares, held of expected and held of the forms filled, in each. "Not filled" is never below 0, so that it is the number of dates behind it.
+/// Class summary, Conduction and the Weekly report for the saved reports (issue 504): the queries and the arithmetic of the reports they replace (<see cref="SummaryRows"/>, <see cref="SummaryFigures"/>, <see cref="ConductionReport"/>, <see cref="WeeklyGrid"/>),
+/// with both shares, held of expected and held of the forms filled, in the first two. "Not filled" is never below 0, so that it is the number of dates behind it.
 /// </summary>
 internal static class ClassFigures
 {
@@ -38,6 +38,21 @@ internal static class ClassFigures
         var listed = ConductionReport.Summarise(rows).Select(f => new ListedClass(idOf[f.Class], null, FiguresOf(f)));
         return new Found([.. listed], [.. rows.Select(ItemOf)], read.Count < ConductionReport.MaxRows);
     }
+
+    /// <summary>
+    /// Every class with, under the first day of each week (YYYY-MM-DD), how many times it was held; 0 when it was not held, and no figure for a week without a form.
+    /// </summary>
+    public static async Task<Found> WeeklyAsync(NpgsqlDataSource db, int[] ids, IReadOnlyList<ReportClass> inScope, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var (sessions, complete) = await WeeklySessions.ByClassAndDayAsync(db, ids, from, to, ct);
+        var weeks = WeeklyGrid.Months(from, to).SelectMany(m => m.Weeks).ToList();
+        return new Found([.. inScope.Select(c => new ListedClass(c.Id, null, HeldIn(weeks, sessions.GetValueOrDefault(c.Id) ?? [])))], [], complete);
+    }
+
+    private static Dictionary<string, int> HeldIn(List<IReadOnlyList<DateOnly>> weeks, Dictionary<DateOnly, int> conducted) => weeks
+        .Select(days => (Key: days[0].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Cell: WeeklyGrid.Read(WeeklyGrid.CellOf(conducted, days))))
+        .Where(w => w.Cell.Status != "notFilled")
+        .ToDictionary(w => w.Key, w => w.Cell.Sessions);
 
     private static Dictionary<string, int> FiguresOf(SummaryRows.Row row)
     {

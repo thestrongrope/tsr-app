@@ -11,6 +11,7 @@ import '../providers/reports_provider.dart';
 import '../widgets/level_filter.dart';
 import '../widgets/month_range.dart';
 import '../widgets/report_search.dart';
+import '../widgets/weekly_cards.dart';
 import '../widgets/weekly_grid.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -228,7 +229,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
     final week = data.weeks[index];
 
     return [
-      _WeekStepper(
+      WeekStepper(
         label: '${week.month} · ${week.label}',
         range: '${week.from} to ${week.to}',
         onPrevious: index == 0
@@ -242,75 +243,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
       ...filters,
       for (final c in classes)
         if (index < c.weeks.length)
-          _ClassWeekCard(summary: c, cell: c.weeks[index]),
+          ClassWeekCard(summary: c, cell: c.weeks[index]),
     ];
-  }
-}
-
-class _WeekStepper extends StatelessWidget {
-  const _WeekStepper({
-    required this.label,
-    required this.range,
-    required this.onPrevious,
-    required this.onNext,
-  });
-
-  final String label;
-  final String range;
-  final VoidCallback? onPrevious;
-  final VoidCallback? onNext;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      IconButton(
-        tooltip: 'Previous week',
-        icon: const Icon(Icons.chevron_left),
-        onPressed: onPrevious,
-      ),
-      Expanded(
-        child: Column(
-          children: [
-            Text(label, style: Theme.of(context).textTheme.titleMedium),
-            Text(
-              range,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
-            ),
-          ],
-        ),
-      ),
-      IconButton(
-        tooltip: 'Next week',
-        icon: const Icon(Icons.chevron_right),
-        onPressed: onNext,
-      ),
-    ],
-  );
-}
-
-class _ClassWeekCard extends StatelessWidget {
-  const _ClassWeekCard({required this.summary, required this.cell});
-
-  final WeeklyClass summary;
-  final WeeklyCell cell;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = weekCellLook(cell);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text('${summary.className} · ${summary.level}'),
-        subtitle: summary.teacher.isEmpty ? null : Text(summary.teacher),
-        trailing: Chip(
-          label: Text(look.label),
-          visualDensity: VisualDensity.compact,
-          labelStyle: TextStyle(color: look.color, fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
   }
 }
