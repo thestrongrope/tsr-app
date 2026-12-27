@@ -212,16 +212,8 @@ abstract class AppRoutes {
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
   static const adminSavedReports = '/admin/reports/saved';
-  static const adminSavedMcqAdherence = '$adminSavedReports/mcq-adherence';
-
-  // The weekly check (458).
-  static const adminSavedFormsNotFilled = '$adminSavedReports/forms-not-filled';
-  static const adminSavedFormsLate = '$adminSavedReports/forms-late';
-  static const adminSavedClassesNotHeld = '$adminSavedReports/classes-not-held';
-  static const adminSavedSubjectsNotTaught =
-      '$adminSavedReports/subjects-not-taught';
-  static const adminSavedLowAttendance = '$adminSavedReports/low-attendance';
-  static const adminSavedPendingWork = '$adminSavedReports/pending-work';
+  static String adminSavedReportPath(String key) =>
+      '$adminSavedReports/${Uri.encodeComponent(key)}';
 
   /// The rows behind one figure. Everything is in the address, so a reload in
   /// the browser keeps it.

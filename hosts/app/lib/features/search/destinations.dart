@@ -3,6 +3,7 @@ import '../../core/permissions/capabilities.dart';
 import '../../core/permissions/capabilities_classes.dart';
 import '../../core/permissions/capabilities_manage.dart';
 import '../../core/router/route_config.dart';
+import '../saved_reports/models/saved_report_list.dart';
 import 'models/search_result.dart';
 
 /// A place in the app that search can open (#557): a screen in Manage, a
@@ -320,48 +321,6 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['standard mcqs'],
   ),
   SearchDestination(
-    title: 'MCQ Adherence (new)',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedMcqAdherence,
-    allowed: _reports,
-  ),
-  SearchDestination(
-    title: 'Forms not filled',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedFormsNotFilled,
-    allowed: _reports,
-  ),
-  SearchDestination(
-    title: 'Forms filled late',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedFormsLate,
-    allowed: _reports,
-  ),
-  SearchDestination(
-    title: 'Classes not held',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedClassesNotHeld,
-    allowed: _reports,
-  ),
-  SearchDestination(
-    title: 'Subjects not taught',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedSubjectsNotTaught,
-    allowed: _reports,
-  ),
-  SearchDestination(
-    title: 'Low attendance',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedLowAttendance,
-    allowed: _reports,
-  ),
-  SearchDestination(
-    title: 'Pending work (new)',
-    subtitle: 'Report',
-    route: AppRoutes.adminSavedPendingWork,
-    allowed: _reports,
-  ),
-  SearchDestination(
     title: 'Active Teachers',
     subtitle: 'Report',
     route: AppRoutes.adminActiveTeachers,
@@ -469,6 +428,21 @@ final List<SearchDestination> searchDestinations = [
   ),
 ];
 
+/// The saved reports the server names, as places search can open.
+List<SearchDestination> savedReportDestinations(
+  List<SavedReportGroup> groups,
+) => [
+  for (final group in groups)
+    for (final report in group.reports)
+      SearchDestination(
+        title: report.title,
+        subtitle: 'Report',
+        route: AppRoutes.adminSavedReportPath(report.key),
+        allowed: _reports,
+        keywords: [report.description.toLowerCase()],
+      ),
+];
+
 /// Words that say nothing about the screen looked for.
 const _smallWords = {
   'a', 'an', 'and', 'the', 'of', 'for', 'to', 'in', 'on', 'my', 'all', //
@@ -495,16 +469,18 @@ String _singular(String word) {
 /// case): those whose title contains it, then those with a keyword that does.
 /// When there are none, those where every word of it begins a word of the title or
 /// the keywords, in any order. Nothing before the server has answered, and a
-/// guest is not offered a member's own screens.
+/// guest is not offered a member's own screens. [listed] are the destinations the
+/// server names ([savedReportDestinations]).
 List<SearchResult> matchDestinations(
   String query,
   Capabilities capabilities, {
   required bool signedIn,
+  List<SearchDestination> listed = const [],
 }) {
   final needle = query.trim().toLowerCase();
   if (!capabilities.hasAnswer || needle.length < 2) return const [];
   final open = [
-    for (final d in searchDestinations)
+    for (final d in [...searchDestinations, ...listed])
       if (d.allowed(capabilities) && (signedIn || !d.signedInOnly)) d,
   ];
   bool inTitle(SearchDestination d) => d.title.toLowerCase().contains(needle);

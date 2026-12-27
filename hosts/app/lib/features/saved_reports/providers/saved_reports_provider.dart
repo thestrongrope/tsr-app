@@ -5,6 +5,7 @@ import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
 import '../../reports/providers/reports_provider.dart';
 import '../models/saved_report.dart';
+import '../models/saved_report_list.dart';
 import '../repositories/saved_reports_repository.dart';
 
 /// What the report screen asks for. A null value is not sent; [from] and [to]
@@ -29,6 +30,16 @@ typedef SavedRowsQuery = ({
   String? from,
   String? to,
 });
+
+/// The reports the server names. Watch it only for a person who may read
+/// reports: the server refuses the others. An answer is kept, so typing in the
+/// search asks once; a failure is not, so the next look asks again.
+final savedReportListProvider =
+    FutureProvider.autoDispose<List<SavedReportGroup>>((ref) async {
+      final groups = await SavedReportsRepository().list();
+      ref.keepAlive();
+      return groups;
+    }, retry: (retryCount, error) => null);
 
 /// No automatic retry: the screen shows why it failed and offers one.
 final savedReportProvider = FutureProvider.autoDispose

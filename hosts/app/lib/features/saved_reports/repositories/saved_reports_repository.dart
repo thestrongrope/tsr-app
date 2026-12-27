@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/saved_report.dart';
+import '../models/saved_report_list.dart';
 
 /// API calls for saved reports (452). The server decides what the caller may
 /// see, filters and orders.
@@ -32,6 +33,11 @@ class SavedReportsRepository {
     'from': ?from,
     'to': ?to,
   };
+
+  /// The reports the reader may open, by group, in the server's order.
+  Future<List<SavedReportGroup>> list() async => SavedReportGroup.listFromJson(
+    await _apiClient.get<dynamic>(AppConstants.savedReportsEndpoint),
+  );
 
   Future<SavedReport> run(
     String key, {
