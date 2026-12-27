@@ -67,6 +67,21 @@ internal sealed class ReportCalendarTests
     }
 
     [Test]
+    public void A_whole_week_across_New_Year_is_one_week()
+    {
+        var weeks = ReportCalendar.WholeWeeks(D("2026-12-20"), D("2027-01-09"));
+        Assert.That(weeks.Select(w => (w.Min, w.Max)), Is.EqualTo(new[]
+        {
+            (D("2026-12-20"), D("2026-12-26")),
+            (D("2026-12-27"), D("2027-01-02")),
+            (D("2027-01-03"), D("2027-01-09")),
+        }));
+
+        // 1 January 2023 is a Sunday: there is nothing to join.
+        Assert.That(ReportCalendar.WholeWeeks(D("2022-12-25"), D("2023-01-07")).Select(w => w.Min), Is.EqualTo(new[] { D("2022-12-25"), D("2023-01-01") }));
+    }
+
+    [Test]
     public void A_window_is_whole_Sunday_to_Saturday_weeks_over_the_months_and_ends_no_later_than_this_week()
     {
         Assert.That(ReportCalendar.Window("11-2025", "11-2025", Today), Is.EqualTo((D("2025-10-26"), D("2025-12-06"))));
