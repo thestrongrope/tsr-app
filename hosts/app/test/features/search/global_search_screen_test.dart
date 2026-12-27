@@ -9,10 +9,13 @@ import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/core/services/app_analytics.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
+import 'package:the_strong_rope/features/saved_reports/providers/saved_reports_provider.dart';
 import 'package:the_strong_rope/features/search/models/search_result.dart';
 import 'package:the_strong_rope/features/search/providers/search_provider.dart';
 import 'package:the_strong_rope/features/search/repositories/search_repository.dart';
 import 'package:the_strong_rope/features/search/screens/global_search_screen.dart';
+
+import '../../support/saved_report_list.dart';
 
 // The global search screen (#557): one field, results grouped by kind with
 // counts, honest about what could not be searched.
@@ -108,10 +111,12 @@ Widget _wrap(
   List<SearchResult>? opened,
   List<String> permissions = const [],
   bool signedIn = true,
+  List<Override> more = const [],
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: <Override>[
+      ...more,
       searchRepositoryProvider.overrideWithValue(repo),
       currentUserProvider.overrideWithValue(
         signedIn
@@ -302,6 +307,36 @@ void main() {
 
     expect(find.text('The search could not be done.'), findsNothing);
     expect(find.text('Nothing found'), findsOneWidget);
+  });
+
+  testWidgets('trying again also asks for the saved reports that failed', (
+    tester,
+  ) async {
+    var asked = 0;
+    await tester.pumpWidget(
+      _wrap(
+        _Repo(),
+        permissions: const ['reports:read:gender'],
+        more: [
+          savedReportListProvider.overrideWith((ref) async {
+            asked++;
+            if (asked == 1) throw Exception('down');
+            return savedReportList();
+          }),
+        ],
+      ),
+    );
+    await _type(tester, 'filled late');
+
+    expect(
+      find.textContaining('Screens and reports could not be searched'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Forms filled late'), findsOneWidget);
+    expect(find.textContaining('could not be searched'), findsNothing);
   });
 
   testWidgets('tapping a result opens it', (tester) async {
