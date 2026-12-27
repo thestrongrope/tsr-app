@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/router/route_config.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../saved_reports/providers/saved_reports_provider.dart';
 import '../destinations.dart';
 import '../models/search_result.dart';
 import '../repositories/search_repository.dart';
@@ -53,7 +55,7 @@ const _privateKinds = {
 /// Everything one query finds, from every source at once. Fewer than two letters
 /// asks nothing. The private kinds are asked only for a signed-in member with a
 /// token above 0; Screens and Reports are matched here against the person's
-/// permissions and need no server.
+/// permissions; only the saved reports among them are named by the server.
 final globalSearchProvider = Provider.autoDispose
     .family<GlobalSearchView, String>((ref, query) {
       final q = query.trim();
@@ -90,10 +92,23 @@ final globalSearchProvider = Provider.autoDispose
             );
       }
 
+      final capabilities = ref.watch(capabilitiesProvider);
+      var listed = const <SearchDestination>[];
+      if (capabilities.canReadReports) {
+        ref
+            .watch(savedReportListProvider)
+            .when(
+              data: (list) => listed = savedReportDestinations(list),
+              loading: () => searching = true,
+              error: (_, _) => failed.add(SearchKind.destination),
+            );
+      }
+
       final destinations = matchDestinations(
         q,
-        ref.watch(capabilitiesProvider),
+        capabilities,
         signedIn: signedIn,
+        listed: listed,
       );
       if (destinations.isNotEmpty) {
         groups[SearchKind.destination] = SearchGroup(

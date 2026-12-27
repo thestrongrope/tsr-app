@@ -83,6 +83,10 @@ public sealed class ClassReports
 
     private sealed record PlaceRow(int Id, string? City, string? Country);
 
+    /// <summary>Whether the reader may open the reports at all: the refusal <see cref="ReadAsync"/> gives when no gender is asked for.</summary>
+    public async Task<bool> MayReadAsync(Caller caller, CancellationToken ct) =>
+        (await ReportScope.OpenAsync(asked: null, _permissions, caller, ct)).Scope is not null;
+
     public async Task<ClassReportResult> ReadAsync(ClassReportSource source, Caller caller, ClassReportAsk ask, CancellationToken ct) =>
         (await OpenAsync(source, caller, ask, ct)).Result;
 

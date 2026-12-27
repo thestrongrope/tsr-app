@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Reporting.Api.Features.ReportDetail;
 using Tsr.Reporting.Api.Features.ReportDownload;
+using Tsr.Reporting.Api.Features.ReportList;
 using Tsr.Reporting.Api.Features.ReportMessage;
 using Tsr.Reporting.Api.Features.ReportRun;
 
@@ -26,6 +27,7 @@ public static class ReportingModule
 
     public static IEndpointRouteBuilder MapReporting(this IEndpointRouteBuilder routes)
     {
+        routes.MapReportList();
         routes.MapReportRun();
         routes.MapReportDetail();
         routes.MapReportDownload();

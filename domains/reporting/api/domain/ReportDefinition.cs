@@ -74,3 +74,9 @@ internal sealed record ReportDefinition(
     /// <summary>Whether a row offers the message to the class's teacher.</summary>
     public bool HasMessage => Source != ClassReportSource.McqSyllabus;
 }
+
+/// <summary>A report as the reader's list shows it: <paramref name="Name"/> tells it apart from the old report beside it, <paramref name="Line"/> says what it answers.</summary>
+internal sealed record ListedReport(ReportDefinition Definition, string Name, string Line);
+
+/// <summary>A group of the reader's list.</summary>
+internal sealed record ReportShelf(string Title, IReadOnlyList<ListedReport> Reports);
