@@ -10,7 +10,8 @@ import '../screens/global_search_screen.dart';
 ///
 /// Expected: the class they coordinate is found and opens; people who
 /// registered but are in no class (Persona Reg ...) are subscribers, which only
-/// the super admin may find, so no Subscribers group appears for them.
+/// the super admin may find, so no Subscribers group appears for them. Everyday
+/// words ("new students") find the page that places registrants. Writes nothing.
 void main() {
   patrolAppTest('a coordinator finds their class and no subscribers', (
     $,
@@ -42,5 +43,20 @@ void main() {
       findsNothing,
       reason: 'subscribers are for the super admin only',
     );
+
+    // Everyday words lead to the page where registrants are placed.
+    for (final words in const ['new students', 'student registrations']) {
+      await search.field.enterText(words);
+      await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+      await $('Registrations').waitUntilVisible();
+      expect($('Registrations'), findsNWidgets(2), reason: words);
+    }
+    await $('Registrations').first.tap();
+    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await registrantButton(
+      $,
+      'Persona Reg Gents Place',
+      'Place',
+    ).waitUntilVisible();
   });
 }
