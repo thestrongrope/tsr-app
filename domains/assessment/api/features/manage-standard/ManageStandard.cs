@@ -15,6 +15,7 @@ namespace Tsr.Assessment.Api.Features.ManageStandard;
 // Several standard MCQs may share a code: PHP's group by code (no aggregates, no ORDER BY inside) shows one whole row, which is UNDEFINED in SQL; the first by id (the primary-key scan) is taken, all its columns from that one row.
 // Copied from PHP and FLAGGED: no standard MCQ or question is filtered by deleted_at (PHP never sets it, the schema has it); `copied` is true for ANY quiz of the class with that mcq_code, a deactivated copy included, and
 // questionCount is the question count TIMES the number of such quizzes (PHP counts the rows of a join with the copies, min 1). `class.languageId` is the class's language when the list is not empty (1 when unset), else 1 (PHP's `?? 1`).
+// Added for the class form (issue 513): each topic's subject of that form (domain/FormSubjects.cs), and the book of the class's newest quiz made from a standard MCQ, a deactivated one too.
 // Deviation: at most 5000 standard MCQs. Reads only: no answer key (the standard questions are not selected, only counted).
 
 internal static class ManageStandardSlice
@@ -25,11 +26,13 @@ internal static class ManageStandardSlice
 
     internal sealed record SubjectGroup(string Subject, IReadOnlyList<Quiz> Quizzes);
 
-    internal sealed record TopicGroup(string Topic, IReadOnlyList<SubjectGroup> Subjects);
+    internal sealed record TopicGroup(string Topic, string? FormSubject, IReadOnlyList<SubjectGroup> Subjects);
+
+    internal sealed record Book(string Topic, string Subject);
 
     internal sealed record ClassHeader(string Code, int LanguageId);
 
-    internal sealed record Body(ClassHeader Class, IReadOnlyList<TopicGroup> Topics);
+    internal sealed record Body(ClassHeader Class, IReadOnlyList<TopicGroup> Topics, Book? LastBook);
 
     private sealed record Row(int Id, string Code, string Topic, string Subject, string Lesson, string Name, int Count, bool Copied);
 
@@ -76,14 +79,32 @@ internal static class ManageStandardSlice
             row => new Row(
                 row.Int("Id"), row.Text("Code"), row.Text("Topic"), row.Text("Subject"), row.Text("Lesson"), row.Text("Name"), row.Int("Count"), row.Bool("Copied")),
             ct);
+        var lastBook = await LastBookAsync(source, classId, ct);
         var language = rows.Count > 0 && target.LanguageId > 0 ? target.LanguageId.Value : 1;
-        return Results.Json(new Body(new ClassHeader(target.Code, language), Group(rows)), AssessmentJson.Answers.ManageStandard);
+        return Results.Json(new Body(new ClassHeader(target.Code, language), Group(rows), lastBook), AssessmentJson.Answers.ManageStandard);
+    }
+
+    private static async Task<Book?> LastBookAsync(NpgsqlDataSource source, long classId, CancellationToken ct)
+    {
+        var books = await source.ListAsync(
+            $"""
+                select m.topic::text as "Topic", m.subject::text as "Subject"
+                from assessment.spot_quizzes sq
+                join assessment.standard_mcqs m on m.code = sq.mcq_code
+                where sq.class_id = {classId}
+                order by sq.id desc, m.id
+                limit 1
+                """,
+            row => new Book(row.Text("Topic"), row.Text("Subject")),
+            ct);
+        return books.Count == 0 ? null : books[0];
     }
 
     private static List<TopicGroup> Group(IReadOnlyList<Row> rows) =>
         rows.GroupBy(r => r.Topic, StringComparer.Ordinal)
             .Select(t => new TopicGroup(
                 t.Key,
+                FormSubjects.Of(t.Key),
                 t.GroupBy(r => r.Subject, StringComparer.Ordinal)
                     .Select(s => new SubjectGroup(s.Key, s.Select(r => new Quiz(r.Id, r.Code, r.Topic, r.Subject, r.Lesson, r.Name, r.Count, r.Copied)).ToList()))
                     .ToList()))
