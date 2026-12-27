@@ -18,6 +18,7 @@ public enum ClassReportSource
     LateForms,
     ClassSummary,
     Conduction,
+    Weekly,
 }
 
 /// <summary>
@@ -88,7 +89,7 @@ public sealed class ClassReports
     private sealed record PlaceRow(int Id, string? City, string? Country);
 
     /// <summary>Whether the source has a message to a class's teacher: the weekly check's do.</summary>
-    public static bool HasMessage(ClassReportSource source) => source is not (ClassReportSource.McqSyllabus or ClassReportSource.ClassSummary or ClassReportSource.Conduction);
+    public static bool HasMessage(ClassReportSource source) => source is not (ClassReportSource.McqSyllabus or ClassReportSource.ClassSummary or ClassReportSource.Conduction or ClassReportSource.Weekly);
 
     /// <summary>Whether the reader may open the reports at all: the refusal <see cref="ReadAsync"/> gives when no gender is asked for.</summary>
     public async Task<bool> MayReadAsync(Caller caller, CancellationToken ct) =>
@@ -163,7 +164,7 @@ public sealed class ClassReports
             case ClassReportSource.PendingWork or ClassReportSource.LateForms or ClassReportSource.ClassSummary:
                 var (period, invalid) = PendingReport.PeriodOf(ask.From, ask.To, null, null, today);
                 return period is null ? (null, invalid) : (new Days(period.FromDay, period.ToDay), null);
-            case ClassReportSource.Conduction:
+            case ClassReportSource.Conduction or ClassReportSource.Weekly:
                 return WeeksOf(ask, today);
             default:
                 var (min, max) = ReportCalendar.LastWhole(today);
@@ -223,6 +224,7 @@ public sealed class ClassReports
         ClassReportSource.LateForms => await LateFormsAsync(ids, inScope, days!, ct),
         ClassReportSource.ClassSummary => await ClassFigures.SummaryAsync(_db, ids, days!.From, days.To, today, ct),
         ClassReportSource.Conduction => await ClassFigures.ConductionAsync(_db, ids, days!.From, days.To, ct),
+        ClassReportSource.Weekly => await ClassFigures.WeeklyAsync(_db, ids, inScope, days!.From, days.To, ct),
         _ => Weekly(source, await WeekReview.LoadAsync(_db, ids, today, ct)),
     };
 

@@ -84,7 +84,7 @@ internal static class ReportRunSlice
             new PlaceFilter(by.Country, report.Table.Countries), new PlaceFilter(by.City, report.Table.Cities), PeriodOf(definition, report.Data));
         var answer = new Answer(
             definition.Key, definition.Version, definition.Title, definition.Description, ReportOpening.ScopeNote, filters,
-            [.. definition.Columns.Select(ColumnAnswer.Of)], rows);
+            [.. report.Definition.Columns.Select(ColumnAnswer.Of)], rows);
         await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, by.Level, by.Search is not null, report.Lines.Count, ct);
         return Results.Json(answer, ReportingJson.Answers.RunAnswer);
     }

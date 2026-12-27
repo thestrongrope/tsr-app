@@ -8,11 +8,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Reporting.Api.Domain;
 
-/// <summary>A report run for one reader, before the level and search filters.</summary>
-internal sealed record OpenedReport(ClassReportData Data, ReportTable Table);
+/// <summary>A report run for one reader, before the level and search filters. <paramref name="Definition"/> has the columns of this run.</summary>
+internal sealed record OpenedReport(ReportDefinition Definition, ClassReportData Data, ReportTable Table);
 
 /// <summary>A report with the filters in force and the lines they leave.</summary>
-internal sealed record FilteredReport(ClassReportData Data, ReportTable Table, ReportNarrowing By, IReadOnlyList<ReportLine> Lines);
+internal sealed record FilteredReport(ReportDefinition Definition, ClassReportData Data, ReportTable Table, ReportNarrowing By, IReadOnlyList<ReportLine> Lines);
 
 /// <summary>What the routes share: reading the class data within the time limit, the filters, the refusals and the run log.</summary>
 internal static partial class ReportOpening
@@ -53,9 +53,10 @@ internal static partial class ReportOpening
                 return (null, Incomplete());
             }
 
-            var table = ReportRunner.Run(definition, data);
+            var shown = ReportRunner.For(definition, data);
+            var table = ReportRunner.Run(shown, data);
             within.ThrowIfCancellationRequested();
-            return (new OpenedReport(data, table), null);
+            return (new OpenedReport(shown, data, table), null);
         }, ct);
 
     /// <summary>Runs <paramref name="read"/> within the report's time limit: 503 when it, or one database query, ran out of time.</summary>
@@ -101,7 +102,7 @@ internal static partial class ReportOpening
         }
 
         var by = new ReportNarrowing(level, Text(context, "search"), country, city);
-        return (new FilteredReport(report.Data, table, by, ReportRunner.Filter(table, by)), null);
+        return (new FilteredReport(report.Definition, report.Data, table, by, ReportRunner.Filter(table, by)), null);
     }
 
     // The choice asked for, as it is spelled in the list; a value that is not in it is refused.

@@ -59,7 +59,7 @@ internal static class ReportDownloadSlice
             return ReportOpening.TooLarge();
         }
 
-        List<ReportSection> sections = [Classes(definition, report)];
+        List<ReportSection> sections = [Classes(report)];
         if (withMcqs)
         {
             sections.Add(new ReportSection("Standard MCQs", McqHeaders, [.. report.Lines.SelectMany(l => mcqs[l.ClassId].Select(m => McqRow(definition, l, m)))]));
@@ -77,7 +77,7 @@ internal static class ReportDownloadSlice
     }
 
     // The classes as on screen, under the scope note and the filters in force.
-    private static ReportSection Classes(ReportDefinition definition, FilteredReport report)
+    private static ReportSection Classes(FilteredReport report)
     {
         var gender = report.Data.Gender == 2 ? "ladies" : "gents";
         var by = report.By;
@@ -88,8 +88,18 @@ internal static class ReportDownloadSlice
         }
 
         return new ReportSection(
-            heading, [.. definition.Columns.Select(c => c.Label)], [.. report.Lines.Select(l => (IReadOnlyList<object?>)[.. l.Cells.Select(FileCell)])]);
+            heading, [.. report.Definition.Columns.Select(c => c.Label)],
+            [.. report.Lines.Select(l => (IReadOnlyList<object?>)[.. report.Definition.Columns.Zip(l.Cells, (c, cell) => c.Kind == ColumnKind.Week ? WeekWord(cell) : FileCell(cell))])]);
     }
+
+    // The words of the weekly report's own file.
+    private static string WeekWord(object? held) => held switch
+    {
+        null => "Not filled",
+        0 => "Not Conducted",
+        1 => "Conducted",
+        _ => string.Create(CultureInfo.InvariantCulture, $"Conducted ({held})"),
+    };
 
     private static IReadOnlyList<object?> McqRow(ReportDefinition definition, ReportLine line, ReportItem item)
     {
