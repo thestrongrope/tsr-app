@@ -3,7 +3,7 @@
 
 /// The ways of drawing a report this app knows. A report drawn another way
 /// needs a newer app and is left out.
-const _knownLayouts = {'table'};
+const _knownLayouts = {'table', 'weeks'};
 
 /// One report of the list.
 class SavedReportEntry {
