@@ -61,7 +61,7 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminFeedback,
     allowed: (c) => c.canReviewFeedback,
-    keywords: const ['suggestions', 'comments'],
+    keywords: const ['complaints', 'requests', 'suggestions', 'comments'],
   ),
   SearchDestination(
     title: 'Search report',
@@ -96,14 +96,20 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminClassAccess,
     allowed: (c) => c.canManageClassAccess,
-    keywords: const ['class access', 'data admin', 'mcq admin', 'class admin'],
+    keywords: const [
+      'coordinators',
+      'class access',
+      'data admin',
+      'mcq admin',
+      'class admin',
+    ],
   ),
   SearchDestination(
     title: 'Enrol by token',
     subtitle: 'Manage',
     route: AppRoutes.adminEnrolByToken,
     allowed: (c) => c.canEnrolByToken,
-    keywords: const ['enrol', 'add student'],
+    keywords: const ['enroll', 'add a student', 'enrol', 'add student'],
   ),
   SearchDestination(
     title: 'Student Matrix',
@@ -117,14 +123,14 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminNotifications,
     allowed: (c) => c.canBroadcast,
-    keywords: const ['send', 'alert', 'push', 'broadcast'],
+    keywords: const ['announcement', 'send', 'alert', 'push', 'broadcast'],
   ),
   SearchDestination(
     title: 'Syllabus Management',
     subtitle: 'Manage',
     route: AppRoutes.adminSyllabus,
     allowed: (c) => c.canUpdateSyllabus,
-    keywords: const ['syllabus', 'pdf'],
+    keywords: const ['curriculum', 'books', 'syllabus', 'pdf'],
   ),
   SearchDestination(
     title: 'Reports',
@@ -152,14 +158,20 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminTransfers,
     allowed: (c) => c.canTransferStudents,
-    keywords: const ['transfer', 'promote', 'move'],
+    keywords: const [
+      'move students',
+      'change class',
+      'transfer',
+      'promote',
+      'move',
+    ],
   ),
   SearchDestination(
     title: 'Teachers',
     subtitle: 'Manage',
     route: AppRoutes.adminTeachers,
     allowed: (c) => c.canManageTeachers,
-    keywords: const ['training', 'trained'],
+    keywords: const ['teacher training', 'training', 'trained'],
   ),
   SearchDestination(
     title: 'WhatsApp Reminders',
@@ -173,7 +185,20 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminPlaceRegistrants,
     allowed: (c) => c.canReadRegistrations,
-    keywords: const ['waiting', 'place', 'reject', 'registered'],
+    keywords: const [
+      'new students',
+      'new registrations',
+      'student registrations',
+      'waiting list',
+      'place students',
+      'class requests',
+      'applications',
+      'admissions',
+      'waiting',
+      'place',
+      'reject',
+      'registered',
+    ],
   ),
   SearchDestination(
     title: 'Parent links',
@@ -215,7 +240,7 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Manage',
     route: AppRoutes.adminPermissions,
     allowed: (c) => c.canManagePermissions,
-    keywords: const ['permissions', 'grant', 'roles'],
+    keywords: const ['user rights', 'permissions', 'grant', 'roles'],
   ),
   SearchDestination(
     title: 'Conduction Report',
@@ -243,7 +268,14 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Report',
     route: AppRoutes.adminStudentPerformance,
     allowed: _reports,
-    keywords: const ['attendance', 'students'],
+    keywords: const [
+      'student attendance',
+      'absent',
+      'marks',
+      'scores',
+      'attendance',
+      'students',
+    ],
   ),
   SearchDestination(
     title: 'TSR at a Glance',
@@ -257,7 +289,7 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Report',
     route: AppRoutes.adminPendingReport,
     allowed: _reports,
-    keywords: const ['forms', 'c-form', 'not filled', 'mcqs'],
+    keywords: const ['pending forms', 'forms', 'c-form', 'not filled', 'mcqs'],
   ),
   SearchDestination(
     title: 'Subject Conduction',
@@ -271,14 +303,14 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Report',
     route: AppRoutes.adminClassSessions,
     allowed: _reports,
-    keywords: const ['sessions recorded'],
+    keywords: const ['last class', 'sessions recorded'],
   ),
   SearchDestination(
     title: 'MCQ Summary',
     subtitle: 'Report',
     route: AppRoutes.adminMcqSummary,
     allowed: _reports,
-    keywords: const ['quiz'],
+    keywords: const ['mcq results', 'scores', 'quiz'],
   ),
   SearchDestination(
     title: 'MCQ Adherence',
@@ -334,7 +366,7 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Report',
     route: AppRoutes.adminActiveTeachers,
     allowed: _reports,
-    keywords: const ['who is teaching'],
+    keywords: const ['list of teachers', 'who is teaching'],
   ),
   SearchDestination(
     title: 'Quran Leaderboard',
@@ -348,7 +380,16 @@ final List<SearchDestination> searchDestinations = [
     subtitle: 'Report',
     route: AppRoutes.adminRegistrations,
     allowed: (c) => c.canReadRegistrations,
-    keywords: const ['waiting', 'place', 'registered'],
+    keywords: const [
+      'new students',
+      'newly registered',
+      'student registrations',
+      'removed students',
+      'dropped out',
+      'waiting',
+      'place',
+      'registered',
+    ],
   ),
   SearchDestination(
     title: 'Profile',
@@ -428,9 +469,33 @@ final List<SearchDestination> searchDestinations = [
   ),
 ];
 
-/// The destinations the person may open whose title or a keyword contains
-/// [query] (at least two letters, any case). Nothing before the server has
-/// answered, and a guest is not offered a member's own screens.
+/// Words that say nothing about the screen looked for.
+const _smallWords = {
+  'a', 'an', 'and', 'the', 'of', 'for', 'to', 'in', 'on', 'my', 'all', //
+  'see', 'show', 'find', 'list', 'page', 'where', 'how', 'who', 'is', 'are',
+};
+
+/// The words of [text] in lower case and in the singular, so "students" finds
+/// "student" and the other way round.
+Iterable<String> _words(String text) => text
+    .toLowerCase()
+    .split(RegExp('[^a-z0-9]+'))
+    .where((word) => word.isNotEmpty)
+    .map(_singular);
+
+String _singular(String word) {
+  if (word.endsWith('sses')) return word.substring(0, word.length - 2);
+  if (word.length <= 3 || word.endsWith('ss') || !word.endsWith('s')) {
+    return word;
+  }
+  return word.substring(0, word.length - 1);
+}
+
+/// The destinations the person may open for [query] (at least two letters, any
+/// case): those whose title contains it, then those with a keyword that does.
+/// When there are none, those where every word of it begins a word of the title or
+/// the keywords, in any order. Nothing before the server has answered, and a
+/// guest is not offered a member's own screens.
 List<SearchResult> matchDestinations(
   String query,
   Capabilities capabilities, {
@@ -438,18 +503,39 @@ List<SearchResult> matchDestinations(
 }) {
   final needle = query.trim().toLowerCase();
   if (!capabilities.hasAnswer || needle.length < 2) return const [];
-  return [
+  final open = [
     for (final d in searchDestinations)
-      if (d.allowed(capabilities) &&
-          (signedIn || !d.signedInOnly) &&
-          (d.title.toLowerCase().contains(needle) ||
-              d.keywords.any((k) => k.toLowerCase().contains(needle))))
-        SearchResult(
-          kind: SearchKind.destination,
-          id: 0,
-          title: d.title,
-          subtitle: d.subtitle,
-          target: d.route,
-        ),
+      if (d.allowed(capabilities) && (signedIn || !d.signedInOnly)) d,
+  ];
+  bool inTitle(SearchDestination d) => d.title.toLowerCase().contains(needle);
+  final byPhrase = [
+    ...open.where(inTitle),
+    ...open.where(
+      (d) => !inTitle(d) && d.keywords.any((k) => k.contains(needle)),
+    ),
+  ];
+  final found = byPhrase.isNotEmpty ? byPhrase : _byWords(needle, open);
+  return [
+    for (final d in found)
+      SearchResult(
+        kind: SearchKind.destination,
+        id: 0,
+        title: d.title,
+        subtitle: d.subtitle,
+        target: d.route,
+      ),
   ];
 }
+
+List<SearchDestination> _byWords(String needle, List<SearchDestination> open) {
+  final asked = _words(needle).where((w) => !_smallWords.contains(w)).toList();
+  if (asked.isEmpty) return const [];
+  return [
+    for (final d in open)
+      if (_hasEvery(asked, _words([d.title, ...d.keywords].join(' ')).toSet()))
+        d,
+  ];
+}
+
+bool _hasEvery(List<String> asked, Set<String> has) =>
+    asked.every((word) => has.any((w) => w.startsWith(word)));
