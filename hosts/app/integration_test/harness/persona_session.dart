@@ -774,17 +774,24 @@ Future<void> expectReportsOnlyAdmin(
   await popRoute($);
 }
 
-/// Manage -> Reports -> Registrations, then narrows the list to the invented
-/// registrants of scripts/persona-cohort.sql (all named "Persona Reg ..."), so a
-/// journey only ever acts on those and never on a real registrant (#614).
-Future<void> openPersonaRegistrations(PatrolIntegrationTester $) async {
+/// Manage -> Registrations, where they are placed and rejected, or with
+/// [report] Manage -> Reports -> Registrations, which only lists them. Then
+/// narrows the list to the invented registrants of scripts/persona-cohort.sql
+/// (all named "Persona Reg ..."), so a journey only ever acts on those and never
+/// on a real registrant (#614).
+Future<void> openPersonaRegistrations(
+  PatrolIntegrationTester $, {
+  bool report = false,
+}) async {
   final admin = AdminSurfaceScreenObject($);
   await admin.manageTab.waitUntilVisible();
   await admin.manageTab.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.reportsCard.waitUntilVisible();
-  await admin.reportsCard.tap();
-  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+  if (report) {
+    await admin.reportsCard.tap();
+    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+  }
   await admin.registrationsCard.scrollTo();
   await admin.registrationsCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));

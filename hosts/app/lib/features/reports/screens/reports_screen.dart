@@ -189,7 +189,7 @@ const _reports = [
   ),
   _ReportEntry(
     title: 'Registrations',
-    description: 'Who registered and is waiting to be placed in a class',
+    description: 'Who is waiting, newly registered or removed from a class',
     icon: Icons.how_to_reg_outlined,
     color: Color(0xFF00838F),
     route: AppRoutes.adminRegistrations,

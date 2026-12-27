@@ -369,10 +369,10 @@ void main() {
     );
     await _type(tester, 'regis');
 
-    expect(find.text('Screens and reports (1)'), findsOneWidget);
-    expect(find.text('Registrations'), findsOneWidget);
+    expect(find.text('Screens and reports (2)'), findsOneWidget);
+    expect(find.text('Registrations'), findsNWidgets(2));
     expect(
-      tester.getTopLeft(find.text('Screens and reports (1)')).dy,
+      tester.getTopLeft(find.text('Screens and reports (2)')).dy,
       lessThan(tester.getTopLeft(find.text('Articles (1)')).dy),
     );
   });

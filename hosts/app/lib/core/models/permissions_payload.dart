@@ -174,6 +174,7 @@ class PermissionsPayload {
       canReadReports ||
       canManageDeactivatedClasses ||
       canManageTeachers ||
+      canReadRegistrations ||
       canManageWhatsappReminders ||
       canReadDonors ||
       canManageDeletionRequests ||

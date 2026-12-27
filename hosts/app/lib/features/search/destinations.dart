@@ -169,6 +169,13 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['remind', 'message'],
   ),
   SearchDestination(
+    title: 'Registrations',
+    subtitle: 'Manage',
+    route: AppRoutes.adminPlaceRegistrants,
+    allowed: (c) => c.canReadRegistrations,
+    keywords: const ['waiting', 'place', 'reject', 'registered'],
+  ),
+  SearchDestination(
     title: 'Parent links',
     subtitle: 'Manage',
     route: AppRoutes.adminParentLinks,

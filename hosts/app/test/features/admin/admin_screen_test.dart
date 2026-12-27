@@ -343,6 +343,28 @@ void main() {
     expect(find.text('WhatsApp Reminders'), findsNothing);
   });
 
+  testWidgets('only whoever may read registrations sees that card', (
+    tester,
+  ) async {
+    final card = find.text('Registrations');
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions(const ['registrations:read:gender']),
+    );
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions(const ['reports:read:gender']),
+    );
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+  });
+
   testWidgets('only whoever holds teachers:read sees the Teachers card', (
     tester,
   ) async {
