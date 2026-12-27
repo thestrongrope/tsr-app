@@ -64,7 +64,7 @@ void main() {
     await $(inCard('Mark handled')).scrollTo();
     await $(inCard('Mark handled')).tap();
     await $('Tell the sender').waitUntilVisible();
-    await $(AlertDialog).$(TextField).enterText(_note);
+    await $(const ValueKey('handle-note')).enterText(_note);
     await $(AlertDialog).$(FilledButton).tap();
     await $(
       'Marked handled. The sender has been told.',

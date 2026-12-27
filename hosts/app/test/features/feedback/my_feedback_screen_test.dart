@@ -55,12 +55,14 @@ MyFeedbackItem _item(
   int id, {
   FeedbackState state = FeedbackState.received,
   String? note,
+  String? releasedVersion,
 }) => MyFeedbackItem(
   id: id,
   text: 'Message $id',
   createdAt: DateTime(2026, 12, id, 10),
   state: state,
   note: note,
+  releasedVersion: releasedVersion,
 );
 
 /// The two feedback screens and Me, with the app's own paths. [sent] stands in
@@ -149,6 +151,22 @@ void main() {
     }
     expect(find.textContaining('TSR:'), findsOneWidget);
     expect(find.text('Load more'), findsNothing);
+  });
+
+  // TC-FEEDBACK-R72-02
+  testWidgets('a card says the version it was released in, when there is one', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeRepository([
+        _item(2, state: FeedbackState.closed, releasedVersion: '2.0.4'),
+        _item(1, state: FeedbackState.closed),
+      ]),
+    );
+
+    expect(find.text('Released in version 2.0.4'), findsOneWidget);
+    expect(find.textContaining('Released in version'), findsOneWidget);
   });
 
   // TC-FEEDBACK-R59-02 and R62-02
@@ -280,6 +298,7 @@ void main() {
           'createdAt': '2026-12-05T10:00:00',
           'state': 'closed',
           'note': 'Done.',
+          'releasedVersion': '2.0.4',
         },
       ],
       'total': 51,
@@ -290,6 +309,7 @@ void main() {
     expect(list.hasMore, isTrue);
     expect(list.items.single.state, FeedbackState.closed);
     expect(list.items.single.note, 'Done.');
+    expect(list.items.single.releasedVersion, '2.0.4');
     expect(list.items.single.createdAt!.toUtc(), DateTime.utc(2026, 12, 5, 10));
   });
 }

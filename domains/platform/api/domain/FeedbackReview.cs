@@ -11,7 +11,7 @@ internal sealed record FeedbackSender(string Name, int? Token);
 
 /// <summary>One item as the review answers it. <c>AccountToken</c> (not in the answer) is the member number a message can go to: set for a member with an account even when a blank name makes them read "Former member".</summary>
 internal sealed record FeedbackReviewItem(
-    int Id, string Text, string CreatedAt, bool IsHandled, string? HandledAt, int? HandledBy, FeedbackSender Sender, string? ToldAt, string? ToldNote, string State,
+    int Id, string Text, string CreatedAt, bool IsHandled, string? HandledAt, int? HandledBy, FeedbackSender Sender, string? ToldAt, string? ToldNote, string? ReleasedVersion, string State,
     FeedbackSender? RecordedBy, bool IsOperational, [property: JsonIgnore] int? AccountToken)
 {
     public bool SenderHasAccount => AccountToken is not null;
@@ -112,6 +112,7 @@ internal static partial class FeedbackReview
             sender,
             Stamp(row.InstantOrNull("told_at")),
             row.TextOrNull("told_note"),
+            row.TextOrNull("released_version"),
             FeedbackState.Of(handledAt, row.InstantOrNull("started_at")),
             RecorderOf(row),
             row.Bool("is_operational"),
@@ -135,7 +136,7 @@ internal static partial class FeedbackReview
     public static async Task<IReadOnlyList<FeedbackReviewItem>> PageAsync(NpgsqlDataSource source, long offset, int limit, CancellationToken ct) =>
         await source.ListAsync(
             $"""
-            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.user_id,
+            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.released_version::text as released_version, f.user_id,
                    m.token as member_token, m.name::text as member_name,
                    exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted,
                    f.recorded_by, f.is_operational, r.token as recorder_token, r.name::text as recorder_name,
@@ -158,7 +159,7 @@ internal static partial class FeedbackReview
         ArgumentNullException.ThrowIfNull(tx);
         var rows = await tx.ListAsync(
             $"""
-            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.user_id,
+            select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.released_version::text as released_version, f.user_id,
                    m.token as member_token, m.name::text as member_name,
                    exists (select 1 from identity.v_completed_deletions d where d.token = m.token) as member_deleted,
                    f.recorded_by, f.is_operational, r.token as recorder_token, r.name::text as recorder_name,

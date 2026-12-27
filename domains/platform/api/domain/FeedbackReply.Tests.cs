@@ -39,6 +39,38 @@ public sealed class FeedbackReplyTests
     [TestCase("""{"tellSender":true,"note":"\u0000"}""", "note must be text")]
     public void Another_type_is_refused(string json, string error) => Assert.That(Read(json).Error, Is.EqualTo(error));
 
+    // Read whether or not the sender is told: the version is part of the mark.
+    [TestCase("""{"releasedVersion":"2.0.4"}""", "2.0.4")]
+    [TestCase("""{"tellSender":false,"releasedVersion":" 2.0.4 "}""", "2.0.4")]
+    [TestCase("""{"tellSender":true,"releasedVersion":"9999.9999.9999"}""", "9999.9999.9999")]
+    [TestCase("""{"releasedVersion":"  "}""", null)]
+    [TestCase("""{"releasedVersion":null}""", null)]
+    [TestCase("""{"tellSender":true}""", null)]
+    public void The_version_is_trimmed_and_a_blank_one_is_none(string json, string? version) =>
+        Assert.That(Read(json).Value!.ReleasedVersion, Is.EqualTo(version));
+
+    [TestCase("\"2\"")]
+    [TestCase("\"2.0\"")]
+    [TestCase("\"2.0.4.1\"")]
+    [TestCase("\"2.0.4+10\"")]
+    [TestCase("\"v2.0.4\"")]
+    [TestCase("\"2 .0.4\"")]
+    [TestCase("\"12345.0.0\"")]
+    [TestCase("\"2.0.\\u0664\"")]
+    [TestCase("2")]
+    public void Anything_else_is_not_a_version(string value) =>
+        Assert.That(Read($$"""{"releasedVersion":{{value}}}""").Error, Is.EqualTo("releasedVersion must be a version like 2.0.4"));
+
+    [Test]
+    public void The_message_names_the_version_before_the_note()
+    {
+        var noted = FeedbackReply.NoticeOf(7, 900001, "Calendar", "It is in the app", "2.0.4");
+        var plain = FeedbackReply.NoticeOf(7, 900001, "Calendar", null, "2.0.4");
+
+        Assert.That(noted.InboxBody, Is.EqualTo("Thank you for your feedback: \"Calendar\". Released in version 2.0.4. It is in the app"));
+        Assert.That(plain.PushBody, Is.EqualTo("Thank you for your feedback: \"Calendar\". Released in version 2.0.4. The TSR team has looked at it."));
+    }
+
     [Test]
     public void The_message_has_the_note_or_says_the_team_looked_at_it()
     {
