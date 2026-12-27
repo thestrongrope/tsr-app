@@ -37,7 +37,7 @@ void main() {
       const Duration(milliseconds: 500),
     ); // a focused field blinks, so never settles
     await $('Add a student').waitUntilVisible();
-    await $(TextField).enterText('906002');
+    await $(AlertDialog).$(TextField).enterText('906002');
     await $.pump(
       const Duration(milliseconds: 500),
     ); // a focused field blinks, so never settles
@@ -53,7 +53,7 @@ void main() {
       const Duration(milliseconds: 500),
     ); // a focused field blinks, so never settles
     await $('Remove Patrol Roster Student?').waitUntilVisible();
-    await $(TextField).enterText('Patrol journey');
+    await $(AlertDialog).$(TextField).enterText('Patrol journey');
     await $.pump(
       const Duration(milliseconds: 500),
     ); // a focused field blinks, so never settles

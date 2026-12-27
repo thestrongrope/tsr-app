@@ -46,7 +46,7 @@ void main() {
       const Duration(milliseconds: 500),
     ); // a focused field blinks, so never settles
     await $('Add a student').waitUntilVisible();
-    await $(TextField).enterText('906002');
+    await $(AlertDialog).$(TextField).enterText('906002');
     await $.pump(
       const Duration(milliseconds: 500),
     ); // a focused field blinks, so never settles

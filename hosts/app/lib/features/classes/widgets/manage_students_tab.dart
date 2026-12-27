@@ -8,6 +8,7 @@ import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
+import '../../reports/widgets/report_search.dart';
 import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
 import '../utils/birth_year.dart';
@@ -45,6 +46,24 @@ class ManageStudentsTab extends ConsumerStatefulWidget {
 class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
   _StudentView _view = _StudentView.active;
   bool _migrating = false;
+  String _query = '';
+
+  /// [list] of the rows matching the search. A search that hides every row
+  /// says so; a list with no rows at all keeps its own message.
+  Widget _searched<T>(
+    List<T> all,
+    List<String> Function(T) fields,
+    Widget Function(List<T>) list,
+  ) {
+    final shown = [
+      for (final row in all)
+        if (matchesSearch(_query, fields(row))) row,
+    ];
+    if (all.isNotEmpty && shown.isEmpty) {
+      return const Center(child: Text('No student matches your search.'));
+    }
+    return list(shown);
+  }
 
   Future<void> _run(Future<void> Function() action, String done) async {
     try {
@@ -69,96 +88,133 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
     final roster = payload.roster;
     final canAddParent = ref.watch(capabilitiesProvider).canAddParents;
 
-    return Column(
-      children: [
-        if (can.update && payload.classInfo.extraStudents != null)
-          LegacyExtraStudentsPanel(
-            info: payload.classInfo,
-            busy: _migrating,
-            onMigrate: () => _migrateExtraStudents(payload.classInfo, notifier),
-          ),
-        Padding(
-          padding: const EdgeInsets.all(AppTheme.spacingMD),
-          // Chips wrap onto a second line, so every label stays whole.
-          child: Wrap(
-            spacing: AppTheme.spacingSM,
-            runSpacing: AppTheme.spacingSM,
+    // The header scrolls away with the list: on a small phone with the keyboard
+    // up it is taller than the room left.
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        SliverToBoxAdapter(
+          child: Column(
             children: [
-              _viewChip(
-                _StudentView.active,
-                'Active (${roster.students.length})',
-              ),
-              _viewChip(
-                _StudentView.removed,
-                'Removed (${roster.removedStudents.length})',
-              ),
-              if (can.enrol && roster.mcqStudents.isNotEmpty)
-                _viewChip(
-                  _StudentView.quizTakers,
-                  'Quiz takers (${roster.mcqStudents.length})',
+              if (can.update && payload.classInfo.extraStudents != null)
+                LegacyExtraStudentsPanel(
+                  info: payload.classInfo,
+                  busy: _migrating,
+                  onMigrate: () =>
+                      _migrateExtraStudents(payload.classInfo, notifier),
                 ),
-              if (can.transfer) _viewChip(_StudentView.transfers, 'Transfers'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spacingMD,
+                  AppTheme.spacingMD,
+                  AppTheme.spacingMD,
+                  0,
+                ),
+                child: ReportSearchField(
+                  hint: 'Search name or token',
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppTheme.spacingMD),
+                // Chips wrap onto a second line, so every label stays whole.
+                child: Wrap(
+                  spacing: AppTheme.spacingSM,
+                  runSpacing: AppTheme.spacingSM,
+                  children: [
+                    _viewChip(
+                      _StudentView.active,
+                      'Active (${roster.students.length})',
+                    ),
+                    _viewChip(
+                      _StudentView.removed,
+                      'Removed (${roster.removedStudents.length})',
+                    ),
+                    if (can.enrol && roster.mcqStudents.isNotEmpty)
+                      _viewChip(
+                        _StudentView.quizTakers,
+                        'Quiz takers (${roster.mcqStudents.length})',
+                      ),
+                    if (can.transfer)
+                      _viewChip(_StudentView.transfers, 'Transfers'),
+                  ],
+                ),
+              ),
+              if (_view == _StudentView.active)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spacingMD,
+                  ),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: AppTheme.spacingSM,
+                    children: [
+                      if (roster.students.isNotEmpty)
+                        OutlinedButton.icon(
+                          key: const Key('copy-all-students'),
+                          onPressed: () =>
+                              copyStudents(context, roster.students),
+                          icon: const Icon(Icons.copy_all_outlined),
+                          label: const Text('Copy all'),
+                        ),
+                      if (can.enrol)
+                        OutlinedButton.icon(
+                          key: const Key('bulk-add-students'),
+                          onPressed: () => _bulkAdd(notifier),
+                          icon: const Icon(Icons.group_add),
+                          label: const Text('Add several'),
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
-        if (_view == _StudentView.active)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingMD),
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: AppTheme.spacingSM,
-              children: [
-                if (roster.students.isNotEmpty)
-                  OutlinedButton.icon(
-                    key: const Key('copy-all-students'),
-                    onPressed: () => copyStudents(context, roster.students),
-                    icon: const Icon(Icons.copy_all_outlined),
-                    label: const Text('Copy all'),
-                  ),
-                if (can.enrol)
-                  OutlinedButton.icon(
-                    key: const Key('bulk-add-students'),
-                    onPressed: () => _bulkAdd(notifier),
-                    icon: const Icon(Icons.group_add),
-                    label: const Text('Add several'),
-                  ),
-              ],
+      ],
+      body: switch (_view) {
+        _StudentView.active => _searched(
+          roster.students,
+          (s) => [s.name, '${s.token}'],
+          (students) => _ActiveList(
+            students: students,
+            can: can,
+            canAddParent: canAddParent,
+            onEdit: (s) => _edit(s, can, notifier),
+            onRemove: (s) => _remove(s, notifier),
+            onTransfer: (s) => _transfer(s, payload, notifier),
+            onAddParent: _addParent,
+            onClassAdmin: (s, on) => _run(
+              () => notifier.setClassAdmin(s.token, on),
+              on ? 'Made class admin' : 'Class admin removed',
             ),
           ),
-        Expanded(
-          child: switch (_view) {
-            _StudentView.active => _ActiveList(
-              students: roster.students,
-              can: can,
-              canAddParent: canAddParent,
-              onEdit: (s) => _edit(s, can, notifier),
-              onRemove: (s) => _remove(s, notifier),
-              onTransfer: (s) => _transfer(s, payload, notifier),
-              onAddParent: _addParent,
-              onClassAdmin: (s, on) => _run(
-                () => notifier.setClassAdmin(s.token, on),
-                on ? 'Made class admin' : 'Class admin removed',
-              ),
-            ),
-            _StudentView.removed => _RemovedList(
-              students: roster.removedStudents,
-              canRestore: can.enrol,
-              onRestore: (s) => _run(
-                () => notifier.restoreStudent(s.token),
-                '${s.name} restored',
-              ),
-            ),
-            _StudentView.quizTakers => _CandidateList(
-              candidates: roster.mcqStudents,
-              onAdd: (c) =>
-                  _run(() => notifier.addStudent(c.token), '${c.name} added'),
-            ),
-            _StudentView.transfers => _TransferList(
-              history: roster.transferHistory,
-            ),
-          },
         ),
-      ],
+        _StudentView.removed => _searched(
+          roster.removedStudents,
+          (s) => [s.name, '${s.token}'],
+          (students) => _RemovedList(
+            students: students,
+            canRestore: can.enrol,
+            onRestore: (s) => _run(
+              () => notifier.restoreStudent(s.token),
+              '${s.name} restored',
+            ),
+          ),
+        ),
+        _StudentView.quizTakers => _searched(
+          roster.mcqStudents,
+          (c) => [c.name, '${c.token}'],
+          (candidates) => _CandidateList(
+            candidates: candidates,
+            onAdd: (c) =>
+                _run(() => notifier.addStudent(c.token), '${c.name} added'),
+          ),
+        ),
+        _StudentView.transfers => _searched(
+          roster.transferHistory,
+          (t) => [t.studentName, '${t.studentToken}'],
+          (history) => _TransferList(history: history),
+        ),
+      },
     );
   }
 
