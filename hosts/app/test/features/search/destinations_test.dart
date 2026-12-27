@@ -45,6 +45,84 @@ void main() {
     expect(mayNot, isEmpty);
   });
 
+  test('everyday words lead to the page that places registrants, first', () {
+    final may = _holds(['registrations:read:gender', 'reports:read:gender']);
+    for (final words in const [
+      'new students',
+      'new student',
+      'student registrations',
+      'student registration',
+      'registrations of new students',
+      'waiting list',
+      'students waiting',
+      'place students',
+      'class requests',
+      'admissions',
+    ]) {
+      final found = _find(words, may);
+      expect(found, isNotEmpty, reason: words);
+      expect(
+        found.first.target,
+        AppRoutes.adminPlaceRegistrants,
+        reason: words,
+      );
+    }
+  });
+
+  test('everyday words find the other tools and reports', () {
+    final may = _holds([
+      'reports:read:all',
+      'students:transfer:all',
+      'teachers:read:all',
+      'class-access:manage:all',
+      'members:enrol-by-token:all',
+      'permissions:manage:all',
+      'mcqs:copy:all',
+    ]);
+    const first = {
+      'move students': AppRoutes.adminTransfers,
+      'change class': AppRoutes.adminTransfers,
+      'coordinators': AppRoutes.adminClassAccess,
+      'add a student': AppRoutes.adminEnrolByToken,
+      'teacher training': AppRoutes.adminTeachers,
+      'user rights': AppRoutes.adminPermissions,
+      'student attendance': AppRoutes.adminStudentPerformance,
+      'pending forms': AppRoutes.adminPendingReport,
+      'mcq results': AppRoutes.adminMcqSummary,
+      'summary of classes': AppRoutes.adminSummaryReport,
+    };
+    for (final MapEntry(key: words, value: route) in first.entries) {
+      final found = _find(words, may);
+      expect(found, isNotEmpty, reason: words);
+      expect(found.first.target, route, reason: words);
+    }
+  });
+
+  test('keywords are written in lower case, as they are compared', () {
+    for (final d in searchDestinations) {
+      for (final k in d.keywords) {
+        expect(k, k.toLowerCase(), reason: d.title);
+      }
+    }
+  });
+
+  test('a title is listed before a keyword', () {
+    final found = _find(
+      'registration',
+      _holds(['registrations:read:all', 'notifications:send:all']),
+    );
+
+    expect(_titles(found), ['Registrations', 'Registrations', 'Class events']);
+  });
+
+  test('every word must be found, and small words alone find nothing', () {
+    final may = _holds(['registrations:read:all', 'reports:read:all']);
+
+    expect(_find('registrations zebra', may), isEmpty);
+    expect(_find('of the', may), isEmpty);
+    expect(_find('student registrations', _holds(const [])), isEmpty);
+  });
+
   test('a reports holder finds the reports but not the Manage-only tools', () {
     final payload = _holds(['reports:read:gender']);
 
@@ -220,7 +298,8 @@ void main() {
     final mayNot = _holds(const []);
 
     expect(_titles(_find('parents', may)), ['My Parents']);
-    expect(_find('parents', mayNot), isEmpty);
+    // The nearest screen they do have; My Parents itself stays hidden.
+    expect(_titles(_find('parents', mayNot)), ['My Children']);
   });
 
   test('a broadcaster finds both Notifications screens, told apart', () {
