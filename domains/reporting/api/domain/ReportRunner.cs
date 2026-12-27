@@ -91,6 +91,7 @@ internal static class ReportRunner
         FieldValue { Field: ClassField.Teacher } => of.Teacher,
         FieldValue { Field: ClassField.Finding } => listed.Finding,
         Count => items.Count(i => column.Behind!.Statuses.Contains(i.Status)),
+        Figure => listed.Figures![column.Key],
         PercentOf => null,
         _ => throw new InvalidOperationException("Unknown column value: " + column.Value.GetType().Name),
     };

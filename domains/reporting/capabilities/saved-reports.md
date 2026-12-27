@@ -3,7 +3,7 @@
 Owner domain: `reporting` · Status: partial (server and app; not released, the old reports stay)
 
 ## 1. Purpose
-An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The seventh is MCQ adherence.
+An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction and MCQ adherence.
 
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
@@ -20,12 +20,14 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | `subjects-not-taught` | "Arabic: not taught for 2 weeks; ..." | subject, from, to | class id | last completed week |
 | `low-attendance` | "Attendance 33%" | date, present, marked | class order | last completed week |
 | `pending-work` | forms not filled; MCQs pending, conducted, in the syllabus | dates, or the MCQs | the pending report's | last 28 days, choosable |
+| `class-summary` | expected, forms filled, held, not held, not filled; held of expected and of forms filled; attendance; average students and minutes; times each subject was taught | dates, with length and attendance, reason, or topic | level order, class id | last 28 days, choosable |
+| `conduction` | weeks, held, not held, not filled; held of expected and of forms filled; attendance | the weeks, with the class date, or the reason | the Conduction report's | last four completed weeks, choosable in whole weeks |
 | `mcq-adherence` | expected, conducted, pending, skipped, adherence % | the MCQs | adherence, then class order | none |
 
 "Class order" is gender, level order, class id. The last completed week is Sunday to Saturday, of the UTC day.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
+"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -48,7 +50,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R35 | The system SHALL record each run and download with its reader, gender, level, whether a search was used, time and number of rows; neither the search text, the period, the place nor the rows | To see what is used; a search can hold a name | Must | Test: DB `TC_REP_R35_01...`, `_02`, `_03`; DB week `..._R35_04...` |
 | REP-R38 | The old reports SHALL stay visible and unchanged | Nobody loses a working report | Must | Inspection: the old reports' slices and screens |
 | REP-R39 | The old reports' addresses SHALL keep answering while a supported app version calls them | Apps already installed | Must | Test: `domains/classes/spec/tests/report-*.hurl` |
-| REP-R40 | Every difference from an old number SHALL be written down and approved by the owner | | Must | Test: DB `TC_REP_R40_01...`; DB week `TC_REP_R41_01...`, `TC_REP_R42_01...`; differences in section 9 |
+| REP-R40 | Every difference from an old number SHALL be written down and approved by the owner | | Must | Test: DB `TC_REP_R40_01...`; DB week `TC_REP_R41_01...`, `TC_REP_R42_01...`; DB class `TC_REP_R51_01...`, `TC_REP_R52_01...`; differences in section 9 |
 | REP-R41 | The system SHALL offer Pending work with the same classes, order, numbers and dates as today's pending report for the same period | One of the weekly points | Must | Test: DB week `TC_REP_R41_01...` |
 | REP-R42 | The system SHALL offer Forms not filled, Classes not held, Subjects not taught and Low attendance, each with the classes, order and wording of This Week's list | The rest of the weekly check | Must | Test: DB week `TC_REP_R42_01...` |
 | REP-R43 | The system SHALL offer Forms filled late: the forms filled more than 3 days after the class's date, with both dates and the days between | "Not on time" | Must | Test: `domains/classes/api/domain/LateForms.Tests.cs`; DB week `TC_REP_R43_02...` to `_04`; Hurl `report-weekly.hurl` |
@@ -59,6 +61,9 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R48 | WHEN one class's figure is opened THEN the system SHALL read that class only | Speed | Must | Test: DB week `TC_REP_R48_01...` |
 | REP-R49 | The app SHALL list the saved reports the server names for this reader, in the server's order and groups, on the Reports page and in search; IF the list cannot be loaded THEN the page SHALL say so, offer a retry and still show the other reports | A new report needs no app release | Must | Test: Hurl `report-list.hurl`; App `TC-REP-R49-04` to `-06` |
 | REP-R50 | IF the server names a report of a layout this app version cannot draw THEN the app SHALL leave it out | No broken page on an older app | Must | Test: App `TC-REP-R50-01` |
+| REP-R51 | The system SHALL offer Class summary with the classes, order and numbers of today's Class summary for the same days | One of the most used reports | Must | Test: DB class `TC_REP_R51_01...` to `_05`; Hurl `report-class.hurl` |
+| REP-R52 | The system SHALL offer Conduction with the classes, order and numbers of today's Conduction report for the same weeks | One of the most used reports | Must | Test: DB class `TC_REP_R52_01...` to `_03`; Hurl `report-class.hurl` |
+| REP-R53 | The system SHALL name each share of classes held by what it is a share of | The two old reports show different shares under one name | Must | Test: DB class `TC_REP_R53_01...`; `ReportCatalog.Tests.cs` `TC_REP_R53_02...` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -74,7 +79,9 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 - **Country and city** are matched ignoring case and outer spaces; the choices are those of every class the reader may see, in the first spelling; a blank place is no choice. Other spellings stay separate.
 - **Level choices** are every level of the reader's classes; MCQ adherence offers the levels of its rows.
 - MCQ adherence leaves out a class with no standard MCQ.
-- **The button** is on the six weekly reports. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
+- **Class summary:** Expected counts schedule slots while the class was running; Not filled is Expected less Forms filled, never below 0. A class with no schedule or no teacher is not listed.
+- **Conduction:** a week with two forms counts twice; attendance is over the class's students today.
+- **The button** is on the six weekly reports only. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
 - **"Opened by"** is the latest opening of the last 7 days of the same report, for the class's present teacher.
 
 ## 6. Interfaces
@@ -94,7 +101,7 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 | REP-D2 | The data and its access rule stay in the domain that owns the question (`ClassReports` in classes) | One home for the rule |
 | REP-D3 | Filtering, counting and ordering are done in memory | A few hundred classes |
 | REP-D4 | A run that is refused is not recorded; a failed write of the log never fails the report | The log is for use, not security |
-| REP-D5 | A figure is the number of items behind it | The list cannot differ from the number |
+| REP-D5 | A figure is the number of items behind it; the shares, averages and expected classes of Class summary and Conduction are worked out where the old reports work them out | The list cannot differ from the number |
 | REP-D6 | The number leaves the server only with a recorded opening | The record cannot be skipped by a client |
 | REP-D7 | The server names the list and each report's layout | New reports reach installed apps |
 
@@ -107,6 +114,10 @@ Differences from the reports they replace:
 - This Week builds its message in the app and does not record it; only the saved reports' openings are recorded.
 - Level choices are all the reader's levels, not only those listed.
 - A class whose teacher's number two accounts hold is listed and counted once; the old reports list it twice.
+- Class summary: Not filled is never below 0; the old report shows a negative number when there are more forms than expected classes.
+- Class summary ends yesterday; the old report counts today.
+- Class summary gives the subjects as counts; the old report also gives each as a share of the classes held.
+- A reader who may see all reports but only assigned classes gets the assigned classes; the old Class summary and Conduction show them all.
 
 Gaps:
 - Forms entered in bulk after their classes (loaded history) show as late, under the class's present teacher.
