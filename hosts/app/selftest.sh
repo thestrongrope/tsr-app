@@ -1,11 +1,14 @@
 #!/bin/sh
 # Run only inside the "selftest" stage of the Dockerfile (BusyBox sh, nc and grep; nginx already started on port 80).
 # Asks the account host's server for each old address. check <address> [page]: it must answer 302 to that page of the web app,
-# or to the web app's first page when none is given.
+# or to the web app's first page when none is given. A page that starts with https:// is a whole address on another host.
 set -eu
 
 check() {
-    want="Location: https://app.thestrongrope.com/${2:-}"
+    case "${2:-}" in
+        https://*) want="Location: $2" ;;
+        *) want="Location: https://app.thestrongrope.com/${2:-}" ;;
+    esac
     answer=$({ printf 'GET %s HTTP/1.0\r\nHost: account.thestrongrope.com\r\n\r\n' "$1"; sleep 0; } | nc -w 5 127.0.0.1 80 | tr -d '\r')
     if ! echo "$answer" | head -n 1 | grep -q '^HTTP/1.1 302 ' || ! echo "$answer" | grep -qxF "$want"; then
         echo "SELFTEST FAILED: $1 did not answer 302 with: $want"
@@ -33,6 +36,12 @@ check '/?guide=abu-zar' '#/guide.php?guide=abu-zar'
 check '/?register=class' '#/class-registration'
 check '/?student-profile' '#/class-registration'
 check /tsr_class.php '#/class-registration'
+
+# The book the level 4 guide links to, on the content host. The browser keeps the section after the "#".
+check /syllabus/tehzeeb/ 'https://content.thestrongrope.com/syllabus/tehzeeb/'
+check /syllabus/tehzeeb 'https://content.thestrongrope.com/syllabus/tehzeeb/'
+check /syllabus/tehzeeb/index.html 'https://content.thestrongrope.com/syllabus/tehzeeb/'
+check /syllabus/tehzeebx/
 
 # Not a link: a code of another shape, a code on another page, and every other address.
 check '/?c=a/../b'
