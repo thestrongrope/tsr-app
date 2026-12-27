@@ -19,6 +19,8 @@ public sealed class SavedClassReportTests
     private const string Summary = "/saved-reports/class-summary";
     private const string Conduction = "/saved-reports/conduction";
 
+    private const string Weekly = "/saved-reports/weekly";
+
     // Narrow holds reports:read for everyone but only its assigned classes: the old two show it every class, a saved report never does.
     private static readonly int[] SameAsOld = [.. Readers.Where(r => r != Narrow)];
 
@@ -220,6 +222,93 @@ public sealed class SavedClassReportTests
         Assert.That(labels, Does.Contain("Held, of expected").And.Contain("Held, of forms filled"));
     }
 
+    // ---- The Weekly report ----
+
+    private static string OldWeek(JsonNode? week) => Text(week!["status"]) switch
+    {
+        "held" => Text(week["sessions"]),
+        "notHeld" => "0",
+        _ => string.Empty,
+    };
+
+    private static string OldWeeklyLine(JsonNode? c) => string.Join('|', new[] { Text(c!["class"]), Text(c["level"]), Text(c["teacher"]) }.Concat(c["weeks"]!.AsArray().Select(OldWeek)));
+
+    private static List<string> WeeksOf(JsonNode report) =>
+        [.. report["columns"]!.AsArray().Where(c => Text(c!["kind"]) == "week").Select(c => Text(c!["from"]) + " " + Text(c["to"]))];
+
+    [TestCase("11-2026", "11-2026")]
+    [TestCase("12-2026", "12-2026")]
+    [TestCase("01-2026", "11-2026")]
+    public async Task TC_REP_R57_01_every_reader_and_gender_gets_the_classes_order_and_weeks_of_the_old_report(string fromMonth, string toMonth)
+    {
+        var compared = 0;
+        foreach (var reader in Readers)
+        {
+            foreach (var gender in new[] { 1, 2 })
+            {
+                var old = await GetAsync(reader, $"/reports/weekly?gender={gender}&from={fromMonth}&to={toMonth}");
+                var weeks = old["weeks"]!.AsArray();
+                var report = await GetAsync(reader, $"{Weekly}?gender={gender}&from={Text(weeks[0]!["from"])}&to={Text(weeks[^1]!["from"])}");
+                var lines = old["classes"]!.AsArray().Select(OldWeeklyLine).ToList();
+
+                Assert.That(Lines(report), Is.EqualTo(lines), $"reader {reader}, gender {gender}");
+                Assert.That(WeeksOf(report), Is.EqualTo(weeks.Select(w => Text(w!["from"]) + " " + Text(w["to"]))));
+                compared += lines.Count;
+            }
+        }
+
+        Assert.That(compared, Is.GreaterThan(5));
+    }
+
+    [Test]
+    public async Task TC_REP_R57_01_and_02_without_dates_it_gives_the_last_four_completed_weeks_as_written()
+    {
+        var report = await GetAsync(Super, Weekly);
+
+        Assert.That(report["filters"]!["period"]!.ToJsonString(), Is.EqualTo("""{"from":"2026-11-15","to":"2026-12-12","canChange":true}"""));
+        Assert.That(report["columns"]![3]!.ToJsonString(), Is.EqualTo("""{"key":"2026-11-15","label":"15 Nov to 21 Nov 2026","kind":"week","rule":null,"opens":false,"from":"2026-11-15","to":"2026-11-21"}"""));
+        Assert.That(report["columns"]![0]!.AsObject().ContainsKey("from"), Is.False);
+        // How many times the class was held in the week; 0 is not held, nothing is no form. A class without a teacher has no weeks, as in the old report.
+        Assert.That(Lines(report), Is.EqualTo((string[])
+        [
+            "WK-3|SALMAN|Wk Teacher Alif|1|0|0|0", "WK-11|SALMAN|Wk Teacher Ba|1|1|1|2", "WK-2|ABUZAR|Wk Teacher Ba|1|1|1|", "WK-1|MIQDAD|Wk Teacher Alif|1|1|1|1",
+            "WK-4|MIQDAD|Wk Teacher Ba|1|1|0|0", "WK-5|MIQDAD|Wk Teacher Alif|1|1|1|1", "WK-7|MIQDAD|||||", "WK-6|BILAL|Wk Teacher Alif|1|1|1|1",
+        ]));
+    }
+
+    [Test]
+    public async Task TC_REP_R57_02_the_file_says_each_week_in_words()
+    {
+        var file = await kit.DownloadAsync(Super, Weekly + "/download?format=xlsx");
+
+        var cells = string.Join('\n', file.Cells());
+        Assert.That(cells, Does.Contain("15 Nov to 21 Nov 2026"));
+        foreach (var word in new[] { "Conducted", "Conducted (2)", "Not Conducted", "Not filled" })
+        {
+            Assert.That(cells.Split('\n'), Has.Some.EndsWith(word));
+        }
+
+        Assert.That((await kit.DownloadAsync(Super, Weekly + "/download?format=pdf")).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(renderer.Html, Does.Contain("Not Conducted"));
+    }
+
+    [Test]
+    public async Task TC_REP_R57_03_chosen_days_give_a_column_for_each_whole_week_also_across_New_Year()
+    {
+        clock.Now = At("2027-01-20");
+
+        var report = await GetAsync(Super, Weekly + "?from=2026-12-29&to=2027-01-05");
+
+        Assert.That(WeeksOf(report), Is.EqualTo((string[])["2026-12-27 2027-01-02", "2027-01-03 2027-01-09"]));
+        Assert.That(Text(report["columns"]![3]!["label"]), Is.EqualTo("27 Dec to 2 Jan 2027"));
+    }
+
+    [Test]
+    public async Task TC_REP_R57_04_no_week_opens_rows()
+    {
+        Assert.That((await kit.SendAsync(Super, HttpMethod.Get, Weekly + "/rows/98601?figure=2026-11-15")).Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity));
+    }
+
     // ---- Behind the figures, access, filters and files ----
 
     [Test]
@@ -261,14 +350,16 @@ public sealed class SavedClassReportTests
     }
 
     [Test]
-    public async Task TC_REP_R51_05_only_a_reader_gets_it_and_only_the_classes_they_may_see()
+    public async Task TC_REP_R51_05_and_R57_04_only_a_reader_gets_it_and_only_the_classes_they_may_see()
     {
-        foreach (var route in new[] { Summary, Conduction })
+        foreach (var route in new[] { Summary, Conduction, Weekly })
         {
             Assert.That((await kit.SendAsync(Plain, HttpMethod.Get, route)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That(Codes(await GetAsync(Narrow, route)), Is.SupersetOf((string[])["WK-1", "WK-2", "WK-11"]).And.Not.Contain("WK-4"));
-            Assert.That((await kit.SendAsync(Narrow, HttpMethod.Get, route + "/rows/98604?figure=held")).Status, Is.EqualTo(HttpStatusCode.NotFound));
-            Assert.That(Codes(await GetAsync(Super, route + "?city=Else&level=MIQDAD")), Is.EqualTo((string[])["WK-4"]));
+            // The Weekly report has no figure that opens, and lists the class without a teacher (WK-7) as the old one does.
+            var refused = route == Weekly ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.NotFound;
+            Assert.That((await kit.SendAsync(Narrow, HttpMethod.Get, route + "/rows/98604?figure=held")).Status, Is.EqualTo(refused));
+            Assert.That(Codes(await GetAsync(Super, route + "?city=Else&level=MIQDAD")), Is.EqualTo(route == Weekly ? ["WK-4", "WK-7"] : (string[])["WK-4"]), route);
             Assert.That((await kit.SendAsync(Super, HttpMethod.Get, route + "?from=2024-01-01&to=2026-01-01")).Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity));
             Assert.That((await kit.SendAsync(Super, HttpMethod.Post, route + "/rows/98601/message")).Status, Is.Not.EqualTo(HttpStatusCode.OK));
         }

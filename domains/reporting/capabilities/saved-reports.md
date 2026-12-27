@@ -3,7 +3,7 @@
 Owner domain: `reporting` · Status: partial (server and app; not released, the old reports stay)
 
 ## 1. Purpose
-An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction and MCQ adherence.
+An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence and the Weekly report.
 
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
@@ -22,6 +22,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | `pending-work` | forms not filled; MCQs pending, conducted, in the syllabus | dates, or the MCQs | the pending report's | last 28 days, choosable |
 | `class-summary` | expected, forms filled, held, not held, not filled; held of expected and of forms filled; attendance; average students and minutes; times each subject was taught | dates, with length and attendance, reason, or topic | level order, class id | last 28 days, choosable |
 | `conduction` | weeks, held, not held, not filled; held of expected and of forms filled; attendance | the weeks, with the class date, or the reason | the Conduction report's | last four completed weeks, choosable in whole weeks |
+| `weekly` | each week: held (how many times), not held, not filled | does not open | class order | last four completed weeks, choosable in whole weeks |
 | `mcq-adherence` | expected, conducted, pending, skipped, adherence % | the MCQs | adherence, then class order | none |
 
 "Class order" is gender, level order, class id. The last completed week is Sunday to Saturday, of the UTC day.
@@ -64,6 +65,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R51 | The system SHALL offer Class summary with the classes, order and numbers of today's Class summary for the same days | One of the most used reports | Must | Test: DB class `TC_REP_R51_01...` to `_05`; Hurl `report-class.hurl` |
 | REP-R52 | The system SHALL offer Conduction with the classes, order and numbers of today's Conduction report for the same weeks | One of the most used reports | Must | Test: DB class `TC_REP_R52_01...` to `_03`; Hurl `report-class.hurl` |
 | REP-R53 | The system SHALL name each share of classes held by what it is a share of | The two old reports show different shares under one name | Must | Test: DB class `TC_REP_R53_01...`; `ReportCatalog.Tests.cs` `TC_REP_R53_02...` |
+| REP-R57 | The system SHALL offer the Weekly report, with the classes, order and weeks of today's, as a table of classes and weeks on a wide window and week by week on a phone | A year at a glance; a phone has no room for it | Should | Test: DB class `TC_REP_R57_01...` to `_04`; Hurl `report-weeks.hurl`; App `TC-REP-R57-06` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -118,6 +120,7 @@ Differences from the reports they replace:
 - Class summary ends yesterday; the old report counts today.
 - Class summary gives the subjects as counts; the old report also gives each as a share of the classes held.
 - A reader who may see all reports but only assigned classes gets the assigned classes; the old Class summary and Conduction show them all.
+- The Weekly report opens on the last four completed weeks, not the current month, and names a week by its first day ("29 Nov"), not "Wk 5".
 
 Gaps:
 - Forms entered in bulk after their classes (loaded history) show as late, under the class's present teacher.
