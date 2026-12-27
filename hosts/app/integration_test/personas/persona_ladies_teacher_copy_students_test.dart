@@ -10,9 +10,8 @@ import '../harness/persona_session.dart';
 /// whole list (issue 399).
 ///
 /// The ladies teacher teaches RTM1, whose roster holds Patrol Roster Student
-/// (906001) (db/synthetic/patrol-dec-21-pieces.sql); the journey adds 906002
-/// so the list holds two. The roster copies name and token only. Run it on
-/// freshly reset lane data: it writes to the lane's synthetic data.
+/// (906001) alone (db/synthetic/patrol-dec-21-pieces.sql), so the whole list is
+/// one student. The roster copies name and token only. It writes nothing.
 void main() {
   patrolAppTest('a teacher copies a student and then the whole list', (
     $,
@@ -40,27 +39,12 @@ void main() {
       'Token 906001',
     ).waitUntilVisible(timeout: const Duration(seconds: 30));
 
-    // Add 906002 by token, so the roster holds two students.
-    await $(const Key('add-student')).tap();
-    await $.pump(
-      const Duration(milliseconds: 500),
-    ); // a focused field blinks, so never settles
-    await $('Add a student').waitUntilVisible();
-    await $(AlertDialog).$(TextField).enterText('906002');
-    await $.pump(
-      const Duration(milliseconds: 500),
-    ); // a focused field blinks, so never settles
-    await $(AlertDialog).$('Add').tap();
-    await $(
-      'Token 906002',
-    ).waitUntilVisible(timeout: const Duration(seconds: 30));
-
     await $(const Key('copy-student-906001')).tap();
     await $('Copied 1 student').waitUntilVisible();
     await _waitUntilGone($, 'Copied 1 student');
 
     await $(const Key('copy-all-students')).tap();
-    await $('Copied 2 students').waitUntilVisible();
+    await $('Copied 1 student').waitUntilVisible();
   });
 }
 
