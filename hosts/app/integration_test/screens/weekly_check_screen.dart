@@ -31,6 +31,11 @@ class WeeklyCheckScreenObject {
   PatrolFinder figure(String code, String label) =>
       $(Card).containing($(code)).$(RegExp('^$label: \\d+\$'));
 
+  /// A share of a class on its card: "Label: 75%".
+  PatrolFinder share(String code, String label) => $(
+    Card,
+  ).containing($(code)).$(RegExp('^${RegExp.escape(label)}: \\d+%\$'));
+
   PatrolFinder get rowCards => $(Card);
 
   /// A class's "Message" button on its card.
