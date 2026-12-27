@@ -108,5 +108,5 @@ internal static class ReportRunSlice
     private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     private static PeriodFilter? PeriodOf(ReportDefinition definition, ClassReportData data) =>
-        data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.Period == PeriodKind.Last28Days) : null;
+        data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.PeriodCanChange) : null;
 }

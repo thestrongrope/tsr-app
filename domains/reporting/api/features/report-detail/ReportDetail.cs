@@ -74,8 +74,8 @@ internal static class ReportDetailSlice
 
     private static ColumnKind KindOf(DetailField field) => field switch
     {
-        DetailField.Date or DetailField.Until => ColumnKind.Date,
-        DetailField.Days or DetailField.Present or DetailField.Marked => ColumnKind.Number,
+        DetailField.Date or DetailField.Until or DetailField.HeldOn => ColumnKind.Date,
+        DetailField.Days or DetailField.Present or DetailField.Marked or DetailField.Minutes => ColumnKind.Number,
         _ => ColumnKind.Text,
     };
 
@@ -90,9 +90,12 @@ internal static class ReportDetailSlice
         DetailField.Date => ReportRunner.Day(item.Date!.Value),
         DetailField.Until => ReportRunner.Day(item.Until!.Value),
         DetailField.Days => item.Days!.Value,
-        DetailField.Subject => item.Subject!,
-        DetailField.Present => item.Present!.Value,
-        DetailField.Marked => item.Marked!.Value,
+        DetailField.Subject => item.Subject,
+        DetailField.Present => item.Present,
+        DetailField.Marked => item.Marked,
+        DetailField.Reason => string.IsNullOrWhiteSpace(item.Reason) ? null : item.Reason,
+        DetailField.Minutes => item.Minutes,
+        DetailField.HeldOn => ReportRunner.Day(item.HeldOn!.Value),
         _ => throw new InvalidOperationException("Unknown detail field: " + field),
     };
 

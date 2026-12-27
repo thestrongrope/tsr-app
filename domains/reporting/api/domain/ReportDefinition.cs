@@ -36,6 +36,9 @@ internal enum DetailField
     Subject,
     Present,
     Marked,
+    Reason,
+    Minutes,
+    HeldOn,
 }
 
 /// <summary>Whether a report has a period, and whether the reader chooses it.</summary>
@@ -44,6 +47,7 @@ internal enum PeriodKind
     None,
     Last28Days,
     LastCompletedWeek,
+    LastFourWeeks,
 }
 
 internal abstract record ColumnValue;
@@ -55,6 +59,9 @@ internal sealed record Count : ColumnValue;
 
 /// <summary>One count column as a percentage of another, to one decimal; 0 when the whole is 0. Both are column keys.</summary>
 internal sealed record PercentOf(string Part, string Whole) : ColumnValue;
+
+/// <summary>The whole number the source worked out under the column's key; a figure that opens has as many items behind it.</summary>
+internal sealed record Figure : ColumnValue;
 
 internal sealed record DetailColumn(string Key, string Label, DetailField Field);
 
@@ -72,7 +79,10 @@ internal sealed record ReportDefinition(
     string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false)
 {
     /// <summary>Whether a row offers the message to the class's teacher.</summary>
-    public bool HasMessage => Source != ClassReportSource.McqSyllabus;
+    public bool HasMessage => ClassReports.HasMessage(Source);
+
+    /// <summary>Whether the reader may choose the period.</summary>
+    public bool PeriodCanChange => Period is PeriodKind.Last28Days or PeriodKind.LastFourWeeks;
 }
 
 /// <summary>A report as the reader's list shows it: <paramref name="Name"/> tells it apart from the old report beside it, <paramref name="Line"/> says what it answers.</summary>

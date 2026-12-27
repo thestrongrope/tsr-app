@@ -69,6 +69,55 @@ internal static class ReportCatalog
             "Students marked present as a share of all marked in the week shown; listed below 50%.",
             new(["session"], [new("date", "Date", DetailField.Date), new("present", "Present", DetailField.Present), new("marked", "Marked", DetailField.Marked)])));
 
+    private static readonly DetailColumn OnDate = new("date", "Date", DetailField.Date);
+    private static readonly DetailColumn Reason = new("reason", "Reason", DetailField.Reason);
+    private static readonly DetailColumn Minutes = new("minutes", "Minutes", DetailField.Minutes);
+    private static readonly DetailColumn Present = new("present", "Present", DetailField.Present);
+
+    private static readonly IReadOnlyList<DetailColumn> WeekColumns =
+        [new("from", "From", DetailField.Date), new("to", "To", DetailField.Until)];
+
+    private static readonly DetailColumn SessionDay = new("on", "Class date", DetailField.HeldOn);
+
+    private static readonly Behind HeldSessions = new(["held"], [OnDate, Minutes, Present, new("marked", "Marked", DetailField.Marked)]);
+    private static readonly Behind HeldWeeks = new(["held"], [.. WeekColumns, SessionDay, Minutes, Present]);
+
+    private static ReportDefinition ClassSummary { get; } = new(
+        "class-summary", 1, "Class summary", "How each class did over a period: classes held, attendance and the subjects taught.", ClassReportSource.ClassSummary, PeriodKind.Last28Days,
+        [
+            .. ClassColumns(),
+            Number("expected", "Expected", "Scheduled classes in the period, while the class was running."),
+            Number("filled", "Forms filled", "Class forms in the period, held or not."),
+            Number("held", "Held", "Forms that say the class was held.", HeldSessions),
+            Number("notHeld", "Not held", "Forms that say the class was not held.", new(["notHeld"], [OnDate, Reason])),
+            Number("notFilled", "Not filled", "Expected less Forms filled, never below 0; each form covers the nearest scheduled date.", new(["notFilled"], [OnDate])),
+            Share("heldOfExpected", "Held, of expected", "Held as a percentage of Expected."),
+            Share("heldOfForms", "Held, of forms filled", "Held as a percentage of Forms filled; classes with no form are not looked at."),
+            Share("attendance", "Attendance", "Students marked present as a percentage of all marked, in the classes held.", HeldSessions),
+            Number("students", "Average students", "Students marked present for each class held."),
+            Number("minutes", "Average minutes", "Average length of the classes held that have a length."),
+            Taught("arabic", "Arabic"),
+            Taught("aqaed", "Aqaed"),
+            Taught("ahkam", "Ahkam"),
+            Taught("akhlaq", "Akhlaq"),
+            Taught("other", "Other"),
+        ],
+        Order: null);
+
+    private static ReportDefinition Conduction { get; } = new(
+        "conduction", 1, "Conduction", "The weeks each class was held, not held or has no form.", ClassReportSource.Conduction, PeriodKind.LastFourWeeks,
+        [
+            .. ClassColumns(),
+            Number("weeks", "Weeks", "Weeks since the class started, Sunday to Saturday; a week with two forms counts twice."),
+            Number("held", "Held", "Weeks with a form that says the class was held.", HeldWeeks),
+            Number("notHeld", "Not held", "Weeks with a form that says the class was not held.", new(["notHeld"], [.. WeekColumns, SessionDay, Reason])),
+            Number("notFilled", "Not filled", "Weeks with no form.", new(["notFilled"], WeekColumns)),
+            Share("heldOfExpected", "Held, of expected", "Held as a percentage of Weeks."),
+            Share("heldOfForms", "Held, of forms filled", "Held as a percentage of Held and Not held; weeks with no form are not looked at."),
+            Share("attendance", "Attendance", "Average attendance of the weeks held as a percentage of the class's students today, extra students included.", HeldWeeks),
+        ],
+        Order: null);
+
     /// <summary>The reports as a reader's list shows them, in order. Every report there is stands on one shelf.</summary>
     public static IReadOnlyList<ReportShelf> Shelves { get; } =
     [
@@ -81,7 +130,12 @@ internal static class ReportCatalog
             new(LowAttendance, "Low attendance", "Classes below half attendance last week"),
             new(PendingWork(), "Pending work (new)", "Forms and MCQs still to do, class by class"),
         ]),
-        new("Class reports (new)", [new(McqAdherence, "MCQ Adherence (new)", "The same figures from a saved report")]),
+        new("Class reports (new)",
+        [
+            new(ClassSummary, "Class summary (new)", "How each class did over a period, and what was taught"),
+            new(Conduction, "Conduction (new)", "Weeks held, not held and not filled, class by class"),
+            new(McqAdherence, "MCQ Adherence (new)", "The same figures from a saved report"),
+        ]),
     ];
 
     public static IReadOnlyList<ReportDefinition> All { get; } = [.. Shelves.SelectMany(s => s.Reports).Select(r => r.Definition)];
@@ -114,6 +168,14 @@ internal static class ReportCatalog
         Field("level", "Level", ClassField.Level),
         Field("teacher", "Teacher", ClassField.Teacher),
     ];
+
+    private static ReportColumn Number(string key, string label, string rule, Behind? behind = null) => new(key, label, ColumnKind.Number, new Figure(), rule, behind);
+
+    // A whole percentage, as the source rounds it.
+    private static ReportColumn Share(string key, string label, string rule, Behind? behind = null) => new(key, label, ColumnKind.Percent, new Figure(), rule, behind);
+
+    private static ReportColumn Taught(string key, string subject) =>
+        Number(key, subject, $"Classes held in which {subject} was taught.", new([key], [OnDate, new("topic", "Topic", DetailField.Subject)]));
 
     private static ReportColumn Field(string key, string label, ClassField field) => new(key, label, ColumnKind.Text, new FieldValue(field), null);
 }
