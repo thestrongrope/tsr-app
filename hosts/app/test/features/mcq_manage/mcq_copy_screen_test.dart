@@ -59,8 +59,8 @@ Future<void> _pump(WidgetTester tester, {bool? widePlatform}) async {
             ),
           ),
         ),
-        mcqManageListProvider(1).overrideWith(
-          (ref) async => McqManageListResponse(
+        mcqManageListProvider(1).overrideWithBuild(
+          (ref, notifier) async => McqManageListResponse(
             total: 0,
             page: 1,
             pageSize: 20,

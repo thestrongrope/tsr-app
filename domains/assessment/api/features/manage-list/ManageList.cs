@@ -12,6 +12,7 @@ namespace Tsr.Assessment.Api.Features.ManageList;
 // Slice: GET /classes/{class_id}/mcq/manage -> a class's quizzes, drafts and deactivated included, newest first, for a member who may manage them. Contract: spec/api.yaml.
 // PHP: routes/mcq_admin.php route_mcq_manage_list (:76), McqModel getAllByClassId (:501). Order: caller (401), the class active (404 "Class not found"), mcqs:manage on the class
 // (403 "You do not have permission to manage MCQs for this class": the class teacher, a current class admin student, a super admin), then the page.
+// Optional q (not in PHP): only the quizzes whose name or topic contains it, without regard to case, counted and paged the same way; the class code itself lists all (SearchText).
 // page = max(1, (int) page); pageSize = min(50, max(1, (int) pageSize)), default 20. Per quiz the counts are all questions and the DISTINCT members who answered; link only once published.
 // source (issue 373, last field): "standard" for a copy of a standard MCQ (mcq_code set), else "copied" for a copy of another class's quiz (copied_from set), else "own". A copy between classes made before the column existed is "own".
 // A quiz row is read from the table by class id and carries no answer text, so a student can never be shown anything by this route (it is refused before any read).
@@ -32,6 +33,16 @@ internal static class ManageListSlice
         return routes;
     }
 
+    /// <summary>
+    /// What the optional <c>q</c> asks to find in a quiz's name or topic; null lists every quiz: no text, or the class's own code (every quiz here is that class's).
+    /// PostgreSQL text cannot hold a NUL, so one is dropped.
+    /// </summary>
+    internal static string? SearchText(string? raw, string classCode)
+    {
+        var text = PhpText.Trim((raw ?? string.Empty).Replace("\0", string.Empty, StringComparison.Ordinal));
+        return text.Length == 0 || string.Equals(text, classCode, StringComparison.OrdinalIgnoreCase) ? null : text;
+    }
+
     private static async Task<IResult> HandleAsync(string class_id, HttpContext context, NpgsqlDataSource source, Permissions permissions, IConfiguration configuration, CancellationToken ct)
     {
         var caller = context.GetCaller();
@@ -41,7 +52,8 @@ internal static class ManageListSlice
         }
 
         var classId = PhpValue.IntOfText(class_id);
-        if (await ManageAccess.ActiveClassAsync(source, classId, ct) is null)
+        var activeClass = await ManageAccess.ActiveClassAsync(source, classId, ct);
+        if (activeClass is null)
         {
             return ManageAccess.ClassNotFound();
         }
@@ -52,8 +64,13 @@ internal static class ManageListSlice
         }
 
         var paging = Paging.From(context, maxSize: 50);
+        var search = SearchText(context.Request.Query["q"], activeClass.Code);
         var total = (await source.ListAsync(
-            $"""select count(*)::int as "Value" from assessment.spot_quizzes where class_id = {classId}""",
+            $"""
+                select count(*)::int as "Value" from assessment.spot_quizzes q
+                where q.class_id = {classId}
+                  and ({search}::text is null or strpos(lower(coalesce(q.name::text, '')), lower({search}::text)) > 0 or strpos(lower(coalesce(q.topic::text, '')), lower({search}::text)) > 0)
+                """,
             row => row.Int("Value"),
             ct)).Single();
         var rows = await source.ListAsync(
@@ -65,6 +82,7 @@ internal static class ManageListSlice
                        case when q.mcq_code is not null then 'standard' when q.copied_from is not null then 'copied' else 'own' end as "Source"
                 from assessment.spot_quizzes q
                 where q.class_id = {classId}
+                  and ({search}::text is null or strpos(lower(coalesce(q.name::text, '')), lower({search}::text)) > 0 or strpos(lower(coalesce(q.topic::text, '')), lower({search}::text)) > 0)
                 order by q.id desc
                 limit {paging.PageSize} offset {paging.Offset}
                 """,

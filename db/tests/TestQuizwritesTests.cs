@@ -424,6 +424,32 @@ public sealed class TestQuizwritesTests
     }
 
     [Test]
+    public async Task TC_MCQLIST_R3_01_A_search_finds_by_name_topic_or_class_code_and_pages_what_it_finds()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, code, name, topic, class_id, created_by) values "
+            + $"(9720980, 'QWQ980', 'Wudu basics', 'Fiqh', 98202, {Teacher}), (9720981, 'QWQ981', 'Ghusl', 'Fiqh', 98202, {Teacher}), "
+            + $"(9720982, 'QWQ982', 'Hijrah 100%', null, 98202, {Teacher})");
+        var classCode = await TextAsync("select code from classes.v_classes where id = 98202");
+
+        async Task AssertFinds(string query, int total, params int[] ids)
+        {
+            var list = await GetAsync(Teacher, "/classes/98202/mcq/manage?" + query);
+            Assert.That(list.Status, Is.EqualTo(HttpStatusCode.OK), list.Body);
+            Assert.That((int)list.Json!["total"]!, Is.EqualTo(total), query);
+            Assert.That(list.Json!["items"]!.AsArray().Select(i => (int)i!["id"]!), Is.EqualTo(ids), query);
+        }
+
+        await AssertFinds("q=wUDU", 1, 9720980);
+        await AssertFinds("q=fiqh", 2, 9720981, 9720980);
+        await AssertFinds("q=fiqh&pageSize=1&page=2", 2, 9720980);
+        await AssertFinds("q=100%25", 1, 9720982);
+        await AssertFinds("q=_udu", 0);
+        await AssertFinds("q=" + Uri.EscapeDataString(classCode.ToLowerInvariant()), 3, 9720982, 9720981, 9720980);
+        AssertRefused(await GetAsync(Student, "/classes/98202/mcq/manage?q=fiqh"), NotAllowed, "a search by a student");
+    }
+
+    [Test]
     public async Task A_standard_copy_shows_in_the_copy_view_with_the_standards_code_and_a_second_copy_keeps_one_row_with_the_latest_quiz()
     {
         Assert.That(await Count("assessment.v_class_mcq_copies", "class_id = 98202"), Is.Zero);

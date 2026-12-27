@@ -44,8 +44,8 @@ void main() {
             (ref) =>
                 _FakeClassesNotifier(const ClassesState(classes: [gentsClass])),
           ),
-          mcqManageListProvider(10).overrideWith(
-            (ref) async => McqManageListResponse(
+          mcqManageListProvider(10).overrideWithBuild(
+            (ref, notifier) async => McqManageListResponse(
               total: 1,
               page: 1,
               pageSize: 20,
