@@ -18,7 +18,8 @@
 #   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
 #   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn),
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
-#   and Conduction report figures open their rows), and patrol-notification-history.sql (sent messages for the send history).
+#   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history),
+#   and patrol-mcq-after-form.sql (two standard MCQs for the offer after the class form).
 #
 # The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -70,6 +71,7 @@ PATROL_EVENT_CALENDAR="db/synthetic/patrol-event-calendar.sql"
 PATROL_MATRIX_SESSIONS="db/synthetic/patrol-matrix-sessions.sql"
 PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
 PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
+PATROL_MCQ_AFTER_FORM="db/synthetic/patrol-mcq-after-form.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -224,6 +226,7 @@ load_patrol_report_rows() {
 # Two sent notifications that once stopped the send history from loading, for the send history journey.
 load_patrol_notification_history() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_NOTIFICATION_HISTORY" > /dev/null
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_AFTER_FORM" > /dev/null
 }
 
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
