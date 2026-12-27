@@ -46,7 +46,7 @@ public sealed partial class TestSheetsTests
         var body = JsonNode.Parse(reply.Body)!;
         Assert.That((body["type"]!.GetValue<string>(), body["status"]!.GetValue<string>(), body["name"]!.GetValue<string>()), Is.EqualTo(("grand", "live", "Info Quiz")));
         Assert.That(body["episode"]!["participation"], Is.Null);
-        Assert.That(body["episode"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
+        Assert.That(reply.Body, Does.Not.Contain("FORM1"), "the form is only for a member");
         Assert.That((body["auth"]!["method"]!.GetValue<string>(), body["auth"]!["can_register"]!.GetValue<bool>()), Is.EqualTo(("none", false)));
         Assert.That(body["auth"]!.AsObject().ContainsKey("user_token") && body["auth"]!["user_token"] is null, Is.True, "a null is written, not left out");
         Assert.That(body["episode"]!.AsObject().ContainsKey("participation"), Is.True);

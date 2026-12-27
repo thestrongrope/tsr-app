@@ -238,7 +238,7 @@ for target in $TARGETS; do
   echo
   echo "=== $target"
   # Per journey, not per run: a journey that writes must not hand its state to the next one.
-  ( cd "$ROOT" && $RESET_CMD )
+  ( cd "$ROOT" && TSR_PATROL_JOURNEY="$(basename "$target")" $RESET_CMD )
   # Anything the previous journey left holding Patrol's ports 8081 and 8082 makes the next one report "Total: 0".
   if [ "$PLATFORM" = ios ]; then
     xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2> /dev/null || true
