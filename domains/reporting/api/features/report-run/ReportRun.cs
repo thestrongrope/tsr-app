@@ -84,7 +84,7 @@ internal static class ReportRunSlice
             new PlaceFilter(by.Country, report.Table.Countries), new PlaceFilter(by.City, report.Table.Cities), PeriodOf(definition, report.Data));
         var answer = new Answer(
             definition.Key, definition.Version, definition.Title, definition.Description, ReportOpening.ScopeNote, filters,
-            [.. definition.Columns.Select(ColumnAnswer.Of)], rows);
+            [.. report.Definition.Columns.Select(ColumnAnswer.Of)], rows);
         await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, by.Level, by.Search is not null, report.Lines.Count, ct);
         return Results.Json(answer, ReportingJson.Answers.RunAnswer);
     }
@@ -108,5 +108,5 @@ internal static class ReportRunSlice
     private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     private static PeriodFilter? PeriodOf(ReportDefinition definition, ClassReportData data) =>
-        data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.Period == PeriodKind.Last28Days) : null;
+        data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.PeriodCanChange) : null;
 }

@@ -12,7 +12,8 @@ namespace Tsr.Classes.Api.Domain;
 /// </summary>
 internal static class ConductionReport
 {
-    private const int MaxRows = 50000;
+    /// <summary>Where a read stops: this many rows may not be all.</summary>
+    public const int MaxRows = 50000;
 
     /// <summary>One row of <c>summary_legacy</c>. <c>Conducted</c> is "Yes", "No" or "Not Filled"; a week with two sessions gives two rows (PHP's left join).</summary>
     internal sealed record Row(

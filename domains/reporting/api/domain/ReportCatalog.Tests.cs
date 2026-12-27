@@ -27,4 +27,14 @@ public sealed class ReportCatalogTests
         Assert.That(first.Title, Is.EqualTo("Weekly check (new)"));
         Assert.That(first.Reports.Select(r => r.Definition.Key), Is.EqualTo(WeeklyCheck));
     }
+
+    [Test]
+    public void TC_REP_R53_02_a_share_of_classes_held_says_what_it_is_a_share_of()
+    {
+        var shares = ReportCatalog.All.SelectMany(d => d.Columns).Where(c => c.Kind == ColumnKind.Percent && c.Key.StartsWith("held", StringComparison.Ordinal)).ToList();
+
+        Assert.That(shares, Has.Count.EqualTo(4));
+        Assert.That(shares.Select(c => c.Label), Has.All.Contain(", of "));
+        Assert.That(ReportCatalog.All.SelectMany(d => d.Columns).Select(c => c.Label), Has.None.StartsWith("Conduction"));
+    }
 }

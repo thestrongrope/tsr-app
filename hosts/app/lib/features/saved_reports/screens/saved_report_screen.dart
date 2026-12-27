@@ -19,6 +19,7 @@ import '../models/saved_report.dart';
 import '../providers/saved_reports_provider.dart';
 import '../widgets/saved_failure.dart';
 import '../widgets/saved_table.dart';
+import '../widgets/saved_weeks.dart';
 import '../widgets/teacher_message.dart';
 
 /// How long the typing has to stop before a class search is sent.
@@ -330,6 +331,8 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
       const SizedBox(height: 12),
       if (report.rows.isEmpty)
         const Text('There is nothing to show.')
+      else if (report.byWeeks)
+        SavedWeeks(report: report)
       else
         SavedTable(
           columns: report.columns,

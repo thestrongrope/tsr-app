@@ -36,6 +36,24 @@ internal static class ReportRunner
         return new ReportTable([.. levels.Distinct()], countries, Places(data.InScope.Select(c => c.City)), lines);
     }
 
+    /// <summary>The definition with its columns as this run shows them: a report by weeks gets one for each week of the period (the period is whole weeks, Sunday to Saturday).</summary>
+    public static ReportDefinition For(ReportDefinition definition, ClassReportData data)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(data);
+        if (definition.Layout != ReportLayout.Weeks || data is not { From: { } from, To: { } to })
+        {
+            return definition;
+        }
+
+        var starts = Enumerable.Range(0, ((to.DayNumber - from.DayNumber) / 7) + 1).Select(i => from.DayNumber + (7 * i));
+        var weeks = starts.Select(start => WeekColumn(new ReportWeek(DateOnly.FromDayNumber(start), DateOnly.FromDayNumber(Math.Min(start + 6, to.DayNumber)))));
+        return definition with { Columns = [.. definition.Columns, .. weeks] };
+    }
+
+    private static ReportColumn WeekColumn(ReportWeek week) => new(
+        Day(week.From), week.From.ToString("d MMM", CultureInfo.InvariantCulture) + " to " + week.To.ToString("d MMM yyyy", CultureInfo.InvariantCulture), ColumnKind.Week, new Figure(), null, null, week);
+
     /// <summary>The lines of the level, the country and the city whose class code or teacher contains the search text, ignoring case.</summary>
     public static IReadOnlyList<ReportLine> Filter(ReportTable table, ReportNarrowing by)
     {
@@ -91,6 +109,7 @@ internal static class ReportRunner
         FieldValue { Field: ClassField.Teacher } => of.Teacher,
         FieldValue { Field: ClassField.Finding } => listed.Finding,
         Count => items.Count(i => column.Behind!.Statuses.Contains(i.Status)),
+        Figure => listed.Figures!.TryGetValue(column.Key, out var figure) ? figure : null,
         PercentOf => null,
         _ => throw new InvalidOperationException("Unknown column value: " + column.Value.GetType().Name),
     };

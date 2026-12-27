@@ -12,9 +12,6 @@ namespace Tsr.Reporting.Api.Features.ReportList;
 
 internal static class ReportListSlice
 {
-    // How a client draws a report: classes down, columns across. A report drawn another way gets another word, and an app that does not know it leaves the report out.
-    private const string Table = "table";
-
     internal sealed record Entry(string Key, string Title, string Description, string Layout);
 
     internal sealed record Group(string Title, IReadOnlyList<Entry> Reports);
@@ -22,7 +19,14 @@ internal static class ReportListSlice
     internal sealed record Answer(IReadOnlyList<Group> Groups);
 
     private static readonly Answer List = new(
-        [.. ReportCatalog.Shelves.Select(s => new Group(s.Title, [.. s.Reports.Select(r => new Entry(r.Definition.Key, r.Name, r.Line, Table))]))]);
+        [.. ReportCatalog.Shelves.Select(s => new Group(s.Title, [.. s.Reports.Select(r => new Entry(r.Definition.Key, r.Name, r.Line, LayoutName(r.Definition.Layout)))]))]);
+
+    private static string LayoutName(ReportLayout layout) => layout switch
+    {
+        ReportLayout.Table => "table",
+        ReportLayout.Weeks => "weeks",
+        _ => throw new InvalidOperationException("Unknown layout: " + layout),
+    };
 
     public static IEndpointRouteBuilder MapReportList(this IEndpointRouteBuilder routes)
     {

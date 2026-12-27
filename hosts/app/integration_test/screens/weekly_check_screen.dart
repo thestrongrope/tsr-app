@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
 /// Finders for the weekly check's saved reports (458): their cards on Reports,
@@ -30,6 +31,17 @@ class WeeklyCheckScreenObject {
   /// A figure of a class on its card (a phone shows cards): "Label: 2".
   PatrolFinder figure(String code, String label) =>
       $(Card).containing($(code)).$(RegExp('^$label: \\d+\$'));
+
+  /// A share of a class on its card: "Label: 75%".
+  PatrolFinder share(String code, String label) => $(
+    Card,
+  ).containing($(code)).$(RegExp('^${RegExp.escape(label)}: \\d+%\$'));
+
+  /// A class's result in the week on show; its card starts with the code.
+  PatrolFinder weekResult(String code, String result) =>
+      $(Card).containing($(RegExp('^$code · '))).$(Chip).$(result);
+
+  PatrolFinder get previousWeek => $(find.byTooltip('Previous week'));
 
   PatrolFinder get rowCards => $(Card);
 
