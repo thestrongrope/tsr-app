@@ -9,6 +9,43 @@ servers:
   - url: https://gateway.tsr-app-dev.orb.local
     description: Local dev stack (gateway)
 paths:
+  /saved-reports:
+    get:
+      operationId: savedReportList
+      summary: The saved reports the reader may open
+      description: |
+        Guards in order: sign-in (401), access (reports:read; 403 "You do not have permission to do that"). The groups and the reports are in the order to show them. A client opens a report with
+        GET /saved-reports/{key}, and leaves out a report whose layout it does not know. Slice: features/report-list/ReportList.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: The reports by group
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [title, reports]
+                      properties:
+                        title: {type: string}
+                        reports:
+                          type: array
+                          items:
+                            type: object
+                            required: [key, title, description, layout]
+                            properties:
+                              key: {type: string}
+                              title: {type: string}
+                              description: {type: string}
+                              layout: {type: string, description: '"table" is a class a row. A new way of drawing gets a new word.'}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}:
     get:
       operationId: savedReportRun

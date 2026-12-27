@@ -197,13 +197,6 @@ void main() {
       AppRoutes.adminClassSessions,
       AppRoutes.adminMcqSummary,
       AppRoutes.adminMcqAdherence,
-      AppRoutes.adminSavedMcqAdherence,
-      AppRoutes.adminSavedFormsNotFilled,
-      AppRoutes.adminSavedFormsLate,
-      AppRoutes.adminSavedClassesNotHeld,
-      AppRoutes.adminSavedSubjectsNotTaught,
-      AppRoutes.adminSavedLowAttendance,
-      AppRoutes.adminSavedPendingWork,
       AppRoutes.adminActiveTeachers,
       AppRoutes.adminQuranLeaderboard,
       AppRoutes.adminRegistrations,
@@ -228,26 +221,6 @@ void main() {
       searchDestinations.length,
     );
   });
-
-  test(
-    'TC-REP-R44-01 search finds the six weekly checks, for reports only',
-    () {
-      const weekly = {
-        'Forms not filled': AppRoutes.adminSavedFormsNotFilled,
-        'Forms filled late': AppRoutes.adminSavedFormsLate,
-        'Classes not held': AppRoutes.adminSavedClassesNotHeld,
-        'Subjects not taught': AppRoutes.adminSavedSubjectsNotTaught,
-        'Low attendance': AppRoutes.adminSavedLowAttendance,
-        'Pending work (new)': AppRoutes.adminSavedPendingWork,
-      };
-      for (final entry in weekly.entries) {
-        final found = _find(entry.key, _holds(['reports:read:gender']));
-        expect(_titles(found), [entry.key]);
-        expect(found.single.target, entry.value);
-        expect(_find(entry.key, _holds(const [])), isEmpty);
-      }
-    },
-  );
 
   test('a member with no admin permission finds the Me screens', () {
     final member = _holds(const []);
@@ -335,7 +308,7 @@ void main() {
 // search list, or search silently lacks it (Quiz admin and Update MCQs were
 // missing until 10 Dec 2026).
 void searchCoversTheLinkedScreens() {
-  final linked = RegExp(r'route: AppRoutes\.(\w+)');
+  final linked = RegExp(r'route: AppRoutes\.(\w+),');
   final listed = File(
     'lib/features/search/destinations.dart',
   ).readAsStringSync();

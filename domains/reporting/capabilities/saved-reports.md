@@ -52,11 +52,13 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R41 | The system SHALL offer Pending work with the same classes, order, numbers and dates as today's pending report for the same period | One of the weekly points | Must | Test: DB week `TC_REP_R41_01...` |
 | REP-R42 | The system SHALL offer Forms not filled, Classes not held, Subjects not taught and Low attendance, each with the classes, order and wording of This Week's list | The rest of the weekly check | Must | Test: DB week `TC_REP_R42_01...` |
 | REP-R43 | The system SHALL offer Forms filled late: the forms filled more than 3 days after the class's date, with both dates and the days between | "Not on time" | Must | Test: `domains/classes/api/domain/LateForms.Tests.cs`; DB week `TC_REP_R43_02...` to `_04`; Hurl `report-weekly.hurl` |
-| REP-R44 | The system SHALL list the weekly reports together, in the order of the weekly check | One place | Must | Test: App (`reports_screen_test.dart`, `destinations_test.dart`) |
+| REP-R44 | The system SHALL list the weekly reports together, in the order of the weekly check | One place | Must | Test: `ReportCatalog.Tests.cs` `TC_REP_R49_03...`; Hurl `report-list.hurl`; App (`reports_screen_test.dart`, `search_provider_test.dart`) |
 | REP-R45 | The system SHALL offer country and city as filters, with only the choices inside the reader's access | "Region" | Must | Test: DB week `TC_REP_R45_01...`, `_02`; Hurl `report-weekly.hurl` |
 | REP-R46 | WHERE a figure can be opened, the system SHALL list exactly the dates, weeks, sessions or MCQs it counts | A number can be checked (was REP-R9) | Must | Test: DB week `TC_REP_R46_01...`, `_02`; DB limits `The_rows_behind_a_figure_are_the_MCQs_it_counts`; Hurl `report-detail.hurl` |
 | REP-R47 | WHEN an account is deleted THEN the system SHALL remove that person from the record of openings, as opener and as teacher | Erasure | Must | Test: DB message `TC_REP_R47_01...`, `_02` |
 | REP-R48 | WHEN one class's figure is opened THEN the system SHALL read that class only | Speed | Must | Test: DB week `TC_REP_R48_01...` |
+| REP-R49 | The app SHALL list the saved reports the server names for this reader, in the server's order and groups, on the Reports page and in search; IF the list cannot be loaded THEN the page SHALL say so, offer a retry and still show the other reports | A new report needs no app release | Must | Test: Hurl `report-list.hurl`; App `TC-REP-R49-04` to `-06` |
+| REP-R50 | IF the server names a report of a layout this app version cannot draw THEN the app SHALL leave it out | No broken page on an older app | Must | Test: App `TC-REP-R50-01` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -77,7 +79,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 
 ## 6. Interfaces
 - **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), and the rows behind a figure. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
-- **API:** `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
+- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
 - **Events:** none.
 
 ## 7. Data
@@ -94,6 +96,7 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 | REP-D4 | A run that is refused is not recorded; a failed write of the log never fails the report | The log is for use, not security |
 | REP-D5 | A figure is the number of items behind it | The list cannot differ from the number |
 | REP-D6 | The number leaves the server only with a recorded opening | The record cannot be skipped by a client |
+| REP-D7 | The server names the list and each report's layout | New reports reach installed apps |
 
 ## 9. Known limitations, gaps and open questions
 Differences from the reports they replace:

@@ -4,6 +4,8 @@ import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/saved_reports/models/saved_report.dart';
 import 'package:the_strong_rope/features/saved_reports/repositories/saved_reports_repository.dart';
 
+import '../../support/saved_report_list.dart';
+
 /// Answers every GET with [answer] and records what was asked for.
 class _AnsweringApi implements ApiClient {
   _AnsweringApi(this.answer);
@@ -63,6 +65,35 @@ Map<String, dynamic> _body() => {
 };
 
 void main() {
+  test(
+    'the list is asked for once, without filters, and keeps its order',
+    () async {
+      final api = _AnsweringApi(savedReportListBody());
+
+      final groups = await SavedReportsRepository(apiClient: api).list();
+
+      expect(api.asked, [('/saved-reports', null)]);
+      expect(groups.map((g) => g.title), [
+        'Weekly check (new)',
+        'Class reports (new)',
+      ]);
+      expect(groups.first.reports.first.key, 'forms-not-filled');
+      expect(
+        groups.first.reports.first.description,
+        'Line of forms-not-filled',
+      );
+    },
+  );
+
+  test('an answer that is not a list throws', () {
+    for (final body in <Object>['nope', <String, dynamic>{}]) {
+      expect(
+        SavedReportsRepository(apiClient: _AnsweringApi(body)).list(),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('TC-REP-R3-03 the run sends the gender, level and search', () async {
     final api = _AnsweringApi(_body());
 

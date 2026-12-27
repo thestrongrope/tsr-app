@@ -4,11 +4,12 @@ import 'package:patrol/patrol.dart';
 import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
 import '../screens/admin_surface_screen.dart';
+import '../screens/global_search_screen.dart';
 import '../screens/weekly_check_screen.dart';
 
 /// Persona journey (458): the gents admin opens two reports of the weekly
 /// check. Pending work is narrowed to a city; in both, the rows behind a
-/// class's figure are as many as the figure says.
+/// class's figure are as many as the figure says. Then search finds one of them.
 ///
 /// Reads one class, RRW1 (db/synthetic/patrol-report-rows.sql): class dates
 /// with no form, and forms filled only when the fixture was loaded, so those
@@ -47,6 +48,16 @@ void main() {
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await check.inForce(city).waitUntilExists();
     await _openFigure($, check, 'Forms not filled');
+
+    // Search knows the reports the server names (504).
+    await pushRoute($, '/search');
+    final search = GlobalSearchScreenObject($);
+    await search.field.enterText('late forms');
+    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await $('Forms filled late').waitUntilVisible();
+    await $('Forms filled late').tap();
+    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await check.title('Forms filled late').waitUntilVisible();
   });
 }
 
