@@ -7,6 +7,7 @@ import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/widgets/app_empty_section.dart';
 import '../models/this_week.dart';
 import '../providers/reports_provider.dart';
+import '../widgets/report_search.dart';
 import '../widgets/this_week_alignment_sheet.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -25,6 +26,17 @@ class ThisWeekScreen extends ConsumerStatefulWidget {
 class _ThisWeekScreenState extends ConsumerState<ThisWeekScreen> {
   int? _gender;
   _SummaryFilter? _filter;
+  String _query = '';
+
+  static const _noMatch = Padding(
+    padding: EdgeInsets.only(bottom: 16),
+    child: Text('No class matches your search.'),
+  );
+
+  List<ThisWeekRow> _matching(List<ThisWeekRow> rows) => [
+    for (final row in rows)
+      if (matchesSearch(_query, [row.code, row.teacher])) row,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -34,43 +46,63 @@ class _ThisWeekScreenState extends ConsumerState<ThisWeekScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('This week')),
-      body: ListView(
-        padding: withTabBarInset(context, const EdgeInsets.all(16)),
+      body: Column(
         children: [
-          if (choosesGender) ...[
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 1, label: Text('Gents')),
-                ButtonSegment(value: 2, label: Text('Ladies')),
-              ],
-              selected: {_gender ?? review.asData?.value.gender ?? 1},
-              onSelectionChanged: (choice) =>
-                  setState(() => _gender = choice.first),
+          // Outside the list, so the words stay while the review reloads.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: ReportSearchField(
+              hint: 'Search class code or teacher',
+              onChanged: (value) => setState(() => _query = value),
             ),
-            const SizedBox(height: 12),
-          ],
-          ...review.when(
-            loading: () => [
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-            error: (_, _) => [
-              const Text('The weekly review could not be loaded.'),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ElevatedButton(
-                  onPressed: () => ref.invalidate(thisWeekProvider(_gender)),
-                  child: const Text('Try again'),
-                ),
-              ),
-            ],
-            data: _body,
           ),
+          Expanded(child: _list(context, choosesGender, review)),
         ],
       ),
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    bool choosesGender,
+    AsyncValue<ThisWeek> review,
+  ) {
+    return ListView(
+      padding: withTabBarInset(context, const EdgeInsets.all(16)),
+      children: [
+        if (choosesGender) ...[
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 1, label: Text('Gents')),
+              ButtonSegment(value: 2, label: Text('Ladies')),
+            ],
+            selected: {_gender ?? review.asData?.value.gender ?? 1},
+            onSelectionChanged: (choice) =>
+                setState(() => _gender = choice.first),
+          ),
+          const SizedBox(height: 12),
+        ],
+        ...review.when(
+          loading: () => [
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+          error: (_, _) => [
+            const Text('The weekly review could not be loaded.'),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ElevatedButton(
+                onPressed: () => ref.invalidate(thisWeekProvider(_gender)),
+                child: const Text('Try again'),
+              ),
+            ),
+          ],
+          data: _body,
+        ),
+      ],
     );
   }
 
@@ -135,11 +167,25 @@ class _ThisWeekScreenState extends ConsumerState<ThisWeekScreen> {
             padding: EdgeInsets.only(bottom: 16),
             child: Text('All clear this week'),
           ),
-        _Stage(title: 'C-form', stage: 'cform', rows: data.cform),
-        _Stage(title: 'Conduction', stage: 'conduction', rows: data.conduction),
-        _Stage(title: 'Attendance', stage: 'attendance', rows: data.attendance),
-        _Stage(title: 'Alignment', stage: 'alignment', rows: data.alignment),
+        ..._stages(data),
       ],
+    ];
+  }
+
+  List<Widget> _stages(ThisWeek data) {
+    final stages = [
+      ('C-form', 'cform', data.cform),
+      ('Conduction', 'conduction', data.conduction),
+      ('Attendance', 'attendance', data.attendance),
+      ('Alignment', 'alignment', data.alignment),
+    ];
+    final hasRows = stages.any((s) => s.$3.isNotEmpty);
+    if (hasRows && stages.every((s) => _matching(s.$3).isEmpty)) {
+      return const [_noMatch];
+    }
+    return [
+      for (final (title, stage, rows) in stages)
+        _Stage(title: title, stage: stage, rows: _matching(rows)),
     ];
   }
 
@@ -159,7 +205,7 @@ class _ThisWeekScreenState extends ConsumerState<ThisWeekScreen> {
       _SummaryFilter.attended => data.attended,
       _SummaryFilter.flagged => flaggedRows,
     };
-    final stage = filter.stage;
+    final shown = _matching(rows);
     return [
       Row(
         children: [
@@ -185,8 +231,10 @@ class _ThisWeekScreenState extends ConsumerState<ThisWeekScreen> {
           actionLabel: 'Clear filter',
           onAction: _clear,
         )
+      else if (shown.isEmpty)
+        _noMatch
       else
-        _Stage(title: filter.title, stage: stage, rows: rows),
+        _Stage(title: filter.title, stage: filter.stage, rows: shown),
     ];
   }
 }
