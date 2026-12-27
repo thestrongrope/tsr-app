@@ -36,9 +36,12 @@ void main() {
     final may = _find('regis', _holds(['registrations:read:gender']));
     final mayNot = _find('regis', _holds(['reports:read:gender']));
 
-    expect(_titles(may), ['Registrations']);
-    expect(may.single.kind, SearchKind.destination);
-    expect(may.single.target, AppRoutes.adminRegistrations);
+    expect(_titles(may), ['Registrations', 'Registrations']);
+    expect(may.map((r) => r.kind).toSet(), {SearchKind.destination});
+    expect(may.map((r) => r.target), [
+      AppRoutes.adminPlaceRegistrants,
+      AppRoutes.adminRegistrations,
+    ]);
     expect(mayNot, isEmpty);
   });
 
@@ -101,6 +104,7 @@ void main() {
       AppRoutes.adminWhatsappReminders,
       AppRoutes.adminDonors,
       AppRoutes.adminParentLinks,
+      AppRoutes.adminPlaceRegistrants,
       AppRoutes.adminDeletionRequests,
       AppRoutes.adminGuides,
       AppRoutes.adminAccessLog,

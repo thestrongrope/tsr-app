@@ -55,6 +55,7 @@ public sealed class PermissionsSnapshotTests
     [TestCase("donors:read:all", true)]
     [TestCase("reports:read:assigned", true)]
     [TestCase("teachers:read:gender", true)]
+    [TestCase("registrations:read:gender", true)]
     [TestCase("quiz:admin:all", true)]
     [TestCase("notifications:send:all", true)]
     [TestCase("notifications:send:own", false)]
@@ -70,9 +71,9 @@ public sealed class PermissionsSnapshotTests
     }
 
     [Test]
-    public void There_are_PHPs_18_admin_module_permissions_the_search_report_and_feedback_review()
+    public void There_are_PHPs_18_admin_module_permissions_the_search_report_feedback_review_and_registrations()
     {
-        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(20));
+        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(21));
         Assert.That(PermissionsSnapshot.AdminModulePermissions[^1].Action, Is.EqualTo("feedback:review"));
     }
 

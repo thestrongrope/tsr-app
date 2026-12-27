@@ -35,12 +35,18 @@ typedef _Listing = ({int gender, bool empty, List<Widget> body});
 
 const int _pageSize = 100;
 
-/// The registrations page (#605, #614, issue 391): who is waiting to be placed
-/// (every detail the web's page showed, placing and rejecting), who is newly
-/// registered, and who was removed from a class; each list also as a file. The
-/// server decides which gender the user may see and what they may do.
+/// The registrations, on two pages (#605, #614, issue 391). In Manage: who is
+/// waiting, to place or reject. In Reports: who is waiting, newly registered or
+/// removed from a class, each list also as a file. The server decides which
+/// gender the user may see and what they may do.
 class RegistrationsScreen extends ConsumerStatefulWidget {
-  const RegistrationsScreen({super.key});
+  /// The report: the three lists and their files, nothing to act on.
+  const RegistrationsScreen({super.key}) : manages = false;
+
+  /// The Manage page: the waiting list, to place or reject.
+  const RegistrationsScreen.manage({super.key}) : manages = true;
+
+  final bool manages;
 
   @override
   ConsumerState<RegistrationsScreen> createState() =>
@@ -157,13 +163,15 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
       appBar: AppBar(
         title: const Text('Registrations'),
         actions: [
-          if (capabilities.canCreateClass)
+          if (widget.manages && capabilities.canCreateClass)
             IconButton(
               tooltip: 'New class',
               icon: const Icon(Icons.add),
               onPressed: _newClass,
             ),
-          if (listing.asData case AsyncData(:final value) when !value.empty)
+          if (listing.asData case AsyncData(
+            :final value,
+          ) when !widget.manages && !value.empty)
             PopupMenuButton<ReportFormat>(
               tooltip: 'Share',
               icon: const Icon(Icons.ios_share),
@@ -180,22 +188,23 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
                 ),
               ],
             ),
-          PopupMenuButton<ReportFormat>(
-            tooltip: 'Placed in a class',
-            icon: const Icon(Icons.download),
-            enabled: !_sharing,
-            onSelected: _shareAllocated,
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: ReportFormat.xlsx,
-                child: Text('Placed, as Excel'),
-              ),
-              PopupMenuItem(
-                value: ReportFormat.pdf,
-                child: Text('Placed, as PDF'),
-              ),
-            ],
-          ),
+          if (!widget.manages)
+            PopupMenuButton<ReportFormat>(
+              tooltip: 'Placed in a class',
+              icon: const Icon(Icons.download),
+              enabled: !_sharing,
+              onSelected: _shareAllocated,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: ReportFormat.xlsx,
+                  child: Text('Placed, as Excel'),
+                ),
+                PopupMenuItem(
+                  value: ReportFormat.pdf,
+                  child: Text('Placed, as PDF'),
+                ),
+              ],
+            ),
         ],
       ),
       body: ListView(
@@ -252,17 +261,19 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        DropdownButtonFormField<_Category>(
-          key: const Key('registration-category'),
-          initialValue: _category,
-          decoration: const InputDecoration(labelText: 'Show'),
-          items: [
-            for (final c in _Category.values)
-              DropdownMenuItem(value: c, child: Text(c.label)),
-          ],
-          onChanged: (c) => _filter(() => _category = c ?? _category),
-        ),
-        const SizedBox(height: 12),
+        if (!widget.manages) ...[
+          DropdownButtonFormField<_Category>(
+            key: const Key('registration-category'),
+            initialValue: _category,
+            decoration: const InputDecoration(labelText: 'Show'),
+            items: [
+              for (final c in _Category.values)
+                DropdownMenuItem(value: c, child: Text(c.label)),
+            ],
+            onChanged: (c) => _filter(() => _category = c ?? _category),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (hasPeriod) ...[
           DropdownButtonFormField<RegistrationPeriod>(
             key: const ValueKey('registration-period'),
@@ -294,8 +305,10 @@ class _RegistrationsScreenState extends ConsumerState<RegistrationsScreen> {
     none: 'Nobody is waiting to be placed.',
     card: (r) => _RegistrantCard(
       registrant: r,
-      canReject: ref.watch(capabilitiesProvider).canRejectRegistrations,
-      onPlace: () => _place(r),
+      canReject:
+          widget.manages &&
+          ref.watch(capabilitiesProvider).canRejectRegistrations,
+      onPlace: widget.manages ? () => _place(r) : null,
       onReject: () => _reject(r),
     ),
   );

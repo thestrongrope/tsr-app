@@ -557,6 +557,11 @@ String? _handleRedirect(
             debugPrint('🚫 No parents:manage permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
+        } else if (currentLocation == AppRoutes.adminPlaceRegistrants) {
+          if (!capabilities.canReadRegistrations) {
+            debugPrint('🚫 No registrations permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
         } else if (currentLocation == AppRoutes.adminSearchReport) {
           if (!hasSearchReport) {
             debugPrint('🚫 No search-report:read permission');
@@ -1358,6 +1363,12 @@ List<RouteBase> buildRoutes(
                   path: 'parent-links',
                   name: RouteNames.adminParentLinks,
                   builder: (context, state) => const AdminParentLinksScreen(),
+                ),
+                GoRoute(
+                  path: 'registrations',
+                  name: RouteNames.adminPlaceRegistrants,
+                  builder: (context, state) =>
+                      const RegistrationsScreen.manage(),
                 ),
                 GoRoute(
                   path: 'search-report',

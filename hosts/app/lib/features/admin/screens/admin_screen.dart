@@ -186,6 +186,14 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
     _AdminGroup(
       title: 'People',
       tools: [
+        if (capabilities.canReadRegistrations)
+          const _AdminTool(
+            title: 'Registrations',
+            description: 'Place people who registered in a class',
+            icon: Icons.how_to_reg_outlined,
+            color: AppTheme.primaryGreen,
+            route: AppRoutes.adminPlaceRegistrants,
+          ),
         if (capabilities.canManageTeachers)
           const _AdminTool(
             title: 'Teachers',
