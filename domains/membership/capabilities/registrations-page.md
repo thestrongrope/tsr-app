@@ -1,23 +1,23 @@
-# The Registrations page: who is waiting, newly registered, or removed
+# Registrations: placing who is waiting (Manage), and the lists (Reports)
 
 Owner domain: `membership` · Status: live
 
 <!-- Living document: describes TODAY. Rewrite in every PR that changes behaviour. Template: docs/templates/capability.md -->
 
 ## 1. Purpose
-One place for the people who follow up registrations: who is waiting to be placed, who has newly registered and never been in a class, and who was removed from a class and is in none now, with what that class was.
+One place for the people who follow up registrations: who is waiting to be placed, who has newly registered and never been in a class, and who was removed from a class and is in none now, with what that class was. The people waiting are placed or rejected in Manage; the report in Reports only lists.
 
 ## 2. Actors and scope
 - **Actors:** whoever holds `registrations:read` for a gender: super administrator, gents or ladies administrator, a coordinator with a class of that gender.
-- **In scope:** the three categories of the page and their downloads.
-- **Out of scope:** placing and rejecting (on the waiting list only, `class-request.md` REG-R13), restoring a student, how a removal is recorded.
+- **In scope:** where the actions and the lists are; the three categories of the report and their downloads.
+- **Out of scope:** the rules of placing and rejecting (`class-request.md` REG-R13), restoring a student, how a removal is recorded.
 
 ## 3. Requirements (current behaviour)
 `D` = `db/tests/RegistrationCategoriesTests*.cs`; `U` = the domain's unit tests in `api/domain/`; `H` = `spec/tests/report-registrations-{new,removed}{,-download}-new-api.hurl`; `W` = the widget test `hosts/app/test/features/reports/registration_categories_test.dart`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
-| REGCAT-R1 | The page SHALL offer the categories waiting list (the default), newly registered and removed from a class | different people follow up each group | Must | Test: W |
+| REGCAT-R1 | The report SHALL offer the categories waiting list (the default), newly registered and removed from a class | different people follow up each group | Must | Test: W |
 | REGCAT-R2 | WHEN the category is removed THEN the system SHALL list each person removed from a class (by hand, by a transfer, by the class being deactivated) who is in no active class, once, latest to leave first | a person in another class has not left | Must | Test: D `...TC_REGCAT_R2_01...`, `R2_02`, `R2_03` |
 | REGCAT-R3 | For each removed person the system SHALL show their details, the class left (its code), its teacher, the joined date, the leaving date, the days between and the reason recorded | what the follow-up needs | Must | Test: D `...R3_01...`; H removed; W |
 | REGCAT-R4 | IF a person was removed from more than one class THEN the system SHALL show the class left last, and every earlier one on request | one row per person | Should | Test: D `...R4_01`, `R4_02`; W |
@@ -28,6 +28,8 @@ One place for the people who follow up registrations: who is waiting to be place
 | REGCAT-R9 | IF the joined date is not recorded, or is after the leaving date, THEN the system SHALL show the time between as unknown | never zero or a guess | Must | Test: U `RemovedRegistrations.Tests.cs`; D `...R9_01...`; W |
 | REGCAT-R10 | WHILE a person is in an active class the system SHALL NOT list them as newly registered or removed | a placed person needs no follow-up | Must | Test: D `...R10_01...` |
 | REGCAT-R11 | Each category SHALL have a download in xlsx and PDF with what the page shows | follow up away from the page | Should | Test: D `...R11_01`, `R11_02`; H download files; W |
+| REGCAT-R12 | The app SHALL offer placing, rejecting and creating a class on the Manage page only, which shows the waiting list; the report SHALL offer the lists and their files and no action | acting on people is not a report | Must | Test: `hosts/app/test/features/reports/registrations_screen_test.dart` (TC-REGCAT-R12-01, 02); Patrol `persona_coordinator_registrations_test.dart`, `persona_coordinator_registration_categories_test.dart` |
+| REGCAT-R13 | WHEN a member holds `registrations:read` THEN the system SHALL show them the Manage tab and its Registrations card, with or without the right to read reports | the page is a Manage tool | Must | Test: `domains/access/api/domain/PermissionsSnapshot.Tests.cs`; `admin_screen_test.dart`, `app_router_test.dart` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -44,7 +46,7 @@ One place for the people who follow up registrations: who is waiting to be place
 - A removed person's registration details are the waiting list's own (all their forms together), so both categories read the same.
 
 ## 6. Interfaces
-- **Screens:** Manage, Reports, Registrations (`hosts/app/lib/features/reports/screens/registrations_screen.dart`).
+- **Screens:** Manage, Registrations (`/admin/registrations`, acts) and Manage, Reports, Registrations (`/admin/reports/registrations`, lists), both `hosts/app/lib/features/reports/screens/registrations_screen.dart`.
 - **API:** `GET /reports/registrations` and `/download`, `/allocated/download`, `/newly-registered` and `/download`, `/removed` and `/download` (`spec/api.yaml`, `spec/tests/`).
 - **Events:** none.
 
@@ -57,6 +59,7 @@ No tables of its own: reads this domain's profiles and forms, and `classes.v_cla
 | REGCAT-D1 | "Dropped out" and "removed" are one category; newly registered has no time window | owner, 22 Dec 2026 |
 | REGCAT-D2 | The categories are routes of their own, not a parameter of the waiting list | an older server would answer a parameter with the waiting list under the wrong name |
 | REGCAT-D3 | The teacher shown is the class's current one | the teacher at the time of leaving is not stored |
+| REGCAT-D4 | Placing and rejecting are in Manage, the lists stay in Reports | owner, 27 Dec 2026: an actionable page is not a report |
 
 ## 9. Known limitations, gaps and open questions
 - People on the organisation's own email domain are not listed, which includes students a teacher added in bulk and who never gave an address.

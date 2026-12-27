@@ -340,10 +340,10 @@ void main() {
 
       final view = await _settle(c, 'regis');
 
-      expect(
-        view.groups[SearchKind.destination]!.results.single.title,
+      expect(view.groups[SearchKind.destination]!.results.map((r) => r.title), [
         'Registrations',
-      );
+        'Registrations',
+      ]);
     },
   );
 

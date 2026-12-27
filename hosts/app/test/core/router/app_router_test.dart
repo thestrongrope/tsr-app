@@ -607,6 +607,23 @@ void main() {
       },
     );
 
+    test('placing registrants needs registrations:read and no report right', () {
+      expect(
+        redirectFor(
+          held(['registrations:read:gender']),
+          AppRoutes.adminPlaceRegistrants,
+        ),
+        isNull,
+      );
+      expect(
+        redirectFor(
+          held(['reports:read:gender']),
+          AppRoutes.adminPlaceRegistrants,
+        ),
+        equals(AppRoutes.admin),
+      );
+    });
+
     test(
       'the Student Matrix opens for student-matrix:read, and no other report does (MATRIX-R35, R36)',
       () {

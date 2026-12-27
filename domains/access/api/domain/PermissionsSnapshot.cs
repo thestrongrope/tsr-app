@@ -43,6 +43,7 @@ internal static class PermissionsSnapshot
         new("reports:read", false),
         new("deactivated-classes:manage", false),
         new("teachers:read", false),
+        new("registrations:read", false),
         new("whatsapp:manage", false),
         new("donors:read", false),
         new("deletion-requests:manage", false),

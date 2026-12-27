@@ -74,6 +74,7 @@ Widget _wrap(
   ShareRegistrations? share,
   ShareRegistrations? shareAllocated,
   bool widePlatform = false,
+  bool report = false,
 }) {
   return ProviderScope(
     key: UniqueKey(),
@@ -89,7 +90,13 @@ Widget _wrap(
       if (shareAllocated != null)
         shareAllocatedRegistrationsProvider.overrideWithValue(shareAllocated),
     ],
-    child: const MaterialApp(home: Scaffold(body: RegistrationsScreen())),
+    child: MaterialApp(
+      home: Scaffold(
+        body: report
+            ? const RegistrationsScreen()
+            : const RegistrationsScreen.manage(),
+      ),
+    ),
   );
 }
 
@@ -134,6 +141,41 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nobody');
     await tester.pumpAndSettle();
     expect(find.text('No one matches your search.'), findsOneWidget);
+  });
+
+  const everyRight = [
+    'registrations:read:all',
+    'registrations:reject:all',
+    'classes:create:all',
+  ];
+
+  testWidgets('the report lists who is waiting and offers no action '
+      '(TC-REGCAT-R12-01)', (tester) async {
+    await tester.pumpWidget(
+      _wrap((_) async => _data(), permissions: everyRight, report: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ali Raza'), findsOneWidget);
+    expect(find.text('Place'), findsNothing);
+    expect(find.text('Reject'), findsNothing);
+    expect(find.byTooltip('New class'), findsNothing);
+    expect(find.byTooltip('Share'), findsOneWidget);
+  });
+
+  testWidgets('the Manage page is the waiting list with its actions only '
+      '(TC-REGCAT-R12-02)', (tester) async {
+    await tester.pumpWidget(
+      _wrap((_) async => _data(), permissions: everyRight),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Place'), findsNWidgets(2));
+    expect(find.text('Reject'), findsNWidgets(2));
+    expect(find.byTooltip('New class'), findsOneWidget);
+    expect(find.byKey(const Key('registration-category')), findsNothing);
+    expect(find.byTooltip('Share'), findsNothing);
+    expect(find.byTooltip('Placed in a class'), findsNothing);
   });
 
   testWidgets('New class is offered only with classes:create', (tester) async {
@@ -532,6 +574,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         (_) async => _data(),
+        report: true,
         share: (gender, format) async => shared.add((gender, format)),
       ),
     );
@@ -552,6 +595,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           (_) async => _data(registrants: const []),
+          report: true,
           shareAllocated: (gender, format) async =>
               shared.add((gender, format)),
         ),
@@ -574,6 +618,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         (_) async => _data(),
+        report: true,
         share: (_, _) async => throw Exception('boom'),
       ),
     );

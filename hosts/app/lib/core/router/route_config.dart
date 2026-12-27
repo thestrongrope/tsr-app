@@ -164,6 +164,9 @@ abstract class AppRoutes {
   static const adminFeedback = '/admin/feedback';
   static const adminFeedbackRecord = '/admin/feedback/record';
   static const adminParentLinks = '/admin/parent-links';
+
+  /// Where registrants are placed or rejected; [adminRegistrations] only lists.
+  static const adminPlaceRegistrants = '/admin/registrations';
   static const adminSearchReport = '/admin/search-report';
   static const adminStandardMcqs = '/admin/standard-mcqs';
   static const adminQuiz = '/admin/quiz';
@@ -290,6 +293,7 @@ abstract class AppRoutes {
     adminFeedback,
     adminFeedbackRecord,
     adminParentLinks,
+    adminPlaceRegistrants,
     adminSearchReport,
     adminStandardMcqs,
     adminQuiz,
@@ -584,6 +588,7 @@ abstract class RouteNames {
   static const adminFeedback = 'adminFeedback';
   static const adminFeedbackRecord = 'adminFeedbackRecord';
   static const adminParentLinks = 'adminParentLinks';
+  static const adminPlaceRegistrants = 'adminPlaceRegistrants';
   static const adminSearchReport = 'adminSearchReport';
   static const adminStandardMcqs = 'adminStandardMcqs';
   static const adminQuiz = 'adminQuiz';
