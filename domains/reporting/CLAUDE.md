@@ -6,6 +6,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 
 | Slice | Route | State |
 |---|---|---|
+| `report-list` | `GET /saved-reports` | built; the reader's list, by group and in order |
 | `report-run` | `GET /saved-reports/{key}` | built; not in PHP |
 | `report-detail` | `GET /saved-reports/{key}/rows/{id}` | built |
 | `report-download` | `GET /saved-reports/{key}/download` | built (xlsx or PDF through platform's `ReportExport`) |
@@ -24,6 +25,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 
 | Published interface or command used | Owner | For |
 |---|---|---|
+| `ClassReports.MayReadAsync` | classes | whether the reader gets the list |
 | `ClassReports.ReadAsync` | classes | every report's data, already limited to the reader (the access rule and the report rules stay in classes) |
 | `ClassReports.MessageAsync` | classes | the message to one class's teacher, with the number only when the reader may see it |
 | `ReportMessages` | platform | records an opening (with the hourly limit) and answers who last opened |
@@ -32,6 +34,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 
 ## Rules specific to this domain
 
+- A new report goes on a shelf (`ReportCatalog.Shelves`): that lists it in every app that knows its layout. A new way of drawing needs a new `layout` word, never `table`.
 - The domain that owns the question owns the data, its rules and its access rule; `reporting` owns definitions, running and downloads. It writes no SQL over another domain's data.
 - A change to what a report asks (columns, figures, rules, order) is a new version of its definition.
 - The MCQ adherence report here and `GET /reports/mcq-adherence` (classes) must answer alike: `db/tests/SavedReportTests.cs` `TC_REP_R40_01...` compares them over HTTP. Every difference needs the owner's approval (REP-R40).
