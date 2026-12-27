@@ -1082,7 +1082,12 @@ List<RouteBase> buildRoutes(
                         final classId = int.parse(
                           state.pathParameters['classId']!,
                         );
-                        return McqStandardScreen(classId: classId);
+                        return McqStandardScreen(
+                          classId: classId,
+                          taught: state.uri.queryParameters['taught']
+                              ?.split(',')
+                              .toSet(),
+                        );
                       },
                     ),
                     GoRoute(

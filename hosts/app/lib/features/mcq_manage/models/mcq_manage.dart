@@ -416,20 +416,35 @@ class McqStandardSubject {
 
 class McqStandardTopic {
   final String topic;
+
+  /// The topic's subject of the class form ('arabic', 'quran', 'aqaed',
+  /// 'ahkam', 'other'); null when the server does not say.
+  final String? formSubject;
   final List<McqStandardSubject> subjects;
 
-  const McqStandardTopic({required this.topic, required this.subjects});
+  const McqStandardTopic({
+    required this.topic,
+    this.formSubject,
+    required this.subjects,
+  });
 }
+
+/// A book of standard MCQs: a subject within a topic.
+typedef McqBook = ({String topic, String subject});
 
 class McqStandardResponse {
   final String classCode;
   final int languageId;
   final List<McqStandardTopic> topics;
 
+  /// The book the class last added a standard MCQ from.
+  final McqBook? lastBook;
+
   const McqStandardResponse({
     this.classCode = '',
     this.languageId = 0,
     this.topics = const <McqStandardTopic>[],
+    this.lastBook,
   });
 
   factory McqStandardResponse.fromJson(Map<String, dynamic> json) {
@@ -457,14 +472,22 @@ class McqStandardResponse {
       topics.add(
         McqStandardTopic(
           topic: (tMap['topic'] as String?) ?? '',
+          formSubject: tMap['formSubject'] as String?,
           subjects: subjects,
         ),
       );
     }
+    final book = json['lastBook'] as Map<String, dynamic>?;
     return McqStandardResponse(
       classCode: (classInfo['code'] as String?) ?? '',
       languageId: classInfo['languageId'] as int? ?? 0,
       topics: topics,
+      lastBook: book == null
+          ? null
+          : (
+              topic: (book['topic'] as String?) ?? '',
+              subject: (book['subject'] as String?) ?? '',
+            ),
     );
   }
 }
