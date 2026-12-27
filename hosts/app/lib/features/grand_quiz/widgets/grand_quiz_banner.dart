@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/quiz_info.dart';
 import '../providers/grand_quiz_provider.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/services/app_analytics.dart';
 
 /// A beautiful, modern banner widget for Grand/Mega Quiz events
@@ -106,6 +108,10 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   }
 
   void _handleActionTap(QuizInfo quizInfo) {
+    if (quizInfo.needsSignIn) {
+      context.push(AppRoutes.login);
+      return;
+    }
     final preferredUrl = _resolvePreferredActionUrl(quizInfo);
     if (preferredUrl != null) {
       AppAnalytics.grandQuizOpened();
@@ -143,6 +149,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   }
 
   IconData _getActionIcon(QuizInfo quizInfo) {
+    if (quizInfo.needsSignIn) return Icons.login;
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
       return Icons.description_outlined;
     }
@@ -153,6 +160,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   }
 
   String _getActionText(QuizInfo quizInfo) {
+    if (quizInfo.needsSignIn) return 'Sign in to take part';
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
       return 'Quiz Link';
     }

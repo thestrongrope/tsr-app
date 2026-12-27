@@ -70,7 +70,7 @@ internal sealed class QuizInfoBodyTests
     }
 
     [Test]
-    public void A_live_grand_quiz_gives_a_signed_in_member_the_form_and_a_signed_out_caller_none()
+    public void A_live_grand_quiz_gives_a_signed_in_member_the_form_and_a_signed_out_caller_only_the_word_to_sign_in()
     {
         var live = Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00");
 
@@ -82,7 +82,9 @@ internal sealed class QuizInfoBodyTests
         Assert.That(signedIn["episode"]!["participation"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
         Assert.That(signedIn["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/f?usp=pp&token="));
         Assert.That(signedOut["episode"]!["participation"], Is.Null);
-        Assert.That(signedOut["episode"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
+        Assert.That(signedOut["status"]!.GetValue<string>(), Is.EqualTo("live"));
+        Assert.That(signedOut["message"]!.GetValue<string>(), Is.EqualTo("Sign in to take part in the quiz."));
+        Assert.That(signedOut.ToJsonString(), Does.Not.Contain("FORM1"));
     }
 
     [TestCase(true)]
@@ -98,8 +100,15 @@ internal sealed class QuizInfoBodyTests
         Same(only.AsObject().Select(p => p.Key), "id", "number", "status", "is_accessible", "start", "end", "participation", "form_id");
         Assert.That(only["number"]!.GetValue<int>(), Is.EqualTo(1));
         Assert.That(only["status"]!.GetValue<string>(), Is.EqualTo("live"));
-        Assert.That(only["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
+        Assert.That(only["form_id"]?.GetValue<string>(), Is.EqualTo(signedIn ? "FORM1" : null));
         Assert.That(only["participation"]?["form_base_url"]?.GetValue<string>(), Is.EqualTo(signedIn ? "https://forms.invalid/f?usp=pp&token=" : null));
+    }
+
+    [TestCase("2026-12-05 20:00:00", "2026-12-05 22:00:00")]
+    [TestCase("2026-12-01 20:00:00", "2026-12-01 22:00:00")]
+    public void A_grand_quiz_that_is_not_live_sends_a_signed_out_caller_no_form(string start, string stop)
+    {
+        Assert.That(Info(Grand(start: start, stop: stop)).ToJsonString(), Does.Not.Contain("FORM1"));
     }
 
     [TestCase(true)]
@@ -252,10 +261,11 @@ internal sealed class QuizInfoBodyTests
 
     /// <summary>The installed apps open the form of the current episode, else the next, else the first in the list, so a form is sent only for an episode a member may open.</summary>
     [Test]
-    public void A_mega_episode_sends_its_form_only_once_it_has_started_and_an_ended_one_only_to_a_member()
+    public void A_mega_episode_sends_its_form_only_to_a_member_and_only_once_it_has_started()
     {
         Same(Forms(Info(MegaText, Member)), "F1", "F2", null, null);
-        Same(Forms(Info(MegaText)), null, "F2", null, null);
+        Same(Forms(Info(MegaText)), null, null, null, null);
+        Assert.That(Info(MegaText)["message"]!.GetValue<string>(), Is.EqualTo("Sign in to take part in the quiz."));
     }
 
     [Test]
