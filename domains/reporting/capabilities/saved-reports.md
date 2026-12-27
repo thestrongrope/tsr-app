@@ -63,7 +63,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher a
 | REP-R49 | The app SHALL list the saved reports the server names for this reader, in the server's order and groups, on the Reports page and in search; IF the list cannot be loaded THEN the page SHALL say so, offer a retry and still show the other reports | A new report needs no app release | Must | Test: Hurl `report-list.hurl`; App `TC-REP-R49-04` to `-06` |
 | REP-R50 | IF the server names a report of a layout this app version cannot draw THEN the app SHALL leave it out | No broken page on an older app | Must | Test: App `TC-REP-R50-01` |
 | REP-R51 | The system SHALL offer Class summary with the classes, order and numbers of today's Class summary for the same days | One of the most used reports | Must | Test: DB class `TC_REP_R51_01...` to `_05`; Hurl `report-class.hurl` |
-| REP-R52 | The system SHALL offer Conduction with the classes, order and numbers of today's Conduction report for the same weeks | One of the most used reports | Must | Test: DB class `TC_REP_R52_01...` to `_03`; Hurl `report-class.hurl` |
+| REP-R52 | The system SHALL offer Conduction with the classes, order and numbers of today's Conduction report for the same weeks | One of the most used reports | Must | Test: DB class `TC_REP_R52_01...` to `_04`; Hurl `report-class.hurl` |
 | REP-R53 | The system SHALL name each share of classes held by what it is a share of | The two old reports show different shares under one name | Must | Test: DB class `TC_REP_R53_01...`; `ReportCatalog.Tests.cs` `TC_REP_R53_02...` |
 | REP-R57 | The system SHALL offer the Weekly report, with the classes, order and weeks of today's, as a table of classes and weeks on a wide window and week by week on a phone | A year at a glance; a phone has no room for it | Should | Test: DB class `TC_REP_R57_01...` to `_04`; Hurl `report-weeks.hurl`; App `TC-REP-R57-06` |
 
@@ -116,6 +116,8 @@ Differences from the reports they replace:
 - This Week builds its message in the app and does not record it; only the saved reports' openings are recorded.
 - Level choices are all the reader's levels, not only those listed.
 - A class whose teacher's number two accounts hold is listed and counted once; the old reports list it twice.
+- Conduction counts the week across New Year once; the old report counts it twice, so every class has a week more there, often as not filled.
+- Conduction ends with the last completed week; the old report also counts the week in progress.
 - Class summary: Not filled is never below 0; the old report shows a negative number when there are more forms than expected classes.
 - Class summary ends yesterday; the old report counts today.
 - Class summary gives the subjects as counts; the old report also gives each as a share of the classes held.

@@ -204,6 +204,22 @@ public sealed class SavedClassReportTests
     }
 
     [Test]
+    public async Task TC_REP_R52_04_the_week_across_New_Year_is_one_week()
+    {
+        clock.Now = At("2027-01-27");
+        await SeedAsync("2027-01-27");
+        await TestDatabase.ExecuteAsync("delete from classes.class_sessions where class_id = 98601");
+        // Sunday 27 December: the week's one class, held.
+        await SessionAsync(Sunday("2027-01-27"), 98601, 3);
+
+        var report = await GetAsync(Super, Conduction + "?search=WK-1&from=2026-12-27&to=2027-01-09");
+        var behind = await GetAsync(Super, Conduction + "/rows/98601?figure=notFilled&from=2026-12-27&to=2027-01-09");
+
+        Assert.That(Only(report, "class", "weeks", "held", "notHeld", "notFilled"), Does.Contain("WK-1|2|1|0|1"));
+        Assert.That(Rows(behind), Is.EqualTo((string[])["2027-01-03|2027-01-09"]));
+    }
+
+    [Test]
     public async Task TC_REP_R53_01_each_share_says_what_it_is_a_share_of()
     {
         // Ten Mondays, 16 Nov 2026 to 18 Jan 2027: six held, four without a form.
