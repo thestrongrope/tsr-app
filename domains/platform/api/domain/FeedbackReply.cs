@@ -1,11 +1,12 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api.Domain;
 
-/// <summary>What a reviewer asked for when marking an item handled: whether to tell the sender, and the note (null: none; always null when not telling).</summary>
-internal sealed record FeedbackAsk(bool TellSender, string? Note);
+/// <summary>What a reviewer asked for when marking an item handled: whether to tell the sender, the note (null: none; always null when not telling) and the version it was released in (null: none).</summary>
+internal sealed record FeedbackAsk(bool TellSender, string? Note, string? ReleasedVersion = null);
 
 /// <summary>What became of telling the sender: the <c>tellResult</c> of the answer.</summary>
 internal static class TellResult
@@ -18,7 +19,7 @@ internal static class TellResult
 }
 
 /// <summary>The reviewer's answer to one feedback item: reading the request, and the texts of the message (issue 437).</summary>
-internal static class FeedbackReply
+internal static partial class FeedbackReply
 {
     public const int MaxNoteLength = 500;
 
@@ -28,10 +29,45 @@ internal static class FeedbackReply
 
     private const string NoNote = "The TSR team has looked at it.";
 
-    /// <summary>The optional body <c>{tellSender, note}</c>. An app that does not know these fields sends none, which is "do not tell". Lengths are Unicode code points, as <see cref="FeedbackText"/> counts them.</summary>
+    public const string BadVersion = "releasedVersion must be a version like 2.0.4";
+
+    /// <summary>The optional body <c>{tellSender, note, releasedVersion}</c>. An app that does not know these fields sends none, which is "do not tell" and no version. Lengths are Unicode code points, as <see cref="FeedbackText"/> counts them.</summary>
     public static Result<FeedbackAsk> Read(JsonBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        var version = VersionOf(body.Get("releasedVersion"));
+        if (!version.IsSuccess)
+        {
+            return Result.Fail<FeedbackAsk>(version.Error!);
+        }
+
+        var ask = ReadTelling(body);
+        return ask.IsSuccess ? Result.Ok(ask.Value! with { ReleasedVersion = version.Value!.Length == 0 ? null : version.Value }) : ask;
+    }
+
+    /// <summary>The trimmed version, "" for none.</summary>
+    private static Result<string> VersionOf(JsonElement raw)
+    {
+        if (raw.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        {
+            return Result.Ok(string.Empty);
+        }
+
+        if (raw.ValueKind != JsonValueKind.String)
+        {
+            return Result.Fail<string>(BadVersion);
+        }
+
+        var version = raw.GetString()!.Trim();
+        return version.Length == 0 || VersionPattern().IsMatch(version) ? Result.Ok(version) : Result.Fail<string>(BadVersion);
+    }
+
+    // N.N.N, ASCII digits only, each part bounded so the column's 14 characters always fit.
+    [GeneratedRegex(@"^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex VersionPattern();
+
+    private static Result<FeedbackAsk> ReadTelling(JsonBody body)
+    {
         var tell = body.Get("tellSender").ValueKind;
         if (tell is JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.False)
         {
@@ -65,8 +101,8 @@ internal static class FeedbackReply
     }
 
     /// <summary>The message: the inbox has the whole feedback, the push only its start, because a phone cuts long text and the push service refuses more than 4 KB.</summary>
-    public static FeedbackNotice NoticeOf(int feedbackId, int token, string text, string? note) =>
-        new(feedbackId, token, Title, Body(text, note), Body(StartOf(text), note));
+    public static FeedbackNotice NoticeOf(int feedbackId, int token, string text, string? note, string? releasedVersion = null) =>
+        new(feedbackId, token, Title, Body(text, note, releasedVersion), Body(StartOf(text), note, releasedVersion));
 
     /// <summary>The first <see cref="StartLength"/> characters on one line, with "…" when something was cut.</summary>
     internal static string StartOf(string text)
@@ -87,5 +123,10 @@ internal static class FeedbackReply
         return start.ToString().TrimEnd() + "…";
     }
 
-    private static string Body(string text, string? note) => $"Thank you for your feedback: \"{text}\". {note ?? NoNote}";
+    // The version goes before the note: a note may end without punctuation.
+    private static string Body(string text, string? note, string? releasedVersion)
+    {
+        var released = releasedVersion is null ? string.Empty : $"Released in version {releasedVersion}. ";
+        return $"Thank you for your feedback: \"{text}\". {released}{note ?? NoNote}";
+    }
 }

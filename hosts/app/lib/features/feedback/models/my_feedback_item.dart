@@ -9,6 +9,7 @@ class MyFeedbackItem {
     required this.createdAt,
     required this.state,
     this.note,
+    this.releasedVersion,
   });
 
   final int id;
@@ -19,12 +20,16 @@ class MyFeedbackItem {
   /// What TSR told the member, while the item is closed.
   final String? note;
 
+  /// The version it was released in, while the item is closed.
+  final String? releasedVersion;
+
   factory MyFeedbackItem.fromJson(Map<String, dynamic> json) => MyFeedbackItem(
     id: json['id'] as int,
     text: json['text'] as String? ?? '',
     createdAt: parseApiDateTime(json['createdAt'] as String?),
     state: FeedbackState.fromWire(json['state']) ?? FeedbackState.received,
     note: json['note'] as String?,
+    releasedVersion: json['releasedVersion'] as String?,
   );
 }
 

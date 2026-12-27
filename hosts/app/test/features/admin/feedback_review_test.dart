@@ -28,6 +28,7 @@ class _FakeFeedbackRepository extends FeedbackRepository {
 
   /// The requests to mark handled: whether to tell, and the note.
   final List<(bool, String?)> asked = [];
+  final List<String?> versions = [];
 
   final List<FeedbackItem> items;
   final bool failOnMutate;
@@ -54,8 +55,10 @@ class _FakeFeedbackRepository extends FeedbackRepository {
     int id, {
     required bool tellSender,
     String? note,
+    String? releasedVersion,
   }) async {
     asked.add((tellSender, note));
+    versions.add(releasedVersion);
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (failOnMutate) throw Exception('Save failed');
     final item = items.firstWhere((i) => i.id == id);
@@ -101,6 +104,9 @@ final _confirm = find.descendant(
   of: find.byType(AlertDialog),
   matching: find.widgetWithText(FilledButton, 'Mark handled'),
 );
+
+final _noteField = find.byKey(const ValueKey('handle-note'));
+final _versionField = find.byKey(const ValueKey('handle-version'));
 
 Widget _wrap(FeedbackRepository repo) {
   return ProviderScope(
@@ -366,7 +372,7 @@ void main() {
         ('  ', null),
       ]) {
         final repo = await open(tester, _FakeFeedbackRepository([item()]));
-        await tester.enterText(find.byType(TextField), typed);
+        await tester.enterText(_noteField, typed);
         await tester.pump();
         await tester.tap(_confirm);
         await tester.pumpAndSettle();
@@ -383,10 +389,10 @@ void main() {
         tester,
         _FakeFeedbackRepository([item()], tellResult: TellResult.notAsked),
       );
-      await tester.enterText(find.byType(TextField), 'typed before');
+      await tester.enterText(_noteField, 'typed before');
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsNothing);
+      expect(_noteField, findsNothing);
 
       await tester.tap(_confirm);
       await tester.pumpAndSettle();
@@ -401,15 +407,12 @@ void main() {
       await open(tester, _FakeFeedbackRepository([item()]));
       FilledButton button() => tester.widget<FilledButton>(_confirm);
 
-      await tester.enterText(find.byType(TextField), '\u0628\u0650' * 250);
+      await tester.enterText(_noteField, '\u0628\u0650' * 250);
       await tester.pump();
       expect(find.text('500/500'), findsOneWidget);
       expect(button().onPressed, isNotNull);
 
-      await tester.enterText(
-        find.byType(TextField),
-        '${'\u0628\u0650' * 250}\u0628',
-      );
+      await tester.enterText(_noteField, '${'\u0628\u0650' * 250}\u0628');
       await tester.pump();
       expect(find.text('The note is too long'), findsOneWidget);
       expect(button().onPressed, isNull);
@@ -542,6 +545,85 @@ void main() {
         expect(find.textContaining('Note:'), findsNothing);
       },
     );
+
+    // TC-FEEDBACK-R71-01
+    testWidgets('the version is sent trimmed, told or not, blank as none', (
+      tester,
+    ) async {
+      for (final (typed, sent, tell) in [
+        (' 2.0.4 ', '2.0.4', true),
+        ('2.0.4', '2.0.4', false),
+        ('  ', null, true),
+      ]) {
+        final repo = await open(tester, _FakeFeedbackRepository([item()]));
+        await tester.enterText(_versionField, typed);
+        if (!tell) await tester.tap(find.byType(Switch));
+        await tester.pump();
+        await tester.tap(_confirm);
+        await tester.pumpAndSettle();
+
+        expect(repo.versions, [sent]);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    // TC-FEEDBACK-R71-02
+    testWidgets('a value that is not a version cannot be sent', (tester) async {
+      for (final shown in [item(), item(senderHasAccount: false)]) {
+        await open(tester, _FakeFeedbackRepository([shown]));
+        FilledButton button() => tester.widget<FilledButton>(_confirm);
+
+        for (final bad in ['2.0', 'v2.0.4', '2.0.4+10', '12345.0.0']) {
+          await tester.enterText(_versionField, bad);
+          await tester.pump();
+          expect(find.text('Use a version like 2.0.4'), findsOneWidget);
+          expect(button().onPressed, isNull, reason: bad);
+        }
+        await tester.enterText(_versionField, '2.0.4');
+        await tester.pump();
+        expect(find.text('Use a version like 2.0.4'), findsNothing);
+        expect(button().onPressed, isNotNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    // TC-FEEDBACK-R71-03: a sender told before still gets the version.
+    testWidgets('a version can be given when nothing will be sent', (
+      tester,
+    ) async {
+      final repo = await open(
+        tester,
+        _FakeFeedbackRepository([item(toldAt: DateTime(2026, 11, 7, 12))]),
+      );
+      expect(find.textContaining('will see only “Closed”'), findsOneWidget);
+
+      await tester.enterText(_versionField, '2.0.4');
+      await tester.pump();
+      expect(find.textContaining('will see only “Closed”'), findsNothing);
+
+      await tester.tap(_confirm);
+      await tester.pumpAndSettle();
+      expect(repo.versions, ['2.0.4']);
+    });
+
+    // TC-FEEDBACK-R72-01
+    testWidgets('a handled card shows the version', (tester) async {
+      final read = FeedbackItem.fromJson({
+        'id': 1,
+        'isHandled': true,
+        'handledAt': '2026-11-07T12:00:00',
+        'releasedVersion': '2.0.4',
+      });
+      await tester.pumpWidget(_wrap(_FakeFeedbackRepository([read])));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Released in version 2.0.4'), findsOneWidget);
+      expect(
+        read.copyWith(isHandled: false, clearHandled: true).releasedVersion,
+        isNull,
+      );
+      expect(read.copyWith(isStarted: true).releasedVersion, '2.0.4');
+    });
 
     test('the answer is read, and an older server says nothing of telling', () {
       final json = {
@@ -805,7 +887,7 @@ void main() {
       await _openQuestion(tester);
       expect(find.textContaining(onlyClosed), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'In 2.0.5.');
+      await tester.enterText(_noteField, 'In 2.0.5.');
       await tester.pump();
       expect(find.textContaining(onlyClosed), findsNothing);
 
@@ -885,6 +967,7 @@ class _GatedRepository extends FeedbackRepository {
     int id, {
     required bool tellSender,
     String? note,
+    String? releasedVersion,
   }) async {
     final ok = await (_gates[id] = Completer<bool>()).future;
     if (!ok) throw Exception('Save failed');

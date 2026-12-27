@@ -52,6 +52,7 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             feedback.Property(f => f.ClientId).HasMaxLength(36);
             feedback.Property(f => f.CreatedAt).HasDefaultValueSql("now()");
             feedback.Property(f => f.ToldNote).HasMaxLength(500);
+            feedback.Property(f => f.ReleasedVersion).HasMaxLength(14);
             feedback.HasIndex(f => new { f.UserId, f.ClientId }).IsUnique().HasDatabaseName("uq_feedback_user_client");
             feedback.Property(f => f.IsOperational).HasDefaultValue(false);
             feedback.HasIndex(f => new { f.RecordedBy, f.ClientId }).IsUnique().HasFilter("recorded_by is not null").HasDatabaseName("uq_feedback_recorder_client");
@@ -223,6 +224,9 @@ internal sealed class Feedback
     public DateTimeOffset? ToldAt { get; set; }
 
     public string? ToldNote { get; set; }
+
+    /// <summary>The version (N.N.N) the reviewer gave when marking it handled; null when none.</summary>
+    public string? ReleasedVersion { get; set; }
 
     /// <summary>The reviewer (users.id) who recorded a request made on WhatsApp for this member; null when the member sent it.</summary>
     public int? RecordedBy { get; set; }
