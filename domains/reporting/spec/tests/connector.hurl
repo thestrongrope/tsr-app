@@ -302,7 +302,6 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 body contains "\"isError\":false"
-body contains "leftOut"
 body contains "percentage"
 
 POST {{base_url}}/mcp

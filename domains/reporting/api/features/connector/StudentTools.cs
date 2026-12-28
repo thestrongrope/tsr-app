@@ -93,7 +93,7 @@ internal static class StudentTools
         var total = data.Days?.Count ?? data.Students.Count;
         var students = data.Days is null ? data.Students.Skip(offset).Take(MostRows) : data.Students;
         var answer = new StudentAnswer(
-            new StudentPeriod(data.From, data.To), Counts, data.Class ?? one?.Class, data.LeftOut, [.. students.Select(Of)],
+            new StudentPeriod(data.From, data.To), Counts, data.Class ?? one?.Class, [.. students.Select(Of)],
             data.Days is null ? null : [.. data.Days.Skip(offset).Take(MostRows).Select(d => new ToolDate(d.Date, d.Present))],
             total, (long)offset + MostRows < total ? offset + MostRows : null);
         return new ToolOutcome(
@@ -110,7 +110,7 @@ internal static class StudentTools
         }
 
         var named = data.Students.Take(MostNames).Select(s => new ToolMatch(s.Name, s.Class)).ToList();
-        var answer = new WhichAnswer("Which one?", named, data.Students.Count - named.Count, data.LeftOut, distinct < data.Students.Count ? SomeSameName : null);
+        var answer = new WhichAnswer("Which one?", named, data.Students.Count - named.Count, distinct < data.Students.Count ? SomeSameName : null);
         return new ToolOutcome(JsonSerializer.Serialize(answer, ReportingJson.Answers.WhichAnswer), false, Searched: true, Rows: named.Count, ClassId: data.ClassId);
     }
 

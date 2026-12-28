@@ -100,10 +100,10 @@ class _ConnectedAppsScreenState extends ConsumerState<ConnectedAppsScreen> {
         content: Text(
           '$app may ask for the attendance of one student or one class at a '
           'time, only for students whose report you may open.\n\n'
-          "The students' names and attendance go to the company behind $app, "
-          'and TSR cannot take them back.\n\n'
-          'Students known to be under 18 are left out, but TSR does not know '
-          "everyone's age.\n\n"
+          'When part of a name matches several students, it is given up to 10 '
+          'names with their class codes.\n\n'
+          "The students' names and attendance, children's too, go to the "
+          'company behind $app, and TSR cannot take them back.\n\n'
           'You can switch this off here at any time, for what comes after.',
         ),
         actions: [

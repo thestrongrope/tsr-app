@@ -38,7 +38,6 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R111 | An answer SHALL hold the student's name, class code, sessions counted, present, absent, the percentage and, for one student, the dates; nothing else about them | What leaves TSR is the least | Must | Test: DB `TC_REP_R111_01...` |
 | REP-R112 | IF a name matches several students THEN the system SHALL name them with their class codes and ask which one, never guess | A guess answers about another person | Must | Test: DB `TC_REP_R112_01...` to `_04` |
 | REP-R113 | IF a student is out of reach, or there is none of that name THEN the system SHALL give the same answer for both | An answer must not say who is there | Must | Test: DB `TC_REP_R113_01...` |
-| REP-R114 | The system SHALL leave out students known to be under 18, and say how many were left out | Children's names do not go to an AI company | Must | Test: DB `TC_REP_R114_01...`, `_02` |
 | REP-R115 | The answer SHALL state the period and what counts as a session, and say when a student has no attendance recorded, never show it as 0% | A missing record is not absence | Must | Test: DB `TC_REP_R115_01...`, `_02` |
 | REP-R116 | The system SHALL record who asked, which app, which class, when and how many students; never a student's name | To see what names left | Must | Test: DB `TC_REP_R116_01...`, `_02` |
 | REP-R117 | A question about students SHALL NOT be kept among the latest questions, saved or made common | Names are not kept | Must | Test: DB `TC_REP_R117_01...` |
@@ -65,8 +64,8 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 - **Checks, in this order, at every call:** the setting `TSR_CONNECTOR_STUDENTS` (off: the tool is not listed and a call answers "Unknown tool"), the permission `student-attendance:connect`, the consent of the calling connection (the refusal says to allow it on TSR's Connected apps page), then the arguments. The gate reads connection, role and deletion again each time.
 - **Arguments:** `class` (a code), `student` (part of a name, 2 to 100 characters), `from`, `to`, `offset`. Neither `class` nor `student` is refused.
 - **Reach and figures are the student performance report's** (`GET /reports/students`): for gents and ladies, the classes its scope gives that gender; active classes, never the demo class; enrolments not removed; the same default period (30 days), longest period, query and arithmetic. A student on the roster with no mark in the period is listed with no percentage and "no attendance recorded". A session is one held class session with a present or absent mark for the student.
-- An unknown class and one out of reach answer "Class not found"; no student of a name and one out of reach answer "No student of that name in the classes you may see".
-- **Under 18:** only a year of birth is known, so whoever turns 18 this year counts as under 18. The year is the latest of every class request and every profile of the member number (`membership.v_known_birth_years`), so either one leaves the student out. They are removed before the name is looked at. `leftOut` counts those of all the classes searched, whatever name was asked, so it says nothing of one person; a name that matches only such a student answers as no student. A student of no known year is answered.
+- An unknown class and one out of reach answer "Class not found"; a code that two classes share is refused; no student of a name and one out of reach answer "No student of that name in the classes you may see".
+- **Every student is answered, whatever their age**, so that a check of attendance misses nobody. The consent dialog says that children's names go too.
 - **Names** match as a part, whatever the case, never as a pattern. One match is answered with its dates. Several: at most 10 names with class codes, "Which one?" and how many more; no figures. An exact full name wins when exactly one enrolment has it. Matches that are all of one name in one class cannot be told apart, and the answer says to open the report in TSR.
 - **Kept:** nothing of the question; no student's name in any log, run-log row or saved question.
 
@@ -83,14 +82,14 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | `latest_questions` | count | `questions`: number, key, title, description, app, when, times, search, from, to, `canSave`, `needsDays` |
 | `save_question` | shortName, title; question (a number), or what `ask` takes but no search, dates or offset | key, shortName, title |
 | `run_saved` | name or question, gender, from, to, offset | as `run_report`, with `key` and, by name, `saved` (own or common) |
-| `student_attendance` | class, student, from, to, offset | `period`, `counts`, `class`, `leftOut`, `students` (name, class, sessions, present, absent, percentage, note), for one student `dates` (date, present), `total`, `nextOffset` (parts of 200). Several matches: `question`, `matches` (name, class), `more`, `leftOut`, `note` |
+| `student_attendance` | class, student, from, to, offset | `period`, `counts`, `class`, `students` (name, class, sessions, present, absent, percentage, note), for one student `dates` (date, present), `total`, `nextOffset` (parts of 200). Several matches: `question`, `matches` (name, class), `more`, `note` |
 
 All but `save_question` are marked read-only; none is destructive. Cells, conditions, the choices of a filter and students' names hold text that members typed; the tool descriptions say they are data.
 
 ## 7. Data
 `platform.report_questions` (user id, app, the question as JSON, search text, dates, first and last asked, times): the question, never an answer; read by its owner only; no end date and no limit; removed by its owner and with the account. A saved question is a row of `platform.made_reports` ([saved-reports.md](saved-reports.md)).
 
-`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`, `questions`, `save`, `run`, `students`. A `students` row has no key, `class_id` when the answer is of one class, searched when a name was given, and as rows the number of students named in the answer. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
+`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`, `questions`, `save`, `run`, `students`. A `students` row has no key, `class_id` when the answer is of one class, searched when a name was given, and as rows the number of students named in the answer. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. `student_attendance` answers only when its row was written. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |
@@ -105,4 +104,3 @@ All but `save_question` are marked read-only; none is destructive. Cells, condit
 - A figure that counts more than 10,000 things is refused with the screen's words.
 - The AI app draws the chart, so how it looks, and whether it is interactive, differs by app; a terminal shows bars in text.
 - The limits count tool calls; asking for the list of tools is not limited.
-- TSR does not know every student's year of birth: leaving out those known to be under 18 does not catch the rest.

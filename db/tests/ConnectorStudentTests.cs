@@ -28,8 +28,7 @@ public sealed partial class ConnectorTests
     private const int Adil = 929201;
     private const int Badr = 929202;
     private const int Unmarked = 929203;
-    private const int MinorByProfile = 929204;
-    private const int MinorByRequest = 929205;
+    private const int Child = 929204;
     private const int Else = 929206;
     private const int Lady = 929207;
     private const int Removed = 929208;
@@ -38,14 +37,12 @@ public sealed partial class ConnectorTests
     private const int TwinA = 929211;
     private const int TwinB = 929212;
     private const int Percent = 929213;
-    private const int TurnsNineteen = 929214;
-    private const int TurnsEighteen = 929215;
 
     private static readonly bool[] PresentPresentAbsent = [true, true, false];
-    private static readonly string[] OneStudentParts = ["period", "counts", "class", "leftOut", "students", "dates", "total", "nextOffset"];
+    private static readonly string[] OneStudentParts = ["period", "counts", "class", "students", "dates", "total", "nextOffset"];
     private static readonly string[] JustYusuf = ["Yusuf"];
     private static readonly string[] JustPercent = ["Sami 100%_x"];
-    private static readonly string[] JustBilalAdult = ["Bilal Adult"];
+    private static readonly string[] JustOmarChild = ["Omar Child"];
 
     private readonly ConcurrentQueue<string> logged = new();
 
@@ -71,9 +68,9 @@ public sealed partial class ConnectorTests
         logged.Clear();
         (int Token, string Name, int Class)[] roster =
         [
-            (Adil, "Yusuf Adil", 98601), (Badr, "Yusuf Badr", 98601), (Unmarked, "Zaid Unmarked", 98601), (MinorByProfile, "Omar Minor", 98601), (MinorByRequest, "Omar Request", 98601),
+            (Adil, "Yusuf Adil", 98601), (Badr, "Yusuf Badr", 98601), (Unmarked, "Zaid Unmarked", 98601), (Child, "Omar Child", 98601),
             (Else, "Hamid Else", 98603), (Lady, "Aisha Lady", 98608), (Removed, "Rafi Removed", 98601), (Closed, "Karim Closed", 98609), (Demo, "Dawud Demo", 98610),
-            (TwinA, "Twin Name", 98601), (TwinB, "Twin Name", 98601), (Percent, "Sami 100%_x", 98601), (TurnsNineteen, "Bilal Adult", 98601), (TurnsEighteen, "Bilal Young", 98601),
+            (TwinA, "Twin Name", 98601), (TwinB, "Twin Name", 98601), (Percent, "Sami 100%_x", 98601),
         ];
         foreach (var (token, name, classId) in roster)
         {
@@ -81,13 +78,11 @@ public sealed partial class ConnectorTests
         }
 
         await TestDatabase.ExecuteAsync(
-            $"update membership.member_profiles p set birth_year = v.year from identity.users u, (values ({MinorByProfile}, 2010), ({MinorByRequest}, 1990), ({TurnsNineteen}, 2007), ({TurnsEighteen}, 2008)) v(token, year) "
-            + "where p.user_id = u.id and u.token = v.token; "
-            + $"insert into membership.class_registrations (token, birth_year, status, created_at) values ({MinorByRequest}, 2009, 'Accepted', '2026-01-01'); "
+            $"update membership.member_profiles p set birth_year = 2014, age_range = '1' from identity.users u where p.user_id = u.id and u.token = {Child}; "
             + $"update classes.class_students set removed_at = now() where token_no = {Removed}");
 
         // Marks of weeks 1 and 2 (the held Mondays of 98601 and 98608) and weeks 3 and 4 (98603, not held after).
-        await MarkStudentsAsync(98601, 1, [Adil, Badr, MinorByProfile, MinorByRequest, Removed, TwinA, TwinB, Percent, TurnsNineteen, TurnsEighteen], present: true);
+        await MarkStudentsAsync(98601, 1, [Adil, Badr, Child, Removed, TwinA, TwinB, Percent], present: true);
         await MarkStudentsAsync(98601, 2, [Adil], present: true);
         await MarkStudentsAsync(98601, 2, [Badr], present: false);
         await MarkStudentsAsync(98601, 3, [Adil], present: false);
@@ -214,13 +209,12 @@ public sealed partial class ConnectorTests
         }
     }
 
-    // Every student with a mark has the report's sessions and percentage, and the present and dates of its rows; the minors are in the report only.
+    // Every student with a mark has the report's sessions and percentage, and the present and dates of its rows.
     private async Task CompareWithReportAsync(int reader, string code, JsonNode answer)
     {
         var gender = code == "WK-L-8" ? 2 : 1;
         var report = (await kit.SendAsync(reader, HttpMethod.Get, $"/reports/students?gender={gender}&{RangeQuery}")).Json!;
-        var minors = new[] { MinorByProfile, MinorByRequest, TurnsEighteen }.Select(t => t.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        var rows = report["students"]!.AsArray().Where(s => s!["class"]!.GetValue<string>() == code && !minors.Contains(s["token"]!.GetValue<string>())).ToList();
+        var rows = report["students"]!.AsArray().Where(s => s!["class"]!.GetValue<string>() == code).ToList();
         var marked = answer["students"]!.AsArray().Where(s => s!["sessions"]!.GetValue<int>() > 0).ToList();
 
         Assert.That(Names(new JsonArray([.. marked.Select(s => s!.DeepClone())])), Is.EquivalentTo(rows.Select(s => s!["name"]!.GetValue<string>())), $"{reader} {code}");
@@ -377,32 +371,23 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
-    public async Task TC_REP_R114_01_under_18_by_the_profile_the_class_request_or_this_years_birthday_is_left_out_and_counted()
+    public async Task TC_REP_R109_04_a_student_is_answered_whatever_their_age()
     {
         await SuperAsksAsync();
 
         var whole = await AnswerAsync(Super, Tool, StudentArgs("WK-1", null, "," + Range));
-        var named = await AnswerAsync(Super, Tool, StudentArgs("WK-1", "Bilal", "," + Range));
 
-        Assert.That(Names(whole["students"]), Has.No.Member("Omar Minor").And.No.Member("Omar Request").And.No.Member("Bilal Young").And.Member("Bilal Adult"));
-        Assert.That(whole["leftOut"]!.GetValue<int>(), Is.EqualTo(3));
-        Assert.That(Names(named["students"]), Is.EqualTo(JustBilalAdult));
-        Assert.That(named["leftOut"]!.GetValue<int>(), Is.EqualTo(3));
-        Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", "Omar")), Is.EqualTo(NoStudent));
-        // The count is of the classes searched, so it says nothing of the name asked for.
-        Assert.That((await AnswerAsync(Super, Tool, StudentArgs(null, "Aisha")))["leftOut"]!.GetValue<int>(), Is.EqualTo(3));
+        Assert.That(Names(whole["students"]), Has.Member("Omar Child"));
+        Assert.That(Names((await AnswerAsync(Super, Tool, StudentArgs(null, "Omar Child", "," + Range)))["students"]), Is.EqualTo(JustOmarChild));
     }
 
     [Test]
-    public async Task TC_REP_R114_02_the_view_holds_one_row_a_token_with_the_latest_plausible_year()
+    public async Task TC_REP_R110_02_a_code_two_classes_share_is_refused()
     {
-        await StudentWorldAsync();
-        await TestDatabase.ExecuteAsync(
-            $"insert into membership.class_registrations (token, birth_year, status, created_at) values ({Adil}, 1980, 'Accepted', '2026-01-01'), ({Adil}, 1995, 'Accepted', '2025-01-01'), ({Adil}, 3000, 'Accepted', '2026-02-01'), ({Adil}, 1800, 'Accepted', '2026-03-01')");
+        await SuperAsksAsync();
+        await TestDatabase.ExecuteAsync("update classes.classes set code = 'WK-1' where id = 98603");
 
-        Assert.That(
-            await TestDatabase.ScalarAsync<string>($"select string_agg(birth_year::text, ',') from membership.v_known_birth_years where token in ({Adil}, {MinorByRequest})", TestDatabase.AppConnection),
-            Is.EqualTo("1995,2009").Or.EqualTo("2009,1995"));
+        Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", null)), Is.EqualTo("More than one class has that code: open the report in TSR"));
     }
 
     [Test]
@@ -462,18 +447,33 @@ public sealed partial class ConnectorTests
     public async Task TC_REP_R116_02_a_failure_logs_no_name()
     {
         await SuperAsksAsync();
-        await TestDatabase.ExecuteAsync("alter view membership.v_known_birth_years rename to v_known_birth_years_away");
+        await TestDatabase.ExecuteAsync("alter table classes.class_attendance rename to class_attendance_away");
         try
         {
             Assert.That(await RefusalAsync(Super, Tool, StudentArgs(null, "Yusuf Adil")), Is.EqualTo("Something went wrong. Please try again."));
         }
         finally
         {
-            await TestDatabase.ExecuteAsync("alter view membership.v_known_birth_years_away rename to v_known_birth_years");
+            await TestDatabase.ExecuteAsync("alter table classes.class_attendance_away rename to class_attendance");
         }
 
         Assert.That(logged, Has.Some.Contains("A connector tool failed"));
         Assert.That(logged, Has.None.Contains("Yusuf"));
+    }
+
+    [Test]
+    public async Task TC_REP_R116_03_no_name_leaves_when_the_record_cannot_be_written()
+    {
+        await SuperAsksAsync();
+        await TestDatabase.ExecuteAsync("alter table platform.report_runs rename to report_runs_away");
+        try
+        {
+            Assert.That(await RefusalAsync(Super, Tool, StudentArgs(null, "Yusuf Adil")), Is.EqualTo("Something went wrong. Please try again."));
+        }
+        finally
+        {
+            await TestDatabase.ExecuteAsync("alter table platform.report_runs_away rename to report_runs");
+        }
     }
 
     [Test]

@@ -15,21 +15,19 @@ public sealed record AttendedStudent(string Name, string Class, int ClassId, int
 public sealed record AttendedDay(string Date, bool Present);
 
 /// <summary>
-/// <paramref name="Class"/> and <paramref name="ClassId"/> are those of the class asked for. <paramref name="LeftOut"/> counts the students under 18 of the classes searched, whatever name was asked.
+/// <paramref name="Class"/> and <paramref name="ClassId"/> are those of the class asked for.
 /// With a name, <paramref name="Students"/> are those it matches, or the one of exactly that name; <paramref name="Days"/> is given when that is one student.
 /// </summary>
-public sealed record AttendanceData(string From, string To, string? Class, int? ClassId, IReadOnlyList<AttendedStudent> Students, int LeftOut, IReadOnlyList<AttendedDay>? Days);
+public sealed record AttendanceData(string From, string To, string? Class, int? ClassId, IReadOnlyList<AttendedStudent> Students, IReadOnlyList<AttendedDay>? Days);
 
 public sealed record AttendanceResult(AttendanceData? Data, string? Refusal);
 
 // Student attendance for a member's connected AI app (REP-R108 to R115): the reach, period, query and arithmetic of the student report (domain/StudentsReport.cs), with the roster's
-// students of no mark kept and those under 18 removed here, so that their names never leave classes.
+// students of no mark kept.
 public sealed partial class ClassReports
 {
-    // Only a year of birth is known, so whoever turns 18 this year still counts as under 18.
-    private const int AdultAge = 18;
-
     private const string NoClass = "Class not found";
+    private const string SharedCode = "More than one class has that code: open the report in TSR";
     private const string TooManyStudents = "There are too many students. Give a class";
 
     private sealed record Coded(int Id, string Code);
@@ -54,6 +52,12 @@ public sealed partial class ClassReports
             return new AttendanceResult(null, NoClass);
         }
 
+        // No rule of the database keeps two classes from one code, and an answer is of one class.
+        if (coded is { Count: > 1 })
+        {
+            return new AttendanceResult(null, SharedCode);
+        }
+
         int[] ids = coded is null ? reached : [.. coded.Select(c => c.Id)];
         var rows = await StudentsReport.RosterAsync(_db, ids, range!, ask.Name, ct);
         if (rows.Count >= StudentsReport.MaxStudents)
@@ -61,16 +65,14 @@ public sealed partial class ClassReports
             return new AttendanceResult(null, TooManyStudents);
         }
 
-        var minors = await MinorsAsync(rows, today.Year - AdultAge, ct);
-        var found = Chosen(Candidates([.. rows.Where(r => !minors.Contains(r.Token))], ask.Name));
+        var found = Chosen(Candidates(rows, ask.Name));
         var days = ask.Name is not null && found.Count == 1 ? await DaysAsync(found[0], range!, ct) : null;
         if (days?.Count > StudentRows.MaxRows)
         {
             return new AttendanceResult(null, StudentRows.TooMany);
         }
 
-        var data = new AttendanceData(
-            range!.From, range.To, coded?[0].Code, coded?[0].Id, [.. found.Select(c => c.Student)], rows.Where(r => minors.Contains(r.Token)).Select(r => r.Token).Distinct().Count(), days);
+        var data = new AttendanceData(range!.From, range.To, coded?[0].Code, coded?[0].Id, [.. found.Select(c => c.Student)], days);
         return new AttendanceResult(data, null);
     }
 
@@ -101,18 +103,6 @@ public sealed partial class ClassReports
             """,
             r => new Coded(r.Int("Id"), r.Text("Code")),
             ct);
-
-    private async Task<HashSet<long>> MinorsAsync(List<StudentsReport.StudentRow> rows, int firstYear, CancellationToken ct)
-    {
-        int[] tokens = [.. rows.Select(r => (int)r.Token).Distinct()];
-        var minors = await _db.ListAsync(
-            $"""
-            select token::bigint as "Token" from membership.v_known_birth_years where token = any({tokens}) and birth_year >= {firstYear} limit {StudentsReport.MaxStudents}
-            """,
-            r => r.Long("Token"),
-            ct);
-        return [.. minors];
-    }
 
     // One candidate for each student and class: a member number two accounts hold is one student under both names.
     private static List<Candidate> Candidates(List<StudentsReport.StudentRow> rows, string? name) =>

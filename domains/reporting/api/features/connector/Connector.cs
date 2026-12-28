@@ -106,9 +106,10 @@ internal static partial class ConnectorSlice
 
         var call = new ToolCall(context, caller, new ToolArguments(sent), ct);
         var outcome = await OutcomeAsync(tool, call);
-        await PlatformCommands.RecordReportRunAsync(
+        var recorded = await PlatformCommands.RecordReportRunAsync(
             context, new Platform.Api.ReportRun(caller.UserId, outcome.Key, outcome.Version, tool.Kind, outcome.Gender, outcome.Level, outcome.Searched, outcome.Rows, app, outcome.ClassId), ct);
-        return Result(outcome.Text, outcome.IsError);
+        // Students' names do not leave without the record of it; a report is answered all the same.
+        return tool.Name == StudentTools.Name && !recorded ? Result(Failed, isError: true) : Result(outcome.Text, outcome.IsError);
     }
 
     private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call)

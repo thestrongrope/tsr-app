@@ -66,23 +66,23 @@ public static partial class PlatformCommands
 
     /// <summary>
     /// One <c>report_runs</c> row for a saved report that answered. Like the audit row it commits at once on its own pooled connection, and a write that fails is logged
-    /// (no request values) and never fails the report. Call it only after the answer is built: a refusal is not a run.
+    /// (no request values) and never fails the report: false says that nothing was written. Call it only after the answer is built: a refusal is not a run.
     /// </summary>
-    public static async Task RecordReportRunAsync(HttpContext context, ReportRun run, CancellationToken ct)
+    public static async Task<bool> RecordReportRunAsync(HttpContext context, ReportRun run, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(run);
         var source = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
         try
         {
-            await source.ExecuteAsync(
+            return await source.ExecuteAsync(
                 $"""
                 insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows, app, class_id)
                 select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}, {run.App}, {run.ClassId}
                 from identity.v_users u
                 where u.id = {run.UserId} and coalesce(u.email, '') not like 'deleted-%@deleted.invalid'
                 """,
-                ct);
+                ct) > 0;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -91,6 +91,8 @@ public static partial class PlatformCommands
             {
                 LogReportRunFailed(logger, e);
             }
+
+            return false;
         }
     }
 

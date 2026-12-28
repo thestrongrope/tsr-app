@@ -254,15 +254,15 @@ void main() {
     );
     expect(
       said(
-        "The students' names and attendance go to the company behind "
-        'Claude Code, and TSR cannot take them back.',
+        "The students' names and attendance, children's too, go to the "
+        'company behind Claude Code, and TSR cannot take them back.',
       ),
       findsOneWidget,
     );
     expect(
       said(
-        'Students known to be under 18 are left out, but TSR does not know '
-        "everyone's age.",
+        'When part of a name matches several students, it is given up to 10 '
+        'names with their class codes.',
       ),
       findsOneWidget,
     );

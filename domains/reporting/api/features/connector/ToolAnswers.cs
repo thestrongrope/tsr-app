@@ -52,11 +52,11 @@ internal sealed record ToolDate(string Date, bool Present);
 
 /// <summary>The attendance of a class's students, or of one student with the dates.</summary>
 internal sealed record StudentAnswer(
-    StudentPeriod Period, string Counts, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Class, int LeftOut, IReadOnlyList<ToolStudent> Students,
+    StudentPeriod Period, string Counts, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Class, IReadOnlyList<ToolStudent> Students,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ToolDate>? Dates, int Total, int? NextOffset);
 
 internal sealed record ToolMatch(string Name, string Class);
 
 /// <summary>A name that several students match.</summary>
 internal sealed record WhichAnswer(
-    string Question, IReadOnlyList<ToolMatch> Matches, int More, int LeftOut, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note);
+    string Question, IReadOnlyList<ToolMatch> Matches, int More, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note);
