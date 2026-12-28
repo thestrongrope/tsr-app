@@ -29,9 +29,9 @@ The student's card and names. Tests: **Card rows** = `db/tests/StudentCardRowsTe
 
 | ID | Requirement (EARS) | Priority | Verification |
 |---|---|---|---|
-| FIG-R20 | WHEN a student's card is read THEN each class SHALL say which rows route opens the student there: `own` when the caller holds `student-matrix:read` on the class, else `report` (with the class's gender) when the performance report would open the class to them; the app SHALL offer "Sessions and MCQs" on such a class, opening that route's page without dates | Must | Test: Card rows `TC_FIG_R20_01` (calls the named route); App `entity_cards_test.dart`; Patrol |
+| FIG-R20 | WHEN a student's card is read THEN each class SHALL say which rows route opens the student there: `own` when the caller holds `student-matrix:read` on the class, else `report` (with the class's gender) when the performance report would open the class to them; the app SHALL offer "Sessions and MCQs" on such a class, opening that route's page over the last 365 days | Must | Test: Card rows `TC_FIG_R20_01` (calls the named route); App `entity_cards_test.dart`; Patrol |
 | FIG-R21 | WHEN a person taps a student's name in Student performance or a Student Matrix THEN the system SHALL open the student's sessions for the report's days | Must | Test: App `student_performance_screen_test.dart`, `student_matrix_screen_test.dart`; Patrol |
-| FIG-R22 | IF no rows route would open the class to the caller (no permission, a class of the other gender, without a gender, or the demo class AYD1), or an answer carries no `rows` or `classId`, THEN nothing SHALL be offered to tap | Must | Test: Card rows `TC_FIG_R22_01`; App as FIG-R20 and R21 |
+| FIG-R22 | IF neither the caller's own matrix nor the performance report would open the class to the caller (no permission, a class of the other gender, without a gender, without a level, or the demo class AYD1), or an answer carries no `rows` or `classId`, THEN nothing SHALL be offered to tap | Must | Test: Card rows `TC_FIG_R22_01`; App as FIG-R20 and R21 |
 
 Class figures (Class summary and Conduction report).
 

@@ -25,6 +25,7 @@ public sealed class StudentCardRowsTests
     private const int Demo = 9973;
     private const int NoGender = 9974;
     private const int LeadTaught = 9975;
+    private const int NoLevel = 9976;
 
     private MembershipTestKit kit = null!;
 
@@ -59,17 +60,19 @@ public sealed class StudentCardRowsTests
             + Class(Ladies, "ROWS-L", 4, Super + 100, "2") + ", "
             + Class(Demo, "AYD1", 3, Super + 100, "1") + ", "
             + Class(NoGender, "ROWS-N", 3, Super + 100, "null") + ", "
-            + Class(LeadTaught, "ROWS-T", 4, TeachingCoordinator, "1"));
+            + Class(LeadTaught, "ROWS-T", 4, TeachingCoordinator, "1") + ", "
+            + Class(NoLevel, "ROWS-X", null, Teacher, "1"));
         await AttendedAsync(Gents, Gent);
         await AttendedAsync(Demo, Gent);
         await AttendedAsync(NoGender, Gent);
         await AttendedAsync(LeadTaught, Gent);
+        await AttendedAsync(NoLevel, Gent);
         await AttendedAsync(Ladies, Lady);
         await TestDatabase.ExecuteAsync($"insert into classes.class_students (class_id, token_no, joined_on, mcq_admin) values ({Gents}, {Flagged}, current_date - 20, 1)");
     }
 
-    private static string Class(int id, string code, int level, int teacher, string gender) =>
-        string.Create(CultureInfo.InvariantCulture, $"({id}, '{code}', 1, 'rows{id}', 'Rows Class', {level}, {teacher}, {gender}, 'Offline', 'A', {Super})");
+    private static string Class(int id, string code, int? level, int teacher, string gender) =>
+        string.Create(CultureInfo.InvariantCulture, $"({id}, '{code}', 1, 'rows{id}', 'Rows Class', {level?.ToString(CultureInfo.InvariantCulture) ?? "null"}, {teacher}, {gender}, 'Offline', 'A', {Super})");
 
     private static Task AttendedAsync(int classId, int token) =>
         TestDatabase.ExecuteAsync(
@@ -115,6 +118,8 @@ public sealed class StudentCardRowsTests
     [TestCase(GentsAdmin, Lady, "ROWS-L")]
     [TestCase(Super, Gent, "AYD1")]
     [TestCase(Super, Gent, "ROWS-N")]
+    [TestCase(Super, Gent, "ROWS-X")]
+    [TestCase(Teacher, Gent, "ROWS-X")]
     public async Task TC_FIG_R22_01_A_class_no_rows_route_would_open_has_neither_key(int caller, int student, string code)
     {
         var item = (await ClassesAsync(caller, student))[code];

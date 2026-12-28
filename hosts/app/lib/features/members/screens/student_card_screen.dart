@@ -7,6 +7,7 @@ import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/api_datetime.dart';
 import '../../classes/utils/birth_year.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
@@ -22,8 +23,9 @@ class StudentCardScreen extends ConsumerWidget {
 
   final int token;
 
-  /// The student's rows in [cls], by the source the server named; no days, so
-  /// that page opens on its own period. Null when there is nothing to open.
+  /// The student's rows in [cls], by the source the server named, over the last
+  /// 365 days: the matrix's own period, asked for on the performance report,
+  /// whose 30 days can hold no session. Null when there is nothing to open.
   String? _rowsPath(StudentCardClass cls) => switch (cls.rows) {
     'own' => AppRoutes.studentRowsPath(
       AppRoutes.adminStudentMatrix,
@@ -35,7 +37,12 @@ class StudentCardScreen extends ConsumerWidget {
       AppRoutes.adminStudentPerformance,
       '$token',
       cls.id,
-      {if (cls.gender != null) 'gender': '${cls.gender}'},
+      {
+        if (cls.gender != null) 'gender': '${cls.gender}',
+        'from': isoDay(
+          DateTime.now().toUtc().subtract(const Duration(days: 365)),
+        ),
+      },
     ),
     _ => null,
   };

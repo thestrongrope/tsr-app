@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
+import 'package:the_strong_rope/core/utils/api_datetime.dart';
 import 'package:the_strong_rope/features/members/models/entity_cards.dart';
 import 'package:the_strong_rope/features/members/providers/members_provider.dart';
 import 'package:the_strong_rope/features/members/screens/student_card_screen.dart';
@@ -193,11 +194,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final (cls, address) in const [
+    // The performance report starts at 30 days, which can hold no session.
+    final yearAgo = isoDay(
+      DateTime.now().toUtc().subtract(const Duration(days: 365)),
+    );
+
+    for (final (cls, address) in [
       ({'rows': 'own'}, '/admin/reports/student-matrix/101/4?students=own'),
       (
         {'rows': 'report', 'gender': 2},
-        '/admin/reports/students/101/4?gender=2',
+        '/admin/reports/students/101/4?gender=2&from=$yearAgo',
       ),
     ]) {
       testWidgets('rows=${cls['rows']} opens $address', (tester) async {

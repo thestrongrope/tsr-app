@@ -116,6 +116,12 @@ internal static class StudentCardSlice
     private static ClassItem Item(ClassRow c, IReadOnlyList<int> taught, IReadOnlyList<int> reported, int? genderLock)
     {
         var item = new ClassItem(c.Id, c.Code, c.Level ?? string.Empty);
+        if (c.Level is null)
+        {
+            // Neither rows route opens a class without a level.
+            return item;
+        }
+
         if (taught.Contains(c.Id))
         {
             return item with { Rows = "own" };
