@@ -71,7 +71,7 @@ A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clie
 - **Deletion:** completing an account deletion deletes the connections explicitly (the `users` row stays, so no cascade fires).
 - Keys, codes and tokens are never logged.
 
-Tests: `db/tests/AppConnectionTests.cs`, `spec/tests/connect.hurl` (test stack; `tools/test-stack.sh` switches the connector on), unit tests next to the code.
+Tests: `db/tests/AppConnectionTests.cs`, `spec/tests/connect.hurl` (test stack; `tools/stack-env.sh` switches the connector on), unit tests next to the code.
 
 ## How a request is judged
 
