@@ -653,6 +653,48 @@ void main() {
       },
     );
 
+    test('TC-REP-R58-01 an old report\'s address opens the saved report that '
+        'replaced it', () {
+      final admin = held(['reports:read:gender']);
+      const opens = {
+        '/admin/reports/weekly': '/admin/reports/saved/weekly',
+        '/admin/reports/summary': '/admin/reports/saved/class-summary',
+        '/admin/reports/subject-conduction':
+            '/admin/reports/saved/subjects-taught',
+        '/admin/reports/mcq-adherence': '/admin/reports/saved/mcq-adherence',
+        '/admin/reports/active-teachers':
+            '/admin/reports/saved/active-teachers',
+      };
+      for (final MapEntry(key: old, value: saved) in opens.entries) {
+        expect(redirectFor(admin, old), saved, reason: old);
+        expect(redirectFor(admin, saved), isNull, reason: saved);
+      }
+    });
+
+    test('TC-REP-R58-02 without reports:read an old address does not lead to '
+        'the saved report', () {
+      expect(
+        redirectFor(held(const []), AppRoutes.adminWeeklyReport),
+        AppRoutes.home,
+      );
+    });
+
+    test('TC-REP-R58-03 the reports that stay, and a class\'s sessions, are not '
+        'redirected', () {
+      final admin = held(['reports:read:gender']);
+      for (final path in [
+        AppRoutes.adminConductionReport,
+        AppRoutes.adminPendingReport,
+        AppRoutes.adminClassSessions,
+        '${AppRoutes.adminClassSessions}/12',
+        AppRoutes.adminMcqSummary,
+        AppRoutes.adminTsrReport,
+        AppRoutes.adminThisWeek,
+      ]) {
+        expect(redirectFor(admin, path), isNull, reason: path);
+      }
+    });
+
     test('one student\'s rows open with the report they belong to (416)', () {
       const performance = '/admin/reports/students/900101/12';
       const matrix = '/admin/reports/student-matrix/900101/12';

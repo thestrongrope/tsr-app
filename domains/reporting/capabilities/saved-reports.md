@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; the old reports stay)
+Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released)
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
@@ -52,7 +52,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R29 | The system SHALL record who opened which message, for which class, when and from which report, without the number or the text; IF a reader has opened 60 in an hour THEN it SHALL refuse the next one and say why; IF the record cannot be written THEN it SHALL give no number | | Must | Test: DB message `TC_REP_R29_01...` to `_03` |
 | REP-R30 | The system SHALL show on the row that a message was opened, by whom and when, and SHALL NOT call it sent | Two people do not write twice | Should | Test: DB message `TC_REP_R30_01...`; App `TC-REP-R30-01` |
 | REP-R35 | The system SHALL record each run and download with its reader, gender, level, whether a search was used, time and number of rows; neither the search text, the period, the place nor the rows | To see what is used; a search can hold a name | Must | Test: DB `TC_REP_R35_01...`, `_02`, `_03`; DB week `..._R35_04...` |
-| REP-R38 | The old reports SHALL stay visible and unchanged | Nobody loses a working report | Must | Inspection: the old reports' slices and screens |
+| REP-R38 | An old report SHALL stay visible and unchanged until the owner approves hiding it; those replaced are listed in `AppRoutes.replacedReports` | Nobody loses a working report | Must | Test: App `TC-REP-R38-01` (`reports_screen_test.dart`) |
 | REP-R39 | The old reports' addresses SHALL keep answering while a supported app version calls them | Apps already installed | Must | Test: `domains/classes/spec/tests/report-*.hurl` |
 | REP-R40 | Every difference from an old number SHALL be written down and approved by the owner | | Must | Test: DB `TC_REP_R40_01...`; DB week `TC_REP_R41_01...`, `TC_REP_R42_01...`; DB class `TC_REP_R51_01...`, `TC_REP_R52_01...`; DB list `TC_REP_R54_01...`, `TC_REP_R55_01...`, `TC_REP_R56_01...`; differences in section 9 |
 | REP-R41 | The system SHALL offer Pending work with the same classes, order, numbers and dates as today's pending report for the same period | One of the weekly points | Must | Test: DB week `TC_REP_R41_01...` |
@@ -72,6 +72,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R55 | The system SHALL offer Subjects taught: for each class and week, the topics of each subject, as today's Subject conduction report | What was taught | Must | Test: DB list `TC_REP_R55_01...` to `_03`; `ReportLimits.Tests.cs` `TC_REP_R55_04...`; Hurl `report-lists.hurl` |
 | REP-R56 | The system SHALL offer Active teachers: for each teacher of the gender shown, the classes taught and attended, as today's report; a filter SHALL keep a teacher one of whose classes it matches | Who is teaching | Must | Test: DB list `TC_REP_R56_01...` to `_03`; Hurl `report-lists.hurl` |
 | REP-R57 | The system SHALL offer the Weekly report, with the classes, order and weeks of today's, as a table of classes and weeks on a wide window and week by week on a phone | A year at a glance; a phone has no room for it | Should | Test: DB class `TC_REP_R57_01...` to `_04`; Hurl `report-weeks.hurl`; App `TC-REP-R57-06` |
+| REP-R58 | WHEN someone follows the address of a hidden report THEN the app SHALL open the saved report that replaced it; its everyday words SHALL find that report in search | Saved links keep working | Must | Test: App `TC-REP-R58-01` to `-03` (`app_router_test.dart`), `TC-REP-R58-04` (`destinations_test.dart`); Patrol `persona_gents_admin_weeks_test.dart` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -115,6 +116,7 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 | REP-D5 | A figure is the number of items behind it; the shares, averages and expected classes of Class summary and Conduction are worked out where the old reports work them out | The list cannot differ from the number |
 | REP-D6 | The number leaves the server only with a recorded opening | The record cannot be skipped by a client |
 | REP-D7 | The server names the list and each report's layout | New reports reach installed apps |
+| REP-D8 | Hidden: Weekly Report, Class Summary, Subject Conduction, MCQ Adherence, Active Teachers. Kept: Conduction Report (names students), Pending Work (its Remind sends a notification in the app), Class Sessions (its file holds every session of every class), This Week | Hidden only where nothing is lost that people act on |
 
 ## 9. Known limitations, gaps and open questions
 Differences from the reports they replace:
@@ -137,6 +139,7 @@ Differences from the reports they replace:
 - Class sessions leaves out a class whose level is missing; the old report lists it with an empty level.
 - Active teachers shows no member number; the old report shows the token.
 - A reader who may see all reports but only assigned classes gets the assigned classes in these three too; the old ones show them all.
+- The hidden MCQ Adherence also gave a file of one class; the saved one gives the file of the classes shown (search for one class).
 
 Gaps:
 - Subjects taught for every class over a long period is above the 3,000 rows of a screen: the reader chooses a level, a place or fewer days, or downloads the file. The old report shows it.

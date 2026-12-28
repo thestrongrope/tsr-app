@@ -69,7 +69,8 @@ _ReportEntry _savedEntry(SavedReportEntry report) {
 }
 
 /// The reports with a screen of their own. The saved ones are named by the
-/// server, so a new report goes there, not here. All need `reports:read`, which
+/// server, so a new report goes there, not here; a report one of them replaced
+/// is in [AppRoutes.replacedReports]. All need `reports:read`, which
 /// gets a member to this screen; each report's route still checks it on the
 /// server.
 const _reports = [
@@ -79,20 +80,6 @@ const _reports = [
     icon: Icons.fact_check_outlined,
     color: Color(0xFF5C6BC0),
     route: AppRoutes.adminConductionReport,
-  ),
-  _ReportEntry(
-    title: 'Weekly Report',
-    description: 'Which classes met, week by week',
-    icon: Icons.calendar_view_week_outlined,
-    color: Color(0xFF26A69A),
-    route: AppRoutes.adminWeeklyReport,
-  ),
-  _ReportEntry(
-    title: 'Class Summary',
-    description: 'How each class did over a period',
-    icon: Icons.summarize_outlined,
-    color: Color(0xFFAB47BC),
-    route: AppRoutes.adminSummaryReport,
   ),
   _ReportEntry(
     title: 'Student Performance',
@@ -123,13 +110,6 @@ const _reports = [
     route: AppRoutes.adminPendingReport,
   ),
   _ReportEntry(
-    title: 'Subject Conduction',
-    description: 'The topic each class taught in each subject, week by week',
-    icon: Icons.menu_book_outlined,
-    color: Color(0xFF5E35B1),
-    route: AppRoutes.adminSubjectConduction,
-  ),
-  _ReportEntry(
     title: 'Class Sessions',
     description: 'Sessions recorded per class, and what the last one covered',
     icon: Icons.event_note_outlined,
@@ -142,20 +122,6 @@ const _reports = [
     icon: Icons.quiz_outlined,
     color: Color(0xFFC2185B),
     route: AppRoutes.adminMcqSummary,
-  ),
-  _ReportEntry(
-    title: 'MCQ Adherence',
-    description: 'How closely each class follows the standard MCQs',
-    icon: Icons.rule_outlined,
-    color: Color(0xFF6D4C41),
-    route: AppRoutes.adminMcqAdherence,
-  ),
-  _ReportEntry(
-    title: 'Active Teachers',
-    description: 'Who is teaching, what they conduct and what they attend',
-    icon: Icons.groups_outlined,
-    color: Color(0xFF455A64),
-    route: AppRoutes.adminActiveTeachers,
   ),
   _ReportEntry(
     title: 'Quran Leaderboard',

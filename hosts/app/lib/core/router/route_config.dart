@@ -234,6 +234,17 @@ abstract class AppRoutes {
     },
   ).toString();
   static const adminActiveTeachers = '/admin/reports/active-teachers';
+
+  /// The old reports a saved report replaced (504), by address, with the key of
+  /// the saved one: they are not listed, and their address opens it. Only these
+  /// addresses, not those below them.
+  static const replacedReports = {
+    adminWeeklyReport: 'weekly',
+    adminSummaryReport: 'class-summary',
+    adminSubjectConduction: 'subjects-taught',
+    adminMcqAdherence: 'mcq-adherence',
+    adminActiveTeachers: 'active-teachers',
+  };
   static const adminQuranLeaderboard = '/admin/reports/quran-leaderboard';
   static const adminRegistrations = '/admin/reports/registrations';
   static const adminThisWeek = '/admin/this-week';

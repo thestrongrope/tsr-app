@@ -494,6 +494,10 @@ String? _handleRedirect(
             debugPrint('🚫 No registrations permission');
             return AppRoutes.adminReports;
           }
+          final replacement = AppRoutes.replacedReports[currentLocation];
+          if (replacement != null) {
+            return AppRoutes.adminSavedReportPath(replacement);
+          }
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
           if (!hasDeactivated) {
             debugPrint('🚫 No deactivated-classes permission');
