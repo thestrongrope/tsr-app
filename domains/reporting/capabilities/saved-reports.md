@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released; the engine for reports people make live on the server since 0.15.38; making, saving and sharing them (issue 526, step 4b) built, not yet released)
+Owner domain: `reporting` · Status: live on the server and in the web app since 0.15.39; on phones with app 2.1.0, not yet released; the assistant (issue 526, step 4c) not built
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
