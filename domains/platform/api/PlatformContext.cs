@@ -78,6 +78,7 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             run.Property(r => r.ReportKey).HasMaxLength(100);
             run.Property(r => r.Kind).HasMaxLength(10);
             run.Property(r => r.Level).HasMaxLength(100);
+            run.Property(r => r.App).HasMaxLength(50);
             run.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
             run.HasIndex(r => r.UserId).HasDatabaseName("idx_report_runs_user");
         });
@@ -276,6 +277,9 @@ internal sealed class ReportRunEntry
     public bool Searched { get; set; }
 
     public int Rows { get; set; }
+
+    /// <summary>The connected AI app that asked for the member; null for the member's own run.</summary>
+    public string? App { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }

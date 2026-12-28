@@ -263,3 +263,4 @@ PUT,/saved-reports/{key},reporting,create,built
 DELETE,/saved-reports/{key},reporting,create,built
 PUT,/saved-reports/{key}/sharing,reporting,create,built
 GET,/saved-reports/{key}/definition,reporting,create,built
+POST,/mcp,reporting,connection,built

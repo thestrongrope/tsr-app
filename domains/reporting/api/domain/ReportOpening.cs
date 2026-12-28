@@ -134,7 +134,7 @@ internal static partial class ReportOpening
     /// <summary>Records a run that answered. The search text is never passed on, only that there was one.</summary>
     public static Task RecordAsync(
         HttpContext context, Caller caller, ReportDefinition definition, string kind, int gender, string? level, bool searched, int rows, CancellationToken ct) =>
-        PlatformCommands.RecordReportRunAsync(context, new ReportRun(caller.UserId, definition.Key, definition.Version, kind, gender, level, searched, rows), ct);
+        PlatformCommands.RecordReportRunAsync(context, new ReportRun(caller.UserId, definition.Key, definition.Version, kind, gender, level, searched, rows, context.GetConnectedApp()), ct);
 
     /// <summary>403 without access, else the 422 of refused dates.</summary>
     public static IResult Refused(bool noAccess, string? invalid) => noAccess
