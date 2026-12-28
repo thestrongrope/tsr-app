@@ -56,7 +56,8 @@ GET {{base_url}}/feedback
 Authorization: {{auth_edge_fb_sender}}
 HTTP 200
 [Asserts]
-jsonpath "$.items[0].*" count == 5
+jsonpath "$.items[0].*" count == 6
+jsonpath "$.items[0].releasedVersion" == null
 jsonpath "$.items[0].id" == {{feedback_id}}
 jsonpath "$.items[0].state" == "received"
 

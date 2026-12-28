@@ -16,7 +16,20 @@ class _FakeNotifier extends UserNotificationsNotifier {
     this.isSavedCopy = false,
     this.read,
     this.failMarking = false,
+    this.hasMore = false,
+    this.unreadCount = 0,
+    this.older = const [],
+    this.failLoading = false,
   });
+
+  final bool hasMore;
+
+  @override
+  final int unreadCount;
+
+  /// The next page, served by a Load More.
+  final List<UserNotification> older;
+  bool failLoading;
 
   final bool failMarking;
 
@@ -27,12 +40,24 @@ class _FakeNotifier extends UserNotificationsNotifier {
   @override
   UserNotificationsState build() => UserNotificationsState(
     notifications: items,
-    hasMore: false,
+    hasMore: hasMore,
+    unreadCount: unreadCount,
     isSavedCopy: isSavedCopy,
   );
 
   @override
-  Future<void> fetchNotifications({bool refresh = false}) async {}
+  Future<void> fetchNotifications({bool refresh = false}) async {
+    if (refresh) return;
+    if (failLoading) {
+      failLoading = false;
+      state = state.copyWith(error: 'offline');
+      return;
+    }
+    state = state.copyWith(
+      notifications: [...state.notifications, ...older],
+      hasMore: false,
+    );
+  }
 
   @override
   Future<void> fetchUnreadCount() async {}
@@ -86,6 +111,7 @@ Future<void> _open(
   NotificationTarget target = NotificationTarget.open,
   List<int>? read,
   List<String>? checked,
+  _FakeNotifier? notifier,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1;
@@ -117,12 +143,14 @@ Future<void> _open(
     ProviderScope(
       overrides: [
         userNotificationsProvider.overrideWith(
-          () => _FakeNotifier(
-            rows,
-            isSavedCopy: isSavedCopy,
-            read: read,
-            failMarking: failMarking,
-          ),
+          () =>
+              notifier ??
+              _FakeNotifier(
+                rows,
+                isSavedCopy: isSavedCopy,
+                read: read,
+                failMarking: failMarking,
+              ),
         ),
         notificationTargetCheckerProvider.overrideWithValue((link) async {
           checked?.add(link);
@@ -198,6 +226,101 @@ void main() {
 
     expect(find.text('Fresh'), findsOneWidget);
     expect(find.text('Old'), findsNothing);
+  });
+
+  Future<void> openUnread(WidgetTester tester, _FakeNotifier notifier) async {
+    await _open(tester, const [], notifier: notifier);
+    await tester.tap(find.text('Unread'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('older unread ones can be loaded when none loaded is unread', (
+    tester,
+  ) async {
+    await openUnread(
+      tester,
+      _FakeNotifier(
+        [_row('Read', null, isRead: true)],
+        hasMore: true,
+        unreadCount: 1,
+        older: [_row('Old unread', null)],
+      ),
+    );
+
+    expect(find.text("You're all caught up!"), findsNothing);
+    expect(find.text('No unread notifications loaded yet'), findsOneWidget);
+    await tester.tap(find.text('Load More'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Old unread'), findsOneWidget);
+    expect(find.text('Load More'), findsNothing);
+  });
+
+  testWidgets('Unread keeps Load More while older ones are unread', (
+    tester,
+  ) async {
+    await openUnread(
+      tester,
+      _FakeNotifier(
+        [_row('Fresh', null)],
+        hasMore: true,
+        unreadCount: 2,
+        older: [_row('Old unread', null)],
+      ),
+    );
+
+    await tester.tap(find.text('Load More'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fresh'), findsOneWidget);
+    expect(find.text('Old unread'), findsOneWidget);
+  });
+
+  testWidgets('with every unread one loaded there is no Load More', (
+    tester,
+  ) async {
+    await openUnread(
+      tester,
+      _FakeNotifier([_row('Read', null, isRead: true)], hasMore: true),
+    );
+
+    expect(find.text("You're all caught up!"), findsOneWidget);
+    expect(find.text('Load More'), findsNothing);
+  });
+
+  testWidgets('a failed Load More under Unread can be tried again', (
+    tester,
+  ) async {
+    await openUnread(
+      tester,
+      _FakeNotifier(
+        [_row('Read', null, isRead: true)],
+        hasMore: true,
+        unreadCount: 1,
+        older: [_row('Old unread', null)],
+        failLoading: true,
+      ),
+    );
+
+    await tester.tap(find.text('Load More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Load More'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Old unread'), findsOneWidget);
+  });
+
+  testWidgets('All with nothing loaded says there are no notifications', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const [],
+      notifier: _FakeNotifier(const [], hasMore: true),
+    );
+
+    expect(find.text('No notifications'), findsOneWidget);
+    expect(find.textContaining('unread'), findsNothing);
   });
 
   testWidgets('a failed mark as read leaves it unread and says so', (

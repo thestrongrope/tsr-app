@@ -1598,7 +1598,7 @@ class _StudentMatrixQuickAction extends ConsumerWidget {
       icon: Icons.groups_outlined,
       iconColor: const Color(0xFF5C6BC0),
       backgroundColor: const Color(0xFFE8EAF6),
-      onTap: () => context.push(AppRoutes.adminStudentMatrix),
+      onTap: () => context.push(AppRoutes.ownStudentMatrix),
     );
   }
 }

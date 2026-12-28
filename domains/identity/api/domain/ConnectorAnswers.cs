@@ -1,0 +1,56 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using Tsr.Shared.Api;
+
+namespace Tsr.Identity.Api.Domain;
+
+/// <summary>The JSON bodies of the connector's routes (shapes: spec/api.yaml).</summary>
+internal static class ConnectorAnswers
+{
+    internal sealed record ProtectedResource(
+        [property: JsonPropertyName("resource")] string Resource,
+        [property: JsonPropertyName("authorization_servers")] string[] AuthorizationServers,
+        [property: JsonPropertyName("scopes_supported")] string[] ScopesSupported,
+        [property: JsonPropertyName("bearer_methods_supported")] string[] BearerMethodsSupported);
+
+    internal sealed record AuthorizationServer(
+        [property: JsonPropertyName("issuer")] string Issuer,
+        [property: JsonPropertyName("authorization_endpoint")] string AuthorizationEndpoint,
+        [property: JsonPropertyName("token_endpoint")] string TokenEndpoint,
+        [property: JsonPropertyName("response_types_supported")] string[] ResponseTypesSupported,
+        [property: JsonPropertyName("grant_types_supported")] string[] GrantTypesSupported,
+        [property: JsonPropertyName("code_challenge_methods_supported")] string[] CodeChallengeMethodsSupported,
+        [property: JsonPropertyName("token_endpoint_auth_methods_supported")] string[] TokenEndpointAuthMethodsSupported,
+        [property: JsonPropertyName("client_id_metadata_document_supported")] bool ClientIdMetadataDocumentSupported,
+        [property: JsonPropertyName("authorization_response_iss_parameter_supported")] bool AuthorizationResponseIssParameterSupported,
+        [property: JsonPropertyName("scopes_supported")] string[] ScopesSupported);
+
+    internal sealed record Keys(
+        [property: JsonPropertyName("access_token")] string AccessToken,
+        [property: JsonPropertyName("token_type")] string TokenType,
+        [property: JsonPropertyName("expires_in")] int ExpiresIn,
+        [property: JsonPropertyName("refresh_token")] string RefreshToken,
+        [property: JsonPropertyName("scope")] string Scope);
+
+    internal sealed record Refused([property: JsonPropertyName("error")] string Error);
+
+    internal sealed record RequestingApp(string App);
+
+    internal sealed record ReturnTo(string Redirect);
+
+    internal sealed record Connection(int Id, string App, string ConnectedAt, string? LastUsedAt, bool StudentsAllowed);
+
+    internal sealed record Mine(bool CanConnect, string Address, Connection[] Apps, bool Students);
+
+    internal sealed record PersonConnection(int Id, string App, string ConnectedAt, string? LastUsedAt, string Person, bool StudentsAllowed);
+
+    internal sealed record Everyone(PersonConnection[] Apps);
+
+    public static Connection Of(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row), row.StudentsAllowed);
+
+    public static PersonConnection OfPerson(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row), row.Person ?? string.Empty, row.StudentsAllowed);
+
+    private static string? Used(ConnectionRow row) => row.LastUsedAt is { } used ? Instant(used) : null;
+
+    private static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+}

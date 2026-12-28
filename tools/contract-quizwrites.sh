@@ -31,7 +31,8 @@ FILES=(domains/assessment/spec/tests/manage-create.hurl domains/assessment/spec/
   domains/assessment/spec/tests/manage-offline.hurl domains/assessment/spec/tests/manage-offline-save.hurl domains/assessment/spec/tests/manage-sheet.hurl domains/assessment/spec/tests/manage-publish.hurl)
 for extra in domains/assessment/spec/tests/manage-*-new-api.hurl; do
   case "$extra" in
-    domains/assessment/spec/tests/manage-update-new-api.hurl) ;;
+    # These two run with the fixtures of tools/assessment-contract.sh.
+    domains/assessment/spec/tests/manage-update-new-api.hurl|domains/assessment/spec/tests/manage-list-new-api.hurl) ;;
     *) [ -e "$extra" ] && FILES+=("$extra") ;;
   esac
 done

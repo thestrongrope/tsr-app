@@ -183,6 +183,31 @@ void main() {
     },
   );
 
+  test('the fresh copy keeps the prefilled form of an episode', () async {
+    const prefilled = 'https://forms.invalid/f?t=900001';
+    repository.next = _liveGrand()
+      ..['episodes'] = {
+        'total': 1,
+        'current_episode': 1,
+        'list': [
+          {
+            'id': 1,
+            'number': 1,
+            'status': 'live',
+            'participation': {'form_id': 'FORM1', 'form_base_url': prefilled},
+            'form_id': 'FORM1',
+          },
+        ],
+      };
+    await repository.getQuizInfo();
+    final copy = await repository.getQuizInfo();
+
+    expect(repository.fetches, 1);
+    final participation = copy.data!.episodes!.list.single.participation;
+    expect(participation?.formBaseUrl, prefilled);
+    expect(participation?.formId, 'FORM1');
+  });
+
   test('a forced refresh fetches although the copy is fresh', () async {
     repository.next = _liveGrand(name: 'First');
     await repository.getQuizInfo();

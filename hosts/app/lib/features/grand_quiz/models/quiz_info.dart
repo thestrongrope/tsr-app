@@ -77,6 +77,9 @@ class QuizInfo {
   /// Check if the quiz is currently active (not offline or ended)
   bool get isActive => status != 'offline' && status != 'ended';
 
+  /// Taking part needs a sign-in: the API gives a signed-out caller no form.
+  bool get needsSignIn => isActive && !auth.isAuthenticated;
+
   /// Banner visibility rule:
   /// - Hide when offline
   /// - Keep ended quiz visible for 2 days, then hide

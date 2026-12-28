@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/quiz_info.dart';
 import '../providers/grand_quiz_provider.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/services/app_analytics.dart';
 
 /// A beautiful, modern banner widget for Grand/Mega Quiz events
@@ -14,7 +17,10 @@ import '../../../core/services/app_analytics.dart';
 /// Displays quiz info with dynamic theming based on API colors,
 /// countdown timers, episode progress, and registration actions.
 class GrandQuizBanner extends ConsumerStatefulWidget {
-  const GrandQuizBanner({super.key});
+  const GrandQuizBanner({super.key, this.open = _launchUrl});
+
+  /// Opens an address outside the app. A test replaces it.
+  final Future<void> Function(String url) open;
 
   @override
   ConsumerState<GrandQuizBanner> createState() => _GrandQuizBannerState();
@@ -85,24 +91,49 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
         shimmerController: _shimmerController,
         onTap: () => _handleBannerTap(quizInfo),
         onActionTap: () => _handleActionTap(quizInfo),
+        onEpisodeTap: (url) {
+          AppAnalytics.grandQuizOpened();
+          _open(url);
+        },
         actionText: _getActionText(quizInfo),
         actionIcon: _getActionIcon(quizInfo),
       ),
     );
   }
 
+  /// Opens [url], or says so when the phone cannot (offline, no app for it).
+  Future<void> _open(String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.open(url);
+    } on PlatformException catch (e) {
+      debugPrint('Quiz link not opened: $e');
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't open the link. Check your connection and try again.",
+          ),
+        ),
+      );
+    }
+  }
+
   void _handleBannerTap(QuizInfo quizInfo) {
     // Open YouTube channel for live quizzes
     if (quizInfo.isLive && quizInfo.youtubeUrl != null) {
-      _launchUrl(quizInfo.youtubeUrl!);
+      _open(quizInfo.youtubeUrl!);
     }
   }
 
   void _handleActionTap(QuizInfo quizInfo) {
+    if (quizInfo.needsSignIn) {
+      context.push(AppRoutes.login);
+      return;
+    }
     final preferredUrl = _resolvePreferredActionUrl(quizInfo);
     if (preferredUrl != null) {
       AppAnalytics.grandQuizOpened();
-      _launchUrl(preferredUrl);
+      _open(preferredUrl);
     }
   }
 
@@ -136,6 +167,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   }
 
   IconData _getActionIcon(QuizInfo quizInfo) {
+    if (quizInfo.needsSignIn) return Icons.login;
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
       return Icons.description_outlined;
     }
@@ -146,20 +178,21 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   }
 
   String _getActionText(QuizInfo quizInfo) {
+    if (quizInfo.needsSignIn) return 'Sign in to take part';
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
-      return 'Open Episode Form';
+      return 'Quiz Link';
     }
     if (quizInfo.isLive) return 'Watch Live Now';
     if (quizInfo.isRegistered) return 'Go to YouTube Channel';
     if (quizInfo.isUpcoming) return 'Go to YouTube Channel';
     return 'View Details';
   }
+}
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.platformDefault);
-    }
+Future<void> _launchUrl(String url) async {
+  final uri = Uri.parse(url);
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.platformDefault);
   }
 }
 
@@ -169,6 +202,7 @@ class _QuizBannerCard extends StatelessWidget {
   final AnimationController shimmerController;
   final VoidCallback onTap;
   final VoidCallback onActionTap;
+  final void Function(String url) onEpisodeTap;
   final String actionText;
   final IconData actionIcon;
 
@@ -177,6 +211,7 @@ class _QuizBannerCard extends StatelessWidget {
     required this.shimmerController,
     required this.onTap,
     required this.onActionTap,
+    required this.onEpisodeTap,
     required this.actionText,
     required this.actionIcon,
   });
@@ -215,7 +250,10 @@ class _QuizBannerCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Top row: Badge + Status
-                    _TopRow(quizInfo: quizInfo),
+                    _TopRow(
+                      quizInfo: quizInfo,
+                      shimmerController: shimmerController,
+                    ),
                     const SizedBox(height: 10),
 
                     // Quiz name
@@ -250,11 +288,9 @@ class _QuizBannerCard extends StatelessWidget {
                     if (quizInfo.isMegaQuiz && quizInfo.episodes != null)
                       _EpisodeProgress(
                         episodes: quizInfo.episodes!,
-                        colors: quizInfo.colors,
+                        // A member the quiz leaves out is offered none (#868).
+                        onOpen: quizInfo.canTakePart ? onEpisodeTap : null,
                       ),
-
-                    if (quizInfo.isMegaQuiz && quizInfo.episodes != null)
-                      const SizedBox(height: 10),
 
                     // Status message
                     _StatusMessage(
@@ -280,14 +316,6 @@ class _QuizBannerCard extends StatelessWidget {
                   child: _BackgroundDecorations(colors: quizInfo.colors),
                 ),
               ),
-
-              // Live indicator overlay
-              if (quizInfo.isLive)
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: _LivePulse(shimmerController: shimmerController),
-                ),
             ],
           ),
         ),
@@ -361,8 +389,9 @@ class _BackgroundDecorations extends StatelessWidget {
 /// Top row with quiz type badge and mode
 class _TopRow extends StatelessWidget {
   final QuizInfo quizInfo;
+  final AnimationController shimmerController;
 
-  const _TopRow({required this.quizInfo});
+  const _TopRow({required this.quizInfo, required this.shimmerController});
 
   @override
   Widget build(BuildContext context) {
@@ -401,40 +430,24 @@ class _TopRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        // Mode badge (Live/etc)
-        if (quizInfo.mode.isNotEmpty)
+        // Mode badge: the live pulse while live, else the mode (Live/UAT)
+        if (quizInfo.isLive)
+          _LivePulse(shimmerController: shimmerController)
+        else if (quizInfo.mode.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: quizInfo.isLive
-                  ? Colors.red
-                  : Colors.white.withValues(alpha: 0.15),
+              color: Colors.white.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (quizInfo.isLive) ...[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  quizInfo.isLive ? 'LIVE' : quizInfo.mode.toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
+            child: Text(
+              quizInfo.mode.toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
       ],
@@ -442,12 +455,13 @@ class _TopRow extends StatelessWidget {
   }
 }
 
-/// Episode progress indicator for mega quizzes
+/// The episodes of a mega quiz: how far it has come, and each episode that may
+/// be opened now opens its own prefilled form.
 class _EpisodeProgress extends StatelessWidget {
   final QuizEpisodes episodes;
-  final QuizColors colors;
+  final void Function(String url)? onOpen;
 
-  const _EpisodeProgress({required this.episodes, required this.colors});
+  const _EpisodeProgress({required this.episodes, required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -475,67 +489,103 @@ class _EpisodeProgress extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        // Episode dots
         Row(
-          children: List.generate(episodes.total, (index) {
-            final episode = episodes.list.length > index
-                ? episodes.list[index]
-                : null;
-            final isCompleted = episode?.isEnded ?? false;
-            final isLive = episode?.isLive ?? false;
-            final isCurrent = episode?.number == episodes.currentEpisode;
-
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: index < episodes.total - 1 ? 6 : 0,
-                ),
-                child: Column(
-                  children: [
-                    // Episode indicator
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      height: 8,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        color: isCompleted
-                            ? Colors.white
-                            : isLive
-                            ? Colors.white.withValues(alpha: 0.9)
-                            : Colors.white.withValues(alpha: 0.3),
-                        boxShadow: isLive
-                            ? [
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Episode number
-                    Text(
-                      'E${index + 1}',
-                      style: TextStyle(
-                        color: isCurrent || isLive
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.6),
-                        fontSize: 9,
-                        fontWeight: isCurrent || isLive
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ],
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var index = 0; index < episodes.total; index++)
+              Expanded(
+                child: _EpisodeMark(
+                  number: index + 1,
+                  episode: index < episodes.list.length
+                      ? episodes.list[index]
+                      : null,
+                  onOpen: onOpen,
                 ),
               ),
-            );
-          }),
+          ],
         ),
       ],
+    );
+  }
+}
+
+/// One episode of a mega quiz: a bar and its number, underlined when it opens.
+class _EpisodeMark extends StatelessWidget {
+  final int number;
+  final QuizEpisode? episode;
+  final void Function(String url)? onOpen;
+
+  const _EpisodeMark({
+    required this.number,
+    required this.episode,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLive = episode?.isLive ?? false;
+    final url = episode?.participation?.formBaseUrl;
+    final open = onOpen;
+    final opens = open != null && url != null && url.isNotEmpty;
+    // Tall enough to tap: a miss would open YouTube, as the card does.
+    final mark = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 12),
+      child: Column(
+        children: [
+          _bar(isEnded: episode?.isEnded ?? false, isLive: isLive),
+          const SizedBox(height: 4),
+          Text(
+            'E$number',
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            style: TextStyle(
+              color: opens || isLive
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.6),
+              fontSize: opens ? 12 : 9,
+              fontWeight: isLive ? FontWeight.w700 : FontWeight.w500,
+              decoration: opens ? TextDecoration.underline : null,
+              decorationColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!opens) return mark;
+    return Semantics(
+      button: true,
+      label: 'Open the quiz of episode $number',
+      excludeSemantics: true,
+      onTap: () => open(url),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(onTap: () => open(url), child: mark),
+      ),
+    );
+  }
+
+  Widget _bar({required bool isEnded, required bool isLive}) {
+    final alpha = switch ((isEnded, isLive)) {
+      (true, _) => 1.0,
+      (_, true) => 0.9,
+      _ => 0.3,
+    };
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      height: 8,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        color: Colors.white.withValues(alpha: alpha),
+        boxShadow: isLive
+            ? [
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.5),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
+      ),
     );
   }
 }

@@ -11,7 +11,7 @@ import '../../../core/utils/api_datetime.dart';
 // would put figures under the wrong heading.
 
 /// A kind the app does not know is written as text.
-enum SavedColumnKind { text, number, percent, date }
+enum SavedColumnKind { text, number, percent, date, week }
 
 class SavedColumn {
   const SavedColumn({
@@ -20,6 +20,8 @@ class SavedColumn {
     required this.kind,
     required this.rule,
     required this.opens,
+    this.from = '',
+    this.to = '',
   });
 
   final String key;
@@ -32,11 +34,19 @@ class SavedColumn {
   /// Whether the figure has rows behind it.
   final bool opens;
 
+  /// The days of a week column, `YYYY-MM-DD`; empty for the others.
+  final String from;
+  final String to;
+
   factory SavedColumn.fromJson(dynamic json) {
     if (json is! Map<String, dynamic> ||
         json['key'] is! String ||
         json['label'] is! String) {
       throw const FormatException('saved report: unexpected column');
+    }
+    if (json['kind'] == SavedColumnKind.week.name &&
+        (json['from'] is! String || json['to'] is! String)) {
+      throw const FormatException('saved report: a week without its days');
     }
     return SavedColumn(
       key: json['key'] as String,
@@ -46,6 +56,8 @@ class SavedColumn {
           SavedColumnKind.text,
       rule: json['rule'] is String ? json['rule'] as String : null,
       opens: json['opens'] == true,
+      from: json['from'] is String ? json['from'] as String : '',
+      to: json['to'] is String ? json['to'] as String : '',
     );
   }
 
@@ -225,6 +237,31 @@ class SavedRow {
   final SavedRowMessage? message;
 }
 
+/// What the reader may do with a report someone made (526).
+class SavedMade {
+  const SavedMade({
+    required this.shared,
+    required this.canChange,
+    required this.canRemove,
+  });
+
+  final bool shared;
+
+  /// Change it, and share it.
+  final bool canChange;
+
+  /// Delete it, and stop sharing it.
+  final bool canRemove;
+
+  static SavedMade? fromJson(dynamic json) => json is! Map<String, dynamic>
+      ? null
+      : SavedMade(
+          shared: json['shared'] == true,
+          canChange: json['canChange'] == true,
+          canRemove: json['canRemove'] == true,
+        );
+}
+
 class SavedReport {
   const SavedReport({
     required this.title,
@@ -232,13 +269,26 @@ class SavedReport {
     required this.filters,
     required this.columns,
     required this.rows,
+    this.description = '',
+    this.made,
+    this.canCopy = false,
   });
 
   final String title;
+  final String description;
   final String scopeNote;
   final SavedFilters filters;
   final List<SavedColumn> columns;
   final List<SavedRow> rows;
+
+  /// Null for a ready-made report.
+  final SavedMade? made;
+
+  /// Whether the reader may start a report of their own from it.
+  final bool canCopy;
+
+  /// Whether it is drawn week by week: it has a column for each week.
+  bool get byWeeks => columns.any((c) => c.kind == SavedColumnKind.week);
 
   /// Throws [FormatException] when [body] is not a report.
   factory SavedReport.fromJson(dynamic body) {
@@ -255,6 +305,11 @@ class SavedReport {
     return SavedReport(
       title: body['title'] as String,
       scopeNote: body['scopeNote'] as String,
+      description: body['description'] is String
+          ? body['description'] as String
+          : '',
+      made: SavedMade.fromJson(body['made']),
+      canCopy: body['canCopy'] == true,
       filters: SavedFilters.fromJson(body['filters']),
       columns: columns,
       rows: [

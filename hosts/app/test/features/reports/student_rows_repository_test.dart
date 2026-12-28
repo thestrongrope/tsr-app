@@ -15,7 +15,13 @@ class _AnsweringApi implements ApiClient {
     Options? options,
   }) async {
     asked.add((path, queryParameters));
-    return <String, dynamic>{'sessions': <dynamic>[], 'mcqs': <dynamic>[]} as T;
+    if (options?.responseType == ResponseType.bytes) return <int>[] as T;
+    return <String, dynamic>{
+          'sessions': <dynamic>[],
+          'mcqs': <dynamic>[],
+          'rows': <dynamic>[],
+        }
+        as T;
   }
 
   @override
@@ -58,4 +64,31 @@ void main() {
     expect(path, '/reports/student-matrix/900101/rows');
     expect(query, {'class_id': 12});
   });
+
+  test(
+    'the matrix of their own students, its file and its rows say so',
+    () async {
+      final api = _AnsweringApi();
+      final repository = ReportsRepository(apiClient: api);
+
+      await repository.getStudentMatrix(months: 6, own: true);
+      await repository.downloadStudentMatrix(
+        format: 'pdf',
+        months: 6,
+        own: true,
+      );
+      await repository.getStudentRows(
+        source: StudentRowsSource.matrix,
+        token: '900101',
+        classId: 12,
+        own: true,
+      );
+
+      expect(api.asked.map((a) => a.$2), [
+        {'months': 6, 'students': 'own'},
+        {'format': 'pdf', 'months': 6, 'students': 'own'},
+        {'class_id': 12, 'students': 'own'},
+      ]);
+    },
+  );
 }

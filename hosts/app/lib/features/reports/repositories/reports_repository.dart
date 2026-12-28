@@ -2,23 +2,18 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
-import '../models/active_teachers_report.dart';
 import '../models/class_sessions_report.dart';
 import '../models/conduction_report.dart';
 import '../models/pending_report.dart';
-import '../models/mcq_adherence_report.dart';
 import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
 import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
 import '../models/student_rows.dart';
-import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
-import '../models/summary_report.dart';
 import '../models/this_week.dart';
 import '../models/removed_registrations.dart';
 import '../models/unplaced_registrations.dart';
-import '../models/weekly_report.dart';
 
 /// API calls behind the class coordination reports (#568). The server checks
 /// `reports:read` and narrows the classes to what the caller reaches; hiding
@@ -86,77 +81,6 @@ class ReportsRepository {
     );
   }
 
-  /// [from] and [to] are `MM-YYYY`; null asks for the current month.
-  Future<WeeklyReport> getWeekly({
-    int? gender,
-    String? from,
-    String? to,
-  }) async {
-    final body = await _apiClient.get<dynamic>(
-      AppConstants.reportsWeeklyEndpoint,
-      queryParameters: {'gender': ?gender, 'from': ?from, 'to': ?to},
-    );
-    return WeeklyReport.fromJson(body);
-  }
-
-  /// The weekly report as a file, with the same choices as [getWeekly] and the
-  /// level on screen; built by the server from the same figures.
-  Future<List<int>> downloadWeekly({
-    required String format,
-    int? gender,
-    String? from,
-    String? to,
-    String? level,
-  }) {
-    return _apiClient.get<List<int>>(
-      AppConstants.reportsWeeklyDownloadEndpoint,
-      queryParameters: {
-        'format': format,
-        'gender': ?gender,
-        'from': ?from,
-        'to': ?to,
-        if (level != null && level.isNotEmpty) 'level': level,
-      },
-      options: Options(responseType: ResponseType.bytes),
-    );
-  }
-
-  /// [from] and [to] are `MM-YYYY`; null asks for the server's default (the
-  /// last three months, to now).
-  Future<SummaryReport> getSummary({
-    int? gender,
-    String? from,
-    String? to,
-  }) async {
-    final body = await _apiClient.get<dynamic>(
-      AppConstants.reportsSummaryEndpoint,
-      queryParameters: {'gender': ?gender, 'from': ?from, 'to': ?to},
-    );
-    return SummaryReport.fromJson(body);
-  }
-
-  /// The summary as a file, with the same choices as [getSummary] and the
-  /// level on screen; built by the server from the same figures.
-  Future<List<int>> downloadSummary({
-    required String format,
-    int? gender,
-    String? from,
-    String? to,
-    String? level,
-  }) {
-    return _apiClient.get<List<int>>(
-      AppConstants.reportsSummaryDownloadEndpoint,
-      queryParameters: {
-        'format': format,
-        'gender': ?gender,
-        'from': ?from,
-        'to': ?to,
-        if (level != null && level.isNotEmpty) 'level': level,
-      },
-      options: Options(responseType: ResponseType.bytes),
-    );
-  }
-
   /// [from] and [to] are `YYYY-MM-DD`; null asks for the last 30 days.
   Future<StudentsReport> getStudents({
     int? gender,
@@ -170,23 +94,32 @@ class ReportsRepository {
     return StudentsReport.fromJson(body);
   }
 
-  /// [months] is 3, 6 or 12; the server answers 422 for anything else.
-  Future<StudentMatrix> getStudentMatrix({required int months}) async {
+  /// [months] is 3, 6 or 12; the server answers 422 for anything else. [own]
+  /// asks for the students of the classes the member teaches.
+  Future<StudentMatrix> getStudentMatrix({
+    required int months,
+    bool own = false,
+  }) async {
     final body = await _apiClient.get<dynamic>(
       AppConstants.reportsStudentMatrixEndpoint,
-      queryParameters: {'months': months},
+      queryParameters: {'months': months, if (own) 'students': 'own'},
     );
     return StudentMatrix.fromJson(body);
   }
 
-  /// The student matrix as a file for the same [months] as [getStudentMatrix].
+  /// The student matrix as a file for the same choices as [getStudentMatrix].
   Future<List<int>> downloadStudentMatrix({
     required String format,
     required int months,
+    bool own = false,
   }) {
     return _apiClient.get<List<int>>(
       AppConstants.reportsStudentMatrixDownloadEndpoint,
-      queryParameters: {'format': format, 'months': months},
+      queryParameters: {
+        'format': format,
+        'months': months,
+        if (own) 'students': 'own',
+      },
       options: Options(responseType: ResponseType.bytes),
     );
   }
@@ -305,43 +238,6 @@ class ReportsRepository {
     return PendingNudge.fromJson(body);
   }
 
-  /// [from] and [to] are `MM-YYYY`; null asks for the current month.
-  Future<SubjectConductionReport> getSubjectConduction({
-    int? gender,
-    String? from,
-    String? to,
-  }) async {
-    final body = await _apiClient.get<dynamic>(
-      AppConstants.reportsSubjectConductionEndpoint,
-      queryParameters: {'gender': ?gender, 'from': ?from, 'to': ?to},
-    );
-    return SubjectConductionReport.fromJson(body);
-  }
-
-  /// The report as a file, with the same choices as [getSubjectConduction] and
-  /// the level on screen; built by the server from the same rows.
-  Future<List<int>> downloadSubjectConduction({
-    required String format,
-    int? gender,
-    String? from,
-    String? to,
-    String? level,
-    int? classId,
-  }) {
-    return _apiClient.get<List<int>>(
-      AppConstants.reportsSubjectConductionDownloadEndpoint,
-      queryParameters: {
-        'format': format,
-        'gender': ?gender,
-        'from': ?from,
-        'to': ?to,
-        if (level != null && level.isNotEmpty) 'level': level,
-        'classId': ?classId,
-      },
-      options: Options(responseType: ResponseType.bytes),
-    );
-  }
-
   /// A null [gender] leaves it to the server (the caller's own, else gents).
   Future<ClassSessionsReport> getClassSessions({int? gender}) async {
     final body = await _apiClient.get<dynamic>(
@@ -456,53 +352,6 @@ class ReportsRepository {
   }
 
   /// A null [gender] leaves it to the server (the caller's own, else gents).
-  Future<McqAdherenceReport> getMcqAdherence({int? gender}) async {
-    final body = await _apiClient.get<dynamic>(
-      AppConstants.reportsMcqAdherenceEndpoint,
-      queryParameters: {'gender': ?gender},
-    );
-    return McqAdherenceReport.fromJson(body);
-  }
-
-  /// The classes in view with their standard MCQs, as CSV. Throws an
-  /// `ApiException` with 404 when there are none.
-  Future<List<int>> downloadMcqAdherenceAll({
-    required List<int> classIds,
-    int? gender,
-  }) {
-    return _apiClient.get<List<int>>(
-      AppConstants.reportsMcqAdherenceDownloadAllEndpoint,
-      queryParameters: {'classIds': classIds.join(','), 'gender': ?gender},
-      options: Options(responseType: ResponseType.bytes),
-    );
-  }
-
-  /// One class's standard MCQs and where it stands on each.
-  Future<McqAdherenceDetail> getMcqAdherenceClass({
-    required int classId,
-    int? gender,
-  }) async {
-    final body = await _apiClient.get<dynamic>(
-      '${AppConstants.reportsMcqAdherenceEndpoint}/$classId',
-      queryParameters: {'gender': ?gender},
-    );
-    return McqAdherenceDetail.fromJson(body);
-  }
-
-  /// The class's MCQs as a file; built by the server from the same figures.
-  Future<List<int>> downloadMcqAdherenceClass({
-    required int classId,
-    required String format,
-    int? gender,
-  }) {
-    return _apiClient.get<List<int>>(
-      '${AppConstants.reportsMcqAdherenceEndpoint}/$classId/download',
-      queryParameters: {'format': format, 'gender': ?gender},
-      options: Options(responseType: ResponseType.bytes),
-    );
-  }
-
-  /// A null [gender] leaves it to the server (the caller's own, else gents).
   Future<UnplacedRegistrations> getRegistrations({int? gender}) async {
     final body = await _apiClient.get<dynamic>(
       AppConstants.reportsRegistrationsEndpoint,
@@ -560,6 +409,7 @@ class ReportsRepository {
     int? gender,
     String? from,
     String? to,
+    bool own = false,
   }) async {
     final report = switch (source) {
       StudentRowsSource.performance => AppConstants.reportsStudentsEndpoint,
@@ -572,6 +422,7 @@ class ReportsRepository {
         'gender': ?gender,
         'from': ?from,
         'to': ?to,
+        if (own) 'students': 'own',
       },
     );
     return StudentRows.fromJson(body);
@@ -691,28 +542,6 @@ class ReportsRepository {
         if (level != null && level.isNotEmpty) 'level': level,
         'minimum': minimum,
       },
-      options: Options(responseType: ResponseType.bytes),
-    );
-  }
-
-  /// A null [gender] leaves it to the server (the caller's own, else gents).
-  Future<ActiveTeachersReport> getActiveTeachers({int? gender}) async {
-    final body = await _apiClient.get<dynamic>(
-      AppConstants.reportsActiveTeachersEndpoint,
-      queryParameters: {'gender': ?gender},
-    );
-    return ActiveTeachersReport.fromJson(body);
-  }
-
-  /// The report as a file, with the same choice as [getActiveTeachers]; built
-  /// by the server from the same figures.
-  Future<List<int>> downloadActiveTeachers({
-    required String format,
-    int? gender,
-  }) {
-    return _apiClient.get<List<int>>(
-      AppConstants.reportsActiveTeachersDownloadEndpoint,
-      queryParameters: {'format': format, 'gender': ?gender},
       options: Options(responseType: ResponseType.bytes),
     );
   }

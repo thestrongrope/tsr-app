@@ -5,6 +5,7 @@ import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/permissions/capabilities.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
+import 'package:the_strong_rope/features/saved_reports/models/saved_report_list.dart';
 import 'package:the_strong_rope/features/search/destinations.dart';
 import 'package:the_strong_rope/features/search/models/search_result.dart';
 
@@ -36,10 +37,138 @@ void main() {
     final may = _find('regis', _holds(['registrations:read:gender']));
     final mayNot = _find('regis', _holds(['reports:read:gender']));
 
-    expect(_titles(may), ['Registrations']);
-    expect(may.single.kind, SearchKind.destination);
-    expect(may.single.target, AppRoutes.adminRegistrations);
+    expect(_titles(may), ['Registrations', 'Registrations']);
+    expect(may.map((r) => r.kind).toSet(), {SearchKind.destination});
+    expect(may.map((r) => r.target), [
+      AppRoutes.adminPlaceRegistrants,
+      AppRoutes.adminRegistrations,
+    ]);
     expect(mayNot, isEmpty);
+  });
+
+  test('everyday words lead to the page that places registrants, first', () {
+    final may = _holds(['registrations:read:gender', 'reports:read:gender']);
+    for (final words in const [
+      'new students',
+      'new student',
+      'student registrations',
+      'student registration',
+      'registrations of new students',
+      'waiting list',
+      'students waiting',
+      'place students',
+      'class requests',
+      'admissions',
+    ]) {
+      final found = _find(words, may);
+      expect(found, isNotEmpty, reason: words);
+      expect(
+        found.first.target,
+        AppRoutes.adminPlaceRegistrants,
+        reason: words,
+      );
+    }
+  });
+
+  test('everyday words find the other tools and reports', () {
+    final may = _holds([
+      'reports:read:all',
+      'students:transfer:all',
+      'teachers:read:all',
+      'class-access:manage:all',
+      'members:enrol-by-token:all',
+      'permissions:manage:all',
+      'mcqs:copy:all',
+    ]);
+    const first = {
+      'move students': AppRoutes.adminTransfers,
+      'change class': AppRoutes.adminTransfers,
+      'coordinators': AppRoutes.adminClassAccess,
+      'add a student': AppRoutes.adminEnrolByToken,
+      'teacher training': AppRoutes.adminTeachers,
+      'user rights': AppRoutes.adminPermissions,
+      'student attendance': AppRoutes.adminStudentPerformance,
+      'pending forms': AppRoutes.adminPendingReport,
+      'mcq results': AppRoutes.adminMcqSummary,
+    };
+    for (final MapEntry(key: words, value: route) in first.entries) {
+      final found = _find(words, may);
+      expect(found, isNotEmpty, reason: words);
+      expect(found.first.target, route, reason: words);
+    }
+  });
+
+  test('TC-REP-R58-04 the words that found a replaced report find the saved '
+      'one', () {
+    final may = _holds(['reports:read:all']);
+    final listed = savedReportDestinations([
+      SavedReportGroup(
+        title: 'Class reports (new)',
+        reports: [
+          for (final key in AppRoutes.replacedReports.values)
+            SavedReportEntry(key: key, title: 'Saved $key', description: ''),
+        ],
+      ),
+    ]);
+    const finds = {
+      'week by week': 'weekly',
+      'weekly report': 'weekly',
+      'summary of classes': 'class-summary',
+      'subject conduction': 'subjects-taught',
+      'topics': 'subjects-taught',
+      'standard mcqs': 'mcq-adherence',
+      'mcq adherence': 'mcq-adherence',
+      'active teachers': 'active-teachers',
+      'who is teaching': 'active-teachers',
+    };
+    for (final MapEntry(key: words, value: key) in finds.entries) {
+      final found = matchDestinations(
+        words,
+        may,
+        signedIn: true,
+        listed: listed,
+      );
+      expect(
+        found.map((r) => r.target),
+        contains(AppRoutes.adminSavedReportPath(key)),
+        reason: words,
+      );
+      expect(
+        found.where((r) => AppRoutes.replacedReports.containsKey(r.target)),
+        isEmpty,
+        reason: words,
+      );
+    }
+    for (final d in listed) {
+      for (final k in d.keywords) {
+        expect(k, k.toLowerCase(), reason: d.title);
+      }
+    }
+  });
+
+  test('keywords are written in lower case, as they are compared', () {
+    for (final d in searchDestinations) {
+      for (final k in d.keywords) {
+        expect(k, k.toLowerCase(), reason: d.title);
+      }
+    }
+  });
+
+  test('a title is listed before a keyword', () {
+    final found = _find(
+      'registration',
+      _holds(['registrations:read:all', 'notifications:send:all']),
+    );
+
+    expect(_titles(found), ['Registrations', 'Registrations', 'Class events']);
+  });
+
+  test('every word must be found, and small words alone find nothing', () {
+    final may = _holds(['registrations:read:all', 'reports:read:all']);
+
+    expect(_find('registrations zebra', may), isEmpty);
+    expect(_find('of the', may), isEmpty);
+    expect(_find('student registrations', _holds(const [])), isEmpty);
   });
 
   test('a reports holder finds the reports but not the Manage-only tools', () {
@@ -101,28 +230,17 @@ void main() {
       AppRoutes.adminWhatsappReminders,
       AppRoutes.adminDonors,
       AppRoutes.adminParentLinks,
+      AppRoutes.adminPlaceRegistrants,
       AppRoutes.adminDeletionRequests,
       AppRoutes.adminGuides,
       AppRoutes.adminAccessLog,
       AppRoutes.adminPermissions,
       AppRoutes.adminConductionReport,
-      AppRoutes.adminWeeklyReport,
-      AppRoutes.adminSummaryReport,
       AppRoutes.adminStudentPerformance,
       AppRoutes.adminTsrReport,
       AppRoutes.adminPendingReport,
-      AppRoutes.adminSubjectConduction,
       AppRoutes.adminClassSessions,
       AppRoutes.adminMcqSummary,
-      AppRoutes.adminMcqAdherence,
-      AppRoutes.adminSavedMcqAdherence,
-      AppRoutes.adminSavedFormsNotFilled,
-      AppRoutes.adminSavedFormsLate,
-      AppRoutes.adminSavedClassesNotHeld,
-      AppRoutes.adminSavedSubjectsNotTaught,
-      AppRoutes.adminSavedLowAttendance,
-      AppRoutes.adminSavedPendingWork,
-      AppRoutes.adminActiveTeachers,
       AppRoutes.adminQuranLeaderboard,
       AppRoutes.adminRegistrations,
       AppRoutes.profile,
@@ -146,26 +264,6 @@ void main() {
       searchDestinations.length,
     );
   });
-
-  test(
-    'TC-REP-R44-01 search finds the six weekly checks, for reports only',
-    () {
-      const weekly = {
-        'Forms not filled': AppRoutes.adminSavedFormsNotFilled,
-        'Forms filled late': AppRoutes.adminSavedFormsLate,
-        'Classes not held': AppRoutes.adminSavedClassesNotHeld,
-        'Subjects not taught': AppRoutes.adminSavedSubjectsNotTaught,
-        'Low attendance': AppRoutes.adminSavedLowAttendance,
-        'Pending work (new)': AppRoutes.adminSavedPendingWork,
-      };
-      for (final entry in weekly.entries) {
-        final found = _find(entry.key, _holds(['reports:read:gender']));
-        expect(_titles(found), [entry.key]);
-        expect(found.single.target, entry.value);
-        expect(_find(entry.key, _holds(const [])), isEmpty);
-      }
-    },
-  );
 
   test('a member with no admin permission finds the Me screens', () {
     final member = _holds(const []);
@@ -216,7 +314,8 @@ void main() {
     final mayNot = _holds(const []);
 
     expect(_titles(_find('parents', may)), ['My Parents']);
-    expect(_find('parents', mayNot), isEmpty);
+    // The nearest screen they do have; My Parents itself stays hidden.
+    expect(_titles(_find('parents', mayNot)), ['My Children']);
   });
 
   test('a broadcaster finds both Notifications screens, told apart', () {
@@ -240,10 +339,8 @@ void main() {
       'guides:manage:all',
     ]);
 
-    expect(
-      _titles(_find('teach', payload)),
-      containsAll(['Teachers', 'Active Teachers']),
-    );
+    expect(_titles(_find('teach', payload)), contains('Teachers'));
+    expect(_titles(_find('conduct', payload)), contains('Conduction Report'));
     expect(_titles(_find('guide', payload)), ['Guides']);
   });
 }
@@ -252,7 +349,7 @@ void main() {
 // search list, or search silently lacks it (Quiz admin and Update MCQs were
 // missing until 10 Dec 2026).
 void searchCoversTheLinkedScreens() {
-  final linked = RegExp(r'route: AppRoutes\.(\w+)');
+  final linked = RegExp(r'route: AppRoutes\.(\w+),');
   final listed = File(
     'lib/features/search/destinations.dart',
   ).readAsStringSync();

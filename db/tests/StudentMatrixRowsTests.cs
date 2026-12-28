@@ -138,6 +138,22 @@ public sealed partial class StudentMatrixTests
     }
 
     [Test]
+    public async Task TC_MATRIX_R41_03_Own_rows_open_a_taught_student_without_the_sessions_taught_and_not_an_assigned_one()
+    {
+        await LeadWorldAsync();
+        await SessionAsync(101, 929075, Ago(3));
+
+        var taught = await OkAsync(Lead, MatrixRows(929075, 105) + "&students=own");
+        var assigned = await kit.SendAsync(Lead, HttpMethod.Get, MatrixRows(929073, 101) + "&students=own");
+        var wide = await kit.SendAsync(Lead, HttpMethod.Get, MatrixRows(929073, 101));
+
+        Assert.That(taught["sessions"]!.AsArray(), Has.Count.EqualTo(1));
+        Assert.That(taught["taught"], Is.Null);
+        Assert.That((assigned.Status, assigned.Detail), Is.EqualTo((HttpStatusCode.NotFound, "No record of this student in this class for these dates")));
+        Assert.That(wide.Status, Is.EqualTo(HttpStatusCode.OK), wide.Body);
+    }
+
+    [Test]
     [TestCase("", "class_id must be a class")]
     [TestCase("class_id=101&from=2026-06-02&to=2026-06-01", "from and to must be dates as YYYY-MM-DD, from not after to")]
     [TestCase("class_id=101&from=9999-12-01&to=9999-12-31", "from and to must be dates as YYYY-MM-DD, from not after to")]

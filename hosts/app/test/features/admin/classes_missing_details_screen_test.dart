@@ -51,13 +51,14 @@ Widget _wrap(
 }
 
 void main() {
-  testWidgets('each class shows its code, name and what it lacks (GAPS-R2)', (
+  testWidgets('each class shows its code and what it lacks (GAPS-R2)', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(() async => [_noStart, _allThree]));
     await tester.pumpAndSettle();
 
-    expect(find.text('MK1 · Miqdad Gents'), findsOneWidget);
+    expect(find.text('MK1'), findsOneWidget);
+    expect(find.textContaining('Miqdad Gents'), findsNothing);
     expect(find.text('MIQDAD · Ali'), findsOneWidget);
     expect(find.text('No start date'), findsNWidgets(2));
     expect(find.text('No language'), findsOneWidget);
@@ -77,6 +78,39 @@ void main() {
 
     expect(opened, ['11']);
     expect(find.text('Manage screen'), findsOneWidget);
+  });
+
+  testWidgets('search finds a class by code or teacher (GAPS-R7)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(() async => [_noStart, _allThree]));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'ab2');
+    await tester.pumpAndSettle();
+    expect(find.text('AB2'), findsOneWidget);
+    expect(find.text('MK1'), findsNothing);
+    expect(find.text('1 of 2 with a missing detail'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'ali');
+    await tester.pumpAndSettle();
+    expect(find.text('MK1'), findsOneWidget);
+    expect(find.text('AB2'), findsNothing);
+  });
+
+  testWidgets('a search that finds nothing says so (GAPS-R7)', (tester) async {
+    await tester.pumpWidget(_wrap(() async => [_noStart]));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Miqdad Gents');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No class matches your search.'), findsOneWidget);
+    expect(find.text('0 of 1 with a missing detail'), findsOneWidget);
+    expect(
+      find.text('Every class has its start date, language and city.'),
+      findsNothing,
+    );
   });
 
   testWidgets('with nothing missing it says so', (tester) async {
@@ -104,7 +138,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('MK1 · Miqdad Gents'), findsOneWidget);
+    expect(find.text('MK1'), findsOneWidget);
   });
 
   test('a body that is not the answer throws; an unknown name is kept', () {

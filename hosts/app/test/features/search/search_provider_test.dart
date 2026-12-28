@@ -10,6 +10,10 @@ import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/search/models/search_result.dart';
 import 'package:the_strong_rope/features/search/providers/search_provider.dart';
 import 'package:the_strong_rope/features/search/repositories/search_repository.dart';
+import 'package:the_strong_rope/features/saved_reports/models/saved_report_list.dart';
+import 'package:the_strong_rope/features/saved_reports/providers/saved_reports_provider.dart';
+
+import '../../support/saved_report_list.dart';
 
 // The fan-out behind global search (#557): every kind asked once, in
 // parallel, each answering or failing alone.
@@ -95,11 +99,15 @@ ProviderContainer _container(
   _FakeRepo repo, {
   User? user,
   List<String> permissions = const ['reports:read:gender'],
+  Future<List<SavedReportGroup>> Function()? list,
 }) => ProviderContainer(
   overrides: [
     searchRepositoryProvider.overrideWithValue(repo),
     currentUserProvider.overrideWithValue(user),
     permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
+    savedReportListProvider.overrideWith(
+      (ref) => list?.call() ?? Future.value(savedReportList()),
+    ),
   ],
 );
 
@@ -191,6 +199,75 @@ void main() {
         () => PrivateSearch.fromJson({'unavailable': <dynamic>[]}),
         throwsFormatException,
       );
+    });
+  });
+
+  group('the saved reports the server names', () {
+    List<String> titles(GlobalSearchView view) => [
+      ...?view.groups[SearchKind.destination]?.results.map((r) => r.title),
+    ];
+
+    test('TC-REP-R49-06 a new report is found by its everyday words', () async {
+      final c = _container(
+        _FakeRepo(),
+        user: _user(9),
+        list: () async => savedReportList(
+          more: [
+            {
+              'key': 'brand-new',
+              'title': 'Brand new',
+              'description': 'What each class covered',
+              'layout': 'table',
+            },
+          ],
+        ),
+      );
+
+      final view = await _settle(c, 'covered classes');
+
+      final found = view.groups[SearchKind.destination]!.results.single;
+      expect(found.title, 'Brand new');
+      expect(found.subtitle, 'Report');
+      expect(found.target, '/admin/reports/saved/brand-new');
+    });
+
+    test('TC-REP-R44-01 the weekly check is found by name', () async {
+      final c = _container(_FakeRepo(), user: _user(9));
+
+      expect(titles(await _settle(c, 'forms filled late')), [
+        'Forms filled late',
+      ]);
+      expect(titles(await _settle(c, 'low attendance')), ['Low attendance']);
+    });
+
+    test('TC-REP-R49-06 someone who may not read reports is not asked for the '
+        'list', () async {
+      var asked = 0;
+      final c = _container(
+        _FakeRepo(),
+        user: _user(9),
+        permissions: const [],
+        list: () async {
+          asked++;
+          return savedReportList();
+        },
+      );
+
+      expect(titles(await _settle(c, 'low attendance')), isEmpty);
+      expect(asked, 0);
+    });
+
+    test('a list that fails is named, and the rest is still found', () async {
+      final c = _container(
+        _FakeRepo(),
+        user: _user(9),
+        list: () async => throw Exception('down'),
+      );
+
+      final view = await _settle(c, 'conduction report');
+
+      expect(view.failed, {SearchKind.destination});
+      expect(titles(view), ['Conduction Report']);
     });
   });
 
@@ -340,10 +417,10 @@ void main() {
 
       final view = await _settle(c, 'regis');
 
-      expect(
-        view.groups[SearchKind.destination]!.results.single.title,
+      expect(view.groups[SearchKind.destination]!.results.map((r) => r.title), [
         'Registrations',
-      );
+        'Registrations',
+      ]);
     },
   );
 

@@ -253,6 +253,7 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
             widget.item.id,
             tellSender: choice.tellSender,
             note: choice.note,
+            releasedVersion: choice.releasedVersion,
           );
       final message = _toldMessage(answer);
       if (message != null && screen.mounted) {
@@ -385,6 +386,13 @@ class _FeedbackCardState extends ConsumerState<_FeedbackCard> {
                   item.toldAt == null
                       ? 'Sender not told'
                       : 'Sender told on ${DateFormat.yMMMd().add_jm().format(item.toldAt!.toLocal())}',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),
+                ),
+              if (item.releasedVersion != null)
+                Text(
+                  'Released in version ${item.releasedVersion}',
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText),

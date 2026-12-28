@@ -63,16 +63,27 @@ class FeedbackRepository {
   /// The longest note the server takes, in Unicode code points.
   static const maxNoteLength = 500;
 
+  /// A released version as the server takes it: N.N.N.
+  static final releasedVersionPattern = RegExp(
+    r'^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$',
+  );
+
   /// Marks a feedback item handled and, when [tellSender], sends its sender a
-  /// message with the optional [note].
+  /// message with the optional [note]. [releasedVersion] is stored with the
+  /// mark, told or not.
   Future<HandledFeedback> markHandled(
     int id, {
     required bool tellSender,
     String? note,
+    String? releasedVersion,
   }) async {
     final body = await _apiClient.post<dynamic>(
       AppConstants.adminFeedbackHandleEndpoint(id),
-      data: {'tellSender': tellSender, 'note': note},
+      data: {
+        'tellSender': tellSender,
+        'note': note,
+        'releasedVersion': releasedVersion,
+      },
     );
     if (body is! Map<String, dynamic> ||
         body['item'] is! Map<String, dynamic>) {

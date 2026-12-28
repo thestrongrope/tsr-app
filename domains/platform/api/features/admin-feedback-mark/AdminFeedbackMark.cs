@@ -14,9 +14,10 @@ namespace Tsr.Platform.Api.Features.AdminFeedbackMark;
 // PHP: routes/feedback_admin.php api_feedback_set_handled, models/feedback.php markHandled and markUnhandled. Order as PHP: sign-in, feedback:review (403), the id (404 "Feedback item not found" for anything but 1 to 18 ASCII digits above 0, before the audit row and
 // the count), the admin audit row, 120 marks an hour per reviewer across both routes (429), then one transaction. A well-formed id of no item is 404 after the audit row and the count. A repeat of the mark changes nothing and logs nothing.
 // Not PHP: the row is locked (select ... for update) so two reviewers cannot both log a change, and the handled time is the API's clock. A database failure rolls back and is 500 "Something went wrong. Try again.".
-// Telling the sender (issue 437, not PHP): handle reads an optional {tellSender, note} after the count (422 for a bad one; no body is "do not tell", which is what older apps send). The message is recorded and queued on
+// Telling the sender (issue 437, not PHP): handle reads an optional {tellSender, note, releasedVersion} after the count (422 for a bad one; no body is "do not tell", which is what older apps send). The message is recorded and queued on
 // the same transaction as the mark, so an item marked told was told; any failure rolls both back. The sender is told once: told_at stays when the item is marked unhandled. Unhandle ignores a body.
 // Unhandling a handled item also forgets that work had started, so it is received again (issue 459).
+// The released version is part of the mark, told or not: a repeat keeps it, unhandle clears it, and the next handle writes its own.
 
 internal static partial class AdminFeedbackMarkSlice
 {
@@ -128,7 +129,7 @@ internal static partial class AdminFeedbackMarkSlice
         var tellResult = ask is null ? null : await TellAsync(tx, notices, clock, id, ask, changed, ct);
         if (changed)
         {
-            await WriteAsync(tx, clock, id, reviewer, ask is not null, ct);
+            await WriteAsync(tx, clock, id, reviewer, ask, ct);
         }
 
         var item = await FeedbackReview.ItemAsync(tx, id, ct);
@@ -159,20 +160,20 @@ internal static partial class AdminFeedbackMarkSlice
             return TellResult.NoAccount;
         }
 
-        await notices.SendAsync(tx, FeedbackReply.NoticeOf(item.Id, token, item.Text, ask.Note), ct);
+        await notices.SendAsync(tx, FeedbackReply.NoticeOf(item.Id, token, item.Text, ask.Note, ask.ReleasedVersion), ct);
         await tx.ExecuteAsync($"update platform.feedback set told_at = {clock.GetUtcNow()}, told_note = {ask.Note} where id = {id}", ct);
         return TellResult.Told;
     }
 
-    private static async Task WriteAsync(DbTx tx, TimeProvider clock, long id, int reviewer, bool handled, CancellationToken ct)
+    private static async Task WriteAsync(DbTx tx, TimeProvider clock, long id, int reviewer, FeedbackAsk? ask, CancellationToken ct)
     {
-        if (handled)
+        if (ask is not null)
         {
-            await tx.ExecuteAsync($"update platform.feedback set handled_at = {clock.GetUtcNow()}, handled_by = {reviewer} where id = {id}", ct);
+            await tx.ExecuteAsync($"update platform.feedback set handled_at = {clock.GetUtcNow()}, handled_by = {reviewer}, released_version = {ask.ReleasedVersion} where id = {id}", ct);
             return;
         }
 
-        await tx.ExecuteAsync($"update platform.feedback set handled_at = null, handled_by = null, started_at = null where id = {id}", ct);
+        await tx.ExecuteAsync($"update platform.feedback set handled_at = null, handled_by = null, started_at = null, released_version = null where id = {id}", ct);
     }
 
     // The events carry ids and times only, never the message text. The previous handler is a users.id, as PHP logs it; the previous time is ISO 8601 in UTC.

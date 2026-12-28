@@ -17,6 +17,8 @@ import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/parent/providers/parent_provider.dart';
 import 'package:the_strong_rope/features/parent/repositories/parent_repository.dart';
 
+import '../../support/broken_links.dart';
+
 /// Dismissals held in memory, so the test needs no Hive box.
 class _MemoryStore extends StartupAlertStore {
   final releases = <int, int>{};
@@ -242,6 +244,21 @@ void main() {
       expect(app.store.releases, {_member: 16});
     },
   );
+
+  testWidgets('a store that cannot be opened closes the prompt and says so', (
+    tester,
+  ) async {
+    breakLinks(tester);
+    final app = _App();
+    await app.start(tester);
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(_offered, findsNothing);
+    expect(find.textContaining("Couldn't open the store"), findsOneWidget);
+    // Not a dismissal: the next start asks again.
+    expect(app.store.releases, isEmpty);
+  });
 
   group('who is asked (issue 470)', () {
     testWidgets('R19: a student is not asked about a release for teachers', (

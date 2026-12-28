@@ -33,6 +33,16 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
     super.dispose();
   }
 
+  /// A page that does not fill the window never scrolls, so ask for the next
+  /// one once it is on screen. Not after a failure: that is Retry's job.
+  void _fillViewport(QuizListState state) {
+    if (state.isLoading || state.isLoadingMore) return;
+    if (!state.hasMore || state.error != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) _onScroll();
+    });
+  }
+
   void _onScroll() {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
@@ -44,6 +54,10 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
   @override
   Widget build(BuildContext context) {
     final quizState = ref.watch(quizListProvider(widget.classId));
+    ref.listen(
+      quizListProvider(widget.classId),
+      (_, next) => _fillViewport(next),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Quizzes')),
@@ -73,7 +87,12 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
       return _EmptyState();
     }
 
-    return _QuizListContent(state: state, scrollController: _scrollController);
+    return _QuizListContent(
+      state: state,
+      scrollController: _scrollController,
+      onRetryMore: () =>
+          ref.read(quizListProvider(widget.classId).notifier).loadMore(),
+    );
   }
 }
 
@@ -113,7 +132,13 @@ class _QuizListContent extends StatelessWidget {
   final QuizListState state;
   final ScrollController scrollController;
 
-  const _QuizListContent({required this.state, required this.scrollController});
+  final VoidCallback onRetryMore;
+
+  const _QuizListContent({
+    required this.state,
+    required this.scrollController,
+    required this.onRetryMore,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -181,6 +206,18 @@ class _QuizListContent extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Center(child: CircularProgressIndicator()),
+          ),
+
+        // A later page failed; the list may be too short to scroll again.
+        if (state.error != null && !state.isLoadingMore)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              children: [
+                const Text('Could not load more quizzes.'),
+                TextButton(onPressed: onRetryMore, child: const Text('Retry')),
+              ],
+            ),
           ),
 
         // Show "no more quizzes" if we've loaded everything

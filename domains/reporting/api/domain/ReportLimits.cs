@@ -10,5 +10,12 @@ internal sealed record ReportLimits(int ScreenRows, int FileRows, TimeSpan Time)
 
     public bool AllowsScreen(int rows) => rows <= ScreenRows;
 
+    /// <summary>The same for a report's lines, where the definition may take fewer.</summary>
+    public bool AllowsScreen(ReportDefinition definition, int rows)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return AllowsScreen(rows) && rows <= (definition.ScreenRows ?? ScreenRows);
+    }
+
     public bool AllowsFile(int rows) => rows <= FileRows;
 }

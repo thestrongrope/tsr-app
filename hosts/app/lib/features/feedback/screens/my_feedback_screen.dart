@@ -97,6 +97,10 @@ class _MyFeedbackCard extends StatelessWidget {
             ),
             const SizedBox(height: AppTheme.spacingSM),
             SelectableText(item.text),
+            if (item.releasedVersion != null) ...[
+              const SizedBox(height: AppTheme.spacingSM),
+              Text('Released in version ${item.releasedVersion}', style: small),
+            ],
             if (item.note != null) ...[
               const SizedBox(height: AppTheme.spacingSM),
               SelectableText('TSR: ${item.note}', style: small),

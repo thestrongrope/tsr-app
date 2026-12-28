@@ -17,12 +17,81 @@ final mcqManageRepositoryProvider = Provider<McqManageRepository>(
   (ref) => McqManageRepository(),
 );
 
-/// Paginated management list for a class.
-final mcqManageListProvider = FutureProvider.autoDispose
-    .family<McqManageListResponse, int>((ref, classId) async {
-      final repository = ref.watch(mcqManageRepositoryProvider);
-      return repository.getManageQuizzes(classId);
-    });
+/// The text a class's management list is searched by; empty for all.
+final mcqManageSearchProvider = StateProvider.autoDispose.family<String, int>(
+  (ref, classId) => '',
+);
+
+/// A class's management list, a page at a time. Reloading it, or changing the
+/// search text, starts again at the first page.
+final mcqManageListProvider = AsyncNotifierProvider.autoDispose
+    .family<McqManageListNotifier, McqManageListResponse, int>(
+      McqManageListNotifier.new,
+    );
+
+class McqManageListNotifier extends AsyncNotifier<McqManageListResponse> {
+  McqManageListNotifier(this.classId);
+
+  final int classId;
+
+  /// The page being fetched, and the list it follows, so it is asked once.
+  (McqManageListResponse, Future<void>)? _next;
+
+  @override
+  Future<McqManageListResponse> build() => _fetch(
+    ref.watch(mcqManageRepositoryProvider),
+    ref.watch(mcqManageSearchProvider(classId)),
+    1,
+  );
+
+  Future<McqManageListResponse> _fetch(
+    McqManageRepository repository,
+    String search,
+    int page,
+  ) => repository.getManageQuizzes(
+    classId,
+    page: page,
+    search: search.isEmpty ? null : search,
+  );
+
+  /// Appends the next page. A failure throws and changes nothing.
+  Future<void> loadMore() {
+    final shown = state.asData?.value;
+    if (shown == null || state.isLoading || !shown.hasNext) {
+      return Future<void>.value();
+    }
+    final next = _next;
+    if (next != null && identical(next.$1, shown)) return next.$2;
+    final fetch = _append(shown).whenComplete(() => _next = null);
+    _next = (shown, fetch);
+    return fetch;
+  }
+
+  Future<void> _append(McqManageListResponse shown) async {
+    final next = await _fetch(
+      ref.read(mcqManageRepositoryProvider),
+      ref.read(mcqManageSearchProvider(classId)),
+      shown.page + 1,
+    );
+    // The list was loaded again meanwhile: this page belongs to the old one.
+    if (!ref.mounted || !identical(state.asData?.value, shown)) return;
+
+    // A quiz added meanwhile shifts the pages: one already shown is kept once.
+    final known = {for (final quiz in shown.items) quiz.id};
+    state = AsyncData(
+      McqManageListResponse(
+        total: next.total,
+        page: next.page,
+        pageSize: next.pageSize,
+        hasNext: next.hasNext,
+        items: [
+          ...shown.items,
+          ...next.items.where((quiz) => !known.contains(quiz.id)),
+        ],
+      ),
+    );
+  }
+}
 
 /// The copy picker's classes, topics of a class, and quizzes of a class topic.
 final mcqCopyClassesProvider = FutureProvider.autoDispose<List<McqCopyClass>>(

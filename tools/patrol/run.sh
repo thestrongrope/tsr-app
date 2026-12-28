@@ -160,6 +160,7 @@ persona_for() {
     persona_super_admin_*) echo "superadmin AYD1,AYD2,AYP1" ;;
     persona_finance_*)     echo "finance - total=0" ;;
     persona_ladies_teacher_*) echo "ladiesteacher AYP1" ;;
+    persona_teaching_coordinator_*) echo "teachcoord - total=2" ;;
     *) echo "patrol-run: unknown persona journey: $1" >&2; return 1 ;;
   esac
 }
@@ -241,7 +242,7 @@ for target in $TARGETS; do
   echo
   echo "=== $target"
   # Per journey, not per run: a journey that writes must not hand its state to the next one.
-  ( cd "$ROOT" && $RESET_CMD )
+  ( cd "$ROOT" && TSR_PATROL_JOURNEY="$(basename "$target")" $RESET_CMD )
   # Anything the previous journey left holding Patrol's ports 8081 and 8082 makes the next one report "Total: 0".
   if [ "$PLATFORM" = ios ]; then
     xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2> /dev/null || true

@@ -1,5 +1,5 @@
 # GET /me/permissions: what each kind of member may do, the scopes behind it, the two navigation facts and the revision
-# One file, run unchanged against the new API and PHP (tools/access-contract.sh dev|parity); the one part that differs, the end of the super admin's list, is in two side files. Each fixture member
+# One file, run unchanged against the new API and PHP (tools/access-contract.sh dev|parity); the parts that differ, the ends of the super admin's and the gender admins' lists, are in side files. Each fixture member
 # signs in at that side's Auth emulator, then the whole answer is asserted: every permission in order and every
 # scope, not only the status. Fixtures: one member per role, one with named grants, and the guest; none has any
 # class relationship. Only synthetic .invalid emails (fixtures.vars, db/synthetic/seed.sql).
@@ -228,6 +228,7 @@ header "Cache-Control" == "private, no-cache"
 header "Vary" contains "Authorization"
 jsonpath "$.revision" != "{{member_revision}}"
 
+# The two gender admins: the number of permissions and the end of their lists are in me-permissions-genderadmins-php-only.hurl and me-permissions-genderadmins-new-api.hurl.
 # Gents admin, role 3: the gender scope is 1
 POST {{emulator_url}}/projects/{{project_id}}/accounts
 Authorization: Bearer owner
@@ -249,7 +250,6 @@ HTTP 200
 jsonpath "$.version" == 5
 jsonpath "$.issued_at" matches "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}\\+00:00$"
 jsonpath "$.*" count == 6
-jsonpath "$.permissions" count == 41
 jsonpath "$.permissions[0]" == "account:delete:self"
 jsonpath "$.permissions[1]" == "attendance:read:self"
 jsonpath "$.permissions[2]" == "children-performance:read:self"
@@ -283,14 +283,6 @@ jsonpath "$.permissions[29]" == "quran-leaderboard:read:gender"
 jsonpath "$.permissions[30]" == "registrations:approve:gender"
 jsonpath "$.permissions[31]" == "registrations:read:gender"
 jsonpath "$.permissions[32]" == "reports:read:gender"
-jsonpath "$.permissions[33]" == "sessions:create:gender"
-jsonpath "$.permissions[34]" == "sessions:read:enrolled"
-jsonpath "$.permissions[35]" == "sessions:update:gender"
-jsonpath "$.permissions[36]" == "students:enrol:gender"
-jsonpath "$.permissions[37]" == "students:link:gender"
-jsonpath "$.permissions[38]" == "syllabus:read:all"
-jsonpath "$.permissions[39]" == "teachers:lookup:gender"
-jsonpath "$.permissions[40]" == "teachers:read:gender"
 jsonpath "$.scopes.gender" == 1
 jsonpath "$.scopes.*" count == 6
 jsonpath "$.scopes.assigned" count == 0
@@ -327,7 +319,6 @@ HTTP 200
 jsonpath "$.version" == 5
 jsonpath "$.issued_at" matches "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}\\+00:00$"
 jsonpath "$.*" count == 6
-jsonpath "$.permissions" count == 41
 jsonpath "$.permissions[0]" == "account:delete:self"
 jsonpath "$.permissions[1]" == "attendance:read:self"
 jsonpath "$.permissions[2]" == "children-performance:read:self"
@@ -361,14 +352,6 @@ jsonpath "$.permissions[29]" == "quran-leaderboard:read:gender"
 jsonpath "$.permissions[30]" == "registrations:approve:gender"
 jsonpath "$.permissions[31]" == "registrations:read:gender"
 jsonpath "$.permissions[32]" == "reports:read:gender"
-jsonpath "$.permissions[33]" == "sessions:create:gender"
-jsonpath "$.permissions[34]" == "sessions:read:enrolled"
-jsonpath "$.permissions[35]" == "sessions:update:gender"
-jsonpath "$.permissions[36]" == "students:enrol:gender"
-jsonpath "$.permissions[37]" == "students:link:gender"
-jsonpath "$.permissions[38]" == "syllabus:read:all"
-jsonpath "$.permissions[39]" == "teachers:lookup:gender"
-jsonpath "$.permissions[40]" == "teachers:read:gender"
 jsonpath "$.scopes.gender" == 2
 jsonpath "$.scopes.*" count == 6
 jsonpath "$.scopes.assigned" count == 0

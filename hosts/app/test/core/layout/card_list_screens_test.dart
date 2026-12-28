@@ -105,7 +105,7 @@ void _expectStacked(WidgetTester tester, String first, String second) {
 void main() {
   group('Reports', () {
     const first = 'Conduction Report';
-    const second = 'Weekly Report';
+    const second = 'Student Performance';
 
     testWidgets('a wide window shows the reports in columns', (tester) async {
       await _pump(tester, const ReportsScreen(), window: _desktop);

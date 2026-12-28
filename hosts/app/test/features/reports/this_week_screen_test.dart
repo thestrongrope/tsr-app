@@ -362,6 +362,80 @@ void main() {
     expect(find.text('3 of 4 met'), findsOneWidget);
   });
 
+  group('search', () {
+    Future<void> search(WidgetTester tester, String query) async {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a class code narrows every stage and its count', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap());
+      await tester.pumpAndSettle();
+
+      await search(tester, 'a2');
+
+      expect(find.byKey(const Key('row-conduction-2')), findsOneWidget);
+      expect(find.byKey(const Key('row-conduction-1')), findsNothing);
+      expect(find.byKey(const Key('stage-cform')), findsNothing);
+      expect(_in('stage-conduction', find.text('1')), findsOneWidget);
+      expect(find.text('3 flagged'), findsOneWidget);
+    });
+
+    testWidgets('a teacher name finds the class', (tester) async {
+      await tester.pumpWidget(_wrap());
+      await tester.pumpAndSettle();
+
+      await search(tester, 'teacher 3');
+
+      expect(find.byKey(const Key('row-cform-3')), findsOneWidget);
+      expect(find.byKey(const Key('stage-alignment')), findsNothing);
+    });
+
+    testWidgets('it narrows the list behind a number too', (tester) async {
+      await tester.pumpWidget(_wrap());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, '3 flagged'));
+      await tester.pumpAndSettle();
+
+      await search(tester, 'c1');
+
+      expect(find.byKey(const Key('row-flagged-3')), findsOneWidget);
+      expect(find.byKey(const Key('row-flagged-1')), findsNothing);
+      expect(_in('stage-flagged', find.text('1')), findsOneWidget);
+
+      await search(tester, 'zzz');
+
+      expect(find.text('No class matches your search.'), findsOneWidget);
+      expect(find.text('No classes match this filter'), findsNothing);
+    });
+
+    testWidgets('a search that finds nothing says so', (tester) async {
+      await tester.pumpWidget(_wrap());
+      await tester.pumpAndSettle();
+
+      await search(tester, 'zzz');
+
+      expect(find.text('No class matches your search.'), findsOneWidget);
+      expect(find.text('All clear this week'), findsNothing);
+    });
+
+    testWidgets('the typed words stay while another gender loads', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(reachesBoth: true));
+      await tester.pumpAndSettle();
+      await search(tester, 'a2');
+
+      await tester.tap(find.text('Ladies'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('a2'), findsOneWidget);
+      expect(find.byKey(const Key('row-conduction-1')), findsNothing);
+    });
+  });
+
   group('summary filters', () {
     Finder chip(String label) => find.widgetWithText(FilterChip, label);
 

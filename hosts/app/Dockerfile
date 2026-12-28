@@ -46,9 +46,17 @@ RUN test -n "$TSR_API_BASE_URL" || { echo "TSR_API_BASE_URL is required (--build
 # The compiled app gets a name of its own content, so a browser may keep it (web-build-version.sh says why).
 RUN ./web-build-version.sh build/web
 
-FROM nginx:1.27-alpine
+FROM nginx:1.27-alpine AS server
 COPY hosts/app/nginx.conf /etc/nginx/conf.d/default.conf
 RUN nginx -t
+
+# Never run and never shipped: asks nginx for each old address of the account host (selftest.sh). It needs no Flutter build:
+#   docker build -f hosts/app/Dockerfile --target selftest .
+FROM server AS selftest
+COPY hosts/app/selftest.sh /selftest.sh
+RUN nginx && sh /selftest.sh
+
+FROM server
 COPY --from=build /src/hosts/app/build/web /usr/share/nginx/html
 # The app-link files of the web app's host (the phone apps claim /join/ and /mcq/ on it).
 COPY hosts/app/well-known /usr/share/nginx/html/.well-known

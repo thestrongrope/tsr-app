@@ -11,7 +11,7 @@ import '../harness/persona_session.dart';
 ///
 /// The ladies teacher is a plain member (role 0) who teaches AYP1, whose one
 /// student is Persona Teach Ladies (the persona fixture). The class page shows
-/// "My students' progress"; it opens the matrix with a row for that student,
+/// "My students' progress"; it opens their own matrix, of that title, with a row for that student,
 /// and choosing "Attendance %" in "Sort by" keeps the row. She attended 2 of the
 /// class's 3 sessions (db/synthetic/patrol-matrix-sessions.sql): tapping her
 /// 67% lists the 2 present ones and states the matrix's period. It writes
@@ -30,7 +30,7 @@ void main() {
     await $("My students' progress").tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
-    await $('Student matrix').waitUntilVisible();
+    await $(AppBar).$("My students' progress").waitUntilVisible();
     await $(
       'Persona Teach Ladies',
     ).waitUntilVisible(timeout: const Duration(seconds: 30));

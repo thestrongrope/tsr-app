@@ -7,6 +7,9 @@ import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../saved_reports/models/saved_report_list.dart';
+import '../../saved_reports/providers/saved_reports_provider.dart';
+import '../../saved_reports/widgets/saved_failure.dart';
 import '../widgets/report_search.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
@@ -38,55 +41,38 @@ bool _canReadQuranLeaderboard(Capabilities capabilities) =>
 bool _canReadRegistrations(Capabilities capabilities) =>
     capabilities.canReadRegistrations;
 
-/// The weekly class check (458), shown first and in the order it is done.
-const _weeklyCheck = [
-  _ReportEntry(
-    title: 'Forms not filled',
-    description: 'Classes with no form for last week',
-    icon: Icons.assignment_late_outlined,
-    color: Color(0xFFD84315),
-    route: AppRoutes.adminSavedFormsNotFilled,
-  ),
-  _ReportEntry(
-    title: 'Forms filled late',
-    description: 'Forms filled more than 3 days after the class',
-    icon: Icons.schedule_outlined,
-    color: Color(0xFFEF6C00),
-    route: AppRoutes.adminSavedFormsLate,
-  ),
-  _ReportEntry(
-    title: 'Classes not held',
-    description: 'Classes not held for 2 weeks or more',
-    icon: Icons.event_busy_outlined,
-    color: Color(0xFFC2185B),
-    route: AppRoutes.adminSavedClassesNotHeld,
-  ),
-  _ReportEntry(
-    title: 'Subjects not taught',
-    description: 'Subjects left out for 2 weeks or more',
-    icon: Icons.menu_book_outlined,
-    color: Color(0xFF5E35B1),
-    route: AppRoutes.adminSavedSubjectsNotTaught,
-  ),
-  _ReportEntry(
-    title: 'Low attendance',
-    description: 'Classes below half attendance last week',
-    icon: Icons.trending_down_outlined,
-    color: Color(0xFF00838F),
-    route: AppRoutes.adminSavedLowAttendance,
-  ),
-  _ReportEntry(
-    title: 'Pending work (new)',
-    description: 'Forms and MCQs still to do, class by class',
-    icon: Icons.pending_actions_outlined,
-    color: Color(0xFF6D4C41),
-    route: AppRoutes.adminSavedPendingWork,
-  ),
-];
+/// How the saved reports this app has met look; a newer one gets
+/// [_newReportLook].
+const _savedLooks = <String, (IconData, Color)>{
+  'forms-not-filled': (Icons.assignment_late_outlined, Color(0xFFD84315)),
+  'forms-late': (Icons.schedule_outlined, Color(0xFFEF6C00)),
+  'classes-not-held': (Icons.event_busy_outlined, Color(0xFFC2185B)),
+  'subjects-not-taught': (Icons.menu_book_outlined, Color(0xFF5E35B1)),
+  'low-attendance': (Icons.trending_down_outlined, Color(0xFF00838F)),
+  'pending-work': (Icons.pending_actions_outlined, Color(0xFF6D4C41)),
+  'class-summary': (Icons.summarize_outlined, Color(0xFF1565C0)),
+  'conduction': (Icons.event_available_outlined, Color(0xFF2E7D32)),
+  'mcq-adherence': (Icons.rule_outlined, Color(0xFF6D4C41)),
+  'weekly': (Icons.calendar_view_week_outlined, Color(0xFF00695C)),
+};
+const _newReportLook = (Icons.insert_chart_outlined, Color(0xFF455A64));
 
-/// Every other report the app has. A new report is one more entry here. All
-/// need `reports:read`, which gets a member to this screen; each report's
-/// route still checks it on the server.
+_ReportEntry _savedEntry(SavedReportEntry report) {
+  final (icon, color) = _savedLooks[report.key] ?? _newReportLook;
+  return _ReportEntry(
+    title: report.title,
+    description: report.description,
+    icon: icon,
+    color: color,
+    route: AppRoutes.adminSavedReportPath(report.key),
+  );
+}
+
+/// The reports with a screen of their own. The saved ones are named by the
+/// server, so a new report goes there, not here; a report one of them replaced
+/// is in [AppRoutes.replacedReports]. All need `reports:read`, which
+/// gets a member to this screen; each report's route still checks it on the
+/// server.
 const _reports = [
   _ReportEntry(
     title: 'Conduction Report',
@@ -94,20 +80,6 @@ const _reports = [
     icon: Icons.fact_check_outlined,
     color: Color(0xFF5C6BC0),
     route: AppRoutes.adminConductionReport,
-  ),
-  _ReportEntry(
-    title: 'Weekly Report',
-    description: 'Which classes met, week by week',
-    icon: Icons.calendar_view_week_outlined,
-    color: Color(0xFF26A69A),
-    route: AppRoutes.adminWeeklyReport,
-  ),
-  _ReportEntry(
-    title: 'Class Summary',
-    description: 'How each class did over a period',
-    icon: Icons.summarize_outlined,
-    color: Color(0xFFAB47BC),
-    route: AppRoutes.adminSummaryReport,
   ),
   _ReportEntry(
     title: 'Student Performance',
@@ -138,13 +110,6 @@ const _reports = [
     route: AppRoutes.adminPendingReport,
   ),
   _ReportEntry(
-    title: 'Subject Conduction',
-    description: 'The topic each class taught in each subject, week by week',
-    icon: Icons.menu_book_outlined,
-    color: Color(0xFF5E35B1),
-    route: AppRoutes.adminSubjectConduction,
-  ),
-  _ReportEntry(
     title: 'Class Sessions',
     description: 'Sessions recorded per class, and what the last one covered',
     icon: Icons.event_note_outlined,
@@ -159,27 +124,6 @@ const _reports = [
     route: AppRoutes.adminMcqSummary,
   ),
   _ReportEntry(
-    title: 'MCQ Adherence',
-    description: 'How closely each class follows the standard MCQs',
-    icon: Icons.rule_outlined,
-    color: Color(0xFF6D4C41),
-    route: AppRoutes.adminMcqAdherence,
-  ),
-  _ReportEntry(
-    title: 'MCQ Adherence (new)',
-    description: 'The same figures from a saved report',
-    icon: Icons.rule_outlined,
-    color: Color(0xFF6D4C41),
-    route: AppRoutes.adminSavedMcqAdherence,
-  ),
-  _ReportEntry(
-    title: 'Active Teachers',
-    description: 'Who is teaching, what they conduct and what they attend',
-    icon: Icons.groups_outlined,
-    color: Color(0xFF455A64),
-    route: AppRoutes.adminActiveTeachers,
-  ),
-  _ReportEntry(
     title: 'Quran Leaderboard',
     description: 'Who recited the most, ranked over a period',
     icon: Icons.menu_book_outlined,
@@ -189,7 +133,7 @@ const _reports = [
   ),
   _ReportEntry(
     title: 'Registrations',
-    description: 'Who registered and is waiting to be placed in a class',
+    description: 'Who is waiting, newly registered or removed from a class',
     icon: Icons.how_to_reg_outlined,
     color: Color(0xFF00838F),
     route: AppRoutes.adminRegistrations,
@@ -211,13 +155,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final capabilities = ref.watch(capabilitiesProvider);
-    List<_ReportEntry> matching(List<_ReportEntry> entries) => [
+    final saved = ref.watch(savedReportListProvider);
+    List<_ReportEntry> matching(Iterable<_ReportEntry> entries) => [
       for (final r in entries)
         if ((r.visibleTo?.call(capabilities) ?? true) &&
             matchesSearch(_search, [r.title, r.description]))
           r,
     ];
-    final weekly = matching(_weeklyCheck);
+    final groups = [
+      for (final group in saved.asData?.value ?? const <SavedReportGroup>[])
+        (title: group.title, found: matching(group.reports.map(_savedEntry))),
+    ].where((group) => group.found.isNotEmpty).toList();
     final others = matching(_reports);
 
     return Scaffold(
@@ -231,24 +179,64 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             onChanged: (value) => setState(() => _search = value),
           ),
           const SizedBox(height: 12),
-          if (weekly.isEmpty && others.isEmpty)
-            const Text('No reports match your search.'),
-          if (weekly.isNotEmpty) ...[
-            Semantics(
-              header: true,
-              child: Text(
-                'Weekly check (new)',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+          if (capabilities.canReadReports) ...[
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => context.push(AppRoutes.adminMakeReport),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Make a report'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    // A query may have been saved through an AI app since.
+                    ref.invalidate(savedReportListProvider);
+                    context.push(AppRoutes.adminMyQueries);
+                  },
+                  icon: const Icon(Icons.bookmarks_outlined),
+                  label: const Text('My queries'),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            _cards(weekly),
+            const SizedBox(height: 12),
           ],
-          if (others.isNotEmpty) _cards(others),
+          if (saved.isLoading) ...[
+            const LinearProgressIndicator(
+              semanticsLabel: 'Loading the new reports',
+            ),
+            const SizedBox(height: 12),
+          ] else if (saved.hasError) ...[
+            SavedFailure(
+              error: saved.error!,
+              fallback: 'The new reports could not be loaded.',
+              onRetry: () => ref.invalidate(savedReportListProvider),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (saved.hasValue && groups.isEmpty && others.isEmpty)
+            const Text('No reports match your search.'),
+          for (final group in groups) ...[
+            _heading(group.title),
+            _cards(group.found),
+          ],
+          if (others.isNotEmpty) ...[
+            if (groups.isNotEmpty) _heading('Other reports'),
+            _cards(others),
+          ],
         ],
       ),
     );
   }
+
+  Widget _heading(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
 
   Widget _cards(List<_ReportEntry> entries) => CardColumns(
     children: [

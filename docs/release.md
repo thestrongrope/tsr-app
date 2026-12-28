@@ -27,7 +27,10 @@ owner's word, each time. An agent prepares, checks and reports; it does not deci
    The commands: `docs/testing.md`.
 3. **Open the release PR from `develop` to `main`**, titled `Release <version>: <what it carries>`. Its description lists what
    it carries (the feature PRs), any migration, any setting that must be set by hand before it, what was checked and what
-   was not. The version is the next patch number unless the owner names a new minor.
+   was not. The version is the next patch number unless the owner names a new minor. Codemagic analyses and tests the app on a
+   PR into `main`, but not while it is a draft: keep it a draft until its content is settled, then mark it ready and read that
+   check before the merge. A release with no app code needs no run: put `[skip ci]` in the branch's last commit message, never
+   in the merge commit on `main`, which would stop the images and the deploy.
 4. **The owner merges it.** The push to `main` starts `.github/workflows/images.yml`: it builds the seven images, publishes
    them to `ghcr.io/thestrongrope/tsr-app/<image>` as `latest` and `sha-<commit>`, and its job `deploy` then calls Dokploy's
    deploy hook. Dokploy pulls the new set and starts it; the `migrate` service applies new migrations before the API starts.

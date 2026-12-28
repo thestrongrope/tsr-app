@@ -75,6 +75,10 @@ workflows:
           include: true
           source: false
       cancel_previous_builds: true
+    # The release PR stays open as a draft and changes with every merge into `develop`; each run is about 9 minutes
+    # of the monthly allowance. It is tested once it is marked ready for review, and on each change after that.
+    when:
+      condition: not event.pull_request.draft
     scripts:
       - *flutter_packages
       - *analyze

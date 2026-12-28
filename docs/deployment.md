@@ -11,6 +11,7 @@ seven images are built on GitHub and pulled at each deploy ("Images built on Git
 | `db-role` | creates the API's limited role `tsr_app` and sets its password | once per start |
 | `migrate` | the API's JIT build (`hosts/api/Dockerfile` target `migrate`; Entity Framework cannot be native) with `--migrate`: applies the migrations not applied yet | once per start |
 | `db-backup` | PostgreSQL 18's own tools in a loop: a dump of the database at each start and once a day, kept only after it restored; 14 days in the volume `db-backups` ("Backups" below) | always |
+| `db-backup-offsite` | rclone in a loop: every hour it copies the dumps, encrypted, to a private Cloudflare R2 bucket and compares them; it reads `db-backups` and nothing else. Without its settings it does nothing and says so in its log ("Backups" below) | always |
 | `content-load` | the native API image with `--load-content`: copies the published content baked into the image (`/var/tsr/content`) into the database, then stops; exit 1 when it could not (the last set is kept) | once per start, after `migrate`; retried up to five times |
 | `api` | the API, the native image (`hosts/api/Dockerfile` target `native`: one binary on a chiseled base: no .NET runtime, no shell and no package manager, so `docker exec ... sh` does not work; it opens one database connection before it listens); port 8080 | always |
 | `workers` | the native API image with `--workers`: runs the workers named in `TSR_WORKERS` | always |
@@ -20,7 +21,7 @@ seven images are built on GitHub and pulled at each deploy ("Images built on Git
 | `notifier` | the WhatsApp gateway (`hosts/notifier`: Node and Baileys): holds the linked WhatsApp session and sends one message; no database, no port, no authentication of its own, so only `api` and `workers` reach it (`TSR_NOTIFIER_URL`, fixed at `http://notifier:3000`). Session files are in the volume `notifier-auth`. Down: the link routes answer 502 and no message is sent | always |
 | `site-build` | the static site generator (`hosts/site`): reads the API, writes the pages into the volume `site-data` with the publication files (`content/downloads/`, about 187 MB, copied into the site-build image and from it into the volume at `/site/downloads/`) | once per start, after `content-load` has succeeded and `api` has started; retried up to five times |
 | `site` | nginx serving `site-data`, read-only; port 80. It forwards one path, `/api/v1/`, to `api` (port 8080) and nothing else. Its image is the stock one with our configuration file baked in (`hosts/site/nginx.conf`, see "The site server and the old addresses"): an address the site does not publish answers 404 with the site's own `404.html` | always |
-| `app` | the web copy of the member app (`hosts/app/Dockerfile`): Flutter Web as a release build served by nginx, port 80. It forwards nothing; the browser calls the API at the address compiled in (`https://api.thestrongrope.com`, set where the image is built) | always |
+| `app` | the web copy of the member app (`hosts/app/Dockerfile`): Flutter Web as a release build served by nginx, port 80. It forwards nothing; the browser calls the API at the address compiled in (`https://api.thestrongrope.com`, set where the image is built). It tells browsers to keep to https for its address for 30 days after a visit (`Strict-Transport-Security`, `hosts/app/nginx.conf`), so the address must keep a valid certificate; to take that back, send `max-age=0` for 30 days | always |
 
 Three services are reached from outside. Attach the API's host name to `api`, port 8080, the site's host name to `site`, port 80, and the app's host name to `app`, port 80. No path rule is needed on the proxy (8 Dec 2026): released app builds read the Library at `https://thestrongrope.com/api/v1/...`, and the site's own server hands that path to `api` inside the stack (`hosts/site/nginx.conf`), so attaching a host name to `site` is all a deployment does (the same for `www.`). While `api` is away that path answers 502. After the switch, `https://thestrongrope.com/api/v1/taxonomies/categories` must answer JSON, not the site's 404 page. The server's proxy (Traefik) is the
 only proxy: the nginx gateway in `hosts/gateway/` belongs to the dev and test stacks.
@@ -35,6 +36,7 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_APP_DB_PASSWORD` | yes | the API's role. Letters and digits only (it sits inside a connection string). Changing it takes effect at the next start |
 | `TSR_ELASTICSEARCH_PASSWORD` | yes | fixed once the index volume exists |
 | `TSR_FIREBASE_PROJECT_ID` | yes | the Firebase project whose sign-ins the API accepts |
+| `TSR_BACKUP_R2_ENDPOINT`, `TSR_BACKUP_R2_BUCKET`, `TSR_BACKUP_R2_KEY_ID`, `TSR_BACKUP_R2_SECRET`, `TSR_BACKUP_PASSWORD`, `TSR_BACKUP_PING_URL` | no | the copy of the backups off the server: all six or none ("Backups" below). With one missing the copy is off; the start is not stopped |
 | `TSR_IMAGE_TAG` | no | which published set of our seven images the stack runs. Unset: `latest`, the set of the last push to `main`. To pin or roll back, set `sha-<the full commit of main>` and deploy; remove it to follow `latest` again |
 | `TSR_WORKERS` | no | comma-separated worker names. Empty runs none: a deploy alone sends nothing. `push-drain` and `class-schedules` send to members' phones, `whatsapp-reminders` sends WhatsApp messages to teachers. `library-search-feed` fills both Library search indexes (articles and lectures) and sends nothing outward. `event-calendar-import` reads the event calendar's source hourly and sends nothing outward. **Add it only after the release that knows the name is deployed: an unknown name stops the whole `workers` container, push included.** Then check `GET /calendar` before the app build that shows the calendar goes out |
 | `TSR_EVENT_CALENDAR_URL` | no | not in the stack: `docker-compose.yml` does not pass it, so production asks the address in the code (the calendar's source). Setting it in the deployment tool does nothing |
@@ -42,6 +44,11 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_PUBLIC_WEB_BASE` | no | the base of share links when `TSR_APP_WEB_BASE` is empty (PHP built its links on the account host), and always the base of the link in a quiz publish's push. With neither setting a class has no join link, a guide no share link, and a claim share is 500 |
 | `TSR_APP_WEB_BASE` | no | the web app's public address, no path: the base of every link handed out to share (`shared/api/ShareLinks.cs`). A class join link is this plus `/join/<link>`, a quiz link `/mcq/<code>`, a parent invite `/link/<code>`, a claim link `/claim/<code>`, a guide link `/guide.php?guide=<slug>`. The web app's server sends a browser on to the page (`hosts/app/nginx.conf`), and the phone apps claim those paths on that host (a store build from 11 Dec 2026 on; the host serves the two app-link files from `hosts/app/well-known`). Unset: `https://app.thestrongrope.com` (`docker-compose.yml`). Set it empty for links on `TSR_PUBLIC_WEB_BASE` |
 | `TSR_CORS_ORIGINS` | no | the browser origins that may call the API, comma-separated (for a web build of the app, e.g. `https://app.thestrongrope.com`). Empty allows none. An entry with a path, a trailing slash or a wildcard stops the start |
+| `TSR_CONNECTOR_APPS` | no | the AI apps a member may connect, comma-separated: `claude-code`, `chatgpt` (`claude` has no `client_id` yet and stops the start). Empty, the default, switches the connector off: every route of it answers 404 |
+| `TSR_CONNECTOR_URL` | with apps on | this API's public address (`https://...`, no trailing slash): the sign-in's issuer, and `/mcp` on it is the address a member gives the AI app. Apps on without it stop the start |
+| `TSR_CONNECTOR_WEB_URL` | with apps on | the web app's public address, the same form: the Allow page is on it |
+| `TSR_CONNECTOR_USERS` | with apps on | who may connect: user ids, comma-separated, during a pilot, or `all` for every member who may open reports. Apps on without it stop the start |
+| `TSR_CONNECTOR_STUDENTS` | no | `on` offers student attendance to connected AI apps: a member with `student-attendance:connect` who allows it on the Connected apps page; students' names then go to the company behind the app. Empty, the default, is off: no restart of connections, and consent stays. Any other value stops the start |
 | `TSR_QUIZ_SETTINGS_SHEET_ID` | no | empty switches its feature off |
 | `TSR_NOTIFIER_URL` | fixed | `http://notifier:3000` in `docker-compose.yml`: the WhatsApp gateway |
 | `TSR_REPORT_API_KEY` | no | the key the WhatsApp notifier sends as the `X-API-Key` header to read `GET /reports/missing-conduction` (`domains/classes/capabilities/missing-conduction-reminder.md`). At least 32 characters, or the API does not start; empty, the route answers 500. The notifier's `REPORT_API_KEY` must hold the same value. Set it in Dokploy, never in git |
@@ -104,7 +111,9 @@ Then open `https://content.thestrongrope.com/<folder>/<name>`. The app links to 
 
 App builds up to 2.0.0 open the video at `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`; the site server answers that one address with 302 to the same path on the content host (`hosts/site/nginx.conf`, checked in `hosts/site/selftest.sh`). The file must be on the content host before a release with this redirect is deployed.
 
-**The account host (cut-over decision 7, `docs/specs/cutover/plan.md`).** The web app's server also answers for `account.thestrongrope.com` (`hosts/app/nginx.conf`, the second server): `/join/<code>`, `/mcq/<code>`, `/link/<code>`, `/claim/<code>` and `/guide.php?guide=<slug>` answer 302 to the same page of the web app on `https://app.thestrongrope.com`, any other address to its first page, and `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` are served as files (`hosts/app/well-known-account`), because the phone apps open those links themselves. Nothing changes until the host name is attached to `app`, port 80, and its DNS leaves PHP: that is the switch, and it ends PHP's web pages. Not built: an answer for the files released app builds call on that host.
+The book *Tahzeeb-ul-Islam*, which the level 4 guide links to by section, is the folder `syllabus/tehzeeb/` on the content host. The links use the account host's old address; the web app's server forwards `/syllabus/tehzeeb/` there (`hosts/app/nginx.conf`, checked in `hosts/app/selftest.sh`). The original files are in the archived PHP repository, `web/syllabus/tehzeeb/`.
+
+**The account host (cut-over decision 7, `docs/specs/cutover/plan.md`).** The web app's server also answers for `account.thestrongrope.com` (`hosts/app/nginx.conf`, the second server): `/join/<code>`, `/mcq/<code>`, `/link/<code>`, `/claim/<code>` and `/guide.php?guide=<slug>` answer 302 to the same page of the web app on `https://app.thestrongrope.com`, the older links PHP's website shared (`/?c=<class>`, `/?sq=<mcq>`, `/?guide=<slug>`, `/?register=class` and their `.php` forms; checked by `hosts/app/selftest.sh`) to the page they meant, any other address to its first page, and `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` are served as files (`hosts/app/well-known-account`), because the phone apps open those links themselves. Nothing changes until the host name is attached to `app`, port 80, and its DNS leaves PHP: that is the switch, and it ends PHP's web pages. Not built: an answer for the files released app builds call on that host.
 
 ## Images built on GitHub
 
@@ -134,12 +143,27 @@ then once a day. Before a dump is kept it is restored into a scratch database, `
 with the source; the scratch database is then dropped. So every dump in the volume has restored once. Dumps older than 14 days are removed.
 
 **Where it is kept: the volume `db-backups`, on the same server** (the owner's choice, 12 Dec 2026, "for now"). It protects against a bad
-release, a bad migration, a mistaken delete and a lost container. **It does not protect against a lost server or a lost disk.** A copy off
-the server is not built.
+release, a bad migration, a mistaken delete and a lost container. **It does not protect against a lost server or a lost disk**; the copy
+below does, once it is switched on.
+
+**The copy off the server.** Every hour the service `db-backup-offsite` encrypts the dumps, copies the new ones to a private Cloudflare R2
+bucket and compares every copy with its dump. It never deletes or overwrites a copy: the bucket's own rules clean up. Until its six
+settings are set its log says `db-backup-offsite: OFF`. To switch it on (the owner):
+
+1. Cloudflare: enable R2, create a private bucket, add a bucket lock of 30 days (no copy can be deleted earlier, not even with the
+   server's key) and a lifecycle rule that deletes after 90 days.
+2. Create an R2 API token, "Object Read & Write", for this bucket only. It gives the key id, the secret and the endpoint
+   (`https://<account id>.r2.cloudflarestorage.com`).
+3. Create a check at healthchecks.io (period 1 hour, grace 2 hours) and see that its test notice arrives. Its address is
+   `TSR_BACKUP_PING_URL`.
+4. Choose a long password for `TSR_BACKUP_PASSWORD` and first save it in a password manager **outside this server**: without it no copy
+   can ever be opened. Do not change it later: older copies stay encrypted with the old one and the comparison fails.
+5. Set the six settings, deploy, and look for `db-backup-offsite: copied and compared` in the log and for the dump in the bucket.
 
 **How a failure shows.** The service writes one line per run to its log: `db-backup: kept <file> (<bytes> bytes), restored and compared`,
-or `db-backup: FAILED for <file>, nothing kept`. Nothing sends a notice: the outside check below sees only the public addresses. Read the
-log in Dokploy (the stack's Logs, service `db-backup`) after a release and from time to time.
+or `db-backup: FAILED for <file>, nothing kept`. With the copy off the server switched on, the ping stops when no dump is younger than
+26 hours, when a copy fails or differs, and when the server is gone; healthchecks.io then sends the notice. Without it nothing sends one:
+read the log in Dokploy (the stack's Logs, service `db-backup`) after a release and from time to time.
 
 **To restore** (on the server, in the stack's folder; the owner's decision, each time). List the dumps, restore the chosen one into a new
 database, check it, and only then point the stack at it or copy from it:
@@ -148,6 +172,29 @@ database, check it, and only then point the stack at it or copy from it:
 docker compose exec db-backup sh -c 'ls -l /backups'
 docker compose exec db-backup sh -c 'createdb -h db -U tsr tsr_restored && pg_restore --exit-on-error -h db -U tsr -d tsr_restored /backups/<file>'
 ```
+
+**To restore when the server is gone** (any computer with Docker). Write a file `restore.env` with the values from the password manager:
+
+```
+RCLONE_CONFIG_R2_TYPE=s3
+RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+RCLONE_CONFIG_R2_REGION=auto
+RCLONE_CONFIG_R2_ENDPOINT=<TSR_BACKUP_R2_ENDPOINT>
+RCLONE_CONFIG_R2_ACCESS_KEY_ID=<TSR_BACKUP_R2_KEY_ID>
+RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<TSR_BACKUP_R2_SECRET>
+RCLONE_CONFIG_OFFSITE_TYPE=crypt
+RCLONE_CONFIG_OFFSITE_REMOTE=r2:<TSR_BACKUP_R2_BUCKET>
+RCLONE_CONFIG_OFFSITE_FILENAME_ENCRYPTION=off
+TSR_BACKUP_PASSWORD=<TSR_BACKUP_PASSWORD>
+```
+
+Then fetch and decrypt the copies into the folder `restored`, and use `pg_restore` as above on a PostgreSQL 18:
+
+```bash
+docker run --rm --env-file restore.env -v "$PWD/restored:/restored" --entrypoint sh rclone/rclone:1.76.1 -c 'RCLONE_CONFIG_OFFSITE_PASSWORD="$(printf %s "$TSR_BACKUP_PASSWORD" | rclone obscure -)" rclone copy offsite: /restored'
+```
+
+`restore.env` holds secrets and `restored` holds real member data: delete both when the restore is done.
 
 A dump does not undo a migration by itself: restore the dump taken before that release (each deploy takes one after `migrate`, so the
 last dump of the release before) and pin the images to that release (`TSR_IMAGE_TAG`, "Images built on GitHub").

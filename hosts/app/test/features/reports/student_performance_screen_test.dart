@@ -528,6 +528,18 @@ void main() {
       );
     });
 
+    // TC-FIG-R21-01
+    testWidgets('the name opens the sessions of the report\'s days', (
+      tester,
+    ) async {
+      final pushed = await pump(tester, figures(sessions: 0, attendance: 0));
+
+      await tester.tap(find.text('Ann Test'));
+      await tester.pumpAndSettle();
+
+      expect(pushed, ['${link}sessions']);
+    });
+
     // FIG-R7
     testWidgets('recitation out of reach is plain', (tester) async {
       await expectPlain(tester, figures(recitationOpens: false), [
@@ -551,6 +563,7 @@ void main() {
       expect(older.classId, isNull);
       expect(older.recitationOpens, isFalse);
       await expectPlain(tester, older, [
+        'Ann Test',
         'Attendance 83%',
         '8 sessions',
         'MCQs 75% attempted',

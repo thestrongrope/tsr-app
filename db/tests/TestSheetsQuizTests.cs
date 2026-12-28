@@ -272,6 +272,32 @@ public sealed partial class TestSheetsTests
     }
 
     [Test]
+    public async Task The_first_download_of_a_new_quiz_puts_the_old_winners_away_and_generate_draws_new_ones_while_a_later_download_keeps_them()
+    {
+        var grand = MegaSettings("Grand");
+        grand["episodes"] = new JsonObject { ["1"] = new JsonObject { ["start"] = "2026-12-02 11:00:00", ["stop"] = "2026-12-02 13:00:00" } };
+        await SeedQuizWorldAsync(grand);
+        await PutDocAsync("winners", new JsonObject { ["1"] = new JsonArray(new JsonObject { ["episode"] = 1, ["prize"] = 1, ["token"] = 999, ["name"] = "Old", ["city"] = "Old" }) });
+        await PutDocAsync("timestamps", new JsonObject { ["winners_generated_at"] = "2026-11-05T22:01:05+05:30", ["winners_generated_by"] = "Old (1)" });
+
+        var first = await DownloadAsync();
+
+        Assert.That(first.Json!["message"]!.GetValue<string>(), Is.EqualTo("Downloaded the submissions. Quiz day 1. The previous quiz's winners were put away."));
+        Assert.That(await DocAsync("winners"), Is.Null);
+        var kept = (await DocAsync("winners_replaced"))!.AsArray().Single()!;
+        Assert.That((kept["kind"]!.GetValue<string>(), Tokens(kept["winners"]).Single()), Is.EqualTo(("new_quiz", 999)));
+        Assert.That((await DocAsync("timestamps"))!.AsObject().Any(t => t.Key.StartsWith("winners_", StringComparison.Ordinal)), Is.False);
+        var draw = await Post(Admin, "/admin/quiz/winners/generate", """{"kind":"grand"}""");
+        Assert.That(draw.Json!["drawn"]!.GetValue<int>(), Is.EqualTo(2), draw.Body);
+        var drawn = Tokens((await DocAsync("winners"))!["1"]);
+
+        var second = await DownloadAsync();
+
+        Assert.That(second.Json!["message"]!.GetValue<string>(), Is.EqualTo("Downloaded the submissions. Quiz day 1."));
+        Assert.That(Tokens((await DocAsync("winners"))!["1"]), Is.EqualTo(drawn), "this quiz's winners stay");
+    }
+
+    [Test]
     public async Task A_download_that_cannot_read_an_episode_names_it_and_changes_nothing()
     {
         await SeedQuizWorldAsync();

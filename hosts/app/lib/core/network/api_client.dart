@@ -738,6 +738,9 @@ bool hasPrivateBody(String path) =>
     path.startsWith(AppConstants.adminMembersPrefix) ||
     path.startsWith(AppConstants.adminExtraStudentsPrefix) ||
     path.startsWith(AppConstants.claimsPrefix) ||
+    // A redirect holds a sign-in code; the admin list holds names (535).
+    _isUnder(path, AppConstants.connectedAppsEndpoint) ||
+    _isUnder(path, AppConstants.adminConnectedAppsEndpoint) ||
     path.startsWith(AppConstants.reportsRegistrationsEndpoint) ||
     _isUnder(path, AppConstants.adminFeedbackEndpoint) ||
     path == AppConstants.feedbackEndpoint ||

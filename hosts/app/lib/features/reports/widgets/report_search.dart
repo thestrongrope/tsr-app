@@ -7,13 +7,18 @@ class ReportSearchField extends StatelessWidget {
     super.key,
     required this.onChanged,
     this.hint = 'Search',
+    this.initial,
   });
 
   final ValueChanged<String> onChanged;
+
+  /// What the box holds at first.
+  final String? initial;
   final String hint;
 
   @override
-  Widget build(BuildContext context) => TextField(
+  Widget build(BuildContext context) => TextFormField(
+    initialValue: initial,
     onChanged: onChanged,
     textInputAction: TextInputAction.search,
     decoration: InputDecoration(

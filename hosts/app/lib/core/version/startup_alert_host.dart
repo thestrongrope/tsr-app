@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -12,6 +13,7 @@ import 'play_update.dart';
 import 'release_notes.dart';
 import 'startup_alert.dart';
 import 'update_audience.dart';
+import 'update_required_screen.dart';
 import 'version_gate.dart';
 import 'version_provider.dart';
 
@@ -247,8 +249,14 @@ class _ReleaseDialog extends StatelessWidget {
 
   Future<void> _openStore(BuildContext context) async {
     final uri = Uri.tryParse(alert.policy.storeUrl);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } on PlatformException catch (e) {
+      debugPrint('Store link not opened: $e');
+      messenger.showSnackBar(storeNotOpened);
     }
     if (context.mounted) Navigator.of(context).pop(true);
   }

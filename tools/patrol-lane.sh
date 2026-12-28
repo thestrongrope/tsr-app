@@ -20,7 +20,8 @@
 #   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
 #   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn),
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
-#   and Conduction report figures open their rows), and patrol-notification-history.sql (sent messages for the send history).
+#   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history) and
+#   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class).
 #
 # The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -47,8 +48,8 @@ CATALOG="$ROOT/${TSR_PATROL_CATALOG:-domains/platform/app_versions.json}"
 PERSONA_TEARDOWN="db/synthetic/cohort-source/persona-cohort-teardown.sql"
 PERSONA_SEED="db/synthetic/cohort-source/persona-cohort.sql"
 REVIEWER=appreview@demo.invalid
-# The seven personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
-PERSONAS="member coord gentsadmin ladiesadmin superadmin finance ladiesteacher"
+# The eight personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
+PERSONAS="member coord gentsadmin ladiesadmin superadmin finance ladiesteacher teachcoord"
 # Local-only placeholder; it guards accounts of an in-memory emulator on 127.0.0.1.
 PERSONA_PASSWORD="patrol-persona-local-only"
 EMULATOR="http://127.0.0.1:$TSR_TEST_EMULATOR_PORT/identitytoolkit.googleapis.com/v1"
@@ -72,6 +73,7 @@ PATROL_EVENT_CALENDAR="db/synthetic/patrol-event-calendar.sql"
 PATROL_MATRIX_SESSIONS="db/synthetic/patrol-matrix-sessions.sql"
 PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
 PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
+PATROL_TEACH_COORDINATOR="db/synthetic/patrol-teach-coordinator.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -166,6 +168,11 @@ load_patrol_quiz_stats() {
 # A drawable quiz with nothing drawn (after the stats load: it sets quiz_day).
 load_patrol_quiz_winners() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_QUIZ_WINNERS" > /dev/null
+  # Only the quiz sign-in journey starts signed out, and a UAT quiz is hidden from a guest.
+  if [ "${TSR_PATROL_JOURNEY:-}" = persona_member_quiz_sign_in_test.dart ]; then
+    echo "update assessment.quiz_state set document = jsonb_set(document, '{mode}', '\"Live\"') where name = 'settings'" \
+      | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
+  fi
 }
 
 # One dedicated class holding legacy extra-student text (code XST1), for the extra-students migration journey.
@@ -223,6 +230,11 @@ load_patrol_notification_history() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_NOTIFICATION_HISTORY" > /dev/null
 }
 
+# The persona coordinator who also teaches, with one taught and one assigned class (issue 542).
+load_patrol_teach_coordinator() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACH_COORDINATOR" > /dev/null
+}
+
 # The search-feed worker reconciles the whole index when it starts (then every 10 minutes): start it again and wait for its line,
 # so the index holds exactly the rows just seeded (as tools/contract-edge.sh does on the default test stack).
 refresh_search_index() {
@@ -251,6 +263,8 @@ services:
     # A public web base, so the links the API builds from it exist (a class's joinUrl: without it the app hides Share Join Link).
     environment:
       TSR_PUBLIC_WEB_BASE: https://patrol.example.invalid
+      # Student attendance through a connected AI app (535), for its consent journey.
+      TSR_CONNECTOR_STUDENTS: "on"
     volumes: !override
       - $CATALOG:/etc/tsr/app_versions.json:ro
 YML
@@ -292,6 +306,7 @@ YML
     load_patrol_missing_details
     load_patrol_report_rows
     load_patrol_notification_history
+    load_patrol_teach_coordinator
     load_patrol_teacher_class
     load_patrol_event_calendar
     load_patrol_matrix_sessions

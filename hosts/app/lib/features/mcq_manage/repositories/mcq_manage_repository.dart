@@ -14,16 +14,18 @@ class McqManageRepository {
   McqManageRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient();
 
-  /// Paginated list of all MCQs for a class (including drafts/deactivated).
+  /// Paginated list of all MCQs for a class (including drafts/deactivated);
+  /// [search] narrows it by name, topic or the class code.
   Future<McqManageListResponse> getManageQuizzes(
     int classId, {
     int page = 1,
     int pageSize = 20,
+    String? search,
   }) async {
     try {
       final response = await _apiClient.get<Map<String, dynamic>>(
         AppConstants.mcqManageEndpoint(classId),
-        queryParameters: {'page': page, 'pageSize': pageSize},
+        queryParameters: {'page': page, 'pageSize': pageSize, 'q': ?search},
       );
       return McqManageListResponse.fromJson(response);
     } catch (e) {

@@ -337,11 +337,12 @@ class _StudentCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  FigureLink(
                     student.name,
                     style: textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
+                    onTap: _opens(context, 'sessions', hasRows: true),
                   ),
                   Text(
                     '#${student.token} · ${student.className} · ${student.level}',

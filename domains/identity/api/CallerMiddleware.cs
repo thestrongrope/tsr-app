@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Tsr.Shared.Api;
 
 namespace Tsr.Identity.Api;
@@ -8,13 +9,20 @@ namespace Tsr.Identity.Api;
 /// Runs once per request, before the endpoint. For a member route (<see cref="MemberRoute"/>) it
 /// reproduces PHP's api_authenticate() in PHP's order, with PHP's status and detail for every refusal
 /// (phase-2-identity-recon.md, section 3): token, email, recently deleted (create routes), member row,
-/// guest, live deletion; then it records the sign-in and sets the caller. Other routes pass untouched.
+/// guest, live deletion; then it records the sign-in and sets the caller. A connector route goes to <see cref="ConnectionGate"/>. Other routes pass untouched.
 /// </summary>
 internal sealed class CallerMiddleware(RequestDelegate next, ICallerVerifier verifier)
 {
     // The directory is scoped, so it arrives per request here, never in the (singleton) constructor.
     public async Task InvokeAsync(HttpContext context, MemberDirectory members)
     {
+        // A connected AI app (/mcp): its own key and its own checks; a member's sign-in is never looked at here.
+        if (context.GetEndpoint()?.Metadata.GetMetadata<ConnectionRoute>() is not null)
+        {
+            await ConnectedAsync(context);
+            return;
+        }
+
         var route = context.GetEndpoint()?.Metadata.GetMetadata<MemberRoute>();
         if (route is null)
         {
@@ -44,6 +52,19 @@ internal sealed class CallerMiddleware(RequestDelegate next, ICallerVerifier ver
         }
 
         await next(context);
+    }
+
+    private async Task ConnectedAsync(HttpContext context)
+    {
+        // Resolved here, not injected: only these requests need it, and with it access.
+        var refusal = await context.RequestServices.GetRequiredService<ConnectionGate>().RefuseAsync(context, context.RequestAborted);
+        if (refusal is null)
+        {
+            await next(context);
+            return;
+        }
+
+        await refusal.ExecuteAsync(context);
     }
 
     /// <summary>An optional sign-in (<see cref="MemberRoute.Optional"/>): no credentials is no caller; any other failure is 401 "Authentication failed", as PHP's quiz_info.php.</summary>

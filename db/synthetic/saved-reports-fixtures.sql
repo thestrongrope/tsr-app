@@ -23,6 +23,9 @@ DELETE FROM access.class_access_rules WHERE id = 9710006;
 INSERT INTO access.class_access_rules (id, token, gender, note, created_at) VALUES (9710006, 921009, 1, 'R2 week R2week', now());
 INSERT INTO access.class_access_rule_conditions (rule_id, field, negate, value) VALUES (9710006, 'city', false, 'R2week');
 
+-- Reports made by a run of report-make.hurl that stopped half way.
+DELETE FROM platform.made_reports WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 921001 AND 921999);
+
 DELETE FROM platform.report_messages WHERE class_id BETWEEN 98111 AND 98116 OR user_id IN (SELECT id FROM identity.users WHERE token = 921009);
 
 DELETE FROM classes.class_attendance WHERE session_id BETWEEN 9710610 AND 9710699;

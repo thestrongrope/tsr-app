@@ -15,7 +15,7 @@ public sealed partial class TestSheetsTests
     private static JsonObject InfoSettings(string title = "Info Quiz", string mode = "Live", string extra = "") => (JsonObject)JsonNode.Parse(
         """
         {"mode":"__MODE__","quiz_type":"GRAND","quiz_title":"__TITLE__","quiz_series":"S1","quiz_date":"2 Dec","quiz_registration":"2026-12-01 09:00:00","quiz_stop":"2026-12-03 00:00:00",
-            "link_template":"https://forms.invalid/f?usp=pp","excluded_tokens":"923004","episodes":{"1":{"start":"2026-12-02 11:00:00","stop":"2026-12-02 13:00:00","form_id":"FORM1"}}__EXTRA__}
+            "link_template":"https://forms.invalid/{QUIZ_ID}?usp=pp_url&t={TOKEN}&n={NAME}","excluded_tokens":"923004","episodes":{"1":{"start":"2026-12-02 11:00:00","stop":"2026-12-02 13:00:00","form_id":"FORM1"}}__EXTRA__}
         """
             .Replace("__MODE__", mode, StringComparison.Ordinal).Replace("__TITLE__", title, StringComparison.Ordinal).Replace("__EXTRA__", extra, StringComparison.Ordinal))!;
 
@@ -46,12 +46,25 @@ public sealed partial class TestSheetsTests
         var body = JsonNode.Parse(reply.Body)!;
         Assert.That((body["type"]!.GetValue<string>(), body["status"]!.GetValue<string>(), body["name"]!.GetValue<string>()), Is.EqualTo(("grand", "live", "Info Quiz")));
         Assert.That(body["episode"]!["participation"], Is.Null);
-        Assert.That(body["episode"]!["form_id"]!.GetValue<string>(), Is.EqualTo("FORM1"));
+        Assert.That(reply.Body, Does.Not.Contain("FORM1"), "the form is only for a member");
         Assert.That((body["auth"]!["method"]!.GetValue<string>(), body["auth"]!["can_register"]!.GetValue<bool>()), Is.EqualTo(("none", false)));
         Assert.That(body["auth"]!.AsObject().ContainsKey("user_token") && body["auth"]!["user_token"] is null, Is.True, "a null is written, not left out");
         Assert.That(body["episode"]!.AsObject().ContainsKey("participation"), Is.True);
         Assert.That(body["can_take_part"]!.GetValue<bool>(), Is.True);
         Assert.That(sheets.Reads, Is.Empty, "a copy under 60 seconds old is not read again");
+    }
+
+    [Test]
+    public async Task The_form_asks_for_and_gets_the_members_own_email_place_and_mobile()
+    {
+        await TestDatabase.ExecuteAsync($"update membership.member_profiles set city = 'Pune', country = 'India', mobile = '+910000000000' where user_id = (select id from identity.users where token = {McqEditor})");
+        var settings = InfoSettings();
+        settings["link_template"] = "https://forms.invalid/{QUIZ_ID}?t={TOKEN}&e={EMAIL}&c={CITY}&m={MOBILE}";
+        await PutSettingsAsync(settings);
+
+        var member = (await Info(McqEditor)).Json!;
+
+        Assert.That(member["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/FORM1?t=923003&e=m923003%40example.invalid&c=Pune%2C%20India&m=%2B910000000000"));
     }
 
     [Test]
@@ -65,12 +78,27 @@ public sealed partial class TestSheetsTests
         var uatMember = (await Info(McqEditor)).Json!;
         var uatAdmin = (await Info(Admin)).Json!;
 
-        Assert.That(member["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/f"));
+        Assert.That(member["episode"]!["participation"]!["form_base_url"]!.GetValue<string>(), Is.EqualTo("https://forms.invalid/FORM1?usp=pp_url&t=923003&n=Sheet%20Mcq%20Editor"));
         Assert.That((member["auth"]!["method"]!.GetValue<string>(), member["auth"]!["can_register"]!.GetValue<bool>(), member["auth"]!["user_token"]!.GetValue<int>()), Is.EqualTo(("firebase", true, McqEditor)));
         Assert.That((member["is_superuser"]!.GetValue<bool>(), member["can_take_part"]!.GetValue<bool>()), Is.EqualTo((false, true)));
         Assert.That(excluded["can_take_part"]!.GetValue<bool>(), Is.False, "token 923004 is excluded by the settings");
         Assert.That(uatMember["status"]!.GetValue<string>(), Is.EqualTo("offline"));
         Assert.That((uatAdmin["type"]!.GetValue<string>(), uatAdmin["is_superuser"]!.GetValue<bool>(), uatAdmin["admin_url"]!.GetValue<string>()), Is.EqualTo(("grand", true, "/score/quiz_admin.php")));
+    }
+
+    [Test]
+    public async Task While_registration_is_open_a_member_is_registered_and_a_signed_out_caller_is_told_to_sign_in()
+    {
+        var settings = InfoSettings();
+        settings["episodes"]!["1"]!["start"] = "2026-12-02 20:00:00";
+        settings["episodes"]!["1"]!["stop"] = "2026-12-02 22:00:00";
+        await PutSettingsAsync(settings);
+
+        var member = (await Info(McqEditor)).Json!;
+        var signedOut = JsonNode.Parse((await InfoSignedOutAsync()).Body)!;
+
+        Assert.That((member["status"]!.GetValue<string>(), member["message"]!.GetValue<string>()), Is.EqualTo(("registered", "You are registered. The quiz will be telecast live from our YouTube channel on 2 Dec")));
+        Assert.That((signedOut["status"]!.GetValue<string>(), signedOut["message"]!.GetValue<string>()), Is.EqualTo(("upcoming", "Sign in to register. The quiz will be telecast live from our YouTube channel on 2 Dec")));
     }
 
     [Test]

@@ -40,6 +40,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<ReportMessageEntry> ReportMessages => Set<ReportMessageEntry>();
 
+    public DbSet<ReportQuestionEntry> ReportQuestions => Set<ReportQuestionEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -52,6 +54,7 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             feedback.Property(f => f.ClientId).HasMaxLength(36);
             feedback.Property(f => f.CreatedAt).HasDefaultValueSql("now()");
             feedback.Property(f => f.ToldNote).HasMaxLength(500);
+            feedback.Property(f => f.ReleasedVersion).HasMaxLength(14);
             feedback.HasIndex(f => new { f.UserId, f.ClientId }).IsUnique().HasDatabaseName("uq_feedback_user_client");
             feedback.Property(f => f.IsOperational).HasDefaultValue(false);
             feedback.HasIndex(f => new { f.RecordedBy, f.ClientId }).IsUnique().HasFilter("recorded_by is not null").HasDatabaseName("uq_feedback_recorder_client");
@@ -77,6 +80,7 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             run.Property(r => r.ReportKey).HasMaxLength(100);
             run.Property(r => r.Kind).HasMaxLength(10);
             run.Property(r => r.Level).HasMaxLength(100);
+            run.Property(r => r.App).HasMaxLength(50);
             run.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
             run.HasIndex(r => r.UserId).HasDatabaseName("idx_report_runs_user");
         });
@@ -89,6 +93,41 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             message.HasIndex(m => new { m.UserId, m.CreatedAt }).HasDatabaseName("idx_report_messages_user");
             message.HasIndex(m => new { m.ClassId, m.ReportKey, m.CreatedAt }).HasDatabaseName("idx_report_messages_class");
             message.HasIndex(m => m.TeacherToken).HasDatabaseName("idx_report_messages_teacher");
+        });
+
+        modelBuilder.Entity<MadeReportEntry>(report =>
+        {
+            report.ToTable("made_reports");
+            report.Property(r => r.Shared).HasDefaultValue(false);
+            report.Property(r => r.Version).HasDefaultValue(1);
+            report.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
+            report.Property(r => r.UpdatedAt).HasDefaultValueSql("now()");
+            report.HasIndex(r => r.UserId).HasDatabaseName("idx_made_reports_user");
+            report.Property(r => r.ShortName).HasMaxLength(40);
+            report.Property(r => r.App).HasMaxLength(50);
+            // A maker's names are their own, and a shared name is one for everyone; a report without a name is in neither.
+            report.HasIndex(r => new { r.UserId, r.ShortName }).IsUnique().HasDatabaseName("uq_made_reports_user_short_name");
+            report.HasIndex(r => r.ShortName).IsUnique().HasFilter("shared").HasDatabaseName("uq_made_reports_shared_short_name");
+        });
+
+        modelBuilder.Entity<ReportQuestionEntry>(question =>
+        {
+            question.ToTable("report_questions");
+            question.Property(q => q.App).HasMaxLength(50);
+            question.Property(q => q.Definition).HasColumnType("jsonb");
+            question.Property(q => q.Times).HasDefaultValue(1);
+            question.HasIndex(q => new { q.UserId, q.LastAskedAt }).HasDatabaseName("idx_report_questions_user");
+        });
+
+        modelBuilder.Entity<MadeReportVersionEntry>(version =>
+        {
+            version.ToTable("made_report_versions");
+            version.HasKey(v => new { v.MadeReportId, v.Version });
+            version.Property(v => v.Title).HasMaxLength(80);
+            version.Property(v => v.Definition).HasColumnType("jsonb");
+            version.Property(v => v.CreatedAt).HasDefaultValueSql("now()");
+            version.HasOne<MadeReportEntry>().WithMany().HasForeignKey(v => v.MadeReportId).OnDelete(DeleteBehavior.Cascade);
+            version.HasIndex(v => v.ChangedBy).HasDatabaseName("idx_made_report_versions_changed_by");
         });
 
         modelBuilder.Entity<OutboxMessage>(outbox =>
@@ -224,6 +263,9 @@ internal sealed class Feedback
 
     public string? ToldNote { get; set; }
 
+    /// <summary>The version (N.N.N) the reviewer gave when marking it handled; null when none.</summary>
+    public string? ReleasedVersion { get; set; }
+
     /// <summary>The reviewer (users.id) who recorded a request made on WhatsApp for this member; null when the member sent it.</summary>
     public int? RecordedBy { get; set; }
 
@@ -252,6 +294,12 @@ internal sealed class ReportRunEntry
 
     public int Rows { get; set; }
 
+    /// <summary>The connected AI app that asked for the member; null for the member's own run.</summary>
+    public string? App { get; set; }
+
+    /// <summary>The one class a connected AI app's question about students was of; else null.</summary>
+    public int? ClassId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -267,6 +315,66 @@ internal sealed class ReportMessageEntry
     public int ClassId { get; set; }
 
     public string ReportKey { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A report a person made (issue 526). <see cref="UserId"/> is its maker, null once their account is deleted; <see cref="Version"/> is the present one.</summary>
+internal sealed class MadeReportEntry
+{
+    public int Id { get; set; }
+
+    public int? UserId { get; set; }
+
+    public bool Shared { get; set; }
+
+    public int Version { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public string? ShortName { get; set; }
+
+    public string? App { get; set; }
+}
+
+/// <summary>A question a member asked through an AI app: what was asked, never an answer. One row for each different question of a person.</summary>
+internal sealed class ReportQuestionEntry
+{
+    public int Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string? App { get; set; }
+
+    public string Definition { get; set; } = "{}";
+
+    public string? Search { get; set; }
+
+    public DateOnly? FromDate { get; set; }
+
+    public DateOnly? ToDate { get; set; }
+
+    public DateTimeOffset FirstAskedAt { get; set; }
+
+    public DateTimeOffset LastAskedAt { get; set; }
+
+    public int Times { get; set; }
+}
+
+/// <summary>One version of a made report, append only: what it was called, what it showed, and who changed it (null once their account is deleted).</summary>
+internal sealed class MadeReportVersionEntry
+{
+    public int MadeReportId { get; set; }
+
+    public int Version { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Definition { get; set; } = "{}";
+
+    public int? ChangedBy { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }

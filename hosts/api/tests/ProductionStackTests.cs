@@ -12,7 +12,7 @@ public sealed partial class ProductionStackTests
     private static readonly string[] RequiredSettings =
         ["TSR_DB_OWNER_PASSWORD", "TSR_APP_DB_PASSWORD", "TSR_ELASTICSEARCH_PASSWORD", "TSR_FIREBASE_PROJECT_ID"];
 
-    private static readonly string[] LongRunningServices = ["db", "db-backup", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
+    private static readonly string[] LongRunningServices = ["db", "db-backup", "db-backup-offsite", "gotenberg", "elasticsearch", "embeddings", "notifier", "api", "workers", "site", "app"];
 
     /// <summary>The file without its comments: a comment may name what the stack must not contain.</summary>
     private static readonly string Stack = string.Join(
@@ -59,6 +59,22 @@ public sealed partial class ProductionStackTests
     public void No_second_proxy() =>
         Assert.That(Stack, Does.Not.Match(@"(?m)^  gateway:").And.Not.Contain("hosts/gateway").And.Not.Contain("conf.d"));
 
+    /// <summary>The older links PHP's website shared keep their class, MCQ, invite or guide: the text half. The other half asks nginx for each address in the "selftest" stage of hosts/app/Dockerfile.</summary>
+    [Test]
+    public void The_account_host_sends_the_older_shared_links_to_the_page_they_meant()
+    {
+        var folder = Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app");
+        var config = File.ReadAllText(Path.Combine(folder, "nginx.conf"));
+
+        Assert.That(config, Does.Contain("return 302 https://app.thestrongrope.com/$old_link;"));
+        foreach (var page in new[] { "#/join/$class", "#/mcq/$mcq", "#/link/$invite", "#/guide.php?guide=$slug", "#/class-registration" })
+        {
+            Assert.That(config, Does.Contain($"\"{page}\";"));
+        }
+
+        Assert.That(File.ReadAllText(Path.Combine(folder, "Dockerfile")), Does.Contain("FROM server AS selftest").And.Contain("sh /selftest.sh"));
+    }
+
     /// <summary>
     /// TC-SITE-R15-01, the text half: the site's server is built from hosts/site/Dockerfile.server, whose one setting answers an
     /// unknown address with the site's own not-found page. The other half runs inside that file's "selftest" build stage.
@@ -92,6 +108,27 @@ public sealed partial class ProductionStackTests
             Assert.That(dockerfile, Does.Match(@"(?m)^RUN \./web-build-version\.sh build/web$"), "the image build does not rename the compiled app");
             Assert.That(versioned, Does.Contain("try_files $uri =404;").And.Contain(@"add_header Cache-Control ""public, max-age=31536000, immutable"";"));
             Assert.That(Regex.Count(config, "immutable"), Is.EqualTo(1), "only the versioned script may be kept without asking");
+        });
+    }
+
+    /// <summary>
+    /// A browser that has opened the web app once keeps to https for it, so an http link never ends at its "no secure connection" page (26 Dec 2026).
+    /// nginx drops the server's own add_header lines in a location that has one, so each such location repeats the header.
+    /// </summary>
+    [Test]
+    public void The_web_app_s_server_tells_browsers_to_keep_to_https_on_every_answer()
+    {
+        const string KeepToHttps = @"add_header Strict-Transport-Security ""max-age=2592000"" always;";
+        var config = File.ReadAllText(Path.Combine(RouteCatalog.RepoRoot(), "hosts", "app", "nginx.conf"));
+        var app = Regex.Match(config, @"(?ms)^server \{\n(?<body>.*?)^\}").Groups["body"].Value;
+        var withHeaders = Regex.Matches(app, @"(?ms)^    location (?<name>[^\n]+) \{\n(?<body>.*?)^    \}").Where(m => m.Groups["body"].Value.Contains("add_header", StringComparison.Ordinal)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(app, Does.Match("(?m)^    " + Regex.Escape(KeepToHttps)), "the server itself does not send the header");
+            Assert.That(withHeaders, Has.Count.EqualTo(2), "the locations with headers of their own");
+            Assert.That(withHeaders.Where(m => !m.Groups["body"].Value.Contains(KeepToHttps, StringComparison.Ordinal)).Select(m => m.Groups["name"].Value), Is.Empty, "locations that drop the header");
+            Assert.That(config, Does.Not.Contain("includeSubDomains").And.Not.Contain("preload"), "the rule is for the web app's own address only");
         });
     }
 
@@ -450,6 +487,39 @@ public sealed partial class ProductionStackTests
             Assert.That(backup, Does.Match(@"migrate:\s+condition: service_completed_successfully"), "never beside a schema change");
         });
     }
+
+    /// <summary>
+    /// The copy off the server leaves encrypted, is checked, and can neither change the dumps nor reach the database. Its settings are
+    /// optional, so a missing one never stops a release, but it says so in its log and never reports success.
+    /// </summary>
+    [Test]
+    public void The_dumps_are_copied_off_the_server_encrypted_and_checked()
+    {
+        var offsite = Service("db-backup-offsite");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(offsite, Does.Match(@"image: rclone/rclone:\d+\.\d+\.\d+\n"), "the version is pinned");
+            Assert.That(offsite, Does.Contain("- db-backups:/backups:ro\n"), "it must not be able to change or remove a dump");
+            Assert.That(Regex.Count(offsite, @"(?m)^      - \S+:/"), Is.EqualTo(1), "it reaches no other volume");
+            Assert.That(offsite, Does.Not.Contain("TSR_DB").And.Not.Contain("PGPASSWORD"), "it needs no way into the database");
+            Assert.That(offsite, Does.Contain("RCLONE_CONFIG_OFFSITE_TYPE: crypt"), "a dump leaves the server only encrypted");
+            Assert.That(offsite, Does.Match(@"timeout \S+ rclone copy /backups offsite: "), "copied through the encrypted remote, with a limit");
+            Assert.That(offsite, Does.Match(@"timeout \S+ rclone cryptcheck /backups offsite: "), "a copy counts only after it was compared");
+            Assert.That(offsite, Does.Not.Match(@"rclone (sync|move|delete|purge)"), "a dump lost here must not be removed there");
+            Assert.That(offsite, Does.Contain("-mmin -"), "an old dump alone must not report success");
+            Assert.That(offsite, Does.Contain("db-backup-offsite: OFF").And.Contain("db-backup-offsite: FAILED"));
+        });
+    }
+
+    [TestCase("TSR_BACKUP_R2_ENDPOINT")]
+    [TestCase("TSR_BACKUP_R2_BUCKET")]
+    [TestCase("TSR_BACKUP_R2_KEY_ID")]
+    [TestCase("TSR_BACKUP_R2_SECRET")]
+    [TestCase("TSR_BACKUP_PASSWORD")]
+    [TestCase("TSR_BACKUP_PING_URL")]
+    public void A_missing_offsite_backup_setting_does_not_stop_the_stack(string name) =>
+        Assert.That(Service("db-backup-offsite"), Does.Contain("${" + name + ":-}"));
 
     [Test]
     public void No_port_is_published() =>

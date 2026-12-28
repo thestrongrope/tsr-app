@@ -36,6 +36,7 @@ class FeedbackItem {
     this.handledBy,
     this.toldAt,
     this.toldNote,
+    this.releasedVersion,
     this.senderHasAccount = true,
     this.recordedBy,
     this.isOperational = false,
@@ -57,6 +58,9 @@ class FeedbackItem {
   /// when the item is marked unhandled: nobody is told twice.
   final DateTime? toldAt;
   final String? toldNote;
+
+  /// The version the reviewer said it was released in.
+  final String? releasedVersion;
 
   /// Whether a message can reach the sender. A blank name also reads "Former
   /// member", so this cannot be taken from [sender].
@@ -97,6 +101,7 @@ class FeedbackItem {
       handledBy: clearHandled ? null : handledBy ?? this.handledBy,
       toldAt: toldAt,
       toldNote: toldNote,
+      releasedVersion: clearHandled ? null : releasedVersion,
       senderHasAccount: senderHasAccount,
       recordedBy: recordedBy,
       isOperational: isOperational,
@@ -121,6 +126,7 @@ class FeedbackItem {
       handledBy: json['handledBy'] as int?,
       toldAt: parseApiDateTime(json['toldAt'] as String?),
       toldNote: json['toldNote'] as String?,
+      releasedVersion: json['releasedVersion'] as String?,
       senderHasAccount: json['senderHasAccount'] as bool? ?? true,
       recordedBy: recordedByJson == null
           ? null

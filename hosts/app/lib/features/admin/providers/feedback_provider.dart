@@ -65,10 +65,16 @@ class FeedbackNotifier extends AsyncNotifier<FeedbackQueue> {
     int id, {
     required bool tellSender,
     String? note,
+    String? releasedVersion,
   }) => _save(
     id,
     (item) => item.copyWith(isHandled: true, handledAt: DateTime.now()),
-    (repo) => repo.markHandled(id, tellSender: tellSender, note: note),
+    (repo) => repo.markHandled(
+      id,
+      tellSender: tellSender,
+      note: note,
+      releasedVersion: releasedVersion,
+    ),
     (answer) => answer.item,
   );
 

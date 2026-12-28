@@ -152,7 +152,13 @@ class GrandQuizNotifier extends StateNotifier<GrandQuizState> {
 final grandQuizProvider =
     StateNotifierProvider<GrandQuizNotifier, GrandQuizState>((ref) {
       final repository = ref.watch(grandQuizRepositoryProvider);
-      return GrandQuizNotifier(repository, ref);
+      final notifier = GrandQuizNotifier(repository, ref);
+      // The answer depends on who asks: only a member is registered.
+      ref.listen(
+        currentUserProvider.select((user) => user?.token ?? 0),
+        (_, _) => notifier.silentRefresh(),
+      );
+      return notifier;
     });
 
 // ============ Convenience Providers ============

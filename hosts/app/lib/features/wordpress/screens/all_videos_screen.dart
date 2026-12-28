@@ -182,6 +182,15 @@ class _AllVideosScreenState extends ConsumerState<AllVideosScreen> {
     super.dispose();
   }
 
+  /// A page that does not fill the window never scrolls, so ask for the next
+  /// one once it is on screen. Not after a failure: that is Retry's job.
+  void _fillViewport(AllVideosState state) {
+    if (state.isLoading || !state.hasMore || state.error != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) _onScroll();
+    });
+  }
+
   void _onScroll() {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
@@ -196,6 +205,8 @@ class _AllVideosScreenState extends ConsumerState<AllVideosScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(allVideosProvider);
     final videos = state.videos;
+    ref.listen(allVideosProvider, (_, next) => _fillViewport(next));
+    final showSpinner = state.hasMore && state.error == null;
 
     return Scaffold(
       appBar: AppBar(
@@ -301,7 +312,7 @@ class _AllVideosScreenState extends ConsumerState<AllVideosScreen> {
                           mainAxisSpacing: 12,
                           childAspectRatio: childAspectRatio,
                         ),
-                        itemCount: videos.length + (state.hasMore ? 1 : 0),
+                        itemCount: videos.length + (showSpinner ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (index == videos.length) {
                             return const Center(

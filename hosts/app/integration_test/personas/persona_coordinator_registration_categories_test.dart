@@ -16,7 +16,14 @@ void main() {
   ) async {
     await signInAs($, Persona.coordinator);
     await refreshHome($);
-    await openPersonaRegistrations($);
+    await openPersonaRegistrations($, report: true);
+
+    await $('Persona Reg Gents Place').waitUntilVisible();
+    expect(
+      $('Place'),
+      findsNothing,
+      reason: 'placing is on the Manage page, the report only lists',
+    );
 
     await _show($, 'Removed from a class');
     await $('Persona Reg Gents Removed').waitUntilVisible();
