@@ -50,6 +50,7 @@ internal static partial class ConnectorSlice
         services.AddMcpServer(options =>
             {
                 options.ServerInfo = new Implementation { Name = "tsr-reports", Version = "1" };
+                options.ServerInstructions = ConnectorTools.Instructions;
                 options.Handlers.ListToolsHandler = (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = ConnectorTools.Listed });
                 options.Handlers.CallToolHandler = CallAsync;
             })
