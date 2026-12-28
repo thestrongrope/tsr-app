@@ -92,6 +92,27 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             message.HasIndex(m => m.TeacherToken).HasDatabaseName("idx_report_messages_teacher");
         });
 
+        modelBuilder.Entity<MadeReportEntry>(report =>
+        {
+            report.ToTable("made_reports");
+            report.Property(r => r.Shared).HasDefaultValue(false);
+            report.Property(r => r.Version).HasDefaultValue(1);
+            report.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
+            report.Property(r => r.UpdatedAt).HasDefaultValueSql("now()");
+            report.HasIndex(r => r.UserId).HasDatabaseName("idx_made_reports_user");
+        });
+
+        modelBuilder.Entity<MadeReportVersionEntry>(version =>
+        {
+            version.ToTable("made_report_versions");
+            version.HasKey(v => new { v.MadeReportId, v.Version });
+            version.Property(v => v.Title).HasMaxLength(80);
+            version.Property(v => v.Definition).HasColumnType("jsonb");
+            version.Property(v => v.CreatedAt).HasDefaultValueSql("now()");
+            version.HasOne<MadeReportEntry>().WithMany().HasForeignKey(v => v.MadeReportId).OnDelete(DeleteBehavior.Cascade);
+            version.HasIndex(v => v.ChangedBy).HasDatabaseName("idx_made_report_versions_changed_by");
+        });
+
         modelBuilder.Entity<OutboxMessage>(outbox =>
         {
             outbox.ToTable("outbox");
@@ -271,6 +292,38 @@ internal sealed class ReportMessageEntry
     public int ClassId { get; set; }
 
     public string ReportKey { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A report a person made (issue 526). <see cref="UserId"/> is its maker, null once their account is deleted; <see cref="Version"/> is the present one.</summary>
+internal sealed class MadeReportEntry
+{
+    public int Id { get; set; }
+
+    public int? UserId { get; set; }
+
+    public bool Shared { get; set; }
+
+    public int Version { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>One version of a made report, append only: what it was called, what it showed, and who changed it (null once their account is deleted).</summary>
+internal sealed class MadeReportVersionEntry
+{
+    public int MadeReportId { get; set; }
+
+    public int Version { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Definition { get; set; } = "{}";
+
+    public int? ChangedBy { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }

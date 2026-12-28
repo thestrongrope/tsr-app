@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Npgsql;
 using Tsr.Classes.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
@@ -10,6 +11,7 @@ namespace Tsr.Reporting.Api.Features.ReportDetail;
 
 // Slice: GET /saved-reports/{key}/rows/{id}?figure&gender -> {title: the class code, figure: the column's label, columns, rows}: what that figure of that class counts. Contract: spec/api.yaml.
 // Order: sign-in (401), the report (404), access (403), dates (422), size and time (422), figure (422), the class in the reader's report (404). Only that class is read; the level, search, country and city filters do not apply.
+// A made report opens the classes of a group instead, with the filters (GroupRows).
 
 internal static class ReportDetailSlice
 {
@@ -19,7 +21,7 @@ internal static class ReportDetailSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(string key, string id, HttpContext context, ClassReports reports, ReportLimits limits, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(string key, string id, HttpContext context, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -27,10 +29,15 @@ internal static class ReportDetailSlice
             return Problem.Unauthenticated();
         }
 
-        var definition = ReportCatalog.Find(key);
+        var (definition, _, unknown) = await ReportFinder.FindAsync(db, caller, key, ct);
         if (definition is null)
         {
-            return ReportOpening.UnknownReport();
+            return unknown!;
+        }
+
+        if (definition.Made is not null)
+        {
+            return await GroupRows.AnswerAsync(id, context, caller, definition, reports, limits, ct);
         }
 
         // Strictly a number: anything else is no class, which 0 asks for.

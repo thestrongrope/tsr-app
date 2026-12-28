@@ -31,6 +31,10 @@ internal static class FigureCatalog
         new("mcqAdherence", "MCQ adherence", ColumnKind.Percent, new Figure(), "MCQs conducted as a percentage of MCQs in the syllabus, to one decimal." + AsTheyStand),
     ];
 
+    /// <summary>The figures as the form offers them.</summary>
+    public static IReadOnlyList<(string Title, IReadOnlyList<ReportColumn> Figures)> Groups { get; } =
+        [("In the period", OfThePeriod), ("Standard MCQs, as they stand now", OfTheSyllabus)];
+
     public static IReadOnlyList<ReportColumn> Figures { get; } = [.. OfThePeriod, .. OfTheSyllabus];
 
     public static ReportColumn NumberOfClasses { get; } = new(Classes, "Classes", ColumnKind.Number, new Figure(), "Classes of the group that you may see, after the filters.");

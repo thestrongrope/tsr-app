@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../models/report_draft.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 
@@ -93,6 +94,46 @@ class SavedReportsRepository {
     );
     return SavedRows.fromJson(body);
   }
+
+  /// Everything a report can be made of.
+  Future<ReportFigures> figures() async => ReportFigures.fromJson(
+    await _apiClient.get<dynamic>(
+      '${AppConstants.savedReportsEndpoint}/figures',
+    ),
+  );
+
+  /// What a change or a copy of the report starts from.
+  Future<ReportDraft> definition(String key) async => ReportDraft.fromJson(
+    await _apiClient.get<dynamic>('${_path(key)}/definition'),
+  );
+
+  /// The report [definition] would be. Nothing is saved.
+  Future<SavedReport> preview(Map<String, dynamic> definition) async =>
+      SavedReport.fromJson(
+        await _apiClient.post<dynamic>(
+          '${AppConstants.savedReportsEndpoint}/preview',
+          data: definition,
+        ),
+      );
+
+  /// Saves a new report, or with [key] changes that one. Answers its key.
+  Future<String> save(Map<String, dynamic> definition, {String? key}) async {
+    final body = key == null
+        ? await _apiClient.post<dynamic>(
+            AppConstants.savedReportsEndpoint,
+            data: definition,
+          )
+        : await _apiClient.put<dynamic>(_path(key), data: definition);
+    if (body is! Map<String, dynamic> || body['key'] is! String) {
+      throw const FormatException('saved report: no key');
+    }
+    return body['key'] as String;
+  }
+
+  Future<void> setShared(String key, {required bool shared}) => _apiClient
+      .put<dynamic>('${_path(key)}/sharing', data: {'shared': shared});
+
+  Future<void> remove(String key) => _apiClient.delete<dynamic>(_path(key));
 
   /// The message for one class. With [open] the server records the opening and
   /// adds the number; without it nothing is recorded.

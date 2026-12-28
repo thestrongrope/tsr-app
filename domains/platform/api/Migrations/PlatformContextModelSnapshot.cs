@@ -461,6 +461,93 @@ namespace Tsr.Platform.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Platform.Api.MadeReportEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("Shared")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("shared");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_made_reports_user");
+
+                    b.ToTable("made_reports", "platform");
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.MadeReportVersionEntry", b =>
+                {
+                    b.Property<int>("MadeReportId")
+                        .HasColumnType("integer")
+                        .HasColumnName("made_report_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<int?>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("citext")
+                        .HasColumnName("title");
+
+                    b.HasKey("MadeReportId", "Version");
+
+                    b.HasIndex("ChangedBy")
+                        .HasDatabaseName("idx_made_report_versions_changed_by");
+
+                    b.ToTable("made_report_versions", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_made_report_versions_title_length", "char_length(\"title\") <= 80");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Platform.Api.OutboundMessage", b =>
                 {
                     b.Property<long>("Id")
@@ -712,6 +799,15 @@ namespace Tsr.Platform.Api.Migrations
 
                             t.HasCheckConstraint("ck_report_runs_report_key_length", "char_length(\"report_key\") <= 100");
                         });
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.MadeReportVersionEntry", b =>
+                {
+                    b.HasOne("Tsr.Platform.Api.MadeReportEntry", null)
+                        .WithMany()
+                        .HasForeignKey("MadeReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

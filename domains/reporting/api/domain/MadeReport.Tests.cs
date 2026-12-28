@@ -37,9 +37,21 @@ public sealed class MadeReportTests
     [TestCase("""{"columns":["class"],"conditions":[{"field":"held","is":"atLeast","value":1e300}]}""", "The condition on held needs a number of 0 or more")]
     [TestCase("""{"columns":["class"],"conditions":[{"field":"city","is":"oneOf","values":[]}]}""", "The condition on city needs 1 to 100 names")]
     [TestCase("""{"columns":["class"],"conditions":[{"field":"city","is":"oneOf","values":[" "]}]}""", "The condition on city needs 1 to 100 names")]
+    [TestCase("""{"columns":["class"],"conditions":[{"field":"city","is":"oneOf","values":["a\u0000b"]}]}""", "The condition on city needs 1 to 100 names")]
+    [TestCase("""{"columns":["class"],"gender":3}""", "Gender must be 1 or 2")]
+    [TestCase("""{"columns":["class"],"days":"28"}""", "Days must be 7, 28, 90 or 365")]
     [TestCase("""{"columns":["class"],"orderBy":"held"}""", "The order must be a column of the report: held")]
     [TestCase("""{"columns":["class"],"descending":"yes"}""", "Descending must be true or false")]
     public void TC_REP_R71_01_what_it_does_not_know_is_refused_by_name(string json, string error) => Assert.That(Parse(json).Error, Is.EqualTo(error));
+
+    [TestCase("""{"columns":["class","held"],"conditions":[{"field":"city","is":"oneOf","values":["Solo"]},{"field":"attendance","is":"atMost","value":50.5}],"groupBy":null,"orderBy":"held","descending":true,"gender":2,"days":90}""")]
+    [TestCase("""{"columns":["held"],"conditions":[{"field":"classes","is":"equal","value":2}],"groupBy":"city","orderBy":"classes","descending":false,"gender":null,"days":null}""")]
+    [TestCase("""{"columns":[],"conditions":[],"groupBy":"level","orderBy":null,"descending":false,"gender":null,"days":null}""")]
+    public void What_is_kept_is_what_was_read(string json)
+    {
+        Assert.That(Read(json).ToJson(), Is.EqualTo(json));
+        Assert.That(Read(json[..^1] + ",\"note\":\"x\"}").ToJson(), Is.EqualTo(json));
+    }
 
     [Test]
     public void A_refusal_never_repeats_a_long_text_and_the_conditions_have_a_limit()

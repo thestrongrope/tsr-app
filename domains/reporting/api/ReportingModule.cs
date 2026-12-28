@@ -5,6 +5,7 @@ using Tsr.Reporting.Api.Domain;
 using Tsr.Reporting.Api.Features.ReportDetail;
 using Tsr.Reporting.Api.Features.ReportDownload;
 using Tsr.Reporting.Api.Features.ReportList;
+using Tsr.Reporting.Api.Features.ReportMake;
 using Tsr.Reporting.Api.Features.ReportMessage;
 using Tsr.Reporting.Api.Features.ReportPreview;
 using Tsr.Reporting.Api.Features.ReportRun;
@@ -12,12 +13,12 @@ using Tsr.Reporting.Api.Features.ReportRun;
 namespace Tsr.Reporting.Api;
 
 /// <summary>
-/// reporting: runs saved reports. No tables. The domain that owns a question publishes its data, already limited to the reader (classes: <c>ClassReports</c>);
+/// reporting: runs saved reports, ready-made and made by staff. No tables: platform keeps the made ones (<c>MadeReports</c>), so that account deletion reaches them. The domain that owns a question publishes its data, already limited to the reader (classes: <c>ClassReports</c>);
 /// this one filters, counts, orders and downloads. It never reads another domain's data with SQL.
 /// </summary>
 public static class ReportingModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the data), platform (the downloads and the run log), access (who may make a report; classes asks it for the rest).</summary>
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the data), platform (the downloads, the run log and the made reports), access (who may make a report; classes asks it for the rest).</summary>
     public static readonly IReadOnlyList<string> Dependencies = ["access", "classes", "platform"];
 
     public static IServiceCollection AddReporting(this IServiceCollection services)
@@ -34,6 +35,7 @@ public static class ReportingModule
         routes.MapReportDownload();
         routes.MapReportMessage();
         routes.MapReportPreview();
+        routes.MapReportMake();
         return routes;
     }
 }
