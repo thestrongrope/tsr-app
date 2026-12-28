@@ -320,7 +320,7 @@ internal sealed record MadeReport(
     private static (IReadOnlyList<string> Values, string? Bad) ValuesOf(JsonElement asked, string key)
     {
         var values = asked.ValueKind == JsonValueKind.Array ? asked.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.String ? v.GetString()!.Trim() : string.Empty).ToList() : [];
-        return values.Count is > 0 and <= MostChoices && values.TrueForAll(v => v.Length is > 0 and <= MostText)
+        return values.Count is > 0 and <= MostChoices && values.TrueForAll(v => v.Length is > 0 and <= MostText && !v.Any(char.IsControl))
             ? ([.. values.Distinct(StringComparer.OrdinalIgnoreCase)], null)
             : ([], $"The condition on {key} needs 1 to 100 names");
     }
