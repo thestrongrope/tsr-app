@@ -11,7 +11,7 @@ namespace Tsr.Classes.Api.Domain;
 /// </summary>
 internal static class ActiveTeachers
 {
-    private const int MaxAttended = 50000;
+    internal const int MaxAttended = 50000;
 
     internal sealed record ClassRow(int Teacher, string Name, int ClassId, string Code, int LevelId, int SortOrder, string Level);
 
@@ -23,8 +23,14 @@ internal static class ActiveTeachers
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(scope);
-        var ids = await scope.ClassIdsAsync(db, 0, ct);
-        var gender = scope.Gender.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var (classes, attends) = await RowsAsync(db, await scope.ClassIdsAsync(db, 0, ct), scope.Gender, ct);
+        return Build(classes, attends);
+    }
+
+    /// <summary>The classes of <paramref name="ids"/> whose teacher is of this gender, and the classes of <paramref name="ids"/> those teachers attend (at most <see cref="MaxAttended"/>).</summary>
+    internal static async Task<(List<ClassRow> Classes, List<AttendRow> Attends)> RowsAsync(NpgsqlDataSource db, int[] ids, int teacherGender, CancellationToken ct)
+    {
+        var gender = teacherGender.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var classes = await db.ListAsync(
             $"""
             select c.teacher as "Teacher", coalesce(m.name, '')::text as "Name", c.id as "ClassId", c.code::text as "Code",
@@ -51,7 +57,7 @@ internal static class ActiveTeachers
             r => new AttendRow(r.Int("Token"), r.Int("ClassId"), r.Text("Code"), r.Int("SortOrder"), r.TextOrNull("TeacherName")),
             ct);
 
-        return Build(classes, attends);
+        return (classes, attends);
     }
 
     /// <summary>The teachers, one row each, in PHP's order (lower-case ASCII name, then token).</summary>

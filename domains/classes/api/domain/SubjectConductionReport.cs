@@ -15,7 +15,7 @@ namespace Tsr.Classes.Api.Domain;
 
 internal static class SubjectConductionReport
 {
-    private const int MaxSessions = 50000;
+    internal const int MaxSessions = 50000;
 
     internal sealed record Choice(int ClassId, string Class, string Level, string Teacher);
 
@@ -25,7 +25,7 @@ internal static class SubjectConductionReport
 
     private sealed record ClassRow(int Id, string Code, string Level, string? Teacher);
 
-    private sealed record SessionRow(string ClassCode, string Level, string? Teacher, DateOnly ConductedOn, string Arabic, string Aqaed, string Ahkam, string Akhlaq, string Other);
+    internal sealed record SessionRow(int ClassId, string ClassCode, string Level, string? Teacher, DateOnly ConductedOn, string Arabic, string Aqaed, string Ahkam, string Akhlaq, string Other);
 
     private sealed class WeekAcc(string week, string heldOn)
     {
@@ -138,10 +138,11 @@ internal static class SubjectConductionReport
             r => new ClassRow(r.Int("Id"), r.Text("Code"), r.Text("Level"), r.TextOrNull("Teacher")),
             ct);
 
-    private static async Task<List<SessionRow>> SessionsAsync(NpgsqlDataSource db, int[] ids, DateOnly first, DateOnly last, CancellationToken ct) =>
+    /// <summary>The held sessions of the days, in level order, then by code and day; at most <see cref="MaxSessions"/>.</summary>
+    internal static async Task<List<SessionRow>> SessionsAsync(NpgsqlDataSource db, int[] ids, DateOnly first, DateOnly last, CancellationToken ct) =>
         await db.ListAsync(
             $"""
-                select c.code::text as "ClassCode", cl.name::text as "Level", t.name::text as "Teacher", s.conducted_on as "ConductedOn",
+                select c.id as "ClassId", c.code::text as "ClassCode", cl.name::text as "Level", t.name::text as "Teacher", s.conducted_on as "ConductedOn",
                        case when s.arabic_conducted in ('1', 'Y') then coalesce(case when rtrim(s.arabic_topic::text) <> '' then s.arabic_topic::text end, 'Conducted')::text else '' end as "Arabic",
                        case when s.aqaed_conducted in ('1', 'Y') then coalesce(case when rtrim(s.aqaed_topic::text) <> '' then s.aqaed_topic::text end, 'Conducted')::text else '' end as "Aqaed",
                        case when s.ahkam_conducted in ('1', 'Y') then coalesce(case when rtrim(s.ahkam_topic::text) <> '' then s.ahkam_topic::text end, 'Conducted')::text else '' end as "Ahkam",
@@ -155,6 +156,6 @@ internal static class SubjectConductionReport
                 order by cl.sort_order, c.code, s.conducted_on, s.id
                 limit {MaxSessions}
                 """,
-            r => new SessionRow(r.Text("ClassCode"), r.Text("Level"), r.TextOrNull("Teacher"), r.Date("ConductedOn"), r.Text("Arabic"), r.Text("Aqaed"), r.Text("Ahkam"), r.Text("Akhlaq"), r.Text("Other")),
+            r => new SessionRow(r.Int("ClassId"), r.Text("ClassCode"), r.Text("Level"), r.TextOrNull("Teacher"), r.Date("ConductedOn"), r.Text("Arabic"), r.Text("Aqaed"), r.Text("Ahkam"), r.Text("Akhlaq"), r.Text("Other")),
             ct);
 }

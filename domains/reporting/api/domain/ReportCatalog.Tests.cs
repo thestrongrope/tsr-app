@@ -29,6 +29,17 @@ public sealed class ReportCatalogTests
     }
 
     [Test]
+    public void TC_REP_R49_07_the_class_lists_are_drawn_as_a_table_which_every_app_with_the_list_knows()
+    {
+        foreach (var key in new[] { "class-sessions", "subjects-taught", "active-teachers" })
+        {
+            Assert.That(ReportCatalog.Shelves[1].Reports.Select(r => r.Definition.Key), Does.Contain(key));
+            Assert.That(ReportCatalog.Find(key)!.Layout, Is.EqualTo(ReportLayout.Table));
+            Assert.That(ReportCatalog.Find(key)!.HasMessage, Is.False);
+        }
+    }
+
+    [Test]
     public void TC_REP_R53_02_a_share_of_classes_held_says_what_it_is_a_share_of()
     {
         var shares = ReportCatalog.All.SelectMany(d => d.Columns).Where(c => c.Kind == ColumnKind.Percent && c.Key.StartsWith("held", StringComparison.Ordinal)).ToList();

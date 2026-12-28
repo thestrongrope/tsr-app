@@ -123,6 +123,54 @@ internal static class ReportCatalog
         "weekly", 1, "Weekly report", "Which classes were held, not held or have no form, week by week.", ClassReportSource.Weekly, PeriodKind.LastFourWeeks,
         [.. ClassColumns()], Order: null, Layout: ReportLayout.Weeks);
 
+    private static ReportDefinition ClassSessions { get; } = new(
+        "class-sessions", 1, "Class sessions", "How many sessions each class has recorded, and the last one.", ClassReportSource.ClassSessions, PeriodKind.Last28Days,
+        [
+            .. ClassColumns(),
+            Number("sessions", "Sessions", "Every class form ever recorded, held or not; the period does not change it."),
+            Number("period", "In the period", "Class forms in the period, held or not.",
+                new(["held", "notHeld"],
+                [
+                    OnDate, new("held", "Held", DetailField.Status), new("quran", "Quran", DetailField.Quran), new("subjects", "Subjects", DetailField.Subject), Minutes, Present,
+                    new("marked", "Marked", DetailField.Marked), Reason,
+                ])),
+            new("lastOn", "Last session", ColumnKind.Date, new Words(), "The class date of the latest form, held or not; the period does not change it."),
+            Text("quran", "Last Quran verse", "Surah and verse of the last session."),
+            Text("arabic", "Last Arabic", "Arabic topic of the last session."),
+            Text("aqaed", "Last Aqaed", "Aqaed topic of the last session."),
+            Text("ahkam", "Last Ahkam", "Ahkam topic of the last session."),
+            Text("akhlaq", "Last Akhlaq", "Akhlaq topic of the last session."),
+            Text("other", "Last other", "Other topic of the last session."),
+        ],
+        Order: null);
+
+    private static ReportDefinition SubjectsTaught { get; } = new(
+        "subjects-taught", 1, "Subjects taught", "The subjects each class was taught, week by week.", ClassReportSource.SubjectsTaught, PeriodKind.Last28Days,
+        [
+            .. ClassColumns(),
+            Text("week", "Week", "Monday to Sunday; only weeks in which the class was held in the period are listed."),
+            new("heldOn", "Last held on", ColumnKind.Date, new Words(), "The last day of the week on which the class was held."),
+            Topics("arabic", "Arabic"),
+            Topics("aqaed", "Aqaed"),
+            Topics("ahkam", "Ahkam"),
+            Topics("akhlaq", "Akhlaq"),
+            Topics("other", "Other"),
+        ],
+        Order: null);
+
+    // A row is a teacher, so it starts with the teacher.
+    private static ReportDefinition ActiveTeachers { get; } = new(
+        "active-teachers", 1, "Active teachers", "Who is teaching, and the class each teacher attends.", ClassReportSource.ActiveTeachers, PeriodKind.None,
+        [
+            Text("teacher", "Teacher", "Teachers of active classes, by the teacher's own gender."),
+            Text("level", "Highest level", "The highest level among the classes taught."),
+            Number("classes", "Classes", "Active classes taught."),
+            Text("teaches", "Teaches", "The classes taught, in level order. A filter keeps the teacher when one of them matches."),
+            Text("attends", "Attends", "The classes the teacher is a student of."),
+            Text("taughtBy", "Taught by", "The teachers of those classes."),
+        ],
+        Order: null);
+
     /// <summary>The reports as a reader's list shows them, in order. Every report there is stands on one shelf.</summary>
     public static IReadOnlyList<ReportShelf> Shelves { get; } =
     [
@@ -141,6 +189,9 @@ internal static class ReportCatalog
             new(Conduction, "Conduction (new)", "Weeks held, not held and not filled, class by class"),
             new(McqAdherence, "MCQ Adherence (new)", "The same figures from a saved report"),
             new(WeekByWeek, "Weekly report (new)", "Which classes were held, week by week"),
+            new(ClassSessions, "Class sessions (new)", "How many sessions each class has, and the last one"),
+            new(SubjectsTaught, "Subjects taught (new)", "What was taught, class by class and week by week"),
+            new(ActiveTeachers, "Active teachers (new)", "The classes each teacher teaches and attends"),
         ]),
     ];
 
@@ -167,7 +218,7 @@ internal static class ReportCatalog
         ],
         Order: null);
 
-    // Every report starts with these.
+    // Every report of classes starts with these.
     private static IEnumerable<ReportColumn> ClassColumns() =>
     [
         Field("class", "Class", ClassField.Code),
@@ -179,6 +230,11 @@ internal static class ReportCatalog
 
     // A whole percentage, as the source rounds it.
     private static ReportColumn Share(string key, string label, string rule, Behind? behind = null) => new(key, label, ColumnKind.Percent, new Figure(), rule, behind);
+
+    private static ReportColumn Text(string key, string label, string rule) => new(key, label, ColumnKind.Text, new Words(), rule);
+
+    private static ReportColumn Topics(string key, string subject) =>
+        Text(key, subject, $"{subject} topics of the classes held in the week; \"Conducted\" when it was taught and no topic was written.");
 
     private static ReportColumn Taught(string key, string subject) =>
         Number(key, subject, $"Classes held in which {subject} was taught.", new([key], [OnDate, new("topic", "Topic", DetailField.Subject)]));

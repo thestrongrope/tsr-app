@@ -52,6 +52,7 @@ internal enum DetailField
     Reason,
     Minutes,
     HeldOn,
+    Quran,
 }
 
 /// <summary>Whether a report has a period, and whether the reader chooses it.</summary>
@@ -75,6 +76,9 @@ internal sealed record PercentOf(string Part, string Whole) : ColumnValue;
 
 /// <summary>The whole number the source worked out under the column's key, null when it has none; a figure that opens has as many items behind it.</summary>
 internal sealed record Figure : ColumnValue;
+
+/// <summary>The text or the date the source gives under the column's key, null when it has none.</summary>
+internal sealed record Words : ColumnValue;
 
 internal sealed record DetailColumn(string Key, string Label, DetailField Field);
 
