@@ -62,3 +62,20 @@ HTTP 200
 [Asserts]
 jsonpath "$.rows[?(@.token=='929021' && @.class=='MX-G-2')].classId" == 99101
 jsonpath "$.rows[?(@.token=='929021' && @.class=='MX-G-2')].conductionOpens" == false
+
+# TC-MATRIX-R41-03: the rows of a teacher's own students; refused to who teaches nothing; another value of students is 422
+GET {{base_url}}/reports/student-matrix/929021/rows?class_id=99101&students=own
+Authorization: {{auth_mx_teacher11}}
+HTTP 200
+[Asserts]
+jsonpath "$.taught" == null
+
+GET {{base_url}}/reports/student-matrix/929021/rows?class_id=99101&students=own
+Authorization: {{auth_mx_coord}}
+HTTP 403
+
+GET {{base_url}}/reports/student-matrix/929021/rows?students=all
+Authorization: {{auth_mx_teacher11}}
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "students must be own"

@@ -8,7 +8,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ReportStudentMatrixRows;
 
-// Slice: GET /reports/student-matrix/{token}/rows?class_id&from&to -> the sessions, MCQs and sessions taught behind one student's figures on the Student Matrix (StudentRows.Answer).
+// Slice: GET /reports/student-matrix/{token}/rows?class_id&from&to&students=own -> the sessions, MCQs and sessions taught behind one student's figures on the Student Matrix (StudentRows.Answer).
 // Guard and queries: domain/StudentMatrix.cs, beside the counts. New API only. Contract: spec/api.yaml.
 
 internal static class ReportStudentMatrixRowsSlice
