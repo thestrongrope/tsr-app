@@ -341,6 +341,49 @@ public sealed class AppCatalogTests
         Assert.That(Releases(json), Does.StartWith("[{\"version\":\"1.0\"").And.Contain("{\"version\":\"0.9\""));
     }
 
+    // ---- who a note is for (issue 470) -----------------------------------------------------------
+
+    private const string LabelledNotes =
+        "[\"plain\",{\"text\":\"labelled\",\"for\":[\"teachers\",\"parents\"]},{\"text\":\"small\",\"for\":[\"list-only\"]}]";
+
+    [Test]
+    public void Audiences_are_listed_beside_the_notes_in_the_same_order()
+    {
+        var json = Release("{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":" + LabelledNotes + ",\"builds\":{\"ios\":4}}");
+
+        Assert.That(Releases(json), Is.EqualTo(
+            "[{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":[\"plain\",\"labelled\",\"small\"],\"builds\":{\"ios\":4},"
+            + "\"audiences\":[[],[\"teachers\",\"parents\"],[\"list-only\"]]}]"));
+    }
+
+    [Test]
+    public void The_update_prompt_of_an_installed_build_still_gets_every_note_as_text()
+    {
+        var json = Android20 + "[{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":" + LabelledNotes + ",\"builds\":{\"android\":20}}]}";
+
+        Assert.That(Platform(json, "android"), Does.EndWith(",\"latest\":{\"version\":\"1\",\"notes\":[\"plain\",\"labelled\",\"small\"]}}"));
+    }
+
+    [TestCase("{\"text\":\"n\"}", "[[]]")]
+    [TestCase("{\"text\":\"n\",\"for\":\"teachers\"}", "[[]]")]
+    [TestCase("{\"text\":\"n\",\"for\":[\"\",7,\"wizards\"]}", "[[\"wizards\"]]")]
+    public void An_audience_that_is_missing_or_malformed_is_empty_and_an_unknown_word_is_passed_on(string note, string audiences)
+    {
+        var json = Release("{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":[" + note + "],\"builds\":{}}");
+
+        Assert.That(Releases(json), Does.Contain("\"notes\":[\"n\"]").And.Contain("\"audiences\":" + audiences));
+    }
+
+    [TestCase("{\"for\":[\"teachers\"]}")]
+    [TestCase("{\"text\":\"\",\"for\":[\"teachers\"]}")]
+    [TestCase("{\"text\":5}")]
+    public void A_labelled_note_without_text_is_dropped_with_its_audience(string note)
+    {
+        var json = Release("{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":[" + note + ",\"kept\"],\"builds\":{}}");
+
+        Assert.That(Releases(json), Does.Contain("\"notes\":[\"kept\"]").And.Contain("\"audiences\":[[]]"));
+    }
+
     // ---- notes and builds ------------------------------------------------------------------------
 
     [Test]
@@ -348,7 +391,7 @@ public sealed class AppCatalogTests
     {
         var json = Release("{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":[\"a\",\"\",5,null,[\"x\"],\"b\"],\"builds\":{}}");
 
-        Assert.That(Releases(json), Is.EqualTo("[{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":[\"a\",\"b\"],\"builds\":[]}]"));
+        Assert.That(Releases(json), Is.EqualTo("[{\"version\":\"1\",\"date\":\"2030-01-01\",\"notes\":[\"a\",\"b\"],\"builds\":[],\"audiences\":[[],[]]}]"));
     }
 
     [TestCase("\"text\"")]

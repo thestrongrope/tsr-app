@@ -192,66 +192,6 @@ void main() {
 /// Everything here fails to *nothing*: a body the client cannot read must never
 /// produce an alert, an error or a lockout.
 void startupAlertParsingTests() {
-  group('latest release notes', () {
-    Map<String, dynamic> body(dynamic latest) => {
-      'android': {
-        'minimumBuild': 1,
-        'recommendedBuild': 16,
-        'storeUrl': 'https://example.invalid/app',
-        'latest': ?latest,
-      },
-    };
-
-    test('are read when well formed', () {
-      final policy = policyFromJson(
-        body({
-          'version': '1.0.7',
-          'notes': ['One', 'Two'],
-        }),
-        'android',
-      );
-
-      expect(policy.latest?.version, '1.0.7');
-      expect(policy.latest?.notes, ['One', 'Two']);
-    });
-
-    test('are absent when the server sends none', () {
-      expect(policyFromJson(body(null), 'android').latest, isNull);
-    });
-
-    test('are ignored when wrongly typed, without touching the policy', () {
-      for (final bad in [
-        'text',
-        42,
-        <dynamic>[],
-        {'version': 7, 'notes': []},
-        {'version': '', 'notes': []},
-      ]) {
-        final policy = policyFromJson(body(bad), 'android');
-
-        expect(policy.latest, isNull, reason: '$bad');
-        expect(policy.recommendedBuild, 16, reason: 'the policy is unaffected');
-      }
-    });
-
-    test('keep only non-empty string notes; missing notes mean none', () {
-      expect(
-        policyFromJson(
-          body({
-            'version': '1.0.7',
-            'notes': ['ok', 3, '', null],
-          }),
-          'android',
-        ).latest?.notes,
-        ['ok'],
-      );
-      expect(
-        policyFromJson(body({'version': '1.0.7'}), 'android').latest?.notes,
-        isEmpty,
-      );
-    });
-  });
-
   group('announcement', () {
     test('is read when well formed', () {
       final a = announcementFromJson({

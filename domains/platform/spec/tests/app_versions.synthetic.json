@@ -4,7 +4,7 @@
     {
       "version": "9.2.0",
       "date": "2030-02-02",
-      "notes": ["Second note", "", "Third note", 7],
+      "notes": ["Second note", "", { "text": "Third note", "for": ["teachers", "wizards"] }, 7, { "for": ["admins"] }],
       "builds": { "ios": "51", "android": 52 }
     },
     {
