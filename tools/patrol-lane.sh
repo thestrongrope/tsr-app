@@ -20,8 +20,9 @@
 #   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
 #   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn),
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
-#   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history) and
-#   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class).
+#   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history),
+#   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class),
+#   and patrol-mcq-after-form.sql (two standard MCQs for the offer after the class form).
 #
 # The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -74,6 +75,7 @@ PATROL_MATRIX_SESSIONS="db/synthetic/patrol-matrix-sessions.sql"
 PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
 PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
 PATROL_TEACH_COORDINATOR="db/synthetic/patrol-teach-coordinator.sql"
+PATROL_MCQ_AFTER_FORM="db/synthetic/patrol-mcq-after-form.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -230,6 +232,11 @@ load_patrol_notification_history() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_NOTIFICATION_HISTORY" > /dev/null
 }
 
+# The two standard MCQs the class form's offer journey picks from.
+load_patrol_mcq_after_form() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_AFTER_FORM" > /dev/null
+}
+
 # The persona coordinator who also teaches, with one taught and one assigned class (issue 542).
 load_patrol_teach_coordinator() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACH_COORDINATOR" > /dev/null
@@ -307,6 +314,7 @@ YML
     load_patrol_report_rows
     load_patrol_notification_history
     load_patrol_teach_coordinator
+    load_patrol_mcq_after_form
     load_patrol_teacher_class
     load_patrol_event_calendar
     load_patrol_matrix_sessions

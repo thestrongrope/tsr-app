@@ -393,7 +393,8 @@ paths:
       summary: The standard MCQs a class may copy, by topic then subject
       description: |
         As the manage list (404 then 403 mcqs:manage). Standard MCQs of the class's level and language with at least one question, in the order of their code.
-        200 {class: {code, languageId}, topics: [{topic, subjects: [{subject, quizzes: [{id, code, topic, subject, lesson, name, questionCount, copied}]}]}]}.
+        200 {class: {code, languageId}, topics: [{topic, formSubject, subjects: [{subject, quizzes: [{id, code, topic, subject, lesson, name, questionCount, copied}]}]}], lastBook: {topic, subject}}.
+        formSubject is the topic's subject of the class form (arabic, quran, aqaed, ahkam, other), null for a topic it does not know; lastBook is the book of the class's newest quiz made from a standard MCQ, null when there is none.
         PHP quirks copied: copied is true for any quiz of the class made from it (a deactivated one too); questionCount is multiplied by the number of such quizzes; languageId is 1 for a class no standard MCQ fits. Slice: features/manage-standard/ManageStandard.cs.
       security:
         - memberToken: []
