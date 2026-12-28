@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/version/update_required_screen.dart';
 
+import '../../support/broken_links.dart';
+
 /// The screen a blocked user sees.
 ///
 /// Two things are worth asserting and neither is the wording: that it cannot be
@@ -30,6 +32,15 @@ void main() {
 
     final popScope = tester.widget<PopScope>(find.byType(PopScope));
     expect(popScope.canPop, isFalse);
+  });
+
+  testWidgets('says so when the store cannot be opened', (tester) async {
+    breakLinks(tester);
+    await tester.pumpWidget(_wrap('https://example.invalid/app'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Update'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Couldn't open the store"), findsOneWidget);
   });
 
   testWidgets('hides the button when the server sent no store link', (

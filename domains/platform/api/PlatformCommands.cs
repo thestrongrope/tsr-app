@@ -9,8 +9,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api;
 
-/// <summary>What <see cref="PlatformCommands.RecordReportRunAsync"/> stores. <paramref name="Kind"/> is view, detail, xlsx or pdf; <paramref name="Searched"/> says a search was used, never what it was.</summary>
-public sealed record ReportRun(int UserId, string ReportKey, int Version, string Kind, int Gender, string? Level, bool Searched, int Rows);
+/// <summary>
+/// What <see cref="PlatformCommands.RecordReportRunAsync"/> stores. <paramref name="Kind"/> is view, detail, xlsx or pdf, and for a connected AI app also list, figures or ask; <paramref name="Searched"/> says a search was used, never what it was.
+/// <paramref name="App"/> is the connected AI app that asked for the member, null when the member did. <paramref name="ClassId"/> is the one class a question about students was of, else null.
+/// </summary>
+public sealed record ReportRun(int UserId, string ReportKey, int Version, string Kind, int Gender, string? Level, bool Searched, int Rows, string? App = null, int? ClassId = null);
 
 /// <summary>
 /// The commands platform publishes to other domains (docs/specs/initial-build/fill-phase-design.md D2): public static methods that write platform's tables
@@ -63,21 +66,52 @@ public static partial class PlatformCommands
 
     /// <summary>
     /// One <c>report_runs</c> row for a saved report that answered. Like the audit row it commits at once on its own pooled connection, and a write that fails is logged
-    /// (no request values) and never fails the report. Call it only after the answer is built: a refusal is not a run.
+    /// (no request values) and never fails the report: false says that nothing was written. Call it only after the answer is built: a refusal is not a run.
     /// </summary>
-    public static async Task RecordReportRunAsync(HttpContext context, ReportRun run, CancellationToken ct)
+    public static async Task<bool> RecordReportRunAsync(HttpContext context, ReportRun run, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(run);
         var source = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
         try
         {
-            await source.ExecuteAsync(
+            return await source.ExecuteAsync(
                 $"""
-                insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows)
-                select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}
+                insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows, app, class_id)
+                select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}, {run.App}, {run.ClassId}
                 from identity.v_users u
                 where u.id = {run.UserId} and coalesce(u.email, '') not like 'deleted-%@deleted.invalid'
+                """,
+                ct) > 0;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            var logger = context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Tsr.Platform.Api.PlatformCommands");
+            if (logger is not null)
+            {
+                LogReportRunFailed(logger, e);
+            }
+
+            return false;
+        }
+    }
+
+    private const int MostOldRuns = 10_000;
+
+    /// <summary>
+    /// The rows of connected AI apps are kept 12 months (issue 535). Commits at once, at most 10,000 rows a call; the rows of the member's own runs are not touched.
+    /// A delete that fails is logged and never fails the request that asked for it.
+    /// </summary>
+    public static async Task DeleteOldConnectedRunsAsync(HttpContext context, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var source = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
+        try
+        {
+            await source.ExecuteAsync(
+                $"""
+                delete from platform.report_runs where id in
+                  (select id from platform.report_runs where app is not null and created_at < now() - interval '12 months' order by id limit {MostOldRuns})
                 """,
                 ct);
         }
@@ -86,7 +120,7 @@ public static partial class PlatformCommands
             var logger = context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Tsr.Platform.Api.PlatformCommands");
             if (logger is not null)
             {
-                LogReportRunFailed(logger, e);
+                LogOldRunsFailed(logger, e);
             }
         }
     }
@@ -160,6 +194,9 @@ public static partial class PlatformCommands
 
     private static string DedupeKeyFor(string key, string recipient) =>
         (key.Length <= 150 ? key : key[..150]) + ":" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(recipient))[..20]);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The old report runs of connected apps could not be deleted")]
+    private static partial void LogOldRunsFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The report run row could not be written")]
     private static partial void LogReportRunFailed(ILogger logger, Exception exception);

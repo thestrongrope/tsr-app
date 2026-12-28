@@ -6,15 +6,14 @@ import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
 import '../screens/admin_surface_screen.dart';
 
-/// Persona journey: a gents admin opens the rows behind the class figures
-/// (FIG-R8, FIG-R9, FIG-R10) of the Class summary and the Conduction report.
+/// Persona journey: a gents admin opens the rows behind a class's figure
+/// (FIG-R10) of the Conduction report.
 ///
-/// Reads one class, RRW1 (db/synthetic/patrol-report-rows.sql): three held
-/// sessions of 60 minutes, one not conducted and at least two class dates with
-/// no form. The figures are read from the screen, and the page behind each must
-/// count the same. It writes nothing.
+/// Reads one class, RRW1 (db/synthetic/patrol-report-rows.sql). The figure is
+/// read from the screen, and the sheet behind it must count the same. It writes
+/// nothing.
 void main() {
-  patrolAppTest('a gents admin opens the rows behind class figures', ($) async {
+  patrolAppTest('a gents admin opens the rows behind a class figure', ($) async {
     await signInAs($, Persona.gentsAdmin);
     await refreshHome($);
 
@@ -23,43 +22,6 @@ void main() {
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await admin.reportsCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-    await admin.summaryReportCard.scrollTo();
-    await admin.summaryReportCard.tap();
-    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-    await _showOnlyTheClass($);
-
-    final counted = $(RegExp(r'^Counted: .+ \(whole weeks\)$')).text!;
-    final period = counted
-        .replaceFirst('Counted: ', '')
-        .replaceFirst(' (whole weeks)', '');
-    final conducted = $(RegExp(r'^Conducted \d+$')).text!;
-    final notFilled = int.parse(
-      $(RegExp(r'^\d+ not filled$')).text!.split(' ').first,
-    );
-    expect(conducted, 'Conducted 3');
-    expect(notFilled, greaterThanOrEqualTo(2));
-
-    await _open($, conducted);
-
-    // The sessions of the report's days: one card for each one counted.
-    await $(conducted).waitUntilVisible(timeout: const Duration(seconds: 30));
-    expect(_chip($, conducted).selected, isTrue);
-    expect($(period), findsOneWidget);
-    expect($('60 min'), findsNWidgets(3));
-
-    await _open($, 'Not filled $notFilled');
-
-    // The stated days: no session among them.
-    expect(_chip($, 'Not filled $notFilled').selected, isTrue);
-    expect(
-      $('A form filled on another day covers the nearest class date.'),
-      findsOneWidget,
-    );
-    expect($(Card), findsNWidgets(notFilled));
-    expect($('60 min'), findsNothing);
-
-    await popRoute($);
-    await popRoute($);
     await admin.conductionReportCard.scrollTo();
     await admin.conductionReportCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));

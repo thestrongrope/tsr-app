@@ -213,11 +213,11 @@ class PermissionsPayload {
   bool get canReadStudentMatrix =>
       _heldScopes('student-matrix:read').isNotEmpty;
 
-  /// May the user open the Student Matrix from the page of class [classId]?
-  /// Needs the permission and that the member teaches that class. A member who
-  /// holds `reports:read` has the Reports hub instead, so the card is not theirs.
+  /// May the user open their own students' matrix from the page of class
+  /// [classId]? Needs the permission and that the member teaches that class,
+  /// whether or not they also hold `reports:read` (MATRIX-R36).
   bool canReadStudentMatrixOf(int classId) =>
-      !canReadReports && can('student-matrix:read', classId: classId);
+      can('student-matrix:read', classId: classId);
 
   /// May the user ask for syllabus hard copies for class [classId]? Only its
   /// teacher holds the right (SYLREQ-R8).

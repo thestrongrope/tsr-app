@@ -6,12 +6,17 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/services/form_draft_store.dart';
 import '../../../core/services/saved_copy.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/form_draft_mixin.dart';
 import '../../../core/widgets/unfinished_draft_card.dart';
+import '../../mcq_manage/models/mcq_manage.dart';
+import '../../mcq_manage/providers/mcq_manage_provider.dart';
+import '../../mcq_manage/widgets/mcq_after_form.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../widgets/last_recitation_line.dart';
@@ -1266,6 +1271,62 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     }
   }
 
+  /// The class's standard MCQs, asked for while a new held form is being saved;
+  /// null when no offer can follow, or the list cannot be had (513).
+  Future<McqStandardResponse?> _standardMcqs() async {
+    if (widget.isEdit || !_conducted) return null;
+    final manages = ref
+        .read(capabilitiesProvider)
+        .canManageMcqs(widget.classId);
+    if (!manages) return null;
+    try {
+      return await ref
+          .read(mcqManageRepositoryProvider)
+          .getStandardQuizzes(widget.classId);
+    } catch (e) {
+      // The form was the task: an MCQ list that fails is not the teacher's
+      // concern here (MCQFORM-R5).
+      debugPrint('No MCQ offer: $e');
+      return null;
+    }
+  }
+
+  /// Leaves the saved form, first offering an MCQ when the class has one to
+  /// add. The list is waited for at most three seconds.
+  Future<void> _offerMcqAndLeave(
+    Future<McqStandardResponse?> standardMcqs,
+  ) async {
+    final container = ProviderScope.containerOf(context);
+    final router = GoRouter.of(context);
+    final standard = await standardMcqs.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => null,
+    );
+    final canAdd =
+        standard != null &&
+        standard.topics.any(
+          (t) => t.subjects.any((s) => s.quizzes.any((q) => !q.copied)),
+        );
+    final accepted =
+        canAdd &&
+        mounted &&
+        (ModalRoute.of(context)?.isCurrent ?? false) &&
+        await offerMcqAfterForm(context);
+    if (!mounted) {
+      container.invalidate(conductionFormDataProvider);
+      return;
+    }
+    final taught = _subjects.where(_subjectOn).join(',');
+    _leaveAndRefresh();
+    if (accepted) {
+      unawaited(
+        router.push(
+          '/classes/${widget.classId}/mcq/manage/standard?taught=$taught',
+        ),
+      );
+    }
+  }
+
   /// Closes the form, then drops the form data. It holds the date the next form
   /// opens on, so a second Add Record in the same session must not reuse the
   /// date just recorded. Done after the pop so the form being left does not
@@ -1441,6 +1502,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       final repo = ref.read(classesRepositoryProvider);
       // Read before the save, which the teacher may leave the form during.
       final filled = ref.read(filledFormsProvider.notifier);
+      final standardMcqs = _standardMcqs();
       if (widget.isEdit) {
         await repo.updateConduction(widget.classId, widget.sessionId!, payload);
       } else {
@@ -1460,7 +1522,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
               ? 'Conduction updated successfully'
               : 'Conduction saved successfully',
         );
-        _leaveAndRefresh();
+        await _offerMcqAndLeave(standardMcqs);
       }
     } catch (e) {
       if (!widget.isEdit && e is ApiException && e.statusCode == 409) {

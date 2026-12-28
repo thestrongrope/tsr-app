@@ -14,7 +14,7 @@ paths:
       operationId: savedReportList
       summary: The saved reports the reader may open
       description: |
-        Guards in order: sign-in (401), access (reports:read; 403 "You do not have permission to do that"). The groups and the reports are in the order to show them. A client opens a report with
+        Guards in order: sign-in (401), access (reports:read; 403 "You do not have permission to do that"). The groups and the reports are in the order to show them: the reader's own ("My reports") and those others share ("Shared by staff") first, each left out when empty. A client opens a report with
         GET /saved-reports/{key}, and leaves out a report whose layout it does not know. Slice: features/report-list/ReportList.cs.
       security:
         - memberToken: []
@@ -43,9 +43,34 @@ paths:
                               key: {type: string}
                               title: {type: string}
                               description: {type: string}
-                              layout: {type: string, description: '"table" is a class a row; "weeks" is that with a column of kind week for each week, for a grid or one week at a time. A new way of drawing gets a new word.'}
+                              shortName: {type: string, description: "Made reports only; left out when it has none"}
+                              madeWith: {type: string, description: "The AI app it was saved through, such as Claude Code; for its maker only, left out otherwise"}
+                              mine: {type: boolean, description: "Made reports only: whether the reader made it"}
+                              layout: {type: string, description: '"table" is rows and columns (a row is a class, a class and week, or a teacher); "weeks" is that with a column of kind week for each week, for a grid or one week at a time. A new way of drawing gets a new word.'}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: savedReportCreate
+      summary: Save a report of one's own
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the body (422): title ("The title needs 3 to 80 characters", trimmed, no control characters), shortName ("The short name needs 2 to 40 letters, digits or dashes"), a search ("A search is not saved with a report"), then as the preview; then
+        "You have 100 reports already. Delete one first." and "You already use the short name {name}". It is private until it is shared. Only what the body names is kept, never a search. Slice: features/report-make/ReportMake.cs.
+      security:
+        - memberToken: []
+      requestBody: {$ref: "#/components/requestBodies/MadeReport"}
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key]
+                properties:
+                  key: {type: string, description: "made- and a number: from here on a report like any other"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}:
     get:
       operationId: savedReportRun
@@ -53,14 +78,16 @@ paths:
       description: |
         Guards in order: sign-in (401), the report (404 "Report not found"), access (reports:read for the gender; 403), the dates (422), the read, then size, level (422 "Unknown level"), country and city. The read: 503 "The report could
         not be prepared in time. Please try again." when reading and calculating took over 10 seconds, or one database query over 5 seconds; 422 "This report is too large to show." when the read stopped at its own
-        cap of 200,000 rows. More than 10,000 rows on screen: 422 "This report is too large to show. Choose a level or search for a class.". Other query
+        cap of 200,000 rows. More than 10,000 rows on screen (subjects-taught: 3,000): 422 "This report is too large to show. Choose a level or search for a class.". Other query
         parameters are ignored. A choosable period (from, to) is refused with 422 in the words of GET /reports/pending (both dates or neither, YYYY-MM-DD, at most 366 days apart;
         an end after yesterday becomes yesterday; without dates, the 28 days to yesterday, UTC). conduction and weekly read whole weeks: without dates the last four completed weeks (Sunday to Saturday), and chosen dates are widened to their weeks, so its to can be after yesterday; filters.period states the days read.
         A report with a fixed week, or with no period, ignores from and to.
+        A latest question (asked- and a number) is 404 unless it is the reader's own; it runs like a made report, has no made object and canCopy true, and its search, from and to are given as query parameters.
+        A made report (made- and a number) is 404 unless it is the reader's own or shared, opens with the gender and days it was saved with, and is 422 "This report can no longer be prepared. Unknown column: ..." when it names a figure there no longer is.
         After level: 422 "Unknown country", then 422 "Unknown city". When a parameter is given twice the last value is read. A reader locked to one gender gets it whatever is asked; else only "2" is ladies.
         Each row of the weekly check's six reports carries message (canOpen, openedBy, openedAt) for the WhatsApp button; no teacher's number is ever in this answer.
         mcq-adherence rows are ordered by the report's order, then gender, level order and class id; the others have their own: class-summary level order then class id, conduction the order of GET /reports/conduction, weekly the class order, forms-not-filled and low-attendance class
-        order, forms-late most late forms first, classes-not-held longest streak first, subjects-not-taught class id, pending-work the order of GET /reports/pending. Slice: features/report-run/ReportRun.cs.
+        order, forms-late most late forms first, classes-not-held longest streak first, subjects-not-taught class id, pending-work the order of GET /reports/pending, class-sessions level order then code, subjects-taught the same then by week (Monday to Sunday), active-teachers the teacher's name. Slice: features/report-run/ReportRun.cs.
       security:
         - memberToken: []
       parameters:
@@ -86,6 +113,17 @@ paths:
                   title: {type: string}
                   description: {type: string}
                   scopeNote: {type: string}
+                  canCopy: {type: boolean, description: "Whether the reader may start a report of their own from it (GET /saved-reports/{key}/definition)"}
+                  made:
+                    type: object
+                    description: Left out for a ready-made report. by is null once the maker's account is deleted. canChange is changing and naming it (sharing, and changing one that is shared, also needs saved-reports:create), canRemove deleting it and stopping the sharing.
+                    required: [by, mine, shared, canChange, canRemove]
+                    properties:
+                      by: {type: [string, "null"]}
+                      mine: {type: boolean}
+                      shared: {type: boolean}
+                      canChange: {type: boolean}
+                      canRemove: {type: boolean}
                   filters:
                     type: object
                     required: [gender, level, search, country, city]
@@ -127,7 +165,7 @@ paths:
                       type: object
                       required: [id, cells]
                       properties:
-                        id: {type: integer, description: The class id}
+                        id: {type: integer, description: "The class id. In active-teachers the first class the teacher teaches (level, country, city and search keep a teacher when one of the classes matches); in subjects-taught it repeats, a row for each week"}
                         cells: {$ref: "#/components/schemas/Cells"}
                         message:
                           $ref: "#/components/schemas/RowMessage"
@@ -136,6 +174,46 @@ paths:
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
+    put:
+      operationId: savedReportChange
+      summary: Change one's own report
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the report (422 "A ready-made report cannot be changed"; 404 for one that is neither the caller's nor shared), its maker (403), the body as for POST (a PUT without shortName keeps it, null clears it;
+        422 also "A shared report already uses the short name {name}"). The earlier version and who changed it are kept.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      requestBody: {$ref: "#/components/requestBodies/MadeReport"}
+      responses:
+        "200":
+          description: A new version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key]
+                properties:
+                  key: {type: string, description: "made- and a number: from here on a report like any other"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: savedReportDelete
+      summary: Delete a report
+      description: |
+        One's own, and for a super admin any that is shared; 403 otherwise. 422 for a ready-made report, 404 for one the caller cannot see.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      responses:
+        "204": {description: Deleted with all its versions}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}/rows/{id}/message:
     post:
       operationId: savedReportMessage
@@ -224,6 +302,258 @@ paths:
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
+  /saved-reports/preview:
+    post:
+      operationId: savedReportPreview
+      summary: Run a report being made; nothing is saved
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the body (422, naming what it does not know: "Unknown column: marks"), then as GET /saved-reports/{key}: dates, size and time, level, country, city.
+        The answer is that of GET /saved-reports/{key} with key "preview". scopeNote also says the conditions, the grouping and the order in words. A row's id is a class id, with a grouping that of the first class of the group.
+        A figure is that of the ready-made report it comes from; one with nothing to count (a share with nothing to divide by, a class with no scheduled class in the period or no standard MCQ) is null, meets no condition and is last in any order.
+        The filters and the conditions on level, country and city choose the classes, then they are grouped, then the conditions on figures are checked on the row as shown. The shares and averages of a group are worked out from the counts of its classes.
+        filters.period is left out when no figure of the report follows a period. Slice: features/report-preview/ReportPreview.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Gender"}
+        - {$ref: "#/components/parameters/Level"}
+        - {$ref: "#/components/parameters/Search"}
+        - {$ref: "#/components/parameters/Country"}
+        - {$ref: "#/components/parameters/City"}
+        - {$ref: "#/components/parameters/From"}
+        - {$ref: "#/components/parameters/To"}
+      requestBody: {$ref: "#/components/requestBodies/MadeReport"}
+      responses:
+        "200":
+          description: The report as data, as GET /saved-reports/{key}
+          content:
+            application/json:
+              schema: {$ref: "#/paths/~1saved-reports~1{key}/get/responses/200/content/application~1json/schema"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /saved-reports/preview/rows/{id}:
+    post:
+      operationId: savedReportPreviewRows
+      summary: The classes behind a figure of a group of a report being made
+      description: |
+        The guards of the preview, then the figure (422 "Unknown figure": not a column that opens; without a grouping none does) and the group that holds the class id (404 "Group not found"). The filters apply, so send those on screen.
+        title is the group ("No teacher" when it has no name); the rows are its classes: class, level, teacher and, but for "classes", the figure.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, description: "The id of the group's row", schema: {type: integer}}
+        - {name: figure, in: query, required: true, description: The key of a column whose opens is true, schema: {type: string}}
+        - {$ref: "#/components/parameters/Gender"}
+        - {$ref: "#/components/parameters/Level"}
+        - {$ref: "#/components/parameters/Search"}
+        - {$ref: "#/components/parameters/Country"}
+        - {$ref: "#/components/parameters/City"}
+        - {$ref: "#/components/parameters/From"}
+        - {$ref: "#/components/parameters/To"}
+      requestBody: {$ref: "#/components/requestBodies/MadeReport"}
+      responses:
+        "200":
+          description: As GET /saved-reports/{key}/rows/{id}
+          content:
+            application/json:
+              schema: {$ref: "#/paths/~1saved-reports~1{key}~1rows~1{id}/get/responses/200/content/application~1json/schema"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /saved-reports/{key}/sharing:
+    put:
+      operationId: savedReportShare
+      summary: Share a report with everyone who may read reports, or stop
+      description: |
+        Only its maker, with saved-reports:create, shares it. Who may delete it may stop sharing it. A shared report runs with each reader's own access. Refusals as DELETE; 422 "Shared must be true or false" and, when another shared report has its short name, "A shared report already uses the short name {name}".
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [shared], properties: {shared: {type: boolean}}}
+      responses:
+        "204": {description: Done}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /saved-reports/{key}/short-name:
+    put:
+      operationId: savedReportShortName
+      summary: Set, change or clear a report's short name
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the report (422 "A ready-made report cannot be changed"; 404), its maker (403), the body (422 "The short name needs 2 to 40 letters, digits or dashes": 2 to 40 ASCII letters, digits and dashes,
+        starting with a letter or digit, not all digits; "You already use the short name {name}"; "A shared report already uses the short name {name}"). Names ignore case.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [shortName], properties: {shortName: {type: [string, "null"]}}}
+      responses:
+        "204": {description: Done}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /report-questions:
+    get:
+      operationId: reportQuestionList
+      summary: The reader's latest questions, newest first
+      description: |
+        Questions asked through a connected AI app, for their owner only. Guards: sign-in (401), reports:read (403), count (422 "Count must be a number from 1 to 200"). Slice: features/report-questions/ReportQuestions.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: count, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 20}}
+      responses:
+        "200":
+          description: The questions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, title, description, app, askedAt, times, search, from, to, canSave, needsDays]
+                      properties:
+                        key: {type: string, description: "asked- and a number: a report to run, open, download or copy"}
+                        title: {type: string}
+                        description: {type: string}
+                        app: {type: [string, "null"]}
+                        askedAt: {type: string, format: date-time}
+                        times: {type: integer}
+                        search: {type: [string, "null"], description: "Give it as the query search when running it"}
+                        from: {type: [string, "null"], format: date}
+                        to: {type: [string, "null"], format: date}
+                        canSave: {type: boolean, description: "False with a search"}
+                        needsDays: {type: boolean, description: "It has fixed dates: saving it needs days"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /report-questions/{key}:
+    delete:
+      operationId: reportQuestionDelete
+      summary: Remove a latest question
+      description: |
+        Guards: sign-in (401), reports:read (403), the question (404 "Question not found"; only the reader's own).
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      responses:
+        "204": {description: Removed}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /report-questions/{key}/save:
+    post:
+      operationId: reportQuestionSave
+      summary: Save a latest question as a private report with a short name
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the question (404 "Question not found"), the body (422): days ("Days must be 7, 28, 90 or 365"), a question with a search ("A search is not saved with a report"), fixed dates without days
+        ("This question has fixed dates: give days (7, 28, 90 or 365)"), the short name, the title (the question's own when left out); then "You have 100 reports already. Delete one first." and "You already use the short name {name}".
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shortName]
+              properties:
+                shortName: {type: string}
+                title: {type: string}
+                days: {type: integer, enum: [7, 28, 90, 365]}
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema: {type: object, required: [key], properties: {key: {type: string}}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /saved-reports/{key}/definition:
+    get:
+      operationId: savedReportDefinition
+      summary: What a change or a copy of a report starts from
+      description: |
+        Needs reports:read (403). For the caller's own or a shared report, for the caller's own latest question (asked-{number}), as it was saved (it may name a figure there no longer is), and for the ready-made reports whose canCopy is true (class-summary, mcq-adherence); 404 for any other.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      responses:
+        "200":
+          description: The title and the definition, as POST /saved-reports takes them
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [title, definition]
+                properties:
+                  title: {type: string}
+                  definition: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /mcp:
+    post:
+      summary: The Model Context Protocol for a member's connected AI app (stateless); its tools are in capabilities/connector.md
+      description: Takes a connector key, never a member's own sign-in; identity answers 401, 403 and 404 (connector off). A tool's refusal is a tool error with the route's text. The tool student_attendance is listed only while TSR_CONNECTOR_STUDENTS is on.
+      responses:
+        "200":
+          description: A JSON-RPC answer, as an event stream
+  /saved-reports/figures:
+    get:
+      operationId: savedReportFigures
+      summary: What a report can be made of
+      description: Needs saved-reports:create (403).
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: The fields of a class, the figures by group, and the keys of what rows can be grouped by and what a condition can name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fields, groups, groupings, places, days]
+                properties:
+                  fields: {type: array, items: {type: object, required: [key, label, kind, rule], properties: {key: {type: string}, label: {type: string}, kind: {type: string}, rule: {type: [string, "null"]}}}}
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [title, figures]
+                      properties:
+                        title: {type: string}
+                        figures: {type: array, items: {type: object, required: [key, label, kind, rule], properties: {key: {type: string}, label: {type: string}, kind: {type: string}, rule: {type: [string, "null"]}}}}
+                  groupings: {type: array, items: {type: string}}
+                  places: {type: array, items: {type: string}}
+                  days: {type: array, items: {type: integer}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}/download:
     get:
       operationId: savedReportDownload
@@ -257,13 +587,47 @@ paths:
         "422": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
 components:
+  requestBodies:
+    MadeReport:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [columns]
+            properties:
+              shortName: {type: [string, "null"], description: "POST and PUT of /saved-reports only: a name to run it by. A PUT without it keeps it, null clears it."}
+              columns:
+                type: array
+                description: |
+                  In the order to show, each once. Fields of the class: class, level, teacher, city, country. Figures of the period: expected, filled, held, notHeld, notFilled, heldOfExpected, heldOfForms, attendance, students, minutes, arabic, aqaed,
+                  ahkam, akhlaq, other, late. MCQs as they stand now: mcqExpected, mcqConducted, mcqPending, mcqSkipped, mcqAdherence. With groupBy only figures, or none: the group and its number of classes (classes) come first by themselves.
+                items: {type: string}
+              conditions:
+                type: array
+                maxItems: 20
+                description: A row is listed when it meets all of them. A figure need not be a column; with groupBy also classes.
+                items:
+                  type: object
+                  required: [field, is]
+                  properties:
+                    field: {type: string, description: "A figure, or level, country or city"}
+                    is: {type: string, enum: [atLeast, atMost, equal, oneOf], description: "oneOf for level, country and city; the others for a figure, compared as it is shown"}
+                    value: {type: number, minimum: 0, description: For a figure}
+                    values: {type: array, minItems: 1, maxItems: 100, items: {type: string}, description: "For level, country and city, ignoring case"}
+              groupBy: {type: [string, "null"], enum: [teacher, level, city, country, null]}
+              orderBy: {type: [string, "null"], description: "A column of the report; without it the class order (level, then class)"}
+              descending: {type: boolean}
+              gender: {type: [integer, "null"], enum: [1, 2, null], description: "What the report opens with; the reader's own without it"}
+              days: {type: [integer, "null"], enum: [7, 28, 90, 365, null], description: "The period it opens with, up to yesterday; 28 without it"}
+              title: {type: string, minLength: 3, maxLength: 80, description: Needed to save; a preview ignores it}
   securitySchemes:
     memberToken:
       type: http
       scheme: bearer
       bearerFormat: Firebase ID token
   parameters:
-    Key: {name: key, in: path, required: true, description: "mcq-adherence, forms-not-filled, forms-late, classes-not-held, subjects-not-taught, low-attendance, pending-work, class-summary, conduction or weekly", schema: {type: string}}
+    Key: {name: key, in: path, required: true, description: "mcq-adherence, forms-not-filled, forms-late, classes-not-held, subjects-not-taught, low-attendance, pending-work, class-summary, conduction, weekly, class-sessions, subjects-taught, active-teachers, or made- and a number for a report someone made", schema: {type: string}}
     Gender: {name: gender, in: query, required: false, schema: {type: string}}
     Level: {name: level, in: query, required: false, description: A level name from filters.level.choices, ignoring case, schema: {type: string}}
     Search: {name: search, in: query, required: false, description: Class code or teacher contains this, ignoring case, schema: {type: string}}

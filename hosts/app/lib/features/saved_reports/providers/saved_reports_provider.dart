@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../reports/providers/reports_provider.dart';
+import '../models/saved_question.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 import '../repositories/saved_reports_repository.dart';
+import 'report_make_provider.dart';
 
 /// What the report screen asks for. A null value is not sent; [from] and [to]
 /// are set only where the reader chose them.
@@ -27,6 +30,10 @@ typedef SavedRowsQuery = ({
   int id,
   String figure,
   int gender,
+  String? level,
+  String? search,
+  String? country,
+  String? city,
   String? from,
   String? to,
 });
@@ -34,11 +41,27 @@ typedef SavedRowsQuery = ({
 /// The reports the server names. Watch it only for a person who may read
 /// reports: the server refuses the others. An answer is kept, so typing in the
 /// search asks once; a failure is not, so the next look asks again.
+/// It holds the person's own reports, so another person signing in asks anew:
+/// show it only from `asData`, as `value` still has the last person's list
+/// while the new one loads or when it fails.
 final savedReportListProvider =
     FutureProvider.autoDispose<List<SavedReportGroup>>((ref) async {
-      final groups = await SavedReportsRepository().list();
+      ref.watch(currentUserProvider.select((user) => user?.id));
+      final groups = await ref.watch(savedReportsRepositoryProvider).list();
       ref.keepAlive();
       return groups;
+    }, retry: (retryCount, error) => null);
+
+/// How many latest queries the page asks for.
+const latestQuestionCount = 20;
+
+/// The person's latest queries (535). Not kept: the page asks each time.
+final latestQuestionsProvider =
+    FutureProvider.autoDispose<List<SavedQuestion>>((ref) {
+      ref.watch(currentUserProvider.select((user) => user?.id));
+      return ref
+          .watch(savedReportsRepositoryProvider)
+          .questions(latestQuestionCount);
     }, retry: (retryCount, error) => null);
 
 /// No automatic retry: the screen shows why it failed and offers one.
@@ -64,6 +87,10 @@ final savedReportRowsProvider = FutureProvider.autoDispose
         query.id,
         figure: query.figure,
         gender: query.gender,
+        level: query.level,
+        search: query.search,
+        country: query.country,
+        city: query.city,
         from: query.from,
         to: query.to,
       ),

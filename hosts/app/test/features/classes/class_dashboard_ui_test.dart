@@ -481,6 +481,8 @@ void main() {
           'reports:read:assigned',
         ], const PermissionScopes(own: [10], taught: [10], assigned: [10]));
         await pumpDashboard(tester, testClass, coordinator);
+        expect(find.text(card), findsOneWidget);
+        await pumpDashboard(tester, otherClass, coordinator);
         expect(find.text(card), findsNothing);
 
         await tester.pumpWidget(const SizedBox());
@@ -506,6 +508,56 @@ void main() {
 
       await pumpDashboard(tester, otherClass, teacher);
       expect(find.text(tile), findsNothing);
+    });
+
+    // TC-MATRIX-R36-02
+    testWidgets("My students' progress opens the page of their own students", (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      String? opened;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(
+              body: ClassDashboardContent(classModel: testClass),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/reports/student-matrix',
+            builder: (_, state) {
+              opened = state.uri.toString();
+              return const Scaffold();
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            permissionsProvider.overrideWith(
+              (ref) => _FixedPermissions(const [
+                'student-matrix:read:taught',
+                'reports:read:assigned',
+              ], const PermissionScopes(taught: [10], assigned: [10])),
+            ),
+            classesProvider.overrideWith(
+              (ref) => _FakeClassesNotifier(ClassesState(classes: [testClass])),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("My students' progress"));
+      await tester.pumpAndSettle();
+
+      expect(opened, '/admin/reports/student-matrix?students=own');
     });
 
     testWidgets('the list calls the member the conductor but the grant has no '

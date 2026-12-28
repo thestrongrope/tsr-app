@@ -137,6 +137,7 @@ class StudentRowsScreen extends ConsumerWidget {
         gender: int.tryParse(params['gender'] ?? ''),
         from: params['from'],
         to: params['to'],
+        own: params['students'] == 'own',
       ),
       view: RowsView.values.asNameMap()[params['show']] ?? RowsView.sessions,
     );

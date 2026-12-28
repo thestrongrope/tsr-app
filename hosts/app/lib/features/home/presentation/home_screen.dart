@@ -50,11 +50,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
       // Load grand/mega quiz info
       ref.read(grandQuizProvider.notifier).loadQuizInfo();
       // Load notifications to display unread indicator on notification icon
-      ref
-          .read(userNotificationsProvider.notifier)
-          .fetchNotifications(refresh: true);
+      if (_isSignedIn()) {
+        ref
+            .read(userNotificationsProvider.notifier)
+            .fetchNotifications(refresh: true);
+      }
     });
   }
+
+  // The server answers about notifications only for someone signed in.
+  bool _isSignedIn() => ref.read(currentUserProvider) != null;
 
   // A guest or unfinished sign-up has token 0 and no classes to ask for.
   bool _hasRegisteredMember() {
@@ -74,9 +79,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
       // Refresh data
       final refreshTasks = [
         ref.read(authStateProvider.notifier).refreshUser(),
-        ref
-            .read(userNotificationsProvider.notifier)
-            .fetchNotifications(refresh: true),
+        if (_isSignedIn())
+          ref
+              .read(userNotificationsProvider.notifier)
+              .fetchNotifications(refresh: true),
       ];
 
       // Refresh grand/mega quiz info

@@ -14,8 +14,7 @@ SavedRowsQuery? savedRowsQueryOf(GoRouterState state) {
   final id = int.tryParse(state.pathParameters['id'] ?? '');
   final figure = state.uri.queryParameters['figure'];
   final gender = int.tryParse(state.uri.queryParameters['gender'] ?? '');
-  final from = state.uri.queryParameters['from'];
-  final to = state.uri.queryParameters['to'];
+  final asked = state.uri.queryParameters;
   if (key == null || id == null || figure == null || gender == null) {
     return null;
   }
@@ -24,8 +23,12 @@ SavedRowsQuery? savedRowsQueryOf(GoRouterState state) {
     id: id,
     figure: figure,
     gender: gender,
-    from: from,
-    to: to,
+    level: asked['level'],
+    search: asked['search'],
+    country: asked['country'],
+    city: asked['city'],
+    from: asked['from'],
+    to: asked['to'],
   );
 }
 

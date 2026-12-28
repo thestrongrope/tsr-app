@@ -64,7 +64,9 @@ SavedReport _report({
   SavedPeriod? period,
   List<SavedColumn> columns = _columns,
   List<SavedRow>? rows,
+  SavedMade? made,
 }) => SavedReport(
+  made: made,
   title: 'Room use',
   scopeNote: 'Covers only your rooms.',
   filters: SavedFilters(
@@ -240,11 +242,36 @@ void main() {
       id: 7,
       figure: 'chairs',
       gender: 1,
+      level: null,
+      search: null,
+      country: null,
+      city: null,
       from: null,
       to: null,
     ));
     expect(find.text('SM2'), findsOneWidget);
     expect(find.text('Red chair'), findsOneWidget);
+  });
+
+  testWidgets('TC-REP-R64-02 a figure opens with the filters on screen', (
+    tester,
+  ) async {
+    final opened = <SavedRowsQuery>[];
+    await tester.pumpWidget(
+      _wrap(
+        (_) async => _report(level: 'AMMAR', search: 'sm & co'),
+        rows: (q) async {
+          opened.add(q);
+          return _rows;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chairs: 12'));
+    await tester.pumpAndSettle();
+
+    expect((opened.single.level, opened.single.search), ('AMMAR', 'sm & co'));
   });
 
   testWidgets('a wide window shows a table, and its figures open', (
@@ -748,4 +775,97 @@ void main() {
     expect((asked.last.level, asked.last.search), (null, ''));
     expect(find.text('sm'), findsNothing);
   });
+
+  testWidgets('Refresh runs the report again on today\'s figures', (
+    tester,
+  ) async {
+    var chairs = 12;
+    await tester.pumpWidget(
+      _wrap(
+        (_) async => _report(
+          rows: [
+            SavedRow(id: 7, cells: ['SM2', chairs, 33.3]),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    chairs = 13;
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chairs: 13'), findsOneWidget);
+  });
+
+  testWidgets('a latest query runs with its search and days, and shows the '
+      'search', (tester) async {
+    final asked = <SavedReportQuery>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          permissionsProvider.overrideWith(
+            (ref) => _FixedPermissions(const ['reports:read:all']),
+          ),
+          savedReportProvider.overrideWith((ref, query) {
+            asked.add(query);
+            return _report(search: query.search);
+          }),
+        ],
+        child: MaterialApp(
+          home: SavedReportScreen(
+            reportKey: 'asked-13',
+            search: 'sm',
+            from: '2026-12-01',
+            to: '2026-12-10',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      (asked.single.search, asked.single.from, asked.single.to),
+      ('sm', '2026-12-01', '2026-12-10'),
+    );
+    expect(find.widgetWithText(TextField, 'sm'), findsOneWidget);
+  });
+
+  for (final may in [false, true]) {
+    testWidgets('Share with staff is offered only with the permission to '
+        'share: $may', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            permissionsProvider.overrideWith(
+              (ref) => _FixedPermissions([
+                'reports:read:gender',
+                if (may) 'saved-reports:create:all',
+              ]),
+            ),
+            savedReportProvider.overrideWith(
+              (ref, query) => _report(
+                made: const SavedMade(
+                  shared: false,
+                  canChange: true,
+                  canRemove: true,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(home: SavedReportScreen(reportKey: 'made-1')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change'), findsOneWidget);
+      expect(
+        find.text('Share with staff'),
+        may ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 }

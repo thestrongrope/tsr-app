@@ -165,7 +165,8 @@ void main() {
       },
     );
 
-    test('a member who also holds reports:read gets no card (MATRIX-R36)', () {
+    test('a member who also holds reports:read gets the card of a class they '
+        'teach (MATRIX-R36)', () {
       final p = _parse(
         _body(
           ['student-matrix:read:taught', 'reports:read:all'],
@@ -174,7 +175,8 @@ void main() {
         ),
       );
       expect(p.canReadStudentMatrix, isTrue);
-      expect(p.canReadStudentMatrixOf(10), isFalse);
+      expect(p.canReadStudentMatrixOf(10), isTrue);
+      expect(p.canReadStudentMatrixOf(11), isFalse);
     });
 
     test('hard copies: a teacher asks for a taught class only, and only the '

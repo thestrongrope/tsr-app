@@ -61,8 +61,6 @@ Widget _app({
         GoRoute(path: '/', builder: (_, _) => const ReportsScreen()),
         for (final path in [
           AppRoutes.adminConductionReport,
-          AppRoutes.adminWeeklyReport,
-          AppRoutes.adminSummaryReport,
           '/admin/reports/saved/mcq-adherence',
           '/admin/reports/saved/brand-new',
           ..._weekly.values,
@@ -122,22 +120,40 @@ void main() {
     expect(find.text('Low attendance'), findsWidgets);
     expect(find.text('Conduction Report'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), 'class summary');
+    await tester.enterText(find.byType(TextField), 'conduction report');
     await tester.pumpAndSettle();
     expect(find.text('Weekly check (new)'), findsNothing);
-    expect(find.text('Class Summary'), findsOneWidget);
+    expect(find.text('Conduction Report'), findsOneWidget);
     expect(find.text('No reports match your search.'), findsNothing);
   });
 
-  testWidgets('lists every report with its description', (tester) async {
+  testWidgets('TC-REP-R38-01 the old reports that stay are listed with their '
+      'description, the replaced ones are not', (tester) async {
     _tall(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Conduction Report'), findsOneWidget);
-    expect(find.text('Weekly Report'), findsOneWidget);
-    expect(find.text('Class Summary'), findsOneWidget);
-    expect(find.text('How each class did over a period'), findsOneWidget);
+    for (final title in [
+      'Conduction Report',
+      'Student Performance',
+      'Student Matrix',
+      'TSR at a Glance',
+      'Pending Work',
+      'Class Sessions',
+      'MCQ Summary',
+    ]) {
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    expect(find.text('How each class did, week by week'), findsOneWidget);
+    for (final title in [
+      'Weekly Report',
+      'Class Summary',
+      'Subject Conduction',
+      'MCQ Adherence',
+      'Active Teachers',
+    ]) {
+      expect(find.text(title), findsNothing, reason: title);
+    }
   });
 
   testWidgets('lists the Student Matrix for a holder of reports:read', (
@@ -309,14 +325,14 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'summary');
     await tester.pumpAndSettle();
-    expect(find.text('Class Summary'), findsOneWidget);
-    expect(find.text('Weekly Report'), findsNothing);
+    expect(find.text('MCQ Summary'), findsOneWidget);
+    expect(find.text('Conduction Report'), findsNothing);
 
-    // "met" is only in the weekly report's description.
-    await tester.enterText(find.byType(TextField), 'met');
+    // "did, week" is only in the conduction report's description.
+    await tester.enterText(find.byType(TextField), 'did, week');
     await tester.pumpAndSettle();
-    expect(find.text('Weekly Report'), findsOneWidget);
-    expect(find.text('Class Summary'), findsNothing);
+    expect(find.text('Conduction Report'), findsOneWidget);
+    expect(find.text('MCQ Summary'), findsNothing);
   });
 
   testWidgets('a search that matches nothing says so', (tester) async {
@@ -335,9 +351,12 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Weekly Report'));
+    await tester.tap(find.text('Conduction Report'));
     await tester.pumpAndSettle();
 
-    expect(find.text('opened ${AppRoutes.adminWeeklyReport}'), findsOneWidget);
+    expect(
+      find.text('opened ${AppRoutes.adminConductionReport}'),
+      findsOneWidget,
+    );
   });
 }

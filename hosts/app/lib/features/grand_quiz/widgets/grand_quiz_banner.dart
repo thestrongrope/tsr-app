@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -92,7 +93,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
         onActionTap: () => _handleActionTap(quizInfo),
         onEpisodeTap: (url) {
           AppAnalytics.grandQuizOpened();
-          widget.open(url);
+          _open(url);
         },
         actionText: _getActionText(quizInfo),
         actionIcon: _getActionIcon(quizInfo),
@@ -100,10 +101,27 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
     );
   }
 
+  /// Opens [url], or says so when the phone cannot (offline, no app for it).
+  Future<void> _open(String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.open(url);
+    } on PlatformException catch (e) {
+      debugPrint('Quiz link not opened: $e');
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't open the link. Check your connection and try again.",
+          ),
+        ),
+      );
+    }
+  }
+
   void _handleBannerTap(QuizInfo quizInfo) {
     // Open YouTube channel for live quizzes
     if (quizInfo.isLive && quizInfo.youtubeUrl != null) {
-      widget.open(quizInfo.youtubeUrl!);
+      _open(quizInfo.youtubeUrl!);
     }
   }
 
@@ -115,7 +133,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
     final preferredUrl = _resolvePreferredActionUrl(quizInfo);
     if (preferredUrl != null) {
       AppAnalytics.grandQuizOpened();
-      widget.open(preferredUrl);
+      _open(preferredUrl);
     }
   }
 

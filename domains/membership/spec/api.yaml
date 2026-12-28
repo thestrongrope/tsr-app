@@ -623,7 +623,8 @@ paths:
       operationId: studentCard
       summary: The card of a member in an active class
       description: |
-        classes:read (403). Answers {token, name, gender, classes[{id, code, level}], birthYear}: only the classes the caller's classes:read reaches, and those the caller holds class-students:update on (the class's teacher; not PHP). A token of 0 or less, an unknown member, a member in no active class or in none the caller is shown is 404 "Person not found". No contact details.
+        classes:read (403). Answers {token, name, gender, classes[{id, code, level, rows, gender}], birthYear}: only the classes the caller's classes:read reaches, and those the caller holds class-students:update on (the class's teacher; not PHP). A token of 0 or less, an unknown member, a member in no active class or in none the caller is shown is 404 "Person not found". No contact details.
+        rows (not PHP) names the rows route that opens this member in the class: "own" when the caller holds student-matrix:read on it (GET /reports/student-matrix/{token}/rows with students=own); else "report" when GET /reports/students/{token}/rows would open the class to them (reports:read on it, a class of gender 1 or 2 which the caller's gender lock, if any, equals, and not AYD1), and then the class also has gender, 1 or 2; that route answers 404 for a period in which the student has no attendance mark. Otherwise, and for a class with no level, the class has neither key.
         birthYear (integer or null, not PHP) is present only for a caller with classes:update or class-students:update on a current class of the member, and absent otherwise; null means none is recorded. It is the year on the member's latest class registration that has one from 1900 to the current year (UTC), else the year staff recorded on the profile. Slice: features/student-card/StudentCard.cs.
       security:
         - memberToken: []

@@ -6,6 +6,7 @@ import '../../../core/layout/card_columns.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../models/mcq_manage.dart';
+import '../models/standard_for_lesson.dart';
 import '../providers/mcq_manage_provider.dart';
 import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -15,7 +16,11 @@ import '../../../core/widgets/tab_bar_inset.dart';
 class McqStandardScreen extends ConsumerStatefulWidget {
   final int classId;
 
-  const McqStandardScreen({super.key, required this.classId});
+  /// The subjects ticked on the class form this was opened from (513); null
+  /// when it was opened any other way.
+  final Set<String>? taught;
+
+  const McqStandardScreen({super.key, required this.classId, this.taught});
 
   @override
   ConsumerState<McqStandardScreen> createState() => _McqStandardScreenState();
@@ -26,6 +31,7 @@ class _McqStandardScreenState extends ConsumerState<McqStandardScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String? _selectedTopic;
+  bool _showAll = false;
 
   @override
   void dispose() {
@@ -36,6 +42,7 @@ class _McqStandardScreenState extends ConsumerState<McqStandardScreen> {
   @override
   Widget build(BuildContext context) {
     final standardAsync = ref.watch(mcqStandardProvider(widget.classId));
+    final taught = widget.taught;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Standard MCQs')),
@@ -43,6 +50,11 @@ class _McqStandardScreenState extends ConsumerState<McqStandardScreen> {
         data: (data) => _McqStandardBody(
           classId: widget.classId,
           data: data,
+          topics: taught == null
+              ? data.topics
+              : standardForLesson(data, taught, showAll: _showAll),
+          showAll: taught == null ? null : _showAll,
+          onShowAllChanged: (value) => setState(() => _showAll = value),
           copyingIds: _copyingIds,
           onCopy: _copyStandard,
           searchController: _searchController,
@@ -82,6 +94,10 @@ class _McqStandardScreenState extends ConsumerState<McqStandardScreen> {
       if (newQuizId > 0) {
         context.push('/classes/${widget.classId}/mcq/manage/$newQuizId/edit');
       }
+      // Its button stays off until the list says the class has it.
+      await ref
+          .read(mcqStandardProvider(widget.classId).future)
+          .then((_) {}, onError: (_) {});
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.showError(context, message: userMessage(e));
@@ -94,6 +110,14 @@ class _McqStandardScreenState extends ConsumerState<McqStandardScreen> {
 class _McqStandardBody extends StatelessWidget {
   final int classId;
   final McqStandardResponse data;
+
+  /// The topics to show, in their order.
+  final List<McqStandardTopic> topics;
+
+  /// Whether the ones the class has are shown too; null when there is no such
+  /// choice.
+  final bool? showAll;
+  final ValueChanged<bool> onShowAllChanged;
   final Set<int> copyingIds;
   final ValueChanged<McqStandardQuiz> onCopy;
   final TextEditingController searchController;
@@ -105,6 +129,9 @@ class _McqStandardBody extends StatelessWidget {
   const _McqStandardBody({
     required this.classId,
     required this.data,
+    required this.topics,
+    required this.showAll,
+    required this.onShowAllChanged,
     required this.copyingIds,
     required this.onCopy,
     required this.searchController,
@@ -116,7 +143,7 @@ class _McqStandardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filteredTopics = _filterTopics(data.topics);
+    final filteredTopics = _filterTopics(topics);
 
     return RefreshIndicator(
       onRefresh: () async {},
@@ -138,7 +165,20 @@ class _McqStandardBody extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           _buildSearchField(context),
-          if (data.topics.length > 1) ...[
+          if (showAll case final showAll?)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: FilterChip(
+                  label: const Text('Show all'),
+                  tooltip: 'Also show the MCQs this class already has',
+                  selected: showAll,
+                  onSelected: onShowAllChanged,
+                ),
+              ),
+            ),
+          if (topics.length > 1) ...[
             const SizedBox(height: 12),
             _buildTopicFilter(context),
           ],
@@ -238,12 +278,12 @@ class _McqStandardBody extends StatelessWidget {
   }
 
   Widget _buildTopicFilter(BuildContext context) {
-    final topics = data.topics.map((t) => t.topic).toList();
+    final names = topics.map((t) => t.topic).toList();
     return SizedBox(
       height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: topics.length + 1,
+        itemCount: names.length + 1,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -253,7 +293,7 @@ class _McqStandardBody extends StatelessWidget {
               onTap: () => onTopicSelected(null),
             );
           }
-          final topic = topics[index - 1];
+          final topic = names[index - 1];
           return _TopicChip(
             label: topic,
             selected: selectedTopic == topic,

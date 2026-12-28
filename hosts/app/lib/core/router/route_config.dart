@@ -139,6 +139,12 @@ abstract class AppRoutes {
   static const parentLinks = '/parent/links';
   static const myParents = '/me/parents';
 
+  // AI apps a person connects (535). The server sends the browser to [connect].
+  static const connect = '/connect';
+  static String connectPath(String request) =>
+      Uri(path: connect, queryParameters: {'request': request}).toString();
+  static const connectedApps = '/me/connected-apps';
+
   // === ADMIN ROUTES (Admin permission required) ===
   static const admin = '/admin';
   static const adminNotifications = '/admin/notifications';
@@ -188,6 +194,9 @@ abstract class AppRoutes {
   static const adminStudentPerformance = '/admin/reports/students';
   static const adminStudentMatrix = '/admin/reports/student-matrix';
 
+  /// The matrix of the classes the member teaches, opened from a class's page.
+  static const ownStudentMatrix = '$adminStudentMatrix?students=own';
+
   /// One student's rows in one class (416), under [report]: [adminStudentPerformance]
   /// or [adminStudentMatrix].
   static String studentRowsPath(
@@ -200,30 +209,51 @@ abstract class AppRoutes {
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
   static const adminClassSessions = '/admin/reports/class-sessions';
-
-  /// One class's sessions from [from] to [to], narrowed to [show] (416).
-  static String classSessionsPath(
-    int classId, {
-    required String from,
-    required String to,
-    required String show,
-  }) => Uri(
-    path: '$adminClassSessions/$classId',
-    queryParameters: {'from': from, 'to': to, 'show': show},
-  ).toString();
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
   static const adminSavedReports = '/admin/reports/saved';
-  static String adminSavedReportPath(String key) =>
-      '$adminSavedReports/${Uri.encodeComponent(key)}';
+  static const adminMakeReport = '/admin/reports/make';
 
-  /// The rows behind one figure. Everything is in the address, so a reload in
+  /// The person's saved and latest queries (535).
+  static const adminMyQueries = '/admin/reports/queries';
+
+  /// The form that makes a report: a new one, a change of [change], or a copy
+  /// of [copy].
+  static String adminMakeReportPath({String? change, String? copy}) => Uri(
+    path: adminMakeReport,
+    queryParameters: change == null && copy == null
+        ? null
+        : {'change': ?change, 'copy': ?copy},
+  ).toString();
+  ///
+  /// A latest query (535) keeps a search and fixed days beside its key; they go
+  /// in the address, so a reload in the browser keeps them.
+  static String adminSavedReportPath(
+    String key, {
+    String? search,
+    String? from,
+    String? to,
+  }) {
+    final path = '$adminSavedReports/${Uri.encodeComponent(key)}';
+    if (search == null && from == null && to == null) return path;
+    return Uri(
+      path: path,
+      queryParameters: {'search': ?search, 'from': ?from, 'to': ?to},
+    ).toString();
+  }
+
+  /// The rows behind one figure, with the filters on screen: a figure of
+  /// several classes counts only those they leave. All in the address, so a reload in
   /// the browser keeps it.
   static String adminSavedReportRows(
     String key,
     int id, {
     required String figure,
     required int gender,
+    String? level,
+    String? search,
+    String? country,
+    String? city,
     String? from,
     String? to,
   }) => Uri(
@@ -231,11 +261,26 @@ abstract class AppRoutes {
     queryParameters: {
       'figure': figure,
       'gender': '$gender',
+      'level': ?level,
+      'search': ?search,
+      'country': ?country,
+      'city': ?city,
       'from': ?from,
       'to': ?to,
     },
   ).toString();
   static const adminActiveTeachers = '/admin/reports/active-teachers';
+
+  /// The old reports a saved report replaced (504), by address, with the key of
+  /// the saved one: they are not listed, and their address opens it. Only these
+  /// addresses, not those below them.
+  static const replacedReports = {
+    adminWeeklyReport: 'weekly',
+    adminSummaryReport: 'class-summary',
+    adminSubjectConduction: 'subjects-taught',
+    adminMcqAdherence: 'mcq-adherence',
+    adminActiveTeachers: 'active-teachers',
+  };
   static const adminQuranLeaderboard = '/admin/reports/quran-leaderboard';
   static const adminRegistrations = '/admin/reports/registrations';
   static const adminThisWeek = '/admin/this-week';
@@ -306,6 +351,8 @@ abstract class AppRoutes {
     adminMcqSummary,
     adminMcqAdherence,
     adminSavedReports,
+    adminMakeReport,
+    adminMyQueries,
     adminActiveTeachers,
     adminQuranLeaderboard,
     adminRegistrations,
@@ -320,6 +367,7 @@ abstract class AppRoutes {
     profile,
     myChildren,
     myParents,
+    connectedApps,
     notifications,
     about,
     accreditation,
@@ -376,7 +424,12 @@ abstract class AppRoutes {
   /// teacher reminder opens it. A path beneath it is a screen, not a link.
   static bool isClassesLink(String path) => path == classes;
 
-  /// Whether a path is one of the links the app claims on the TSR hosts.
+  /// Whether a path is the Allow page, with or without its query (535).
+  static bool isConnectLink(String path) =>
+      path == connect || path.startsWith('$connect?');
+
+  /// Whether a path is a link from outside that start-up and sign-in keep: the
+  /// links the app claims on the TSR hosts, and the Allow page.
   static bool isAppLink(String path) =>
       isClassesLink(path) ||
       isMcqLink(path) ||
@@ -384,7 +437,8 @@ abstract class AppRoutes {
       isArticleLink(path) ||
       isParentInviteLink(path) ||
       isClaimLink(path) ||
-      isGuideLink(path);
+      isGuideLink(path) ||
+      isConnectLink(path);
 
   /// Check if a route path requires admin permissions.
   static bool isAdminRoute(String path) {
@@ -468,7 +522,10 @@ abstract class AppRoutes {
     if (RegExp(r'^/parent/children/\d+/classes$').hasMatch(path)) {
       return myChildren;
     }
-    if (path == myChildren || path == parentLinks || path == myParents) {
+    if (path == myChildren ||
+        path == parentLinks ||
+        path == myParents ||
+        path == connectedApps) {
       return me;
     }
 
@@ -593,24 +650,20 @@ abstract class RouteNames {
   static const adminTeachers = 'adminTeachers';
   static const adminTeacher = 'adminTeacher';
   static const adminConductionReport = 'adminConductionReport';
-  static const adminWeeklyReport = 'adminWeeklyReport';
-  static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
   static const adminStudentMatrix = 'adminStudentMatrix';
   static const adminStudentRows = 'adminStudentRows';
   static const adminStudentMatrixRows = 'adminStudentMatrixRows';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
-  static const adminSubjectConduction = 'adminSubjectConduction';
   static const adminClassSessions = 'adminClassSessions';
   static const adminClassSessionHistory = 'adminClassSessionHistory';
   static const adminMcqSummary = 'adminMcqSummary';
   static const adminMcqSummaryClass = 'adminMcqSummaryClass';
-  static const adminMcqAdherence = 'adminMcqAdherence';
-  static const adminMcqAdherenceClass = 'adminMcqAdherenceClass';
   static const adminSavedReport = 'adminSavedReport';
+  static const adminMakeReport = 'adminMakeReport';
+  static const adminMyQueries = 'adminMyQueries';
   static const adminSavedReportRows = 'adminSavedReportRows';
-  static const adminActiveTeachers = 'adminActiveTeachers';
   static const adminQuranLeaderboard = 'adminQuranLeaderboard';
   static const adminRegistrations = 'adminRegistrations';
   static const adminThisWeek = 'adminThisWeek';
@@ -623,4 +676,6 @@ abstract class RouteNames {
   static const childClassPerformance = 'childClassPerformance';
   static const parentLinks = 'parentLinks';
   static const myParents = 'myParents';
+  static const connect = 'connect';
+  static const connectedApps = 'connectedApps';
 }

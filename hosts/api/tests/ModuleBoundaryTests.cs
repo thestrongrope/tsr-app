@@ -51,8 +51,9 @@ public sealed class ModuleBoundaryTests
         var services = new ServiceCollection();
         services.AddSingleton(new DbSettings("Host=localhost;Database=unused"));
         services.AddSingleton(TimeProvider.System);
-        // The host always provides logging and configuration; a module may rely on them (shared plumbing, not a dependency).
+        // The host always provides logging, configuration and its lifetime; a module may rely on them (shared plumbing, not a dependency).
         services.AddLogging();
+        services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
 
         Register(services, name);

@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../models/report_draft.dart';
+import '../models/saved_question.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 
@@ -15,6 +17,9 @@ class SavedReportsRepository {
 
   String _path(String key) =>
       '${AppConstants.savedReportsEndpoint}/${Uri.encodeComponent(key)}';
+
+  String _questionPath(String key) =>
+      '${AppConstants.reportQuestionsEndpoint}/${Uri.encodeComponent(key)}';
 
   Map<String, dynamic> _filters({
     int? gender,
@@ -69,6 +74,10 @@ class SavedReportsRepository {
     int id, {
     required String figure,
     required int gender,
+    String? level,
+    String? search,
+    String? country,
+    String? city,
     String? from,
     String? to,
   }) async {
@@ -76,13 +85,92 @@ class SavedReportsRepository {
       '${_path(key)}/rows/$id',
       queryParameters: {
         'figure': figure,
-        'gender': gender,
-        'from': ?from,
-        'to': ?to,
+        ..._filters(
+          gender: gender,
+          level: level,
+          search: search,
+          country: country,
+          city: city,
+          from: from,
+          to: to,
+        ),
       },
     );
     return SavedRows.fromJson(body);
   }
+
+  /// Everything a report can be made of.
+  Future<ReportFigures> figures() async => ReportFigures.fromJson(
+    await _apiClient.get<dynamic>(
+      '${AppConstants.savedReportsEndpoint}/figures',
+    ),
+  );
+
+  /// What a change or a copy of the report starts from.
+  Future<ReportDraft> definition(String key) async => ReportDraft.fromJson(
+    await _apiClient.get<dynamic>('${_path(key)}/definition'),
+  );
+
+  /// The report [definition] would be. Nothing is saved.
+  Future<SavedReport> preview(Map<String, dynamic> definition) async =>
+      SavedReport.fromJson(
+        await _apiClient.post<dynamic>(
+          '${AppConstants.savedReportsEndpoint}/preview',
+          data: definition,
+        ),
+      );
+
+  /// Saves a new report, or with [key] changes that one. Answers its key.
+  Future<String> save(Map<String, dynamic> definition, {String? key}) async {
+    final body = key == null
+        ? await _apiClient.post<dynamic>(
+            AppConstants.savedReportsEndpoint,
+            data: definition,
+          )
+        : await _apiClient.put<dynamic>(_path(key), data: definition);
+    return _keyOf(body);
+  }
+
+  String _keyOf(dynamic body) {
+    if (body is! Map<String, dynamic> || body['key'] is! String) {
+      throw const FormatException('saved report: no key');
+    }
+    return body['key'] as String;
+  }
+
+  Future<void> setShared(String key, {required bool shared}) => _apiClient
+      .put<dynamic>('${_path(key)}/sharing', data: {'shared': shared});
+
+  Future<void> remove(String key) => _apiClient.delete<dynamic>(_path(key));
+
+  /// The latest [count] queries, newest first.
+  Future<List<SavedQuestion>> questions(int count) async =>
+      SavedQuestion.listFromJson(
+        await _apiClient.get<dynamic>(
+          AppConstants.reportQuestionsEndpoint,
+          queryParameters: {'count': count},
+        ),
+      );
+
+  /// Saves a latest query as a report of one's own. Answers its key. [days] is
+  /// for one with fixed days.
+  Future<String> saveQuestion(
+    String key, {
+    required String shortName,
+    int? days,
+  }) async => _keyOf(
+    await _apiClient.post<dynamic>(
+      '${_questionPath(key)}/save',
+      data: {'shortName': shortName, 'days': ?days},
+    ),
+  );
+
+  Future<void> removeQuestion(String key) =>
+      _apiClient.delete<dynamic>(_questionPath(key));
+
+  /// A null [shortName] clears it.
+  Future<void> setShortName(String key, String? shortName) => _apiClient
+      .put<dynamic>('${_path(key)}/short-name', data: {'shortName': shortName});
 
   /// The message for one class. With [open] the server records the opening and
   /// adds the number; without it nothing is recorded.

@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 namespace Tsr.Db.Tests;
 
-/// <summary>The views each domain publishes (domains/CLAUDE.md rule 2): all nine exist and the API's limited role can read them.</summary>
+/// <summary>The views each domain publishes (domains/CLAUDE.md rule 2): all of them exist and the API's limited role can read them.</summary>
 public sealed class PublishedViewsTests
 {
     public static readonly string[] Views =

@@ -23,7 +23,7 @@ cd "$ROOT"
 . tools/parity-php/db.sh
 
 FIXTURES="domains/access/spec/tests/fixtures.vars"
-# The end of the super admin's permission list differs between the sides: each side adds its own file below (*-new-api.hurl or *-php-only.hurl).
+# The ends of the super admin's and the gender admins' permission lists differ between the sides: each side adds its own files below (*-new-api.hurl or *-php-only.hurl).
 FILES=(domains/access/spec/tests/me-permission.hurl domains/access/spec/tests/me-permissions.hurl domains/access/spec/tests/user-permissions.hurl)
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
@@ -78,13 +78,13 @@ case "$SIDE" in
     else PROJECT=tsr-app-dev; PORT=8088; VARS_DIR=build/dev; export TSR_EMULATOR_PORT=19099; fi
     "$ROOT/tools/require-synthetic-stack.sh" "$PROJECT"
     tools/dev-auth/mint-token.sh member.gents@example.invalid "$VARS_DIR"/token.vars
-    FILES+=(domains/access/spec/tests/me-permissions-superadmin-new-api.hurl)
+    FILES+=(domains/access/spec/tests/me-permissions-superadmin-new-api.hurl domains/access/spec/tests/me-permissions-genderadmins-new-api.hurl)
     BASE="http://localhost:$PORT"; VARS="$VARS_DIR/token.vars" ;;
   parity)
     parity_lock
     parity_fixtures
     tools/parity-php/mint-token.sh member.gents@example.invalid build/parity-php/token.vars
-    FILES+=(domains/access/spec/tests/me-permissions-superadmin-php-only.hurl)
+    FILES+=(domains/access/spec/tests/me-permissions-superadmin-php-only.hurl domains/access/spec/tests/me-permissions-genderadmins-php-only.hurl)
     BASE="http://127.0.0.1:18091"; VARS="build/parity-php/token.vars" ;;
   *) echo "side must be dev, test or parity" >&2; exit 1 ;;
 esac

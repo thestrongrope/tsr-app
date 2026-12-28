@@ -1981,11 +1981,12 @@ paths:
       operationId: reportStudentMatrix
       summary: The Student Matrix, one row per brother per Abuzar or Salman class in the caller's reach
       description: |
-        reports:read with no target (403), then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null, classId, conductionOpens}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
+        reports:read with no target, or student-matrix:read:taught (the classes the caller teaches, at any level) (403), then students: absent or empty as below, "own" for just the classes the caller teaches, at any level (student-matrix:read, whatever else they hold, so 403 for who teaches nothing), anything else, a repeated or a students[] key 422 "students must be own". Then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null, classId, conductionOpens}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
       security:
         - memberToken: []
       parameters:
         - {name: months, in: query, required: false, schema: {type: string, enum: ["3", "6", "12"]}}
+        - {name: students, in: query, required: false, schema: {type: string, enum: ["own"]}}
       responses:
         "200":
           description: The body described above
@@ -2001,7 +2002,7 @@ paths:
       operationId: reportStudentMatrixRows
       summary: The sessions, MCQs and sessions taught behind one student's figures on the Student Matrix
       description: |
-        The guard and reach of GET /reports/student-matrix (403); class_id above 0, from and to days (default the 365 days to today in IST, at most 366; 422); a student the reach does not hold in that class is 404 "No record of this student in this class for these dates". countedFrom is the later of from and the joining day; sessions is one item per held, not deleted session from then; taught (from the from day, any class, held or not) is null without reports:read, when a session is out of reach, and when there is none; recited is null. GET /reports/student-matrix rows carry classId and conductionOpens. More than 1000 rows in a list is 422 "There are more than 1000 rows. Choose a shorter period". Slice: features/report-student-matrix-rows/ReportStudentMatrixRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
+        The guard, reach and students of GET /reports/student-matrix (403, 422); class_id above 0, from and to days (default the 365 days to today in IST, at most 366; 422); a student the reach does not hold in that class is 404 "No record of this student in this class for these dates". countedFrom is the later of from and the joining day; sessions is one item per held, not deleted session from then; taught (from the from day, any class, held or not) is null without reports:read or with students=own, when a session is out of reach, and when there is none; recited is null. GET /reports/student-matrix rows carry classId and conductionOpens. More than 1000 rows in a list is 422 "There are more than 1000 rows. Choose a shorter period". Slice: features/report-student-matrix-rows/ReportStudentMatrixRows.cs. Answers {token (text), name, classId, class, level, from, to, countedFrom, summary{sessions, present, attendance|null, mcqs, mcqsAnswered, mcqAttempted|null, correct, questions, mcqScore|null}, sessions[{date, present (boolean), recitation}], mcqs[{quizId, name, topic, publishedOn, answered (boolean), correct, questions}], recited[{date, class, recitation}]|null, taught[{date, class, held (boolean), reason|null}]|null}; days are YYYY-MM-DD, lists are newest first.
       security:
         - memberToken: []
       parameters:
@@ -2009,6 +2010,7 @@ paths:
         - {name: class_id, in: query, required: true, schema: {type: string}}
         - {name: from, in: query, required: false, schema: {type: string}}
         - {name: to, in: query, required: false, schema: {type: string}}
+        - {name: students, in: query, required: false, schema: {type: string, enum: ["own"]}}
       responses:
         "200":
           description: The body described above
@@ -2024,12 +2026,13 @@ paths:
       operationId: reportStudentMatrixDownload
       summary: The Student Matrix as an xlsx or PDF file
       description: |
-        format must be xlsx or pdf (422, checked before the sign-in), then reports:read (403), then months as GET /reports/student-matrix (422). The same rows as the screen, columns Token, Name, Level, Class, Teacher, Attendance %, MCQs attempted %, MCQ score %, Teaches, Conduction %; a blank is an empty cell. Named Student-matrix-<from>-to-<to>. A load that fails is 500 and no file; a PDF that cannot be rendered is 503. Slice: features/report-student-matrix-download/ReportStudentMatrixDownload.cs.
+        format must be xlsx or pdf (422, checked before the sign-in), then the permission, students and months of GET /reports/student-matrix (403, 422). The same rows as the screen, columns Token, Name, Level, Class, Teacher, Attendance %, MCQs attempted %, MCQ score %, Teaches, Conduction %; a blank is an empty cell. Named Student-matrix-<from>-to-<to>. A load that fails is 500 and no file; a PDF that cannot be rendered is 503. Slice: features/report-student-matrix-download/ReportStudentMatrixDownload.cs.
       security:
         - memberToken: []
       parameters:
         - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
         - {name: months, in: query, required: false, schema: {type: string, enum: ["3", "6", "12"]}}
+        - {name: students, in: query, required: false, schema: {type: string, enum: ["own"]}}
       responses:
         "200":
           description: The file (attachment)

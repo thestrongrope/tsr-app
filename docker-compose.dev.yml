@@ -128,6 +128,12 @@ services:
       TSR_CONTENT_DIR: ${TSR_CONTENT_DIR:-}
       # The browser origins that may call the API (a web build of the app), comma-separated. Empty, the default, allows none.
       TSR_CORS_ORIGINS: ${TSR_CORS_ORIGINS:-}
+      # The connector (sign-in of AI apps, issue 535). Empty, the default, is off; tools/stack-env.sh switches it on for the synthetic test stacks.
+      TSR_CONNECTOR_APPS: ${TSR_CONNECTOR_APPS:-}
+      TSR_CONNECTOR_URL: ${TSR_CONNECTOR_URL:-}
+      TSR_CONNECTOR_WEB_URL: ${TSR_CONNECTOR_WEB_URL:-}
+      TSR_CONNECTOR_USERS: ${TSR_CONNECTOR_USERS:-}
+      TSR_CONNECTOR_STUDENTS: ${TSR_CONNECTOR_STUDENTS:-}
       # The key GET /reports/missing-conduction checks. Empty on the dev stack (the route answers 500); tools/test-stack.sh exports the synthetic one for the test stack and its lanes.
       TSR_REPORT_API_KEY: ${TSR_REPORT_API_KEY:-}
     volumes:
