@@ -30,6 +30,10 @@ cd "$ROOT"
 # The synthetic report key (one copy: docker-compose.test.yml) for the lane stacks too, whose override does not read that file.
 TSR_REPORT_API_KEY="$(sed -n 's/^ *TSR_REPORT_API_KEY: *//p' docker-compose.test.yml | head -1)"
 export TSR_REPORT_API_KEY
+# The synthetic stacks have the connector on (domains/identity/spec/tests/connect.hurl): this stack's gateway, and its web app's port.
+export TSR_CONNECTOR_APPS="claude-code"
+export TSR_CONNECTOR_URL="$TSR_TEST_BASE_URL"
+export TSR_CONNECTOR_WEB_URL="http://localhost:$TSR_TEST_APP_PORT"
 OVERRIDE="docker-compose.test.yml"
 if [ -n "${TSR_STACK:-}" ]; then
   OVERRIDE="$TSR_TEST_VARS_DIR/compose.override.yml"

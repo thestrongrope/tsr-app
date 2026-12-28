@@ -1,11 +1,13 @@
+using System.Buffers.Text;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Builder;
+using System.Web;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,13 +19,15 @@ namespace Tsr.Db.Tests;
 
 /// <summary>
 /// The connector (issue 535): /mcp and its reading tools, through the API as the limited role on <see cref="SavedWeeklyWorld"/>. A tool answers as the route of the same report does for the same person,
-/// never holds what a report does not, and each call is recorded. Connecting is <see cref="ConnectAsync"/>: identity's sign-in replaces it.
+/// never holds what a report does not, and each call is recorded. <see cref="ConnectAsync"/> signs in as an AI app does, through identity.
 /// </summary>
 public sealed partial class ConnectorTests
 {
     private const string Today = "2026-12-16";
     private const string App = "claude-code";
-    private const string TestConnectionHeader = "X-Test-Connection";
+    private const string ClientId = "https://claude.ai/oauth/claude-code-client-metadata";
+    private const string Verifier = "a-verifier-of-this-test-that-is-long-enough-0123456789";
+    private const string Return = "http://localhost:53101/callback";
     private const string Refused = "You do not have permission to do that";
 
     private static readonly string[] Ready =
@@ -37,6 +41,7 @@ public sealed partial class ConnectorTests
     private static readonly string[] AnswerParts = ["title", "period", "filters", "conditions", "columns", "rows", "totalRows", "nextOffset"];
 
     private readonly FixedClock clock = new(At(Today));
+    private readonly Dictionary<int, (string Key, DateTimeOffset Until)> keys = [];
     private MembershipTestKit kit = null!;
     private WebApplicationFactory<Program> connector = null!;
 
@@ -50,11 +55,14 @@ public sealed partial class ConnectorTests
             "truncate platform.made_reports cascade; "
             + "insert into access.user_permissions (user_id, permission) select id, 'saved-reports:create:all' from identity.users where token = 929104");
         kit = Kit(clock);
-        connector = TestApi.Create().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        keys.Clear();
+        connector = TestApi.Create().WithWebHostBuilder(builder =>
         {
-            services.AddSingleton<TimeProvider>(clock);
-            services.AddSingleton<IStartupFilter, TestConnection>();
-        }));
+            builder.UseSetting("TSR_CONNECTOR_APPS", App);
+            builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
+            builder.UseSetting("TSR_CONNECTOR_WEB_URL", "https://app.example.test");
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock));
+        });
     }
 
     [TearDown]
@@ -66,44 +74,73 @@ public sealed partial class ConnectorTests
 
     // ---- connecting ----
 
-    /// <summary>Stands for identity's sign-in until it is merged: a header of this test says who connected which app.</summary>
-    private sealed class TestConnection : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.Use(async (context, then) =>
-            {
-                if (context.Request.Path == "/mcp" && context.Request.Headers.TryGetValue(TestConnectionHeader, out var sent))
-                {
-                    var parts = sent.ToString().Split(' ');
-                    context.SetCaller(new Caller(int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture)));
-                    context.SetConnectedApp(parts[2]);
-                }
-
-                await then(context);
-            });
-            next(app);
-        };
-    }
-
     private async Task<HttpClient> ConnectAsync(int person)
     {
-        var id = await TestDatabase.ScalarAsync<int>($"select id from identity.users where token = {person}", TestDatabase.OwnerConnection);
+        if (!keys.TryGetValue(person, out var held) || held.Until <= clock.Now)
+        {
+            held = (await SignInAsync(person), clock.Now.AddMinutes(50));
+            keys[person] = held;
+        }
+
         var client = connector.CreateClient();
-        client.DefaultRequestHeaders.Add(TestConnectionHeader, $"{id} {person} {App}");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", held.Key);
         return client;
+    }
+
+    // The sign-in of an AI app: it asks, the person allows, it exchanges the code.
+    private async Task<string> SignInAsync(int person)
+    {
+        using var client = connector.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var request = await AskAsync(client);
+
+        using var allowed = await AllowAsync(client, person, request);
+        var body = await allowed.Content.ReadAsStringAsync();
+        Assert.That(allowed.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+        var code = HttpUtility.ParseQueryString(new Uri(JsonNode.Parse(body)!["redirect"]!.GetValue<string>()).Query)["code"]!;
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = Verifier, ["client_id"] = ClientId, ["redirect_uri"] = Return,
+        });
+        using var exchanged = await client.PostAsync("/oauth/token", form);
+        return JsonNode.Parse(await exchanged.Content.ReadAsStringAsync())!["access_token"]!.GetValue<string>();
+    }
+
+    // The AI app's own request, as the browser opens it: the id the Allow page is given.
+    private static async Task<string> AskAsync(HttpClient client)
+    {
+        var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier)));
+        using var asked = await client.GetAsync(
+            $"/oauth/authorize?response_type=code&client_id={Uri.EscapeDataString(ClientId)}&redirect_uri={Uri.EscapeDataString(Return)}&code_challenge={challenge}&code_challenge_method=S256");
+        return asked.Headers.Location!.OriginalString.Split("request=")[1];
+    }
+
+    private static async Task<HttpResponseMessage> AllowAsync(HttpClient client, int person, string request)
+    {
+        using var allow = new HttpRequestMessage(HttpMethod.Post, $"/connected-apps/requests/{request}/allow");
+        foreach (var (name, value) in TestApi.SignedInAs("uid-" + person, MembershipTestKit.EmailOf(person)))
+        {
+            allow.Headers.Add(name, value);
+        }
+
+        return await client.SendAsync(allow);
     }
 
     // ---- reading helpers ----
 
-    private static async Task<string> PostAsync(HttpClient client, string method, string parameters)
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string parameters)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
             Content = new StringContent($$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{parameters}}}""", Encoding.UTF8, "application/json"),
         };
         request.Headers.Add("Accept", "application/json, text/event-stream");
-        using var response = await client.SendAsync(request);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<string> PostAsync(HttpClient client, string method, string parameters)
+    {
+        using var response = await SendAsync(client, method, parameters);
         var body = await response.Content.ReadAsStringAsync();
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
         return body;
@@ -314,10 +351,9 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R88_02_who_may_not_open_or_make_reports_is_told_so()
     {
-        foreach (var tool in Tools)
-        {
-            Assert.That(await RefusalAsync(Plain, tool), Is.EqualTo(Refused), tool);
-        }
+        using var client = connector.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var refused = await AllowAsync(client, Plain, await AskAsync(client));
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         // Who may not make reports gets the ready-made and shared ones.
         Assert.That(await RefusalAsync(Narrow, "list_figures"), Is.EqualTo(Refused));
@@ -531,14 +567,38 @@ public sealed partial class ConnectorTests
         }
     }
 
-    [Test]
-    public async Task A_call_without_a_connection_answers_no_data()
+    [TestCase("tools/call")]
+    [TestCase("tools/list")]
+    [TestCase("initialize")]
+    public async Task Without_a_connection_nothing_is_answered_and_the_app_learns_where_to_sign_in(string method)
     {
         using var client = connector.CreateClient();
 
-        var body = await PostAsync(client, "tools/call", """{"name":"list_reports","arguments":{}}""");
+        using var response = await SendAsync(client, method, """{"name":"list_reports","arguments":{}}""");
 
-        Assert.That(body, Does.Contain("Sign in required").And.Not.Contain("class-summary"));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(response.Headers.WwwAuthenticate.ToString(), Does.Contain("https://api.example.test/.well-known/oauth-protected-resource/mcp"));
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Not.Contain("list_reports"));
+    }
+
+    [TestCase("disconnected", HttpStatusCode.Unauthorized)]
+    [TestCase("role lost", HttpStatusCode.Forbidden)]
+    [TestCase("deletion pending", HttpStatusCode.Forbidden)]
+    public async Task TC_REP_R86_01_the_next_request_is_refused_once(string change, HttpStatusCode expected)
+    {
+        await AnswerAsync(GentsAdmin, "list_reports");
+
+        await TestDatabase.ExecuteAsync(change switch
+        {
+            "disconnected" => "update identity.app_connections set ended_at = now()",
+            "role lost" => $"delete from access.user_roles where user_id = (select id from identity.users where token = {GentsAdmin})",
+            _ => $"insert into identity.account_deletion_requests (token, status, source, requested_at) values ({GentsAdmin}, 'pending', 'app', now())",
+        });
+
+        using var client = await ConnectAsync(GentsAdmin);
+        using var response = await SendAsync(client, "tools/call", """{"name":"list_reports","arguments":{}}""");
+        Assert.That(response.StatusCode, Is.EqualTo(expected));
+        Assert.That(await MembershipTestKit.CountAsync("platform.report_runs"), Is.EqualTo(1));
     }
 
     [GeneratedRegex("(?<![A-Za-z])(WK-(L-)?[0-9]+|AYD1)")]

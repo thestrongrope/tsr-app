@@ -1,0 +1,821 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Web;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using NUnit.Framework;
+using Tsr.Identity.Api;
+using Tsr.Shared.Api;
+
+namespace Tsr.Db.Tests;
+
+/// <summary>
+/// Issue 535, the sign-in for connected AI apps (identity), over HTTP against the real database as the limited role. The test cases are those the plan (PR 536) gives to DB-C.
+/// /mcp is mapped by reporting; here <c>/connector-test</c>, an endpoint of this test marked <c>RequireConnection()</c>, stands for it.
+/// Members: tokens 926001 (super admin), 926002 (gents admin), 926003 (no role), <c>m&lt;token&gt;@example.invalid</c>.
+/// </summary>
+public sealed class AppConnectionTests
+{
+    private const int Super = 926001;
+    private const int Admin = 926002;
+    private const int Plain = 926003;
+
+    private static readonly HttpStatusCode[] OneAllowed = [HttpStatusCode.OK, HttpStatusCode.NotFound];
+    private static readonly HttpStatusCode[] OneExchanged = [HttpStatusCode.OK, HttpStatusCode.BadRequest];
+
+    private int superId;
+    private int adminId;
+    private int plainId;
+
+    [SetUp]
+    public async Task SeedAsync()
+    {
+        await MembershipTestKit.ResetAsync();
+        await TestDatabase.ExecuteAsync("truncate identity.account_deletion_requests, identity.app_connections, identity.app_connection_keys, platform.report_runs restart identity cascade");
+        superId = await MembershipTestKit.AddMemberAsync(Super, "Super Person");
+        adminId = await MembershipTestKit.AddMemberAsync(Admin, "Admin Person");
+        plainId = await MembershipTestKit.AddMemberAsync(Plain, "Plain Person");
+        await TestDatabase.ExecuteAsync($"insert into access.user_roles (user_id, roleid) values ({superId}, 1), ({adminId}, 3)");
+    }
+
+    [Test]
+    public async Task TC_REP_R82_01_A_sign_in_gives_the_AI_app_our_code_and_keys_and_no_member_token()
+    {
+        using var api = new Connector();
+        var flow = new Flow();
+
+        var request = await api.AuthorizeAsync(flow);
+        var back = await api.AllowAsync(Super, request);
+        var keys = await api.ExchangeAsync(flow, back.Code);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(back.Address, Is.EqualTo(flow.Redirect));
+            Assert.That(back.State, Is.EqualTo(flow.State));
+            Assert.That(back.Issuer, Is.EqualTo(Connector.Url));
+            Assert.That(back.Code, Does.Match("^[A-Za-z0-9_-]{43}$"));
+            Assert.That(string.Join(" ", keys.Json.Select(p => p.Key)), Is.EqualTo("access_token token_type expires_in refresh_token scope"));
+            Assert.That(keys.Access, Does.Match("^[A-Za-z0-9_-]{43}$"));
+            Assert.That((string?)keys.Json["token_type"], Is.EqualTo("Bearer"));
+            Assert.That((int?)keys.Json["expires_in"], Is.EqualTo(3600));
+            Assert.That((string?)keys.Json["scope"], Is.EqualTo("reports"));
+            Assert.That(keys.NoStore, Is.True);
+        });
+        Assert.That(await api.ConnectorAsync(keys.Access), Is.EqualTo((HttpStatusCode.OK, $"{Super} claude-code")));
+
+        // Only hashes are stored: no column of either table holds a key as it was sent.
+        var stored = await TextOfAsync("select row_to_json(t)::text from identity.app_connection_keys t union all select row_to_json(t)::text from identity.app_connections t");
+        Assert.That(stored, Does.Not.Contain(keys.Access).And.Not.Contain(keys.Renewal).And.Not.Contain(back.Code).And.Not.Contain(request));
+        Assert.That(await CountAsync("identity.app_connection_keys", $"kind = 'access' and key_hash = '{Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(keys.Access)))}'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_REP_R83_01_The_page_names_the_app_and_without_Allow_no_code_exists()
+    {
+        using var api = new Connector();
+
+        var request = await api.AuthorizeAsync(new Flow());
+        var named = await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request);
+        var mayNot = await api.MemberAsync(Plain, HttpMethod.Get, "/connected-apps/requests/" + request);
+        var mayNotAllow = await api.MemberAsync(Plain, HttpMethod.Post, $"/connected-apps/requests/{request}/allow");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((named.Status, (string?)named.Json["app"]), Is.EqualTo((HttpStatusCode.OK, "Claude Code")));
+            Assert.That(mayNot.Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(mayNotAllow.Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        });
+        Assert.That(await CountAsync("identity.app_connection_keys", "kind <> 'request'"), Is.Zero);
+        Assert.That(await CountAsync("identity.app_connections"), Is.Zero);
+
+        var refused = await api.MemberAsync(Super, HttpMethod.Post, $"/connected-apps/requests/{request}/refuse");
+        var back = new Back((string)refused.Json["redirect"]!);
+
+        Assert.That((back.Error, back.State, back.Issuer), Is.EqualTo(("access_denied", "state-1", Connector.Url)));
+        Assert.That(await CountAsync("identity.app_connection_keys", "kind = 'code'"), Is.Zero);
+        // A request is used once.
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Post, $"/connected-apps/requests/{request}/allow")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task TC_REP_R83_01_A_request_is_over_after_10_minutes_and_is_allowed_only_once()
+    {
+        using var api = new Connector();
+        var old = await api.AuthorizeAsync(new Flow());
+        await TestDatabase.ExecuteAsync("update identity.app_connection_keys set expires_at = expires_at - interval '10 minutes'");
+
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + old)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Post, $"/connected-apps/requests/{old}/allow")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/nonsense")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+
+        var request = await api.AuthorizeAsync(new Flow());
+        var both = await Task.WhenAll(
+            api.MemberAsync(Super, HttpMethod.Post, $"/connected-apps/requests/{request}/allow"),
+            api.MemberAsync(Admin, HttpMethod.Post, $"/connected-apps/requests/{request}/allow"));
+
+        Assert.That(both.Select(r => r.Status).Order(), Is.EqualTo(OneAllowed));
+        Assert.That(await CountAsync("identity.app_connections"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_REP_R83_01_During_a_pilot_only_the_listed_members_may_connect()
+    {
+        using var api = new Connector(users: superId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var request = await api.AuthorizeAsync(new Flow());
+
+        Assert.That((await api.MemberAsync(Admin, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((bool?)(await api.MemberAsync(Admin, HttpMethod.Get, "/connected-apps")).Json["canConnect"], Is.False);
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task TC_REP_R84_01_An_unknown_app_an_app_that_is_off_or_another_return_address_is_refused_and_nothing_is_redirected()
+    {
+        using var api = new Connector();
+        var flow = new Flow();
+        var stranger = "https://stranger.invalid/client\r\n\u001b[31m" + new string('x', 300);
+
+        var replies = new[]
+        {
+            await api.GetAsync(flow.AuthorizePath(clientId: stranger)),
+            await api.GetAsync(flow.AuthorizePath(clientId: Flow.ChatGpt, redirect: "https://chatgpt.com/connector_platform_oauth_redirect")),
+            await api.GetAsync(flow.AuthorizePath(redirect: "https://stranger.invalid/callback")),
+            await api.GetAsync(flow.AuthorizePath() + "&redirect_uri=https%3A%2F%2Fstranger.invalid%2Fcallback"),
+            await api.GetAsync("/oauth/authorize"),
+        };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(replies.Select(r => r.Status), Has.All.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(replies.Select(r => r.Location), Has.All.Null);
+        });
+        Assert.That(await CountAsync("identity.app_connection_keys"), Is.Zero);
+        var logged = api.Logs.Single(l => l.Contains("stranger.invalid", StringComparison.Ordinal));
+        Assert.That(logged.Any(char.IsControl), Is.False);
+        Assert.That(logged, Does.Contain("https://stranger.invalid/client[31m").And.Not.Contain(new string('x', 200)));
+    }
+
+    [TestCase("response_type", "token", "unsupported_response_type")]
+    [TestCase("code_challenge_method", "plain", "invalid_request")]
+    [TestCase("code_challenge", "short", "invalid_request")]
+    [TestCase("resource", "https://other.invalid/mcp", "invalid_target")]
+    [TestCase("state", "a\0b", "invalid_request")]
+    public async Task TC_REP_R84_01_A_listed_app_with_its_own_address_is_told_what_is_wrong(string parameter, string value, string error)
+    {
+        using var api = new Connector();
+        var flow = new Flow();
+
+        var reply = await api.GetAsync(flow.AuthorizePath(replace: (parameter, value)));
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Redirect));
+        var back = new Back(reply.Location!);
+        Assert.That((back.Address, back.Error, back.State, back.Issuer), Is.EqualTo((flow.Redirect, error, parameter == "state" ? null : flow.State, Connector.Url)));
+        Assert.That(await CountAsync("identity.app_connection_keys"), Is.Zero);
+    }
+
+    [Test]
+    public async Task TC_REP_R85_01_A_member_sees_and_ends_only_their_own_and_a_super_admin_can_end_any()
+    {
+        using var api = new Connector();
+        var mine = await api.ConnectAsync(Super);
+        var theirs = await api.ConnectAsync(Admin);
+
+        var list = await api.MemberAsync(Admin, HttpMethod.Get, "/connected-apps");
+        var listed = list.Json["apps"]!.AsArray();
+        var superOwn = (await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json["apps"]!.AsArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((bool?)list.Json["canConnect"], Is.True);
+            Assert.That((string?)list.Json["address"], Is.EqualTo(Connector.Url + "/mcp"));
+            Assert.That(listed, Has.Count.EqualTo(1));
+            Assert.That((string?)listed[0]!["app"], Is.EqualTo("Claude Code"));
+            Assert.That((string?)listed[0]!["connectedAt"], Does.Match(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$"));
+            Assert.That(listed[0]!["lastUsedAt"], Is.Null);
+            Assert.That(superOwn, Has.Count.EqualTo(1));
+        });
+
+        var superConnection = (int)superOwn[0]!["id"]!;
+        Assert.That((await api.MemberAsync(Admin, HttpMethod.Delete, "/connected-apps/" + superConnection)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await api.ConnectorAsync(mine.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await api.MemberAsync(Admin, HttpMethod.Get, "/admin/connected-apps")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await api.MemberAsync(Admin, HttpMethod.Delete, "/admin/connected-apps/" + superConnection)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+
+        var all = (await api.MemberAsync(Super, HttpMethod.Get, "/admin/connected-apps")).Json["apps"]!.AsArray();
+        Assert.That(string.Join(", ", all.Select(a => (string)a!["person"]!).Order()), Is.EqualTo("Admin Person, Super Person"));
+        var adminConnection = (int)all.Single(a => (string)a!["person"]! == "Admin Person")!["id"]!;
+
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Delete, "/admin/connected-apps/" + adminConnection)).Status, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Delete, "/admin/connected-apps/" + adminConnection)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await api.ConnectorAsync(theirs.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.RenewAsync(theirs.Renewal)).Error, Is.EqualTo("invalid_grant"));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Delete, "/connected-apps/" + superConnection)).Status, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await api.ConnectorAsync(mine.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json["apps"]!.AsArray(), Is.Empty);
+    }
+
+    [Test]
+    public async Task TC_REP_R87_01_A_connector_key_opens_no_member_route_and_a_member_token_does_not_open_the_connector()
+    {
+        using var api = new Connector();
+        var keys = await api.ConnectAsync(Super);
+        // The real verifier: the stub of the other tests would take any request for a signed-in member.
+        using var real = new Connector(realSignIn: true);
+        var routes = CatalogRoutes().Where(r => r.Auth is not ("public" or "connection")).ToList();
+        Assert.That(routes, Has.Count.GreaterThan(200));
+
+        var opened = new List<string>();
+        foreach (var route in routes)
+        {
+            var reply = await real.BearerAsync(new HttpMethod(route.Method), route.Path + "?format=xlsx", keys.Access);
+            if (reply.Status != HttpStatusCode.Unauthorized)
+            {
+                opened.Add($"{route.Method} {route.Path} {(int)reply.Status}");
+            }
+        }
+
+        Assert.That(opened, Is.Empty);
+        Assert.That((await real.BearerAsync(HttpMethod.Get, "/quiz/info?code=x1", keys.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+        // And the other way: a sign-in token as a member holds it is not a connector key.
+        var member = await real.BearerAsync(HttpMethod.Post, "/connector-test", "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1aWQtOTI2MDAxIn0.");
+        Assert.That(member.Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That(member.Challenge, Is.EqualTo($"Bearer resource_metadata=\"{Connector.Url}/.well-known/oauth-protected-resource/mcp\", scope=\"reports\""));
+        // A renewal key and a code are not access keys.
+        Assert.That((await real.ConnectorAsync(keys.Renewal)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await real.ConnectorAsync(keys.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task TC_REP_R87_02_A_connection_unused_for_90_days_is_over()
+    {
+        using var api = new Connector();
+        var keys = await api.ConnectAsync(Super);
+        await TestDatabase.ExecuteAsync("update identity.app_connections set created_at = now() - interval '200 days', last_used_at = now() - interval '89 days'");
+        var renewed = await api.RenewAsync(keys.Renewal);
+        Assert.That(renewed.Status, Is.EqualTo(HttpStatusCode.OK));
+
+        await TestDatabase.ExecuteAsync("update identity.app_connections set last_used_at = now() - interval '91 days'");
+
+        Assert.That((await api.RenewAsync(renewed.Renewal)).Error, Is.EqualTo("invalid_grant"));
+        Assert.That((await api.ConnectorAsync(renewed.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json["apps"]!.AsArray(), Is.Empty);
+    }
+
+    [Test]
+    public async Task TC_REP_R97_01_With_no_app_switched_on_every_connector_route_is_404()
+    {
+        string access;
+        using (var on = new Connector())
+        {
+            access = (await on.ConnectAsync(Super)).Access;
+        }
+
+        using var off = new Connector(apps: "");
+        var flow = new Flow();
+        var replies = new Dictionary<string, HttpStatusCode>
+        {
+            ["protected resource"] = (await off.GetAsync("/.well-known/oauth-protected-resource/mcp")).Status,
+            ["authorization server"] = (await off.GetAsync("/.well-known/oauth-authorization-server")).Status,
+            ["authorize"] = (await off.GetAsync(flow.AuthorizePath())).Status,
+            ["token"] = (await off.ExchangeAsync(flow, "code")).Status,
+            ["request"] = (await off.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/x")).Status,
+            ["allow"] = (await off.MemberAsync(Super, HttpMethod.Post, "/connected-apps/requests/x/allow")).Status,
+            ["refuse"] = (await off.MemberAsync(Super, HttpMethod.Post, "/connected-apps/requests/x/refuse")).Status,
+            ["list"] = (await off.MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Status,
+            ["delete"] = (await off.MemberAsync(Super, HttpMethod.Delete, "/connected-apps/1")).Status,
+            ["admin list"] = (await off.MemberAsync(Super, HttpMethod.Get, "/admin/connected-apps")).Status,
+            ["admin delete"] = (await off.MemberAsync(Super, HttpMethod.Delete, "/admin/connected-apps/1")).Status,
+            ["connector"] = (await off.ConnectorAsync(access)).Status,
+            ["connector without a key"] = (await off.BearerAsync(HttpMethod.Post, "/connector-test", null)).Status,
+        };
+
+        Assert.That(replies.Where(r => r.Value != HttpStatusCode.NotFound), Is.Empty);
+    }
+
+    [Test]
+    public async Task TC_REP_R98_01_Completing_an_account_deletion_deletes_the_connections_and_the_log()
+    {
+        using var api = new Connector();
+        var gone = await api.ConnectAsync(Admin);
+        var kept = await api.ConnectAsync(Super);
+        await TestDatabase.ExecuteAsync($"insert into platform.report_runs (user_id, report_key, version, kind, gender, searched, rows) values ({adminId}, 'class-summary', 1, 'view', 1, false, 3), ({superId}, 'class-summary', 1, 'view', 1, false, 3)");
+        await TestDatabase.ExecuteAsync(
+            $"insert into identity.account_deletion_requests (id, token, status, source, requested_at, confirmation_sent_at) values (9926001, {Admin}, 'pending', 'app', now(), now())");
+
+        var reply = await api.MemberAsync(Super, HttpMethod.Post, "/admin/deletion-requests/9926001/complete");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("identity.app_connections", $"user_id = {adminId}"), Is.Zero);
+        Assert.That(await CountAsync("identity.app_connection_keys", "connection_id is not null"), Is.EqualTo(3), "the other member's code and two keys");
+        Assert.That(await CountAsync("platform.report_runs", $"user_id = {adminId}"), Is.Zero);
+        Assert.That((await api.ConnectorAsync(gone.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.ConnectorAsync(kept.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task TC_REP_R98_01_Removing_a_users_row_removes_its_connections()
+    {
+        using var api = new Connector();
+        await api.ConnectAsync(Admin);
+
+        await TestDatabase.ExecuteAsync($"delete from access.user_roles where user_id = {adminId}; delete from membership.member_profiles where user_id = {adminId}; delete from identity.users where id = {adminId}");
+
+        Assert.That(await CountAsync("identity.app_connections"), Is.Zero);
+        Assert.That(await CountAsync("identity.app_connection_keys", "connection_id is not null"), Is.Zero);
+    }
+
+    [TestCase("wrong verifier")]
+    [TestCase("another app")]
+    [TestCase("another return address")]
+    [TestCase("late")]
+    [TestCase("not a code")]
+    [TestCase("a NUL byte")]
+    public async Task TC_OAUTH_01_A_code_is_refused(string fault)
+    {
+        using var api = new Connector(apps: "claude-code,chatgpt");
+        var flow = new Flow();
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+        if (fault == "late")
+        {
+            await TestDatabase.ExecuteAsync("update identity.app_connection_keys set expires_at = expires_at - interval '60 seconds' where kind = 'code'");
+        }
+
+        var reply = fault switch
+        {
+            "wrong verifier" => await api.ExchangeAsync(flow, code, verifier: new string('w', 43)),
+            "another app" => await api.ExchangeAsync(flow, code, clientId: Flow.ChatGpt),
+            "another return address" => await api.ExchangeAsync(flow, code, redirect: "http://localhost:1/callback"),
+            "not a code" => await api.ExchangeAsync(flow, "nonsense"),
+            "a NUL byte" => await api.ExchangeAsync(flow, code, redirect: "http://localhost:1/callback\0"),
+            _ => await api.ExchangeAsync(flow, code),
+        };
+
+        Assert.That((reply.Status, reply.Error, reply.NoStore), Is.EqualTo((HttpStatusCode.BadRequest, "invalid_grant", true)));
+    }
+
+    [Test]
+    public async Task TC_OAUTH_01_A_code_used_twice_ends_the_connection()
+    {
+        using var api = new Connector();
+        var flow = new Flow();
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+        var first = await api.ExchangeAsync(flow, code);
+
+        var second = await api.ExchangeAsync(flow, code);
+
+        Assert.That(second.Error, Is.EqualTo("invalid_grant"));
+        Assert.That((await api.ConnectorAsync(first.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.RenewAsync(first.Renewal)).Error, Is.EqualTo("invalid_grant"));
+    }
+
+    [Test]
+    public async Task TC_OAUTH_01_Of_two_exchanges_of_one_code_at_once_one_wins()
+    {
+        using var api = new Connector();
+        var flow = new Flow();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+
+            var both = await Task.WhenAll(api.ExchangeAsync(flow, code), api.ExchangeAsync(flow, code));
+
+            Assert.That(both.Select(r => r.Status).Order(), Is.EqualTo(OneExchanged));
+        }
+    }
+
+    [Test]
+    public async Task TC_OAUTH_01_A_renewal_key_changes_and_an_old_one_ends_the_connection_after_60_seconds()
+    {
+        using var api = new Connector();
+        var first = await api.ConnectAsync(Super);
+
+        var second = await api.RenewAsync(first.Renewal);
+        var again = await api.RenewAsync(first.Renewal);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(second.Renewal, Is.Not.EqualTo(first.Renewal));
+            Assert.That(again.Status, Is.EqualTo(HttpStatusCode.OK), "two windows of one app send the same key");
+        });
+        Assert.That((await api.ConnectorAsync(second.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await api.ConnectorAsync(again.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+
+        await TestDatabase.ExecuteAsync("update identity.app_connection_keys set used_at = used_at - interval '61 seconds' where used_at is not null");
+
+        Assert.That((await api.RenewAsync(first.Renewal)).Error, Is.EqualTo("invalid_grant"));
+        Assert.That((await api.ConnectorAsync(second.Access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.RenewAsync(second.Renewal)).Error, Is.EqualTo("invalid_grant"));
+    }
+
+    [Test]
+    public async Task The_token_route_answers_the_standard_s_errors_and_takes_only_our_own_resource()
+    {
+        using var api = new Connector();
+        var flow = new Flow();
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+
+        var replies = new[]
+        {
+            (await api.TokenAsync(("grant_type", "password"), ("client_id", Flow.ClaudeCode)), "unsupported_grant_type"),
+            (await api.TokenAsync(("client_id", Flow.ClaudeCode)), "invalid_request"),
+            (await api.TokenAsync(("grant_type", "refresh_token"), ("client_id", "https://stranger.invalid/x")), "invalid_client"),
+            (await api.TokenAsync(("grant_type", "refresh_token"), ("client_id", Flow.ClaudeCode), ("client_id", Flow.ClaudeCode)), "invalid_request"),
+            (await api.ExchangeAsync(flow, code, resource: "https://other.invalid/mcp"), "invalid_target"),
+            (await api.TokenAsync(("grant_type", "refresh_token"), ("client_id", Flow.ClaudeCode), ("refresh_token", new string('a', 20000))), "invalid_request"),
+        };
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (reply, error) in replies)
+            {
+                Assert.That((reply.Error, reply.NoStore), Is.EqualTo((error, true)));
+            }
+        });
+        Assert.That((await api.ExchangeAsync(flow, code, resource: Connector.Url + "/mcp")).Status, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task The_public_routes_are_limited_by_address()
+    {
+        using var api = new Connector();
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 70; i++)
+        {
+            statuses.Add((await api.TokenAsync(("grant_type", "password"))).Status);
+        }
+
+        Assert.That(statuses, Has.Some.EqualTo(HttpStatusCode.TooManyRequests));
+        Assert.That(statuses[0], Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task The_two_documents_name_our_addresses()
+    {
+        using var api = new Connector();
+
+        var resource = JsonNode.Parse((await api.GetAsync("/.well-known/oauth-protected-resource/mcp")).Body)!;
+        var server = JsonNode.Parse((await api.GetAsync("/.well-known/oauth-authorization-server")).Body)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((string?)resource["resource"], Is.EqualTo(Connector.Url + "/mcp"));
+            Assert.That((string?)resource["authorization_servers"]![0], Is.EqualTo(Connector.Url));
+            Assert.That((string?)server["issuer"], Is.EqualTo(Connector.Url));
+            Assert.That((string?)server["authorization_endpoint"], Is.EqualTo(Connector.Url + "/oauth/authorize"));
+            Assert.That((string?)server["token_endpoint"], Is.EqualTo(Connector.Url + "/oauth/token"));
+            Assert.That((string?)server["code_challenge_methods_supported"]![0], Is.EqualTo("S256"));
+            Assert.That((string?)server["token_endpoint_auth_methods_supported"]![0], Is.EqualTo("none"));
+            Assert.That((bool?)server["client_id_metadata_document_supported"], Is.True);
+            Assert.That((bool?)server["authorization_response_iss_parameter_supported"], Is.True);
+        });
+    }
+
+    [TestCase("role lost", HttpStatusCode.Forbidden)]
+    [TestCase("deletion pending", HttpStatusCode.Forbidden)]
+    [TestCase("key over", HttpStatusCode.Unauthorized)]
+    public async Task Every_request_on_the_connector_reads_the_state(string change, HttpStatusCode expected)
+    {
+        using var api = new Connector();
+        var keys = await api.ConnectAsync(Admin);
+        Assert.That((await api.ConnectorAsync(keys.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+
+        await TestDatabase.ExecuteAsync(change switch
+        {
+            "role lost" => $"delete from access.user_roles where user_id = {adminId}",
+            "deletion pending" => $"insert into identity.account_deletion_requests (token, status, source, requested_at) values ({Admin}, 'pending', 'app', now())",
+            _ => "update identity.app_connection_keys set expires_at = now() - interval '1 second' where kind = 'access'",
+        });
+
+        Assert.That((await api.ConnectorAsync(keys.Access)).Status, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task An_app_switched_off_is_refused_at_once()
+    {
+        string access;
+        using (var both = new Connector(apps: "claude-code,chatgpt"))
+        {
+            access = (await both.ConnectAsync(Super)).Access;
+        }
+
+        using var other = new Connector(apps: "chatgpt");
+
+        Assert.That((await other.ConnectorAsync(access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task Last_use_is_written_at_most_once_a_minute()
+    {
+        using var api = new Connector();
+        var keys = await api.ConnectAsync(Super);
+        const string LastUsed = "select last_used_at::text from identity.app_connections";
+
+        await api.ConnectorAsync(keys.Access);
+        var first = await TextOfAsync(LastUsed);
+        await api.ConnectorAsync(keys.Access);
+
+        Assert.That(first, Is.Not.Empty);
+        Assert.That(await TextOfAsync(LastUsed), Is.EqualTo(first));
+
+        await TestDatabase.ExecuteAsync("update identity.app_connections set last_used_at = now() - interval '2 minutes'");
+        var old = await TextOfAsync(LastUsed);
+        await api.ConnectorAsync(keys.Access);
+        Assert.That(await TextOfAsync(LastUsed), Is.Not.EqualTo(old));
+    }
+
+    [Test]
+    public async Task No_route_of_the_connector_needs_two_database_connections_at_once()
+    {
+        using var api = new Connector(onePooledConnection: true);
+
+        var keys = await api.ConnectAsync(Admin);
+        var renewed = await api.RenewAsync(keys.Renewal);
+        var request = await api.AuthorizeAsync(new Flow());
+
+        Assert.That((await api.ConnectorAsync(renewed.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Post, $"/connected-apps/requests/{request}/refuse")).Status, Is.EqualTo(HttpStatusCode.OK));
+        var listed = (await api.MemberAsync(Admin, HttpMethod.Get, "/connected-apps")).Json["apps"]!.AsArray();
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/admin/connected-apps")).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await api.MemberAsync(Admin, HttpMethod.Delete, "/connected-apps/" + (int)listed[0]!["id"]!)).Status, Is.EqualTo(HttpStatusCode.NoContent));
+    }
+
+    private static Task<long> CountAsync(string table, string where = "true") => MembershipTestKit.CountAsync(table, where);
+
+    private static async Task<string> TextOfAsync(string query) =>
+        await TestDatabase.ScalarAsync<string>($"select coalesce(string_agg(q.v, E'\\n'), '') from ({query}) q(v)", TestDatabase.OwnerConnection);
+
+    // docs/specs/initial-build/operations.csv: method, path, domain, auth kind, state.
+    private static IEnumerable<(string Method, string Path, string Auth)> CatalogRoutes() =>
+        File.ReadAllLines(System.IO.Path.Combine(TestDatabase.RepoRoot(), "docs", "specs", "initial-build", "operations.csv"))
+            .Skip(1)
+            .Where(line => line.Length > 0)
+            .Select(line => line.Split(','))
+            .Select(f => (f[0], System.Text.RegularExpressions.Regex.Replace(f[1], @"\{[^}/]+\}", "1"), f[3]));
+
+    /// <summary>One sign-in as an AI app makes it: its PKCE verifier and where it wants to return.</summary>
+    private sealed record Flow
+    {
+        public const string ClaudeCode = "https://claude.ai/oauth/claude-code-client-metadata";
+        public const string ChatGpt = "https://chatgpt.com/oauth/client.json";
+
+        public string Verifier { get; } = new('v', 50);
+
+        public string State { get; } = "state-1";
+
+        public string Redirect { get; } = "http://localhost:53101/callback";
+
+        public string AuthorizePath(string? clientId = null, string? redirect = null, (string Name, string Value)? replace = null)
+        {
+            var query = new Dictionary<string, string>
+            {
+                ["response_type"] = "code",
+                ["client_id"] = clientId ?? ClaudeCode,
+                ["redirect_uri"] = redirect ?? Redirect,
+                ["code_challenge"] = Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
+                ["code_challenge_method"] = "S256",
+                ["state"] = State,
+                ["scope"] = "reports",
+            };
+            if (replace is var (name, value))
+            {
+                query[name] = value;
+            }
+
+            return "/oauth/authorize?" + string.Join('&', query.Select(p => p.Key + "=" + Uri.EscapeDataString(p.Value)));
+        }
+    }
+
+    /// <summary>The address a sign-in returns to, taken apart.</summary>
+    private sealed class Back(string location)
+    {
+        private readonly System.Collections.Specialized.NameValueCollection query = HttpUtility.ParseQueryString(new Uri(location).Query);
+
+        public string Address => location.Split('?')[0];
+
+        public string Code => query["code"] ?? string.Empty;
+
+        public string? Error => query["error"];
+
+        public string? State => query["state"];
+
+        public string? Issuer => query["iss"];
+    }
+
+    private sealed record Reply(HttpStatusCode Status, string Body, string? Location = null, bool NoStore = false, string? Challenge = null)
+    {
+        public JsonObject Json => JsonNode.Parse(Body)!.AsObject();
+
+        public string? Error => Status == HttpStatusCode.OK ? null : (string?)Json["error"];
+
+        public string Access => (string)Json["access_token"]!;
+
+        public string Renewal => (string)Json["refresh_token"]!;
+    }
+
+    private sealed class Connector : IDisposable
+    {
+        public const string Url = "https://api.example.test";
+        public const string Web = "https://app.example.test";
+
+        private readonly WebApplicationFactory<Program> factory;
+        private readonly HttpClient client;
+        private readonly Lines logs = new();
+
+        public Connector(string apps = "claude-code", string users = "", bool realSignIn = false, bool onePooledConnection = false)
+        {
+            var host = realSignIn ? RealSignIn() : TestApi.Create();
+            factory = host.WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("TSR_CONNECTOR_APPS", apps);
+                builder.UseSetting("TSR_CONNECTOR_URL", Url);
+                builder.UseSetting("TSR_CONNECTOR_WEB_URL", Web);
+                builder.UseSetting("TSR_CONNECTOR_USERS", users);
+                builder.ConfigureTestServices(services =>
+                {
+                    services.AddSingleton<IStartupFilter, TestConnectorEndpoint>();
+                    services.AddSingleton<ILoggerProvider>(logs);
+                    services.AddSingleton<IFirebaseAccounts>(new RecordingFirebase());
+                    if (onePooledConnection)
+                    {
+                        services.AddSingleton<NpgsqlDataSource>(OneConnection);
+                    }
+                });
+            });
+            client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        }
+
+        public IEnumerable<string> Logs => logs.All;
+
+        public Task<Reply> GetAsync(string path) => SendAsync(new HttpRequestMessage(HttpMethod.Get, path));
+
+        public async Task<string> AuthorizeAsync(Flow flow)
+        {
+            var reply = await GetAsync(flow.AuthorizePath());
+            Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Redirect), reply.Body);
+            var start = Web + "/#/connect?request=";
+            Assert.That(reply.Location, Does.StartWith(start));
+            return reply.Location![start.Length..];
+        }
+
+        public Task<Reply> MemberAsync(int token, HttpMethod method, string path)
+        {
+            var request = new HttpRequestMessage(method, path);
+            foreach (var (name, value) in TestApi.SignedInAs("uid-" + token, MembershipTestKit.EmailOf(token)))
+            {
+                request.Headers.Add(name, value);
+            }
+
+            return SendAsync(request);
+        }
+
+        public async Task<Back> AllowAsync(int token, string request)
+        {
+            var reply = await MemberAsync(token, HttpMethod.Post, $"/connected-apps/requests/{request}/allow");
+            Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+            return new Back((string)reply.Json["redirect"]!);
+        }
+
+        public async Task<Reply> ConnectAsync(int token)
+        {
+            var flow = new Flow();
+            var back = await AllowAsync(token, await AuthorizeAsync(flow));
+            var keys = await ExchangeAsync(flow, back.Code);
+            Assert.That(keys.Status, Is.EqualTo(HttpStatusCode.OK), keys.Body);
+            return keys;
+        }
+
+        public Task<Reply> ExchangeAsync(Flow flow, string code, string? verifier = null, string? clientId = null, string? redirect = null, string? resource = null)
+        {
+            var form = new List<(string, string)>
+            {
+                ("grant_type", "authorization_code"), ("code", code), ("code_verifier", verifier ?? flow.Verifier),
+                ("client_id", clientId ?? Flow.ClaudeCode), ("redirect_uri", redirect ?? flow.Redirect),
+            };
+            if (resource is not null)
+            {
+                form.Add(("resource", resource));
+            }
+
+            return TokenAsync([.. form]);
+        }
+
+        public Task<Reply> RenewAsync(string renewal) =>
+            TokenAsync(("grant_type", "refresh_token"), ("refresh_token", renewal), ("client_id", Flow.ClaudeCode));
+
+        public Task<Reply> TokenAsync(params (string Name, string Value)[] form) =>
+            SendAsync(new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+            {
+                Content = new FormUrlEncodedContent(form.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))),
+            });
+
+        public Task<Reply> BearerAsync(HttpMethod method, string path, string? key)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (key is not null)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            }
+
+            return SendAsync(request);
+        }
+
+        public async Task<(HttpStatusCode Status, string Body)> ConnectorAsync(string key)
+        {
+            var reply = await BearerAsync(HttpMethod.Post, "/connector-test", key);
+            return (reply.Status, reply.Body);
+        }
+
+        public void Dispose()
+        {
+            client.Dispose();
+            factory.Dispose();
+        }
+
+        private async Task<Reply> SendAsync(HttpRequestMessage request)
+        {
+            using (request)
+            {
+                using var response = await client.SendAsync(request);
+                return new Reply(
+                    response.StatusCode,
+                    await response.Content.ReadAsStringAsync(),
+                    response.Headers.Location?.OriginalString,
+                    response.Headers.CacheControl?.NoStore ?? false,
+                    response.Headers.WwwAuthenticate.ToString());
+            }
+        }
+
+        private static WebApplicationFactory<Program> RealSignIn() =>
+            new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("TSR_DB", TestDatabase.AppConnection);
+                builder.UseSetting("TSR_FIREBASE_PROJECT_ID", "demo-tsr-test");
+                builder.UseSetting("TSR_AUTH_EMULATOR_HOST", "localhost:9099");
+                builder.UseSetting("TSR_GOTENBERG_URL", "http://gotenberg.invalid:3000");
+                builder.UseSetting("TSR_YOUTUBE_CHANNEL_ID", string.Empty);
+                builder.UseSetting("TSR_EVENT_CALENDAR_URL", string.Empty);
+            });
+
+        // The shared source's settings with a pool of one, as IdentityPoolTests.
+        private static NpgsqlDataSource OneConnection(IServiceProvider services)
+        {
+            var connection = new NpgsqlConnectionStringBuilder(services.GetRequiredService<DbSettings>().ConnectionString) { Pooling = true, MaxPoolSize = 1, Timeout = 5, CommandTimeout = 5 };
+            return new NpgsqlSlimDataSourceBuilder(connection.ConnectionString).EnableArrays().EnableTransportSecurity().Build();
+        }
+    }
+
+    /// <summary>Stands for /mcp: an endpoint marked as the connector's, that answers who called and with which app.</summary>
+    private sealed class TestConnectorEndpoint : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, run) =>
+            {
+                if (context.Request.Path == "/connector-test")
+                {
+                    context.SetEndpoint(new Endpoint(
+                        called => called.Response.WriteAsync(called.GetCaller()!.Token + " " + called.GetConnectedApp()),
+                        new EndpointMetadataCollection(new ConnectionRoute()),
+                        "connector-test"));
+                }
+
+                return run(context);
+            });
+            next(app);
+        };
+    }
+
+    private sealed class Lines : ILoggerProvider, ILogger
+    {
+        private readonly ConcurrentQueue<string> lines = new();
+
+        public IEnumerable<string> All => lines;
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            lines.Enqueue(formatter(state, exception));
+
+        public void Dispose()
+        {
+        }
+    }
+}

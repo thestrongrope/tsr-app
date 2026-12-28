@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/version/release_notes_screen.dart';
@@ -35,10 +36,15 @@ class MeScreen extends ConsumerWidget {
         .watch(capabilitiesProvider)
         .canManageOwnParents;
 
-    // No entry, and no error, unless the server says this person can connect
-    // (it answers 404 while the connector is off).
-    final canConnect =
-        ref.watch(connectedAppsProvider).asData?.value.canConnect ?? false;
+    // The server answers 404 while the connector is off: no entry and no error.
+    // Otherwise it is there for who can connect, has an app to disconnect, or
+    // looks after everyone's.
+    final connected = ref.watch(connectedAppsProvider).asData?.value;
+    final showConnectedApps =
+        connected != null &&
+        (connected.canConnect ||
+            connected.apps.isNotEmpty ||
+            ref.watch(capabilitiesProvider).canManagePermissions);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -88,7 +94,7 @@ class MeScreen extends ConsumerWidget {
               badge: unreadCount,
               onTap: () => context.push(AppRoutes.notifications),
             ),
-            if (canConnect)
+            if (showConnectedApps)
               _MeTile(
                 icon: Icons.hub_outlined,
                 label: 'Connected apps',

@@ -66,9 +66,27 @@ void main() {
   });
 
   testWidgets('TC-REP-R85-01 cannot connect: no entry', (tester) async {
-    repository.canConnect = false;
+    repository
+      ..canConnect = false
+      ..apps = [];
     await pump(tester, const MeScreen());
     expect(find.text('Connected apps'), findsNothing);
+  });
+
+  testWidgets('TC-REP-R85-01 cannot connect any more: the entry stays while an '
+      'app is connected, to end it', (tester) async {
+    repository.canConnect = false;
+    await pump(tester, const MeScreen());
+    expect(find.text('Connected apps'), findsOneWidget);
+  });
+
+  testWidgets('TC-REP-R85-01 a super admin who cannot connect still reaches '
+      'everyone\'s', (tester) async {
+    repository
+      ..canConnect = false
+      ..apps = [];
+    await pump(tester, const MeScreen(), superAdmin: true);
+    expect(find.text('Connected apps'), findsOneWidget);
   });
 
   testWidgets('TC-REP-R85-01 404, the feature off: no entry and no error', (

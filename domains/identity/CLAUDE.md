@@ -15,13 +15,14 @@ Every operation of this domain is built (no `api/Planned.cs`). Routes and shapes
 | Member middleware, failure table, per-request sign-in write | built; `api/CallerMiddleware.cs` |
 | `POST /auth/link` (create route) | the sign-in is this domain's middleware and its contract is `spec/tests/link-account.hurl`; the route itself is membership's slice `link-account`, because `me` is the member's profile (the sixteen fields of `GET /me`, which the app reads right after sign-in) |
 | `/me/deletion-request` (3), the six `/admin/deletion-requests` routes (list, raise, hold, confirmation-sent, complete), `/auth/debug-token` | built; `api/features/` |
+| Sign-in for connected AI apps (issue 535) | built; see "Connected AI apps" below |
 | Claim sync | not started |
 
 ## Owns
 
 Schema `identity`: `users` (identity columns only; the profile columns, `gender` included, moved to
 `membership.member_profiles`, the role to `access.user_roles`), `token_aliases` (PHP's table: `old_token` primary key, `member_token`, `linked_by`, `linked_at`; the numbers retired by an extra-student link, which the allocator never issues again; nothing writes it until issue 169 part 4), and `account_deletion_requests` (all of PHP's columns;
-`source` has a CHECK, and one live request per member is a partial unique index in place of PHP's generated `active_token`).
+`source` has a CHECK, and one live request per member is a partial unique index in place of PHP's generated `active_token`), `app_connections` and `app_connection_keys` (the connector; every key is stored as SHA-256 hex only).
 
 ## Dependencies
 
@@ -55,6 +56,19 @@ Order of checks, every refusal and the events: the header and comments of
 - Feedback of every row is erased; the queued messages of every row's mobile (distinct) are redacted.
 - Firebase deletion goes through `IFirebaseAccounts` (real client with `TSR_GOOGLE_SERVICE_ACCOUNT_B64`; none without it, every completion then refused 409; emulator mode no-op).
 - Events: completing writes `identity.member_erased` and `identity.deletion_completed`; the other state changes write `identity.deletion_requested`, `_cancelled`, `_held`.
+
+## Connected AI apps (the connector)
+
+A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clients), so that a member's AI app gets a key that opens `/mcp` and nothing else. Shapes: `spec/api.yaml`; shared with the other parts: `docs/specs/connector/contract.md`. What an agent must not break:
+
+- **Off by default.** `TSR_CONNECTOR_APPS` empty: every route of it is 404 before any sign-in. Apps on without `TSR_CONNECTOR_URL` and `TSR_CONNECTOR_WEB_URL`, or a mistyped value: the API does not start (`api/ConnectorSettings.cs`).
+- **The apps** are in code (`api/domain/ConnectedApps.cs`): `client_id` compared, never fetched; return addresses exact, a loopback port aside. Nothing is redirected until both are proven. `claude` has no `client_id` yet.
+- **`.RequireConnection()`** (`api/ConnectionGate.cs`, called by `CallerMiddleware`): every request reads the connection, the app, the `users` row, the deletion gate, the pilot list and `reports:read`. A member route never accepts a connector key (it is not a Firebase token) and the connector never accepts a Firebase one.
+- **Once only:** a request, a code and a renewal key are each consumed by one statement. A code used again, or a renewal key again after 60 seconds, ends the connection.
+- **Deletion:** completing an account deletion deletes the connections explicitly (the `users` row stays, so no cascade fires).
+- Keys, codes and tokens are never logged.
+
+Tests: `db/tests/AppConnectionTests.cs`, `spec/tests/connect.hurl` (test stack; `tools/test-stack.sh` switches the connector on), unit tests next to the code.
 
 ## How a request is judged
 
