@@ -66,7 +66,7 @@ internal static class ReportRunSlice
             return refusal!;
         }
 
-        if (!limits.AllowsScreen(report.Lines.Count))
+        if (!limits.AllowsScreen(definition, report.Lines.Count))
         {
             return ReportOpening.TooLarge();
         }

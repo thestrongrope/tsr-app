@@ -12,7 +12,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-download` | `GET /saved-reports/{key}/download` | built (xlsx or PDF through platform's `ReportExport`) |
 | `report-message` | `POST /saved-reports/{key}/rows/{id}/message` | built; the WhatsApp text, and with `open` the teacher's number after the record |
 
-Ten reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
+Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly`, `class-sessions`, `subjects-taught`, `active-teachers` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
 ## Owns
 
@@ -43,6 +43,8 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 - A teacher's number leaves only in the answer to `open: true`, after the record is committed; never log it, the text or a name.
 - A `Count` figure counts the items its `Behind` names, so never give a count its own source of truth.
 - A `Figure` is worked out by the source (`ClassFigures` in classes); one that opens must have as many items behind it (`SavedClassReportTests.cs` counts them). Class summary and Conduction answer as `GET /reports/summary` and `/conduction` do, and the Weekly report as `/weekly`, compared over HTTP there.
+- `Words` are texts the source gives by column key (`ClassLists` in classes). Class sessions, Subjects taught and Active teachers answer as `GET /reports/class-sessions`, `/subject-conduction` and `/active-teachers` do, compared over HTTP in `SavedClassListTests.cs`.
+- A row is of one class, except a teacher's: `ListedClass.Classes` holds every class it is about, and the filters keep the row when one of them matches. Its `id` is the first class, never a member number. An `id` may repeat (a row for each week), so a report with repeated ids opens nothing.
 - A share is named by what it is a share of, never "Conduction %" (REP-R53).
 - The weekly reports answer as This Week and the pending report do: `db/tests/SavedWeeklyReportTests.cs` compares them over HTTP.
 
@@ -54,6 +56,6 @@ None.
 
 ```
 dotnet test domains/reporting/api/tests                               # runner and limits
-dotnet test db/tests --filter "FullyQualifiedName~SavedReportTests|FullyQualifiedName~SavedWeeklyReportTests|FullyQualifiedName~SavedClassReportTests|FullyQualifiedName~ReportMessageTests"   # over HTTP (Docker)
+dotnet test db/tests --filter "FullyQualifiedName~SavedReportTests|FullyQualifiedName~SavedWeeklyReportTests|FullyQualifiedName~SavedClassReportTests|FullyQualifiedName~SavedClassListTests|FullyQualifiedName~ReportMessageTests"   # over HTTP (Docker)
 tools/contract-reports2.sh test                                       # spec/tests/*.hurl with the reports2 fixtures
 ```

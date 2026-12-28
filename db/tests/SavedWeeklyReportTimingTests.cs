@@ -54,6 +54,7 @@ public sealed class SavedWeeklyReportTimingTests
         {
             ("forms-not-filled", null, ""), ("forms-late", "late", ""), ("classes-not-held", "finding", ""), ("subjects-not-taught", "finding", ""), ("low-attendance", "finding", ""),
             ("pending-work", "mcqExpected", ""), ("pending-work", null, "?from=2025-12-15&to=2026-12-15"), ("mcq-adherence", "expected", ""),
+            ("class-sessions", "period", ""), ("class-sessions", "period", "?from=2025-12-15&to=2026-12-15"), ("subjects-taught", null, ""), ("active-teachers", null, ""),
         })
         {
             var (listed, id) = await TimeAsync(kit, key + asked, 2000, slow);

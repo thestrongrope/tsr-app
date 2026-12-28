@@ -52,6 +52,7 @@ internal enum DetailField
     Reason,
     Minutes,
     HeldOn,
+    Quran,
 }
 
 /// <summary>Whether a report has a period, and whether the reader chooses it.</summary>
@@ -76,6 +77,9 @@ internal sealed record PercentOf(string Part, string Whole) : ColumnValue;
 /// <summary>The whole number the source worked out under the column's key, null when it has none; a figure that opens has as many items behind it.</summary>
 internal sealed record Figure : ColumnValue;
 
+/// <summary>The text or the date the source gives under the column's key, null when it has none.</summary>
+internal sealed record Words : ColumnValue;
+
 internal sealed record DetailColumn(string Key, string Label, DetailField Field);
 
 /// <summary>What opens under a figure: the items with these statuses, in these columns.</summary>
@@ -90,9 +94,11 @@ internal sealed record ReportWeek(DateOnly From, DateOnly To);
 /// <summary>
 /// Rows are ordered by the column <paramref name="Order"/>, ascending, then in the source's order; null keeps the source's order.
 /// With <paramref name="LevelsFromRows"/> the level choices are those of the report's rows; else every level the reader may see.
+/// <paramref name="ScreenRows"/> is the most rows of a screen where that is fewer than <see cref="ReportLimits"/> allows: the app draws every row at once.
 /// </summary>
 internal sealed record ReportDefinition(
-    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false, ReportLayout Layout = ReportLayout.Table)
+    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false, ReportLayout Layout = ReportLayout.Table,
+    int? ScreenRows = null)
 {
     /// <summary>Whether a row offers the message to the class's teacher.</summary>
     public bool HasMessage => ClassReports.HasMessage(Source);

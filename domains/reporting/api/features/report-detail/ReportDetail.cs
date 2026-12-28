@@ -95,6 +95,7 @@ internal static class ReportDetailSlice
         DetailField.Marked => item.Marked,
         DetailField.Reason => string.IsNullOrWhiteSpace(item.Reason) ? null : item.Reason,
         DetailField.Minutes => item.Minutes,
+        DetailField.Quran => item.Quran,
         DetailField.HeldOn => ReportRunner.Day(item.HeldOn!.Value),
         _ => throw new InvalidOperationException("Unknown detail field: " + field),
     };
@@ -103,6 +104,9 @@ internal static class ReportDetailSlice
     {
         "conducted" => "Conducted",
         "pending" => "Pending",
-        _ => "Skipped",
+        "skipped" => "Skipped",
+        "held" => "Held",
+        "notHeld" => "Not held",
+        _ => throw new InvalidOperationException("Unknown status: " + status),
     };
 }

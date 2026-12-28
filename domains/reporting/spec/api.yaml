@@ -43,7 +43,7 @@ paths:
                               key: {type: string}
                               title: {type: string}
                               description: {type: string}
-                              layout: {type: string, description: '"table" is a class a row; "weeks" is that with a column of kind week for each week, for a grid or one week at a time. A new way of drawing gets a new word.'}
+                              layout: {type: string, description: '"table" is rows and columns (a row is a class, a class and week, or a teacher); "weeks" is that with a column of kind week for each week, for a grid or one week at a time. A new way of drawing gets a new word.'}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}:
@@ -53,14 +53,14 @@ paths:
       description: |
         Guards in order: sign-in (401), the report (404 "Report not found"), access (reports:read for the gender; 403), the dates (422), the read, then size, level (422 "Unknown level"), country and city. The read: 503 "The report could
         not be prepared in time. Please try again." when reading and calculating took over 10 seconds, or one database query over 5 seconds; 422 "This report is too large to show." when the read stopped at its own
-        cap of 200,000 rows. More than 10,000 rows on screen: 422 "This report is too large to show. Choose a level or search for a class.". Other query
+        cap of 200,000 rows. More than 10,000 rows on screen (subjects-taught: 3,000): 422 "This report is too large to show. Choose a level or search for a class.". Other query
         parameters are ignored. A choosable period (from, to) is refused with 422 in the words of GET /reports/pending (both dates or neither, YYYY-MM-DD, at most 366 days apart;
         an end after yesterday becomes yesterday; without dates, the 28 days to yesterday, UTC). conduction and weekly read whole weeks: without dates the last four completed weeks (Sunday to Saturday), and chosen dates are widened to their weeks, so its to can be after yesterday; filters.period states the days read.
         A report with a fixed week, or with no period, ignores from and to.
         After level: 422 "Unknown country", then 422 "Unknown city". When a parameter is given twice the last value is read. A reader locked to one gender gets it whatever is asked; else only "2" is ladies.
         Each row of the weekly check's six reports carries message (canOpen, openedBy, openedAt) for the WhatsApp button; no teacher's number is ever in this answer.
         mcq-adherence rows are ordered by the report's order, then gender, level order and class id; the others have their own: class-summary level order then class id, conduction the order of GET /reports/conduction, weekly the class order, forms-not-filled and low-attendance class
-        order, forms-late most late forms first, classes-not-held longest streak first, subjects-not-taught class id, pending-work the order of GET /reports/pending. Slice: features/report-run/ReportRun.cs.
+        order, forms-late most late forms first, classes-not-held longest streak first, subjects-not-taught class id, pending-work the order of GET /reports/pending, class-sessions level order then code, subjects-taught the same then by week (Monday to Sunday), active-teachers the teacher's name. Slice: features/report-run/ReportRun.cs.
       security:
         - memberToken: []
       parameters:
@@ -127,7 +127,7 @@ paths:
                       type: object
                       required: [id, cells]
                       properties:
-                        id: {type: integer, description: The class id}
+                        id: {type: integer, description: "The class id. In active-teachers the first class the teacher teaches (level, country, city and search keep a teacher when one of the classes matches); in subjects-taught it repeats, a row for each week"}
                         cells: {$ref: "#/components/schemas/Cells"}
                         message:
                           $ref: "#/components/schemas/RowMessage"
