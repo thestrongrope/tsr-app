@@ -1,0 +1,224 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../../core/router/deep_link_provider.dart';
+import '../../../core/router/route_config.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/user_message.dart';
+import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/content_width_cap.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../providers/connected_apps_provider.dart';
+
+const _gone =
+    'This request has expired or was already used. Start again from your AI '
+    'app.';
+const _notPermitted = 'This account may not connect an AI app.';
+const _noWayBack =
+    'Could not go back to your AI app. Start again from your AI app.';
+
+/// The plain words for a refusal that trying again cannot change, or null.
+String? _refusal(Object error) => switch (error) {
+  ApiException(statusCode: 404) => _gone,
+  ApiException(statusCode: 403) => _notPermitted,
+  _ => null,
+};
+
+/// Nothing but a web address is opened.
+Uri? _webAddress(String address) {
+  final uri = Uri.tryParse(address);
+  if (uri == null || !uri.hasAuthority) return null;
+  return uri.isScheme('https') || uri.isScheme('http') ? uri : null;
+}
+
+final _requestIdShape = RegExp(r'^[A-Za-z0-9_-]{1,200}$');
+
+/// The Allow page (535): an AI app asks to connect, and the person says yes or
+/// no. A signed-out person signs in first and returns here.
+class ConnectScreen extends ConsumerStatefulWidget {
+  const ConnectScreen({super.key, required this.requestId});
+
+  final String? requestId;
+
+  @override
+  ConsumerState<ConnectScreen> createState() => _ConnectScreenState();
+}
+
+class _ConnectScreenState extends ConsumerState<ConnectScreen> {
+  /// Set before the first await, so a second press finds it set.
+  bool _posting = false;
+
+  /// What replaces the page once the answer was given or cannot be.
+  String? _result;
+
+  Future<void> _answer(String id, String app, {required bool allow}) async {
+    if (_posting) return;
+    setState(() => _posting = true);
+    try {
+      final repository = ref.read(connectedAppsRepositoryProvider);
+      final redirect = allow
+          ? await repository.allow(id)
+          : await repository.refuse(id);
+      if (!mounted) return;
+      final opened = await _goBack(redirect);
+      if (!mounted) return;
+      setState(
+        () => _result = opened
+            ? 'Going back to $app. You can close this page once it is open.'
+            : _noWayBack,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _posting = false;
+        _result = _refusal(e);
+      });
+      if (_result == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(userMessage(e))));
+      }
+    }
+  }
+
+  /// False when [redirect] could not be opened. The request is answered by
+  /// then, so this is the end of the page either way.
+  Future<bool> _goBack(String redirect) async {
+    final uri = _webAddress(redirect);
+    if (uri == null) return false;
+    try {
+      return await ref.read(openRedirectProvider)(uri);
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// The request is kept, so signing in again comes back here.
+  Future<void> _useAnotherAccount(String id) async {
+    ref
+        .read(pendingDeepLinkProvider.notifier)
+        .setPendingLink(AppRoutes.connectPath(id));
+    await ref.read(authStateProvider.notifier).signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppTheme.backgroundLight,
+    appBar: AppBar(title: const Text('Connect an app')),
+    body: ContentWidthCap(child: _body()),
+  );
+
+  Widget _body() {
+    final id = widget.requestId;
+    if (id == null || !_requestIdShape.hasMatch(id)) {
+      return const _Ended(_gone);
+    }
+    final result = _result;
+    if (result != null) return _Ended(result);
+    return ref
+        .watch(connectRequestProvider(id))
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) {
+            final refusal = _refusal(e);
+            if (refusal != null) return _Ended(refusal);
+            return AppErrorView(
+              error: e,
+              onRetry: () => ref.invalidate(connectRequestProvider(id)),
+            );
+          },
+          data: (app) => _form(id, app),
+        );
+  }
+
+  Widget _form(String id, String app) {
+    final user = ref.watch(currentUserProvider);
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(AppTheme.spacingLG),
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: app,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              TextSpan(
+                text:
+                    ' wants to connect to TSR as you. It can read the reports '
+                    'you may open, with class codes and teachers\' names. What '
+                    'it reads goes to the company behind $app. It cannot see '
+                    'students, phone numbers or emails, and cannot send '
+                    'messages.',
+              ),
+            ],
+          ),
+          style: text.titleMedium,
+        ),
+        const SizedBox(height: AppTheme.spacingLG),
+        // Someone else's request looks the same, and the next page's address
+        // holds the code that lets its sender in.
+        Text(
+          'Only allow this if you just started it yourself in $app. Never '
+          'send anyone the address of the page that opens next.',
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: AppTheme.spacingLG),
+        if (user != null)
+          Text(
+            'Signed in as ${user.name} (${user.email})',
+            style: text.bodyMedium,
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _posting ? null : () => _useAnotherAccount(id),
+            child: const Text('Use another account'),
+          ),
+        ),
+        const SizedBox(height: AppTheme.spacingLG),
+        ElevatedButton(
+          onPressed: _posting ? null : () => _answer(id, app, allow: true),
+          child: const Text('Allow'),
+        ),
+        const SizedBox(height: AppTheme.spacingMD),
+        OutlinedButton(
+          onPressed: _posting ? null : () => _answer(id, app, allow: false),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}
+
+class _Ended extends StatelessWidget {
+  const _Ended(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppTheme.spacing2XL),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppTheme.spacingLG),
+          OutlinedButton(
+            onPressed: () => context.go(AppRoutes.home),
+            child: const Text('Go to home'),
+          ),
+        ],
+      ),
+    ),
+  );
+}

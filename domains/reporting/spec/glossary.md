@@ -14,7 +14,8 @@
 | Late form | A class form filled more than 3 days after the class's date. |
 | Scope note | "Only the classes you may see": says a total is not the whole of TSR. |
 | Opening | A reader pressing "Open WhatsApp" for one class's teacher. Recorded (`platform.report_messages`); never called "sent". |
-| Run log | Who ran what and when (`platform.report_runs`); never the search text or the rows. |
+| Run log | Who ran what and when (`platform.report_runs`), and through which AI app; never the search text or the rows. |
+| Connector | The way in for a member's own AI app (`/mcp`): it lists, runs and asks, and changes nothing. |
 
 For MCQ adherence (per class): **Expected** every standard MCQ of the class's level and language; **Conducted** published; **Pending** copied, not published; **Skipped** no active copy;
 **Adherence %** Conducted as a percentage of Expected, one decimal.

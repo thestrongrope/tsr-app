@@ -13,6 +13,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-message` | `POST /saved-reports/{key}/rows/{id}/message` | built; the WhatsApp text, and with `open` the teacher's number after the record |
 | `report-make` | `POST /saved-reports`, `PUT` and `DELETE /saved-reports/{key}`, `PUT /{key}/sharing`, `GET /{key}/definition`, `GET /saved-reports/figures` | built; save, change, share, delete a report of one's own, and what the form starts from (issue 526, step 4b) |
 | `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `saved-reports:create` (issue 526) |
+| `connector` | `POST /mcp` | built; the reading tools of a member's connected AI app (issue 535); the sign-in is identity's. `capabilities/connector.md` |
 
 Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly`, `class-sessions`, `subjects-taught`, `active-teachers` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
@@ -35,7 +36,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 | `ClassReports.MessageAsync` | classes | the message to one class's teacher, with the number only when the reader may see it |
 | `ReportMessages` | platform | records an opening (with the hourly limit) and answers who last opened |
 | `ReportExport` | platform | the files |
-| `PlatformCommands.RecordReportRunAsync` | platform | the run log |
+| `PlatformCommands.RecordReportRunAsync`, `DeleteOldConnectedRunsAsync` | platform | the run log, and the 12 months of the rows of connected apps |
 
 ## Rules specific to this domain
 
@@ -49,6 +50,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 - A saved made report is found by `ReportFinder` and from there runs as any other, with the reader's access: a new route by key asks it, never `ReportCatalog`. It holds no class ids and no search text; what is stored is `MadeReport.ToJson`, never the body as sent.
 - Renaming or removing a figure key breaks the reports that use it (REP-R71): keep the key, or change the saved definitions in a migration.
 - The run log never holds the search text or the rows.
+- A connector tool runs the code behind the route of the same report (what both need is in `api/domain/`), and its answer writes only the fields named in `features/connector/ToolAnswers.cs`: never `canOpen`, `openedBy`, a teacher's token or another maker's name.
 - A teacher's number leaves only in the answer to `open: true`, after the record is committed; never log it, the text or a name.
 - A `Count` figure counts the items its `Behind` names, so never give a count its own source of truth.
 - A `Figure` is worked out by the source (`ClassFigures` in classes); one that opens must have as many items behind it (`SavedClassReportTests.cs` counts them). Class summary and Conduction answer as `GET /reports/summary` and `/conduction` do, and the Weekly report as `/weekly`, compared over HTTP there.
@@ -65,6 +67,6 @@ None.
 
 ```
 dotnet test domains/reporting/api/tests                               # runners, made reports and limits
-dotnet test db/tests --filter "FullyQualifiedName~SavedReportTests|FullyQualifiedName~SavedWeeklyReportTests|FullyQualifiedName~SavedClassReportTests|FullyQualifiedName~SavedClassListTests|FullyQualifiedName~ReportMessageTests|FullyQualifiedName~MadeReportTests|FullyQualifiedName~MadeReportSavingTests"   # over HTTP (Docker)
+dotnet test db/tests --filter "FullyQualifiedName~SavedReportTests|FullyQualifiedName~SavedWeeklyReportTests|FullyQualifiedName~SavedClassReportTests|FullyQualifiedName~SavedClassListTests|FullyQualifiedName~ReportMessageTests|FullyQualifiedName~MadeReportTests|FullyQualifiedName~MadeReportSavingTests|FullyQualifiedName~ConnectorTests"   # over HTTP (Docker)
 tools/contract-reports2.sh test                                       # spec/tests/*.hurl with the reports2 fixtures
 ```

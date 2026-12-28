@@ -6,11 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/permissions/capabilities.dart';
+import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/version/release_notes_screen.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../connected_apps/providers/connected_apps_provider.dart';
 import '../../notifications/providers/user_notifications_provider.dart';
 import '../widgets/profile_widgets.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -33,6 +35,16 @@ class MeScreen extends ConsumerWidget {
     final canManageOwnParents = ref
         .watch(capabilitiesProvider)
         .canManageOwnParents;
+
+    // The server answers 404 while the connector is off: no entry and no error.
+    // Otherwise it is there for who can connect, has an app to disconnect, or
+    // looks after everyone's.
+    final connected = ref.watch(connectedAppsProvider).asData?.value;
+    final showConnectedApps =
+        connected != null &&
+        (connected.canConnect ||
+            connected.apps.isNotEmpty ||
+            ref.watch(capabilitiesProvider).canManagePermissions);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -82,6 +94,15 @@ class MeScreen extends ConsumerWidget {
               badge: unreadCount,
               onTap: () => context.push(AppRoutes.notifications),
             ),
+            if (showConnectedApps)
+              _MeTile(
+                icon: Icons.hub_outlined,
+                label: 'Connected apps',
+                onTap: () {
+                  ref.invalidate(connectedAppsProvider);
+                  context.push(AppRoutes.connectedApps);
+                },
+              ),
             _MeTile(
               icon: Icons.info_outline_rounded,
               label: 'About',

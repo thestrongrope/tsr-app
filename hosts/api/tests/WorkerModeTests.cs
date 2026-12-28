@@ -160,6 +160,7 @@ public sealed class WorkerModeTests
         services.AddSingleton(new DbSettings("Host=localhost;Database=unused"));
         services.AddSingleton(TimeProvider.System);
         services.AddLogging();
+        services.AddSingleton<IHostApplicationLifetime, Microsoft.Extensions.Hosting.Internal.ApplicationLifetime>();
         services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
         var environment = new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = Environments.Development };
 

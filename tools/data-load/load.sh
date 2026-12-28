@@ -125,9 +125,10 @@ else
   if [ -n "$NONEMPTY" ]; then
     [ "$TRUNCATE" = "1" ] || die "target tables are not empty:$NONEMPTY . Use --truncate to empty them first."
     confirm_truncate "$TOTAL_ROWS"
+    # The connected AI apps belong to the members emptied here, so they go with them; the source has none.
     LIST=$(awk '!/^#/ && NF && $3 == "load" {print $2}' "$TABLES" | paste -sd, -)
     echo "truncating the non-seed target tables"
-    echo "truncate table $LIST restart identity;" | dst_sql
+    echo "truncate table $LIST,identity.app_connection_keys,identity.app_connections restart identity;" | dst_sql
   fi
 fi
 

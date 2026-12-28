@@ -251,6 +251,12 @@ services:
       TSR_REPORT_API_KEY: ${TSR_REPORT_API_KEY:-}
       # The browser origins that may call the API (a web build of the app), comma-separated. Empty allows none.
       TSR_CORS_ORIGINS: ${TSR_CORS_ORIGINS:-}
+      # The connector: members connect their own AI app (issue 535). All empty, the default: off, every route of it answers 404. The apps that are on
+      # (claude-code, chatgpt), this API's public address, the web app's, and during a pilot the user ids that may connect (docs/deployment.md).
+      TSR_CONNECTOR_APPS: ${TSR_CONNECTOR_APPS:-}
+      TSR_CONNECTOR_URL: ${TSR_CONNECTOR_URL:-}
+      TSR_CONNECTOR_WEB_URL: ${TSR_CONNECTOR_WEB_URL:-}
+      TSR_CONNECTOR_USERS: ${TSR_CONNECTOR_USERS:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

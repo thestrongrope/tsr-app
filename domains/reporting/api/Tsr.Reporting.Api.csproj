@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <ProjectReference Include="../../../shared/api/Tsr.Shared.Api.csproj" />
     <ProjectReference Include="../../access/api/Tsr.Access.Api.csproj" />
     <ProjectReference Include="../../classes/api/Tsr.Classes.Api.csproj" />

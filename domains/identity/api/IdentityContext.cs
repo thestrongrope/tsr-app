@@ -17,6 +17,10 @@ internal sealed class IdentityContext(DbContextOptions<IdentityContext> options)
 
     public DbSet<TokenAlias> TokenAliases => Set<TokenAlias>();
 
+    public DbSet<AppConnection> AppConnections => Set<AppConnection>();
+
+    public DbSet<AppConnectionKey> AppConnectionKeys => Set<AppConnectionKey>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(user =>
@@ -63,6 +67,34 @@ internal sealed class IdentityContext(DbContextOptions<IdentityContext> options)
             alias.Property(a => a.OldToken).ValueGeneratedNever();
             alias.Property(a => a.LinkedAt).HasDefaultValueSql("now()");
             alias.HasIndex(a => a.MemberToken).HasDatabaseName("idx_token_aliases_member");
+        });
+
+        ConfigureConnector(modelBuilder);
+    }
+
+    // The sign-in for connected AI apps (issue 535). redirect_uri and state are citext like all text, so a statement that compares one casts it to text.
+    private static void ConfigureConnector(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AppConnection>(connection =>
+        {
+            connection.Property(c => c.App).HasMaxLength(20);
+            connection.HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            connection.HasIndex(c => c.UserId).HasDatabaseName("idx_app_connections_user");
+        });
+
+        modelBuilder.Entity<AppConnectionKey>(key =>
+        {
+            key.HasKey(k => k.KeyHash);
+            key.Property(k => k.KeyHash).HasMaxLength(64);
+            key.Property(k => k.Kind).HasMaxLength(10);
+            key.Property(k => k.App).HasMaxLength(20);
+            key.Property(k => k.RedirectUri).HasMaxLength(200);
+            key.Property(k => k.State).HasMaxLength(1000);
+            key.Property(k => k.CodeChallenge).HasMaxLength(64);
+            key.HasOne<AppConnection>().WithMany().HasForeignKey(k => k.ConnectionId).OnDelete(DeleteBehavior.Cascade);
+            key.HasIndex(k => k.ConnectionId).HasDatabaseName("idx_app_connection_keys_connection");
+            key.HasIndex(k => k.ExpiresAt).HasDatabaseName("idx_app_connection_keys_expires");
+            key.ToTable(t => t.HasCheckConstraint("ck_app_connection_keys_kind", CheckSql.In("kind", "request", "code", "access", "renewal")));
         });
     }
 }
@@ -150,4 +182,47 @@ internal sealed class TokenAlias
     public int LinkedBy { get; set; }
 
     public DateTimeOffset LinkedAt { get; set; }
+}
+
+/// <summary>One AI app a member allowed. Over when ended, or unused for 90 days.</summary>
+internal sealed class AppConnection
+{
+    public int Id { get; set; }
+
+    public int UserId { get; set; }
+
+    /// <summary>The app's short name (<c>claude-code</c>), from the list in <c>domain/ConnectedApps.cs</c>.</summary>
+    public string App { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? LastUsedAt { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+}
+
+/// <summary>
+/// A key of the connector, kept as its SHA-256 (hex) only. A <c>request</c> holds what the app asked and belongs to no connection; a <c>code</c>, <c>access</c>
+/// or <c>renewal</c> key belongs to one.
+/// </summary>
+internal sealed class AppConnectionKey
+{
+    public string KeyHash { get; set; } = string.Empty;
+
+    public string Kind { get; set; } = string.Empty;
+
+    public int? ConnectionId { get; set; }
+
+    public string? App { get; set; }
+
+    public string? RedirectUri { get; set; }
+
+    public string? State { get; set; }
+
+    /// <summary>The PKCE challenge of a request and its code, as hex.</summary>
+    public string? CodeChallenge { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? UsedAt { get; set; }
 }

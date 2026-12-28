@@ -15,7 +15,7 @@ public sealed class RouteSurfaceTests
     private static readonly IReadOnlyList<CatalogRoute> Catalog = RouteCatalog.Load();
 
     private static readonly string[] States = ["built", "planned"];
-    private static readonly string[] AuthKinds = ["public", "member", "create"];
+    private static readonly string[] AuthKinds = ["public", "member", "create", "connection"];
 
     private ApiHost api = null!;
 
@@ -120,14 +120,18 @@ public sealed class RouteSurfaceTests
 
     private IEnumerable<(string Key, RouteEndpoint Endpoint)> MappedRoutes() =>
         api.Endpoints.SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
-            .Select(m => (m + " " + RouteCatalog.Shape(e.RoutePattern.RawText ?? string.Empty), e)));
+            .Select(m => (m + " " + RouteCatalog.Shape(WithoutEndSlash(e.RoutePattern.RawText ?? string.Empty)), e)));
+
+    // The protocol library maps "/mcp" as a group, which ends the pattern with a slash; routing takes both.
+    private static string WithoutEndSlash(string pattern) => pattern.Length > 1 ? pattern.TrimEnd('/') : pattern;
 
     private static string ExpectedSignIn(CatalogRoute route) => route is { IsBuilt: true, Auth: "create" } ? "create"
-        : route.Auth == "public" ? "public"
+        : route.Auth is "public" or "connection" ? route.Auth
         : "member";
 
     private static string ActualSignIn(RouteEndpoint endpoint) => endpoint.Metadata.GetMetadata<MemberRoute>() switch
     {
+        null when endpoint.Metadata.GetMetadata<ConnectionRoute>() is not null => "connection",
         null => "public",
         { CreatesMember: true } => "create",
         _ => "member",

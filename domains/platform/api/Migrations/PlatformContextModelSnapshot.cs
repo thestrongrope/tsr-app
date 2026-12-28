@@ -743,6 +743,11 @@ namespace Tsr.Platform.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -793,6 +798,8 @@ namespace Tsr.Platform.Api.Migrations
 
                     b.ToTable("report_runs", "platform", t =>
                         {
+                            t.HasCheckConstraint("ck_report_runs_app_length", "char_length(\"app\") <= 50");
+
                             t.HasCheckConstraint("ck_report_runs_kind_length", "char_length(\"kind\") <= 10");
 
                             t.HasCheckConstraint("ck_report_runs_level_length", "char_length(\"level\") <= 100");

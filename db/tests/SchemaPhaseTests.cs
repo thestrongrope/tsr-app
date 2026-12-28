@@ -22,6 +22,7 @@ public sealed class SchemaPhaseTests
         "platform.outbox", "content.articles", "membership.member_profiles", "access.roles", "access.user_roles", "assessment.quiz_state",
         "content.published_articles", "content.categories", "content.publications", "content.refresh_state", "content.event_calendar",
         "content.latest_videos", "platform.report_runs", "platform.report_messages", "platform.made_reports", "platform.made_report_versions",
+        "identity.app_connections", "identity.app_connection_keys",
     ];
 
     private const string History = "__ef_migrations_history";
