@@ -46,16 +46,16 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_enrol_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_enrol_and_making_reports_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(109));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(110));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 43)]
-    [TestCase(3, 20)]
-    [TestCase(4, 20)]
+    [TestCase(1, 44)]
+    [TestCase(3, 21)]
+    [TestCase(4, 21)]
     [TestCase(5, 15)]
     [TestCase(7, 1)]
     public async Task Each_role_grants_what_PHPs_role_permissions_grant(int role, int count)
@@ -95,6 +95,13 @@ public sealed class AccessTests
     {
         Assert.That(await CountAsync("access.role_permissions where permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(2));
         Assert.That(await CountAsync("access.role_permissions where roleid = 1 and permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Making_reports_is_granted_to_the_super_admin_and_the_two_gender_admins_and_no_other_role()
+    {
+        Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all'"), Is.EqualTo(3));
+        Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all' and roleid in (1, 3, 4)"), Is.EqualTo(3));
     }
 
     [Test]

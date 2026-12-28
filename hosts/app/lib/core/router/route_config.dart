@@ -204,13 +204,18 @@ abstract class AppRoutes {
   static String adminSavedReportPath(String key) =>
       '$adminSavedReports/${Uri.encodeComponent(key)}';
 
-  /// The rows behind one figure. Everything is in the address, so a reload in
+  /// The rows behind one figure, with the filters on screen: a figure of
+  /// several classes counts only those they leave. All in the address, so a reload in
   /// the browser keeps it.
   static String adminSavedReportRows(
     String key,
     int id, {
     required String figure,
     required int gender,
+    String? level,
+    String? search,
+    String? country,
+    String? city,
     String? from,
     String? to,
   }) => Uri(
@@ -218,6 +223,10 @@ abstract class AppRoutes {
     queryParameters: {
       'figure': figure,
       'gender': '$gender',
+      'level': ?level,
+      'search': ?search,
+      'country': ?country,
+      'city': ?city,
       'from': ?from,
       'to': ?to,
     },

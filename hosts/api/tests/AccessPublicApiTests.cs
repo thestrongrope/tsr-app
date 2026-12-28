@@ -76,6 +76,7 @@ public sealed class AccessPublicApiTests
         "TYPE PublishLinkBlockers",
         "TYPE QuizSuperAdminRoleGrant",
         "TYPE Reach",
+        "TYPE SavedReportsCreatePermission",
         "TYPE SearchReach",
         "TYPE SearchReportPermission",
         "TYPE StudentMatrixTaughtPermission",

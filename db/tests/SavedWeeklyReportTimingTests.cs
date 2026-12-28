@@ -65,14 +65,23 @@ public sealed class SavedWeeklyReportTimingTests
             }
         }
 
+        const string Figures = "\"expected\",\"held\",\"attendance\",\"late\",\"mcqAdherence\"";
+        foreach (var body in new[] { $$"""{"columns":["class",{{Figures}}],"orderBy":"attendance"}""", $$"""{"columns":[{{Figures}}],"groupBy":"city"}""" })
+        {
+            foreach (var asked in new[] { "", "?from=2025-12-15&to=2026-12-15" })
+            {
+                await TimeAsync(kit, "preview" + asked, 2000, slow, body);
+            }
+        }
+
         Assert.That(slow, Is.Empty);
     }
 
     // The rows answered and, for a report, the id of its first class.
-    private static async Task<(int Rows, int FirstId)> TimeAsync(MembershipTestKit kit, string url, int most, List<string> slow)
+    private static async Task<(int Rows, int FirstId)> TimeAsync(MembershipTestKit kit, string url, int most, List<string> slow, string? body = null)
     {
         var watch = Stopwatch.StartNew();
-        var reply = await kit.SendAsync(Super, HttpMethod.Get, "/saved-reports/" + url);
+        var reply = await kit.SendAsync(Super, body is null ? HttpMethod.Get : HttpMethod.Post, "/saved-reports/" + url, body);
         var took = watch.ElapsedMilliseconds;
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), url + " " + reply.Body);
         var rows = reply.Json!["rows"]!.AsArray();

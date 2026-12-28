@@ -33,6 +33,8 @@ internal enum ClassField
     Level,
     Teacher,
     Finding,
+    City,
+    Country,
 }
 
 /// <summary>A field of one item behind a figure.</summary>
@@ -85,8 +87,14 @@ internal sealed record DetailColumn(string Key, string Label, DetailField Field)
 /// <summary>What opens under a figure: the items with these statuses, in these columns.</summary>
 internal sealed record Behind(IReadOnlyList<string> Statuses, IReadOnlyList<DetailColumn> Columns);
 
-/// <summary><paramref name="Rule"/> is the figure's rule in one sentence (null for a field of the class); <paramref name="Behind"/> is null when nothing opens.</summary>
-internal sealed record ReportColumn(string Key, string Label, ColumnKind Kind, ColumnValue Value, string? Rule, Behind? Behind = null, ReportWeek? Week = null);
+/// <summary>
+/// <paramref name="Rule"/> is the figure's rule in one sentence (null for a field of the class); <paramref name="Behind"/> is null when no items open.
+/// With <paramref name="OpensClasses"/> the classes of the row's group open.
+/// </summary>
+internal sealed record ReportColumn(string Key, string Label, ColumnKind Kind, ColumnValue Value, string? Rule, Behind? Behind = null, ReportWeek? Week = null, bool OpensClasses = false)
+{
+    public bool Opens => Behind is not null || OpensClasses;
+}
 
 /// <summary>The days of a week column.</summary>
 internal sealed record ReportWeek(DateOnly From, DateOnly To);
@@ -94,12 +102,18 @@ internal sealed record ReportWeek(DateOnly From, DateOnly To);
 /// <summary>
 /// Rows are ordered by the column <paramref name="Order"/>, ascending, then in the source's order; null keeps the source's order.
 /// With <paramref name="LevelsFromRows"/> the level choices are those of the report's rows; else every level the reader may see.
+/// <paramref name="Made"/> is what someone chose, for a report that is not ready-made: it decides the rows.
 /// <paramref name="ScreenRows"/> is the most rows of a screen where that is fewer than <see cref="ReportLimits"/> allows: the app draws every row at once.
 /// </summary>
 internal sealed record ReportDefinition(
     string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false, ReportLayout Layout = ReportLayout.Table,
-    int? ScreenRows = null)
+    int? ScreenRows = null, MadeReport? Made = null)
 {
+    private const string OnlyYours = "Only the classes you may see";
+
+    /// <summary>What the report covers, and for a made report its conditions, grouping and order in words. The screen and the file both show it.</summary>
+    public string ScopeNote => Made?.InWords() is { Length: > 0 } words ? OnlyYours + ". " + words : OnlyYours;
+
     /// <summary>Whether a row offers the message to the class's teacher.</summary>
     public bool HasMessage => ClassReports.HasMessage(Source);
 
