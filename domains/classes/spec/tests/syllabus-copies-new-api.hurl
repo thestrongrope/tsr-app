@@ -11,7 +11,7 @@ jsonpath "$.defaultCopies" == 2
 jsonpath "$.items[0].id" == 9302
 jsonpath "$.items[0].subject" == "Cls syllabus a"
 jsonpath "$.items[1].id" == 9301
-jsonpath "$.items[?(@.id == 9303)]" isEmpty
+jsonpath "$.items[?(@.id == 9303)]" not exists
 jsonpath "$.requests" count == 0
 
 # 2. Refused: signed out, another class's teacher, a handler who does not teach it, an unknown class
@@ -98,7 +98,7 @@ HTTP 200
 [Asserts]
 jsonpath "$.complete" == true
 jsonpath "$.requests[?(@.classId == 9861)]" count == 2
-jsonpath "$.requests[?(@.classId == 9862)]" isEmpty
+jsonpath "$.requests[?(@.classId == 9862)]" not exists
 
 GET {{base_url}}/admin/syllabus-copies
 Authorization: {{auth_hc_teacher}}
@@ -143,6 +143,7 @@ HTTP 404
 # 8. The teacher cancels an open one, not a closed one, and reads what became of both
 POST {{base_url}}/classes/9861/syllabus-copies/{{second}}/cancel
 Authorization: {{auth_hc_teacher}}
+{}
 HTTP 200
 [Asserts]
 jsonpath "$.requests[0].status" == "cancelled"
@@ -152,8 +153,10 @@ jsonpath "$.requests[1].closedBy" == "Hc Member 903703"
 
 POST {{base_url}}/classes/9861/syllabus-copies/{{first}}/cancel
 Authorization: {{auth_hc_teacher}}
+{}
 HTTP 409
 
 POST {{base_url}}/classes/9861/syllabus-copies/{{ladies}}/cancel
 Authorization: {{auth_hc_teacher}}
+{}
 HTTP 404
