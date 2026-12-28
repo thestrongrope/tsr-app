@@ -37,7 +37,7 @@ internal static class ReportRunSlice
         var makers = await ReportMakers.OfAsync(permissions, caller, ct);
         var made = saved is null
             ? null
-            : new ReportRunning.MadeBy(saved.By, saved.MakerId == caller.UserId, saved.Shared, ReportMakers.MayChange(saved, caller), makers.MayRemove(saved, caller));
+            : new ReportRunning.MadeBy(saved.By, saved.MakerId == caller.UserId, saved.Shared, makers.MayChange(saved, caller), makers.MayRemove(saved, caller));
 
         return await ReportRunning.AnswerAsync(
             context, caller, definition, reports, limits, db, ct, made, saved is not null || ReportFinder.IsAsked(key) || ReportCopies.Of(key) is not null);

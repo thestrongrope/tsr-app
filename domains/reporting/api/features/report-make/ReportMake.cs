@@ -79,7 +79,7 @@ internal static class ReportMakeSlice
             return bad!;
         }
 
-        var result = await MadeReports.ChangeAsync(db, saved.Id, opened.Caller.UserId, body.Title, body.Made.ToJson(), ct, body.Renamed, body.ShortName);
+        var result = await MadeReports.ChangeAsync(db, saved.Id, opened.Caller.UserId, opened.Makers.MayShare, body.Title, body.Made.ToJson(), ct, body.Renamed, body.ShortName);
         return result == MadeReportSaving.Saved
             ? Results.Json(new SavedAnswer(key), ReportingJson.Answers.SavedAnswer)
             : NotDone(result, body.ShortName);
@@ -105,7 +105,7 @@ internal static class ReportMakeSlice
             return Invalid(bad);
         }
 
-        var result = await MadeReports.RenameAsync(db, saved.Id, opened.Caller.UserId, name, ct);
+        var result = await MadeReports.RenameAsync(db, saved.Id, opened.Caller.UserId, opened.Makers.MayShare, name, ct);
         return result == MadeReportSaving.Saved ? Results.NoContent() : NotDone(result, name);
     }
 
@@ -135,7 +135,7 @@ internal static class ReportMakeSlice
 
         // Anyone who may remove a report may stop sharing it; only its maker, with the permission, shares it.
         var share = asked.GetBoolean();
-        if (share && !(opened.Makers.MayShare && ReportMakers.MayChange(saved, opened.Caller)))
+        if (share && !(opened.Makers.MayShare && opened.Makers.MayChange(saved, opened.Caller)))
         {
             return Forbidden();
         }
@@ -211,7 +211,7 @@ internal static class ReportMakeSlice
             return (null, null, unknown);
         }
 
-        return ReportMakers.MayChange(saved, opened.Caller) ? (opened, saved, null) : (null, null, Forbidden());
+        return opened.Makers.MayChange(saved, opened.Caller) ? (opened, saved, null) : (null, null, Forbidden());
     }
 
     // The report, for someone who may delete it or stop sharing it.

@@ -270,14 +270,20 @@ public sealed class MadeReportSavingTests
     }
 
     [Test]
-    public async Task A_maker_who_may_no_longer_share_still_changes_and_removes_their_own_but_does_not_share_it_again()
+    public async Task TC_REP_R106_03_a_maker_who_may_no_longer_share_changes_a_report_only_once_it_is_not_shared()
     {
         var url = await SaveAsync(GentsAdmin, Low, shared: true);
         await TestDatabase.ExecuteAsync("delete from access.user_permissions where permission = 'saved-reports:create:all'");
 
-        await OkAsync(GentsAdmin, HttpMethod.Put, url, ByCity);
+        // What is shared reaches everyone, so changing or naming it is sharing.
+        await RefusedAsync(GentsAdmin, HttpMethod.Put, url, ByCity, HttpStatusCode.Forbidden, NotAllowed);
+        await RefusedAsync(GentsAdmin, HttpMethod.Put, url + "/short-name", """{"shortName":"weekly"}""", HttpStatusCode.Forbidden, NotAllowed);
+        Assert.That((await GetAsync(GentsAdmin, url))["made"]!["canChange"]!.GetValue<bool>(), Is.False);
+
         await DoneAsync(GentsAdmin, HttpMethod.Put, url + "/sharing", """{"shared":false}""");
         await RefusedAsync(GentsAdmin, HttpMethod.Put, url + "/sharing", """{"shared":true}""", HttpStatusCode.Forbidden, NotAllowed);
+        await OkAsync(GentsAdmin, HttpMethod.Put, url, ByCity);
+        await DoneAsync(GentsAdmin, HttpMethod.Put, url + "/short-name", """{"shortName":"weekly"}""");
         await DoneAsync(GentsAdmin, HttpMethod.Delete, url);
     }
 

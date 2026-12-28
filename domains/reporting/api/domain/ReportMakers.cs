@@ -17,7 +17,8 @@ internal sealed record ReportMakers(bool MayShare, bool IsSuperAdmin)
     public static async Task<ReportMakers> OfAsync(Permissions permissions, Caller caller, CancellationToken ct) => new(
         await permissions.CanAsync(caller, SharePermission, AccessTarget.None, ct), await permissions.RoleIdAsync(caller, ct) == SuperAdmin);
 
-    public static bool MayChange(MadeReportSaved report, Caller caller) => report.MakerId == caller.UserId;
+    /// <summary>Change it or name it. What is shared reaches everyone, so that takes the permission to share.</summary>
+    public bool MayChange(MadeReportSaved report, Caller caller) => report.MakerId == caller.UserId && (MayShare || !report.Shared);
 
     /// <summary>Delete it or stop sharing it.</summary>
     public bool MayRemove(MadeReportSaved report, Caller caller) => report.MakerId == caller.UserId || (IsSuperAdmin && report.Shared);

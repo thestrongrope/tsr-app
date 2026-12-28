@@ -116,7 +116,7 @@ paths:
                   canCopy: {type: boolean, description: "Whether the reader may start a report of their own from it (GET /saved-reports/{key}/definition)"}
                   made:
                     type: object
-                    description: Left out for a ready-made report. by is null once the maker's account is deleted. canChange is changing and naming it (sharing also needs saved-reports:create), canRemove deleting it and stopping the sharing.
+                    description: Left out for a ready-made report. by is null once the maker's account is deleted. canChange is changing and naming it (sharing, and changing one that is shared, also needs saved-reports:create), canRemove deleting it and stopping the sharing.
                     required: [by, mine, shared, canChange, canRemove]
                     properties:
                       by: {type: [string, "null"]}

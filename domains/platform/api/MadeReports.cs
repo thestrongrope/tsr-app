@@ -66,10 +66,11 @@ public static partial class MadeReports
     }
 
     /// <summary>
-    /// Adds a version to the maker's own report, and with <paramref name="renamed"/> gives it <paramref name="shortName"/> (null: none). <see cref="MadeReportSaving.NotSaved"/> when there is no such report of theirs.
+    /// Adds a version to the maker's own report, and with <paramref name="renamed"/> gives it <paramref name="shortName"/> (null: none). <see cref="MadeReportSaving.NotSaved"/> when there is no such report of theirs, or it is shared and
+    /// <paramref name="evenShared"/> is false.
     /// </summary>
     public static async Task<MadeReportSaving> ChangeAsync(
-        NpgsqlDataSource source, int id, int userId, string title, string definition, CancellationToken ct, bool renamed = false, string? shortName = null)
+        NpgsqlDataSource source, int id, int userId, bool evenShared, string title, string definition, CancellationToken ct, bool renamed = false, string? shortName = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         var (result, _) = await NamedAsync(async () =>
@@ -78,7 +79,7 @@ public static partial class MadeReports
             var versions = await tx.ListAsync(
                 $"""
                 update platform.made_reports set version = version + 1, updated_at = now(), short_name = case when {renamed} then {shortName}::citext else short_name end
-                where id = {id} and user_id = {userId} returning version
+                where id = {id} and user_id = {userId} and ({evenShared} or not shared) returning version
                 """,
                 r => r.Int("version"),
                 ct);
@@ -94,13 +95,13 @@ public static partial class MadeReports
         return result;
     }
 
-    /// <summary>Gives the maker's own report a short name, or none. <see cref="MadeReportSaving.NotSaved"/> when there is no such report of theirs.</summary>
-    public static async Task<MadeReportSaving> RenameAsync(NpgsqlDataSource source, int id, int userId, string? shortName, CancellationToken ct)
+    /// <summary>Gives the maker's own report a short name, or none. <see cref="MadeReportSaving.NotSaved"/> as for <see cref="ChangeAsync"/>.</summary>
+    public static async Task<MadeReportSaving> RenameAsync(NpgsqlDataSource source, int id, int userId, bool evenShared, string? shortName, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(source);
         var (result, _) = await NamedAsync(async () =>
         {
-            var changed = await source.ExecuteAsync($"update platform.made_reports set short_name = {shortName}, updated_at = now() where id = {id} and user_id = {userId}", ct);
+            var changed = await source.ExecuteAsync($"update platform.made_reports set short_name = {shortName}, updated_at = now() where id = {id} and user_id = {userId} and ({evenShared} or not shared)", ct);
             return (changed > 0 ? MadeReportSaving.Saved : MadeReportSaving.NotSaved, id);
         });
         return result;
