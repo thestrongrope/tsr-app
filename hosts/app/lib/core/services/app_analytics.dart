@@ -140,18 +140,13 @@ enum LibraryKind { article, video, guide }
 /// The reports, by the name sent with `report_opened` and `report_exported`.
 enum Report {
   conduction('conduction'),
-  weekly('weekly'),
-  summary('summary'),
   studentPerformance('student_performance'),
   studentMatrix('student_matrix'),
   tsr('tsr'),
   pending('pending'),
-  subjectConduction('subject_conduction'),
   classSessions('class_sessions'),
   mcqSummary('mcq_summary'),
-  mcqAdherence('mcq_adherence'),
   savedReport('saved_report'),
-  activeTeachers('active_teachers'),
   quranLeaderboard('quran_leaderboard'),
   registrations('registrations');
 
@@ -162,24 +157,18 @@ enum Report {
 
 const _reportRoutes = <String, Report>{
   RouteNames.adminConductionReport: Report.conduction,
-  RouteNames.adminWeeklyReport: Report.weekly,
-  RouteNames.adminSummaryReport: Report.summary,
   RouteNames.adminStudentPerformance: Report.studentPerformance,
   RouteNames.adminStudentMatrix: Report.studentMatrix,
   RouteNames.adminStudentRows: Report.studentPerformance,
   RouteNames.adminStudentMatrixRows: Report.studentMatrix,
   RouteNames.adminTsrReport: Report.tsr,
   RouteNames.adminPendingReport: Report.pending,
-  RouteNames.adminSubjectConduction: Report.subjectConduction,
   RouteNames.adminClassSessions: Report.classSessions,
   RouteNames.adminClassSessionHistory: Report.classSessions,
   RouteNames.adminMcqSummary: Report.mcqSummary,
   RouteNames.adminMcqSummaryClass: Report.mcqSummary,
-  RouteNames.adminMcqAdherence: Report.mcqAdherence,
-  RouteNames.adminMcqAdherenceClass: Report.mcqAdherence,
   RouteNames.adminSavedReport: Report.savedReport,
   RouteNames.adminSavedReportRows: Report.savedReport,
-  RouteNames.adminActiveTeachers: Report.activeTeachers,
   RouteNames.adminQuranLeaderboard: Report.quranLeaderboard,
   RouteNames.adminRegistrations: Report.registrations,
 };

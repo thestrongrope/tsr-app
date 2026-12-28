@@ -157,9 +157,26 @@ void main() {
         gender: 2,
         from: '2026-11-01',
         to: '2026-11-30',
+        own: false,
       ),
     ]);
   });
+
+  testWidgets(
+    'students=own in the address is asked for and survives a filter',
+    (tester) async {
+      final asked = <StudentRowsQuery>[];
+      final router = await _pump(tester, (query) async {
+        asked.add(query);
+        return _rows();
+      }, location: '/admin/reports/student-matrix/900101/12?students=own');
+
+      await _tapText(tester, 'Present 2');
+
+      expect(asked.map((q) => q.own), everyElement(isTrue));
+      expect(_location(router), contains('students=own'));
+    },
+  );
 
   // FIG-R3, G3
   testWidgets('states the days the server counted, not the address\'s', (

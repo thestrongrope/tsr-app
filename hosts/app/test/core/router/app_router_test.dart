@@ -653,6 +653,49 @@ void main() {
       },
     );
 
+    test('My queries and making a report open with reports:read alone, and '
+        'not without it (535)', () {
+      for (final path in [
+        AppRoutes.adminMyQueries,
+        AppRoutes.adminMakeReport,
+      ]) {
+        expect(
+          redirectFor(held(['reports:read:gender']), path),
+          isNull,
+          reason: path,
+        );
+        expect(
+          redirectFor(held(const []), path),
+          AppRoutes.home,
+          reason: path,
+        );
+      }
+    });
+
+    test('TC-REP-R58-02 without reports:read an old address does not lead to '
+        'the saved report', () {
+      expect(
+        redirectFor(held(const []), AppRoutes.adminWeeklyReport),
+        AppRoutes.home,
+      );
+    });
+
+    test('TC-REP-R58-03 the reports that stay, and a class\'s sessions, are not '
+        'redirected', () {
+      final admin = held(['reports:read:gender']);
+      for (final path in [
+        AppRoutes.adminConductionReport,
+        AppRoutes.adminPendingReport,
+        AppRoutes.adminClassSessions,
+        '${AppRoutes.adminClassSessions}/12',
+        AppRoutes.adminMcqSummary,
+        AppRoutes.adminTsrReport,
+        AppRoutes.adminThisWeek,
+      ]) {
+        expect(redirectFor(admin, path), isNull, reason: path);
+      }
+    });
+
     test('one student\'s rows open with the report they belong to (416)', () {
       const performance = '/admin/reports/students/900101/12';
       const matrix = '/admin/reports/student-matrix/900101/12';

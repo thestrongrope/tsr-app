@@ -126,6 +126,123 @@ namespace Tsr.Identity.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Identity.Api.AppConnection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("App")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<DateTimeOffset?>("StudentsAllowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("students_allowed_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_app_connections_user");
+
+                    b.ToTable("app_connections", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_app_connections_app_length", "char_length(\"app\") <= 20");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Identity.Api.AppConnectionKey", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("citext")
+                        .HasColumnName("key_hash");
+
+                    b.Property<string>("App")
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<string>("CodeChallenge")
+                        .HasMaxLength(64)
+                        .HasColumnType("citext")
+                        .HasColumnName("code_challenge");
+
+                    b.Property<int?>("ConnectionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("connection_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("RedirectUri")
+                        .HasMaxLength(200)
+                        .HasColumnType("citext")
+                        .HasColumnName("redirect_uri");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(1000)
+                        .HasColumnType("citext")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("KeyHash");
+
+                    b.HasIndex("ConnectionId")
+                        .HasDatabaseName("idx_app_connection_keys_connection");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("idx_app_connection_keys_expires");
+
+                    b.ToTable("app_connection_keys", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_app_connection_keys_app_length", "char_length(\"app\") <= 20");
+
+                            t.HasCheckConstraint("ck_app_connection_keys_code_challenge_length", "char_length(\"code_challenge\") <= 64");
+
+                            t.HasCheckConstraint("ck_app_connection_keys_key_hash_length", "char_length(\"key_hash\") <= 64");
+
+                            t.HasCheckConstraint("ck_app_connection_keys_kind", "kind in ('request', 'code', 'access', 'renewal')");
+
+                            t.HasCheckConstraint("ck_app_connection_keys_kind_length", "char_length(\"kind\") <= 10");
+
+                            t.HasCheckConstraint("ck_app_connection_keys_redirect_uri_length", "char_length(\"redirect_uri\") <= 200");
+
+                            t.HasCheckConstraint("ck_app_connection_keys_state_length", "char_length(\"state\") <= 1000");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Identity.Api.TokenAlias", b =>
                 {
                     b.Property<int>("OldToken")
@@ -245,6 +362,23 @@ namespace Tsr.Identity.Api.Migrations
 
                             t.HasCheckConstraint("ck_users_version_length", "char_length(\"version\") <= 200");
                         });
+                });
+
+            modelBuilder.Entity("Tsr.Identity.Api.AppConnection", b =>
+                {
+                    b.HasOne("Tsr.Identity.Api.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Identity.Api.AppConnectionKey", b =>
+                {
+                    b.HasOne("Tsr.Identity.Api.AppConnection", null)
+                        .WithMany()
+                        .HasForeignKey("ConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 #pragma warning restore 612, 618
         }

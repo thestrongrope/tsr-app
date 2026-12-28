@@ -7,6 +7,8 @@ import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
 
+import '../../support/broken_links.dart';
+
 Future<void> _pump(
   WidgetTester tester,
   Future<bool> Function(Uri) launch, {
@@ -111,6 +113,27 @@ void main() {
     await tester.pump();
 
     expect(opened, [Uri.parse('https://thestrongrope.com/donate')]);
+  });
+
+  testWidgets('Donate says so when the phone has no app for the page', (
+    tester,
+  ) async {
+    breakLinks(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(null),
+          unreadNotificationCountProvider.overrideWithValue(0),
+        ],
+        child: const MaterialApp(home: MeScreen()),
+      ),
+    );
+
+    await tester.scrollUntilVisible(find.text('Donate'), 100);
+    await tester.tap(find.text('Donate'));
+    await tester.pump();
+
+    expect(find.text("Couldn't open the donation page."), findsOneWidget);
   });
 
   testWidgets('Donate says so when the page cannot be opened', (tester) async {

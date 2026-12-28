@@ -32,7 +32,6 @@ import '../../features/admin/screens/notification_dashboard_screen.dart';
 import '../../features/admin/screens/class_events_picker_screen.dart';
 import '../../features/admin/screens/access_log_screen.dart';
 import '../../features/admin/screens/admin_screen.dart';
-import '../../features/reports/screens/active_teachers_screen.dart';
 import '../../features/reports/screens/quran_leaderboard_screen.dart';
 import '../../features/admin/screens/classes_missing_details_screen.dart';
 import '../../features/admin/screens/deactivated_classes_screen.dart';
@@ -59,7 +58,8 @@ import '../../features/reports/screens/registrations_screen.dart';
 import '../../features/reports/screens/this_week_screen.dart';
 import '../../features/reports/screens/class_sessions_screen.dart';
 import '../../features/reports/screens/conduction_report_screen.dart';
-import '../../features/reports/screens/mcq_adherence_screen.dart';
+import '../../features/saved_reports/screens/my_queries_screen.dart';
+import '../../features/saved_reports/screens/report_make_screen.dart';
 import '../../features/saved_reports/screens/saved_report_rows_screen.dart';
 import '../../features/saved_reports/screens/saved_report_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
@@ -70,10 +70,7 @@ import '../../features/reports/screens/student_matrix_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
 import '../../features/reports/screens/student_rows_screen.dart';
 import '../../features/reports/models/student_rows.dart';
-import '../../features/reports/screens/subject_conduction_screen.dart';
-import '../../features/reports/screens/summary_report_screen.dart';
 import '../../features/reports/screens/tsr_report_screen.dart';
-import '../../features/reports/screens/weekly_report_screen.dart';
 import '../../features/admin/screens/send_notification_screen.dart';
 import '../../features/admin/screens/notification_history_screen.dart';
 import '../../features/admin/screens/syllabus_admin_screen.dart';
@@ -102,6 +99,8 @@ import '../../features/account_deletion/screens/delete_account_screen.dart';
 import '../../features/account_deletion/screens/deletion_pending_screen.dart';
 import '../../features/account_deletion/screens/account_deleted_screen.dart';
 import '../../features/claim/screens/claim_screen.dart';
+import '../../features/connected_apps/screens/connect_screen.dart';
+import '../../features/connected_apps/screens/connected_apps_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
 import '../services/app_analytics.dart';
@@ -475,6 +474,8 @@ String? _handleRedirect(
             currentLocation.startsWith(AppRoutes.adminMcqSummary) ||
             currentLocation.startsWith(AppRoutes.adminMcqAdherence) ||
             currentLocation.startsWith(AppRoutes.adminSavedReports) ||
+            currentLocation == AppRoutes.adminMakeReport ||
+            currentLocation == AppRoutes.adminMyQueries ||
             currentLocation == AppRoutes.adminActiveTeachers ||
             currentLocation == AppRoutes.adminQuranLeaderboard ||
             currentLocation == AppRoutes.adminRegistrations ||
@@ -619,14 +620,15 @@ String? _handleRedirect(
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
-      // The app was opened by a Classes, MCQ, parent-invite, claim or guide
-      // link: ask for sign-in, which restores it.
+      // The app was opened by a Classes, MCQ, parent-invite, claim, guide or
+      // Allow page link: ask for sign-in, which restores it.
       if (pending != null &&
           (AppRoutes.isClassesLink(Uri.parse(pending).path) ||
               AppRoutes.isMcqLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
-              AppRoutes.isGuideLink(pending))) {
+              AppRoutes.isGuideLink(pending) ||
+              AppRoutes.isConnectLink(pending))) {
         debugPrint('🔗 Guest opened a link that needs sign-in, to login');
         return AppRoutes.login;
       }
@@ -857,6 +859,14 @@ List<RouteBase> buildRoutes(
       name: RouteNames.claimLink,
       builder: (context, state) =>
           ClaimScreen(code: state.pathParameters['code']!),
+    ),
+
+    // The Allow page (535): an AI app asks to connect.
+    GoRoute(
+      path: AppRoutes.connect,
+      name: RouteNames.connect,
+      builder: (context, state) =>
+          ConnectScreen(requestId: state.uri.queryParameters['request']),
     ),
 
     // A guide link (#1138): the level's guide, named by `?guide=<slug>`.
@@ -1425,16 +1435,14 @@ List<RouteBase> buildRoutes(
                   name: RouteNames.adminConductionReport,
                   builder: (context, state) => const ConductionReportScreen(),
                 ),
-                GoRoute(
-                  path: 'reports/weekly',
-                  name: RouteNames.adminWeeklyReport,
-                  builder: (context, state) => const WeeklyReportScreen(),
-                ),
-                GoRoute(
-                  path: 'reports/summary',
-                  name: RouteNames.adminSummaryReport,
-                  builder: (context, state) => const SummaryReportScreen(),
-                ),
+                // The permission check on the address has run before these.
+                for (final MapEntry(key: old, value: key)
+                    in AppRoutes.replacedReports.entries)
+                  GoRoute(
+                    path: old.substring('${AppRoutes.admin}/'.length),
+                    redirect: (context, state) =>
+                        AppRoutes.adminSavedReportPath(key),
+                  ),
                 GoRoute(
                   path: 'reports/students',
                   name: RouteNames.adminStudentPerformance,
@@ -1453,7 +1461,8 @@ List<RouteBase> buildRoutes(
                 GoRoute(
                   path: 'reports/student-matrix',
                   name: RouteNames.adminStudentMatrix,
-                  builder: (context, state) => const StudentMatrixScreen(),
+                  builder: (context, state) =>
+                      StudentMatrixScreen.fromRoute(state),
                   routes: [
                     GoRoute(
                       path: ':token/:classId',
@@ -1474,11 +1483,6 @@ List<RouteBase> buildRoutes(
                   path: 'reports/pending',
                   name: RouteNames.adminPendingReport,
                   builder: (context, state) => const PendingReportScreen(),
-                ),
-                GoRoute(
-                  path: 'reports/subject-conduction',
-                  name: RouteNames.adminSubjectConduction,
-                  builder: (context, state) => const SubjectConductionScreen(),
                 ),
                 GoRoute(
                   path: 'reports/class-sessions',
@@ -1515,31 +1519,26 @@ List<RouteBase> buildRoutes(
                   ],
                 ),
                 GoRoute(
-                  path: 'reports/mcq-adherence',
-                  name: RouteNames.adminMcqAdherence,
-                  builder: (context, state) => const McqAdherenceScreen(),
-                  routes: [
-                    GoRoute(
-                      path: ':classId',
-                      name: RouteNames.adminMcqAdherenceClass,
-                      // The class's gender comes from the list that opened it;
-                      // opened any other way there is nothing to show.
-                      redirect: (context, state) =>
-                          state.extra is McqAdherenceClassArgs
-                          ? null
-                          : AppRoutes.adminMcqAdherence,
-                      builder: (context, state) => McqAdherenceClassScreen(
-                        classId: int.parse(state.pathParameters['classId']!),
-                        args: state.extra as McqAdherenceClassArgs,
-                      ),
-                    ),
-                  ],
+                  path: 'reports/make',
+                  name: RouteNames.adminMakeReport,
+                  builder: (context, state) => ReportMakeScreen(
+                    change: state.uri.queryParameters['change'],
+                    copy: state.uri.queryParameters['copy'],
+                  ),
+                ),
+                GoRoute(
+                  path: 'reports/queries',
+                  name: RouteNames.adminMyQueries,
+                  builder: (context, state) => const MyQueriesScreen(),
                 ),
                 GoRoute(
                   path: 'reports/saved/:key',
                   name: RouteNames.adminSavedReport,
                   builder: (context, state) => SavedReportScreen(
                     reportKey: state.pathParameters['key']!,
+                    search: state.uri.queryParameters['search'],
+                    from: state.uri.queryParameters['from'],
+                    to: state.uri.queryParameters['to'],
                   ),
                   routes: [
                     GoRoute(
@@ -1554,11 +1553,6 @@ List<RouteBase> buildRoutes(
                       ),
                     ),
                   ],
-                ),
-                GoRoute(
-                  path: 'reports/active-teachers',
-                  name: RouteNames.adminActiveTeachers,
-                  builder: (context, state) => const ActiveTeachersScreen(),
                 ),
                 GoRoute(
                   path: 'reports/quran-leaderboard',
@@ -1698,6 +1692,11 @@ List<RouteBase> buildRoutes(
               path: AppRoutes.myParents,
               name: RouteNames.myParents,
               builder: (context, state) => const MyParentsScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.connectedApps,
+              name: RouteNames.connectedApps,
+              builder: (context, state) => const ConnectedAppsScreen(),
             ),
           ],
         ),

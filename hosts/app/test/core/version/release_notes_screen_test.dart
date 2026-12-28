@@ -14,9 +14,18 @@ const _releases = [
   Release(
     version: '1.1.0',
     date: '2026-10-11',
-    notes: ['Manage a class from the app', 'State and City fill in'],
+    notes: [
+      ReleaseNote('Manage a class from the app', audience: ['teachers']),
+      ReleaseNote('State and City fill in', audience: ['list-only']),
+    ],
   ),
-  Release(version: '1.0.6', date: '2026-09-20', notes: ['Reminders']),
+  Release(
+    version: '1.0.6',
+    date: '2026-09-20',
+    notes: [
+      ReleaseNote('Reminders', audience: ['admins']),
+    ],
+  ),
 ];
 
 Widget _wrap(
@@ -70,6 +79,8 @@ void main() {
 
       expect(find.text('Version 1.1.0 (16)'), findsOneWidget);
       expect(find.text('Manage a class from the app'), findsOneWidget);
+      // Every note, whoever it is for (RELNOTES-R6).
+      expect(find.text('State and City fill in'), findsOneWidget);
       expect(find.text('Reminders'), findsOneWidget);
       expect(find.text('Your version'), findsOneWidget);
       // Newest first, as the server sent them.

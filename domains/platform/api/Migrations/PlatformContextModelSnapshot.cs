@@ -461,6 +461,117 @@ namespace Tsr.Platform.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Platform.Api.MadeReportEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("Shared")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("shared");
+
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(40)
+                        .HasColumnType("citext")
+                        .HasColumnName("short_name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShortName")
+                        .IsUnique()
+                        .HasDatabaseName("uq_made_reports_shared_short_name")
+                        .HasFilter("shared");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_made_reports_user");
+
+                    b.HasIndex("UserId", "ShortName")
+                        .IsUnique()
+                        .HasDatabaseName("uq_made_reports_user_short_name");
+
+                    b.ToTable("made_reports", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_made_reports_app_length", "char_length(\"app\") <= 50");
+
+                            t.HasCheckConstraint("ck_made_reports_short_name_length", "char_length(\"short_name\") <= 40");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.MadeReportVersionEntry", b =>
+                {
+                    b.Property<int>("MadeReportId")
+                        .HasColumnType("integer")
+                        .HasColumnName("made_report_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<int?>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("citext")
+                        .HasColumnName("title");
+
+                    b.HasKey("MadeReportId", "Version");
+
+                    b.HasIndex("ChangedBy")
+                        .HasDatabaseName("idx_made_report_versions_changed_by");
+
+                    b.ToTable("made_report_versions", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_made_report_versions_title_length", "char_length(\"title\") <= 80");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Platform.Api.OutboundMessage", b =>
                 {
                     b.Property<long>("Id")
@@ -647,6 +758,66 @@ namespace Tsr.Platform.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Platform.Api.ReportQuestionEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<DateTimeOffset>("FirstAskedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_asked_at");
+
+                    b.Property<DateOnly?>("FromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("from_date");
+
+                    b.Property<DateTimeOffset>("LastAskedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_asked_at");
+
+                    b.Property<string>("Search")
+                        .HasColumnType("citext")
+                        .HasColumnName("search");
+
+                    b.Property<int>("Times")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("times");
+
+                    b.Property<DateOnly?>("ToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("to_date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LastAskedAt")
+                        .HasDatabaseName("idx_report_questions_user");
+
+                    b.ToTable("report_questions", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_questions_app_length", "char_length(\"app\") <= 50");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Platform.Api.ReportRunEntry", b =>
                 {
                     b.Property<long>("Id")
@@ -655,6 +826,15 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -706,12 +886,23 @@ namespace Tsr.Platform.Api.Migrations
 
                     b.ToTable("report_runs", "platform", t =>
                         {
+                            t.HasCheckConstraint("ck_report_runs_app_length", "char_length(\"app\") <= 50");
+
                             t.HasCheckConstraint("ck_report_runs_kind_length", "char_length(\"kind\") <= 10");
 
                             t.HasCheckConstraint("ck_report_runs_level_length", "char_length(\"level\") <= 100");
 
                             t.HasCheckConstraint("ck_report_runs_report_key_length", "char_length(\"report_key\") <= 100");
                         });
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.MadeReportVersionEntry", b =>
+                {
+                    b.HasOne("Tsr.Platform.Api.MadeReportEntry", null)
+                        .WithMany()
+                        .HasForeignKey("MadeReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -151,6 +151,162 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
+  # The sign-in of connected AI apps (issue 535). Every route below is 404 while TSR_CONNECTOR_APPS is empty. Behaviour: tests/connect.hurl, db/tests/AppConnectionTests.cs.
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      operationId: connectorResourceMetadata
+      summary: Where the connector's sign-in is (RFC 9728)
+      security: []
+      responses:
+        "200": {description: resource, authorization_servers, scopes_supported, bearer_methods_supported}
+        "404": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+  /.well-known/oauth-authorization-server:
+    get:
+      operationId: connectorServerMetadata
+      summary: The sign-in's endpoints and what it supports (RFC 8414)
+      security: []
+      responses:
+        "200": {description: issuer, authorization_endpoint, token_endpoint and the supported values}
+        "404": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+  /oauth/authorize:
+    get:
+      operationId: connectorAuthorize
+      summary: An AI app starts a sign-in (authorization code, PKCE S256)
+      description: Public, limited by address. Slice features/connect-authorize/ConnectAuthorize.cs.
+      security: []
+      parameters:
+        - {name: response_type, in: query, required: true, schema: {type: string, const: code}}
+        - {name: client_id, in: query, required: true, schema: {type: string}}
+        - {name: redirect_uri, in: query, required: true, schema: {type: string}}
+        - {name: code_challenge, in: query, required: true, schema: {type: string}}
+        - {name: code_challenge_method, in: query, required: true, schema: {type: string, const: S256}}
+        - {name: state, in: query, schema: {type: string, maxLength: 1000}}
+        - {name: resource, in: query, schema: {type: string}}
+      responses:
+        "302": {description: "To the web app's Allow page (#/connect?request=<id>), or back to the app with error, state and iss"}
+        "400": {description: "A plain page: unknown or switched-off app, or another return address. Nothing is redirected"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "429": {description: A plain page}
+  /oauth/token:
+    post:
+      operationId: connectorToken
+      summary: A code or a renewal key for a new pair of keys (RFC 6749)
+      description: "Public client, limited by address, always Cache-Control no-store. Errors are {\"error\": \"...\"}."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_id]
+              properties:
+                grant_type: {type: string, enum: [authorization_code, refresh_token]}
+                client_id: {type: string}
+                code: {type: string}
+                code_verifier: {type: string}
+                redirect_uri: {type: string}
+                refresh_token: {type: string}
+                resource: {type: string}
+      responses:
+        "200": {description: "access_token, token_type Bearer, expires_in 3600, refresh_token, scope reports"}
+        "400": {description: "error: invalid_request, invalid_client, invalid_grant, invalid_target or unsupported_grant_type"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "429": {description: "error slow_down, with Retry-After"}
+  /connected-apps/requests/{id}:
+    get:
+      operationId: getConnectionRequest
+      summary: The app that asks to connect, for the Allow page
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: "{app}"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /connected-apps/requests/{id}/allow:
+    post:
+      operationId: allowConnectionRequest
+      summary: Allow the app; answers where the browser goes
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: "{redirect}: the app's address with code, state and iss"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /connected-apps/requests/{id}/refuse:
+    post:
+      operationId: refuseConnectionRequest
+      summary: Cancel; answers where the browser goes
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: "{redirect}: the app's address with error=access_denied, state and iss"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /connected-apps:
+    get:
+      operationId: listConnectedApps
+      summary: The caller's connected AI apps
+      security: [{memberToken: []}]
+      responses:
+        "200": {description: "{canConnect, address, apps: [{id, app, connectedAt, lastUsedAt, studentsAllowed}], students}, at most 100. students: student data is switched on and the caller may allow it"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /connected-apps/{id}:
+    delete:
+      operationId: endConnectedApp
+      summary: Disconnect one of the caller's apps
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        "204": {description: Disconnected}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /connected-apps/{id}/students:
+    put:
+      operationId: allowStudentData
+      summary: Allow one of the caller's apps to be given student data (names)
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        "204": {description: Allowed}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: withdrawStudentData
+      summary: Take the consent back; works with student data switched off
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        "204": {description: Withdrawn}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /admin/connected-apps:
+    get:
+      operationId: listEveryConnectedApp
+      summary: Everyone's connected AI apps (super admin)
+      security: [{memberToken: []}]
+      responses:
+        "200": {description: "{apps: [{id, app, connectedAt, lastUsedAt, person, studentsAllowed}]}, at most 1000"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /admin/connected-apps/{id}:
+    delete:
+      operationId: endAnyConnectedApp
+      summary: Disconnect anyone's app (super admin)
+      security: [{memberToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        "204": {description: Disconnected}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
 components:
   securitySchemes:
     memberToken:

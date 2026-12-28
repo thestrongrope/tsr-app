@@ -34,7 +34,7 @@ Tests: **Unit** = `domains/classes/api/domain/BirthYear.Tests.cs`, `BulkLines.Te
 | BIRTH-Q1 | Security | The year SHALL NOT appear in an outbox event or a log | Must | Test: DB (the outbox); Inspection (logs) |
 
 ## 5. Rules and permissions
-Who is an extra student: `api/domain/ExtraStudent.cs`, for every account of the token. The year's range and form: `api/domain/BirthYear.cs`. The card is membership's (`domains/membership/api/features/student-card/StudentCard.cs`): it opens for whoever `classes:read` reaches, as before, and for the class's teacher, who is shown only the classes they teach.
+Who is an extra student: `api/domain/ExtraStudent.cs`, for every account of the token. The year's range and form: `api/domain/BirthYear.cs`. The card is membership's (`domains/membership/api/features/student-card/StudentCard.cs`): it opens for whoever `classes:read` reaches, as before, and for the class's teacher, who is shown only the classes they teach. Its "Sessions and MCQs" button: `figures-open-rows.md` (FIG-R20).
 
 ## 6. Interfaces
 - **Screens:** Manage class, Students tab: the edit form's "Year of birth (optional)" field (only when the server answers `birthYear`), the student line "Born 2014 (about 12)", the bulk add dialog. The student card: "Born 2014 (about 12)" or "Year of birth not recorded", and nothing when the server sends no key. It opens from a row of Class students and of Manage class, Students (only for those who may see the year), from the details button of Student transfers (not for students of a deactivated class) and from search.

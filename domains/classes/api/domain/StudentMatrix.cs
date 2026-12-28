@@ -9,7 +9,7 @@ namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
 /// The Student Matrix as data, for the screen (GET /reports/student-matrix) and the download (its /download): one row per brother per active Abuzar or Salman class in the caller's reach, with attendance, MCQs and what he teaches.
-/// PHP: routes/reports.php api_require_student_matrix (:581), models/studentmatrix.php; the rules are <see cref="StudentMatrixRules"/>. Guard order as PHP: sign-in (the slice), reports:read (no target), months, then the load. Not PHP: a member holding student-matrix:read:taught (teaches an active class) and not reports:read gets the classes they teach (issue 330).
+/// PHP: routes/reports.php api_require_student_matrix (:581), models/studentmatrix.php; the rules are <see cref="StudentMatrixRules"/>. Guard order as PHP: sign-in (the slice), reports:read (no target), months, then the load. Not PHP: a member holding student-matrix:read:taught (teaches an active class) and not reports:read gets the classes they teach (issue 330); with students=own anyone holding it gets just those, whatever else they hold, and another value of students is 422 after the permission (MATRIX-R41).
 /// Copied: the reach is PHP's managedReach (every class, the caller's gender, or the assigned classes; no gender parameter, no gender lock, the demo class AYD1 included); a member number held by two accounts, or a class teacher
 /// number held by two, doubles the rows; the membership's status is not read; teaching counts sessions in any class, from the period start; a name-list attendance row whose place equals the number counts.
 /// Deliberate differences: a class teacher number of 0 and a membership number of 0 join no account (PHP joins every guest account); a months[] key is refused; ties are in account id order; a failed load logs the exception type only.
@@ -45,10 +45,16 @@ internal static partial class StudentMatrix
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(caller);
-        var (reach, anyLevel) = await ReachOfAsync(permissions, caller, ct);
+        var own = OwnOf(context.Request.Query);
+        var (reach, anyLevel) = await ReachOfAsync(permissions, caller, own == true, ct);
         if (reach is null)
         {
             return (null, Refusals.NotPermitted());
+        }
+
+        if (own is null)
+        {
+            return (null, NotOwn());
         }
 
         // MATRIX-D7: PHP reads months[] or months[x] as an array; here such a key is refused whatever follows it.
@@ -82,10 +88,16 @@ internal static partial class StudentMatrix
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(caller);
-        var (reach, anyLevel) = await ReachOfAsync(permissions, caller, ct);
+        var own = OwnOf(context.Request.Query);
+        var (reach, anyLevel) = await ReachOfAsync(permissions, caller, own == true, ct);
         if (reach is null)
         {
             return (null, Refusals.NotPermitted());
+        }
+
+        if (own is null)
+        {
+            return (null, NotOwn());
         }
 
         var classId = ClassGuards.QueryInt(context, "class_id", 0);
@@ -146,10 +158,18 @@ internal static partial class StudentMatrix
     private static async Task<int[]?> HistoryOfAsync(NpgsqlDataSource db, Reach reach, bool anyLevel, CancellationToken ct) =>
         anyLevel ? null : await ReportScope.Of(reach, 0).ClassIdsAsync(db, 0, ct);
 
-    // MATRIX-R37: reports:read keeps today's reach, whatever else the caller holds. MATRIX-R30/R34: otherwise the classes access resolves as taught, at any level (MATRIX-D10; never request input, never the MCQ-flag set); a null reach refuses.
-    private static async Task<(Reach? Reach, bool AnyLevel)> ReachOfAsync(Permissions permissions, Caller caller, CancellationToken ct)
+    // MATRIX-R41: students absent or empty is false, one "own" is true; anything else is null and refused, never read as the wider report.
+    private static bool? OwnOf(IQueryCollection query) =>
+        query.Keys.Any(key => key.StartsWith("students[", StringComparison.OrdinalIgnoreCase))
+            ? null
+            : query["students"] switch { [] or [""] => false, ["own"] => true, _ => null };
+
+    private static IResult NotOwn() => Problem.Detail(StatusCodes.Status422UnprocessableEntity, "students must be own");
+
+    // MATRIX-R37: without students=own, reports:read keeps today's reach, whatever else the caller holds. MATRIX-R30/R34/R41: otherwise the classes access resolves as taught, at any level (MATRIX-D10; never request input, never the MCQ-flag set); a null reach refuses.
+    private static async Task<(Reach? Reach, bool AnyLevel)> ReachOfAsync(Permissions permissions, Caller caller, bool own, CancellationToken ct)
     {
-        if (await permissions.CanAsync(caller, "reports:read", AccessTarget.None, ct))
+        if (!own && await permissions.CanAsync(caller, "reports:read", AccessTarget.None, ct))
         {
             return (await permissions.ReachAsync(caller, "reports:read", ct), false);
         }

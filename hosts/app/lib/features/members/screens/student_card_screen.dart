@@ -7,9 +7,11 @@ import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/api_datetime.dart';
 import '../../classes/utils/birth_year.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
+import '../models/entity_cards.dart';
 import '../providers/members_provider.dart';
 
 /// A student (#557): who they are and the classes they are in that you may see,
@@ -20,6 +22,30 @@ class StudentCardScreen extends ConsumerWidget {
   const StudentCardScreen({super.key, required this.token});
 
   final int token;
+
+  /// The student's rows in [cls], by the source the server named, over the last
+  /// 365 days: the matrix's own period, asked for on the performance report,
+  /// whose 30 days can hold no session. Null when there is nothing to open.
+  String? _rowsPath(StudentCardClass cls) => switch (cls.rows) {
+    'own' => AppRoutes.studentRowsPath(
+      AppRoutes.adminStudentMatrix,
+      '$token',
+      cls.id,
+      {'students': 'own'},
+    ),
+    'report' => AppRoutes.studentRowsPath(
+      AppRoutes.adminStudentPerformance,
+      '$token',
+      cls.id,
+      {
+        if (cls.gender != null) 'gender': '${cls.gender}',
+        'from': isoDay(
+          DateTime.now().toUtc().subtract(const Duration(days: 365)),
+        ),
+      },
+    ),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,18 +110,29 @@ class StudentCardScreen extends ConsumerWidget {
             Text('Classes', style: Theme.of(context).textTheme.titleMedium),
             for (final cls in c.classes)
               Card(
-                child: ListTile(
-                  title: Text(cls.code),
-                  subtitle: Text(cls.level),
-                  trailing: const Icon(Icons.chevron_right),
-                  // The card is outside the tab shell and the class screen is
-                  // inside it, so go rather than push; see isPersonCard.
-                  onTap: () => context.go(
-                    AppRoutes.classDashboardDetail.replaceFirst(
-                      ':classId',
-                      '${cls.id}',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListTile(
+                      title: Text(cls.code),
+                      subtitle: Text(cls.level),
+                      trailing: const Icon(Icons.chevron_right),
+                      // The card is outside the tab shell and the class screen
+                      // is inside it, so go rather than push; see isPersonCard.
+                      onTap: () => context.go(
+                        AppRoutes.classDashboardDetail.replaceFirst(
+                          ':classId',
+                          '${cls.id}',
+                        ),
+                      ),
                     ),
-                  ),
+                    if (_rowsPath(cls) case final path?)
+                      TextButton.icon(
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: const Text('Sessions and MCQs'),
+                        onPressed: () => context.go(path),
+                      ),
+                  ],
                 ),
               ),
           ],

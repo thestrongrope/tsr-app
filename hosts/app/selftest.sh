@@ -51,4 +51,15 @@ check '/reports.php?c=ABC123'
 check '/?c=ABC123456789012345678901234567890123'
 check /
 check /class_sessions.php
+
+# The web app may not be shown in another site's frame (the Allow page of the connector), for each kind of address it serves.
+for path in / /index.html /version.json /any-page; do
+    answer=$({ printf 'GET %s HTTP/1.0\r\nHost: app.thestrongrope.com\r\n\r\n' "$path"; sleep 0; } | nc -w 5 127.0.0.1 80 | tr -d '\r')
+    if ! echo "$answer" | grep -qxF "Content-Security-Policy: frame-ancestors 'none'" || ! echo "$answer" | grep -qxF 'X-Frame-Options: DENY'; then
+        echo "SELFTEST FAILED: $path may be shown in a frame"
+        echo "$answer"
+        exit 1
+    fi
+    echo "ok $path refuses frames"
+done
 echo "all addresses answered as expected"

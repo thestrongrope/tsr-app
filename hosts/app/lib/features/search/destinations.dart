@@ -251,20 +251,6 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['weekly conduction', 'classes met'],
   ),
   SearchDestination(
-    title: 'Weekly Report',
-    subtitle: 'Report',
-    route: AppRoutes.adminWeeklyReport,
-    allowed: _reports,
-    keywords: const ['week by week'],
-  ),
-  SearchDestination(
-    title: 'Class Summary',
-    subtitle: 'Report',
-    route: AppRoutes.adminSummaryReport,
-    allowed: _reports,
-    keywords: const ['summary'],
-  ),
-  SearchDestination(
     title: 'Student Performance',
     subtitle: 'Report',
     route: AppRoutes.adminStudentPerformance,
@@ -293,13 +279,6 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['pending forms', 'forms', 'c-form', 'not filled', 'mcqs'],
   ),
   SearchDestination(
-    title: 'Subject Conduction',
-    subtitle: 'Report',
-    route: AppRoutes.adminSubjectConduction,
-    allowed: _reports,
-    keywords: const ['topics', 'subjects'],
-  ),
-  SearchDestination(
     title: 'Class Sessions',
     subtitle: 'Report',
     route: AppRoutes.adminClassSessions,
@@ -312,20 +291,6 @@ final List<SearchDestination> searchDestinations = [
     route: AppRoutes.adminMcqSummary,
     allowed: _reports,
     keywords: const ['mcq results', 'scores', 'quiz'],
-  ),
-  SearchDestination(
-    title: 'MCQ Adherence',
-    subtitle: 'Report',
-    route: AppRoutes.adminMcqAdherence,
-    allowed: _reports,
-    keywords: const ['standard mcqs'],
-  ),
-  SearchDestination(
-    title: 'Active Teachers',
-    subtitle: 'Report',
-    route: AppRoutes.adminActiveTeachers,
-    allowed: _reports,
-    keywords: const ['list of teachers', 'who is teaching'],
   ),
   SearchDestination(
     title: 'Quran Leaderboard',
@@ -439,9 +404,22 @@ List<SearchDestination> savedReportDestinations(
         subtitle: 'Report',
         route: AppRoutes.adminSavedReportPath(report.key),
         allowed: _reports,
-        keywords: [report.description.toLowerCase()],
+        keywords: [
+          report.description.toLowerCase(),
+          ...?_savedReportWords[report.key],
+        ],
       ),
 ];
+
+/// The names and everyday words of the old reports, which now find the saved
+/// report that replaced each ([AppRoutes.replacedReports]).
+const _savedReportWords = {
+  'weekly': ['weekly report', 'week by week'],
+  'class-summary': ['class summary', 'summary'],
+  'subjects-taught': ['subject conduction', 'topics', 'subjects'],
+  'mcq-adherence': ['mcq adherence', 'standard mcqs'],
+  'active-teachers': ['active teachers', 'list of teachers', 'who is teaching'],
+};
 
 /// Words that say nothing about the screen looked for.
 const _smallWords = {

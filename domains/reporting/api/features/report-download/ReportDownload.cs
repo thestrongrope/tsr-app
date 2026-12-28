@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Npgsql;
 using Tsr.Classes.Api;
 using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
@@ -26,7 +27,7 @@ internal static class ReportDownloadSlice
     }
 
     private static async Task<IResult> HandleAsync(
-        string key, HttpContext context, ClassReports reports, ReportExport export, ReportLimits limits, CancellationToken ct)
+        string key, HttpContext context, ClassReports reports, ReportExport export, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct)
     {
         if (!ReportExport.TryGetFormat(context, out var format))
         {
@@ -39,13 +40,13 @@ internal static class ReportDownloadSlice
             return Problem.Unauthenticated();
         }
 
-        var definition = ReportCatalog.Find(key);
+        var (definition, _, unknown) = await ReportFinder.FindAsync(db, caller, key, ct);
         if (definition is null)
         {
-            return ReportOpening.UnknownReport();
+            return unknown!;
         }
 
-        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, limits, ct);
+        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, ReportFilters.Of(context), limits, ct);
         if (report is null)
         {
             return refusal!;
@@ -81,7 +82,7 @@ internal static class ReportDownloadSlice
     {
         var gender = report.Data.Gender == 2 ? "ladies" : "gents";
         var by = report.By;
-        var heading = $"{ReportOpening.ScopeNote}. Gender: {gender}. Level: {by.Level ?? "all"}. Search: {by.Search ?? "none"}. Country: {by.Country ?? "all"}. City: {by.City ?? "all"}";
+        var heading = $"{report.Definition.ScopeNote}. Gender: {gender}. Level: {by.Level ?? "all"}. Search: {by.Search ?? "none"}. Country: {by.Country ?? "all"}. City: {by.City ?? "all"}";
         if (report.Data is { From: { } from, To: { } to })
         {
             heading += $". Period: {ReportRunner.Day(from)} to {ReportRunner.Day(to)}";

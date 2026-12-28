@@ -71,3 +71,62 @@ HTTP 200
 [Asserts]
 jsonpath "$.rows[?(@.class=='MX-G-3')]" exists
 jsonpath "$.rows[?(@.class!='MX-G-3')]" not exists
+
+# TC-MATRIX-R41-04: students=own is for whoever teaches: a coordinator and a super administrator who teach nothing, and a class admin, are refused
+GET {{base_url}}/reports/student-matrix?students=own
+Authorization: {{auth_mx_coord}}
+HTTP 403
+[Asserts]
+jsonpath "$.detail" == "You do not have permission to do that"
+
+GET {{base_url}}/reports/student-matrix?students=own
+Authorization: {{auth_mx_super}}
+HTTP 403
+
+GET {{base_url}}/reports/student-matrix/download?format=xlsx&students=own
+Authorization: {{auth_mx_classadmin}}
+HTTP 403
+
+# TC-MATRIX-R41-01, R41-02: a teacher's own, screen and file
+GET {{base_url}}/reports/student-matrix?students=own
+Authorization: {{auth_mx_teacher11}}
+HTTP 200
+[Asserts]
+jsonpath "$.rows[?(@.class=='MX-G-2')]" exists
+jsonpath "$.rows[?(@.class!='MX-G-2' && @.class!='MX-G-10')]" not exists
+
+GET {{base_url}}/reports/student-matrix/download?format=xlsx&students=own
+Authorization: {{auth_mx_teacher11}}
+HTTP 200
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+# TC-MATRIX-R41-05: any other value, a repeated or a students[] key is 422 before the period; an empty one is as absent (TC-MATRIX-R37-03)
+GET {{base_url}}/reports/student-matrix?students=all&months=7
+Authorization: {{auth_mx_teacher11}}
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "students must be own"
+
+GET {{base_url}}/reports/student-matrix?students=OWN
+Authorization: {{auth_mx_coord}}
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "students must be own"
+
+GET {{base_url}}/reports/student-matrix?students=own&students=own
+Authorization: {{auth_mx_teacher11}}
+HTTP 422
+
+GET {{base_url}}/reports/student-matrix/download?format=xlsx&students%5B%5D=own
+Authorization: {{auth_mx_teacher11}}
+HTTP 422
+
+GET {{base_url}}/reports/student-matrix?students=all
+Authorization: {{auth_mx_plain}}
+HTTP 403
+
+GET {{base_url}}/reports/student-matrix?students=&months=12
+Authorization: {{auth_mx_coord}}
+HTTP 200
+[Asserts]
+jsonpath "$.rows" count == 10

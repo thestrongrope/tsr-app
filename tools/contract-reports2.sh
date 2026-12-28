@@ -28,6 +28,8 @@ if [ "${1:-}" = "--prepare" ]; then
   shift
 fi
 
+# Run after the others, which run at the same time, and one at a time: they save and share reports, which the lists of other files would then show.
+LAST=()
 FILES=(domains/classes/spec/tests/report-mcq-*.hurl domains/classes/spec/tests/report-quran-leaderboard*.hurl domains/classes/spec/tests/report-pending-nudge*.hurl)
 
 MEMBERS=(
@@ -54,7 +56,8 @@ case "$SIDE" in
     test_sql < db/synthetic/saved-reports-fixtures.sql
     MINT="tools/dev-auth/mint-token.sh"
     # The saved reports are not in PHP. A teacher and a student with the MCQ flag, whom they refuse.
-    FILES+=(domains/reporting/spec/tests/*.hurl)
+    for f in domains/reporting/spec/tests/*.hurl; do case "$f" in */report-make.hurl | */connector.hurl) ;; *) FILES+=("$f") ;; esac; done
+    LAST=(domains/reporting/spec/tests/connector.hurl domains/reporting/spec/tests/report-make.hurl)
     MEMBERS+=("r2_teacher=r2.921011@example.invalid" "r2_mcq=r2.921036@example.invalid" "r2_week=r2.921009@example.invalid")
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/reports2.vars" ;;
@@ -88,3 +91,6 @@ if [ "$PREPARE_ONLY" = 1 ]; then
 fi
 
 hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+if [ "${#LAST[@]}" -gt 0 ]; then
+  hurl --test --jobs 1 --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${LAST[@]}"
+fi

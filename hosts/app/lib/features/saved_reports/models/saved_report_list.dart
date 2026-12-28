@@ -11,11 +11,23 @@ class SavedReportEntry {
     required this.key,
     required this.title,
     required this.description,
+    this.shortName,
+    this.madeWith,
+    this.mine = false,
   });
 
   final String key;
   final String title;
   final String description;
+
+  /// The name its maker repeats it by (535).
+  final String? shortName;
+
+  /// The AI app its maker made it through; sent to the maker only.
+  final String? madeWith;
+
+  /// Whether the reader made it.
+  final bool mine;
 }
 
 /// Reports the server lists together under one heading.
@@ -60,6 +72,13 @@ class SavedReportGroup {
               description: r['description'] is String
                   ? r['description'] as String
                   : '',
+              shortName: r['shortName'] is String
+                  ? r['shortName'] as String
+                  : null,
+              madeWith: r['madeWith'] is String
+                  ? r['madeWith'] as String
+                  : null,
+              mine: r['mine'] == true,
             ),
       ],
     );
