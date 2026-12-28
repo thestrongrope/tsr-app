@@ -10,8 +10,9 @@ import '../screens/class_list_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/teacher_surface_screen.dart';
 
-/// The seven persona accounts. Invented users, one per access level, created by
-/// scripts/persona-cohort.sql. Each has its own Firebase email/password login.
+/// The eight persona accounts. Invented users, one per access level, created by
+/// scripts/persona-cohort.sql (the teaching coordinator by
+/// db/synthetic/patrol-teach-coordinator.sql). Each has its own Firebase email/password login.
 enum Persona {
   member('persona.member@demo.invalid'),
   coordinator('persona.coord@demo.invalid'),
@@ -19,7 +20,8 @@ enum Persona {
   ladiesAdmin('persona.ladiesadmin@demo.invalid'),
   superAdmin('persona.superadmin@demo.invalid'),
   finance('persona.finance@demo.invalid'),
-  ladiesTeacher('persona.ladiesteacher@demo.invalid');
+  ladiesTeacher('persona.ladiesteacher@demo.invalid'),
+  teachingCoordinator('persona.teachcoord@demo.invalid');
 
   const Persona(this.email);
   final String email;

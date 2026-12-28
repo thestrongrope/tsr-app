@@ -10,7 +10,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ReportStudentMatrixDownload;
 
-// Slice: GET /reports/student-matrix/download?format=xlsx|pdf&months=3|6|12 -> the Student Matrix as a file, the rows of the screen (a blank is an empty cell). Contract: spec/api.yaml.
+// Slice: GET /reports/student-matrix/download?format=xlsx|pdf&months=3|6|12&students=own -> the Student Matrix as a file, the rows of the screen (a blank is an empty cell). Contract: spec/api.yaml.
 // PHP: routes/reports.php route_reports_student_matrix_download (:618). Order as PHP: format (422, before the sign-in), sign-in, reports:read, months, then the same rows as the screen (domain/StudentMatrix.cs); a failed load sends no file.
 // Title "Student Matrix: <from> to <to>", file "Student-matrix-<from>-to-<to>.<format>". Writes nothing.
 

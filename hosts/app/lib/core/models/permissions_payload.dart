@@ -212,11 +212,11 @@ class PermissionsPayload {
   bool get canReadStudentMatrix =>
       _heldScopes('student-matrix:read').isNotEmpty;
 
-  /// May the user open the Student Matrix from the page of class [classId]?
-  /// Needs the permission and that the member teaches that class. A member who
-  /// holds `reports:read` has the Reports hub instead, so the card is not theirs.
+  /// May the user open their own students' matrix from the page of class
+  /// [classId]? Needs the permission and that the member teaches that class,
+  /// whether or not they also hold `reports:read` (MATRIX-R36).
   bool canReadStudentMatrixOf(int classId) =>
-      !canReadReports && can('student-matrix:read', classId: classId);
+      can('student-matrix:read', classId: classId);
 
   /// Holds `quran-leaderboard:read` in any scope (a gender admin holds it for
   /// their gender; the server narrows what they see).

@@ -104,27 +104,34 @@ final studentsReportProvider = FutureProvider.autoDispose
       retry: (retryCount, error) => null,
     );
 
-/// The student matrix for the last 3, 6 or 12 months.
+/// Which student matrix: the last 3, 6 or 12 months, and whether only the
+/// students of the classes the member teaches.
+typedef StudentMatrixQuery = ({int months, bool own});
+
 final studentMatrixProvider = FutureProvider.autoDispose
-    .family<StudentMatrix, int>(
-      (ref, months) => ReportsRepository().getStudentMatrix(months: months),
+    .family<StudentMatrix, StudentMatrixQuery>(
+      (ref, query) => ReportsRepository().getStudentMatrix(
+        months: query.months,
+        own: query.own,
+      ),
       retry: (retryCount, error) => null,
     );
 
-/// As [ShareSummary], for the student matrix: the months on screen.
+/// As [ShareSummary], for the student matrix: what is on screen.
 typedef ShareStudentMatrix =
-    Future<void> Function(int months, ReportFormat format);
+    Future<void> Function(StudentMatrixQuery query, ReportFormat format);
 
 final shareStudentMatrixProvider = Provider<ShareStudentMatrix>(
-  (ref) => (months, format) async {
+  (ref) => (query, format) async {
     final bytes = await ReportsRepository().downloadStudentMatrix(
       format: format.name,
-      months: months,
+      months: query.months,
+      own: query.own,
     );
     await _shareReport(
       Report.studentMatrix,
       bytes,
-      'Student-matrix-$months-months.${format.name}',
+      'Student-matrix-${query.months}-months.${format.name}',
     );
   },
 );
@@ -571,7 +578,8 @@ final shareQuranLeaderboardProvider = Provider<ShareQuranLeaderboard>(
 );
 
 /// Whose rows, in which class and over which period (416). The gender is the
-/// performance report's only; a null day is left to the server.
+/// performance report's only, and [own] the matrix's only; a null day is left
+/// to the server.
 typedef StudentRowsQuery = ({
   StudentRowsSource source,
   String token,
@@ -579,6 +587,7 @@ typedef StudentRowsQuery = ({
   int? gender,
   String? from,
   String? to,
+  bool own,
 });
 
 final studentRowsProvider = FutureProvider.autoDispose
@@ -590,6 +599,7 @@ final studentRowsProvider = FutureProvider.autoDispose
         gender: query.gender,
         from: query.from,
         to: query.to,
+        own: query.own,
       ),
       retry: (retryCount, error) => null,
     );

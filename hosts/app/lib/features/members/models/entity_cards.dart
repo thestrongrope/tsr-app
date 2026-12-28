@@ -11,17 +11,29 @@ class StudentCardClass {
     required this.id,
     required this.code,
     required this.level,
+    this.rows,
+    this.gender,
   });
 
   final int id;
   final String code;
   final String level;
 
+  /// Which rows open this student's sessions and MCQs in the class: `own` (the
+  /// viewer teaches it) or `report`; null when the viewer may open none, and
+  /// from an older server.
+  final String? rows;
+
+  /// The class's gender, sent with `report` only.
+  final int? gender;
+
   factory StudentCardClass.fromJson(Map<String, dynamic> json) =>
       StudentCardClass(
         id: (json['id'] as num?)?.toInt() ?? 0,
         code: json['code'] as String? ?? '',
         level: json['level'] as String? ?? '',
+        rows: json['rows'] as String?,
+        gender: (json['gender'] as num?)?.toInt(),
       );
 }
 
