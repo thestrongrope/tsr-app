@@ -179,14 +179,26 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             onChanged: (value) => setState(() => _search = value),
           ),
           const SizedBox(height: 12),
-          if (capabilities.canMakeReports) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: () => context.push(AppRoutes.adminMakeReport),
-                icon: const Icon(Icons.add),
-                label: const Text('Make a report'),
-              ),
+          if (capabilities.canReadReports) ...[
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => context.push(AppRoutes.adminMakeReport),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Make a report'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    // A query may have been saved through an AI app since.
+                    ref.invalidate(savedReportListProvider);
+                    context.push(AppRoutes.adminMyQueries);
+                  },
+                  icon: const Icon(Icons.bookmarks_outlined),
+                  label: const Text('My queries'),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
           ],

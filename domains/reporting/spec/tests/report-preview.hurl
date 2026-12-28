@@ -1,14 +1,14 @@
 # POST /saved-reports/preview contract (new API only; PHP has no saved reports). Run by tools/contract-reports2.sh test.
 # Variables: base_url and auth_r2_<alias> (see report-run.hurl). Nothing is saved.
 
-# 1. TC-REP-R22-02: sign-in (401), who may not make reports (403: a coordinator, a plain member), before the body is read
+# 1. TC-REP-R22-02: sign-in (401), who may not open reports (403: a plain member), before the body is read
 POST {{base_url}}/saved-reports/preview
 Content-Type: application/json
 {"columns": ["class"]}
 HTTP 401
 
 POST {{base_url}}/saved-reports/preview
-Authorization: {{auth_r2_coord}}
+Authorization: {{auth_r2_nobody}}
 Content-Type: application/json
 {"columns": []}
 HTTP 403

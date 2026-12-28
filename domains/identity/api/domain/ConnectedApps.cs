@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 namespace Tsr.Identity.Api.Domain;
 
 /// <summary>
-/// One AI app a member may connect: the name the setting and the database use, the name a person reads, the <c>client_id</c> it sends
+/// One AI app a member may connect: the name the setting and the database use, the <c>client_id</c> it sends
 /// (a web address it publishes: compared, never opened) and the only addresses a sign-in may return to. No <c>client_id</c> means the app cannot be switched on.
 /// </summary>
-internal sealed partial record ConnectedApp(string Name, string Title, string? ClientId, IReadOnlyList<string> Redirects)
+internal sealed partial record ConnectedApp(string Name, string? ClientId, IReadOnlyList<string> Redirects)
 {
     /// <summary>True when the address is one of the app's: compared exactly, except that the port of a loopback address is not looked at (RFC 8252 7.3).</summary>
     public bool Allows(string redirect)
@@ -28,11 +28,8 @@ internal static class ConnectedApps
 
     public static readonly IReadOnlyList<ConnectedApp> All =
     [
-        new("claude-code", "Claude Code", "https://claude.ai/oauth/claude-code-client-metadata", ["http://localhost/callback", "http://127.0.0.1/callback"]),
-        new("claude", "Claude", ClaudeWebClientId, ["https://claude.ai/api/mcp/auth_callback"]),
-        new("chatgpt", "ChatGPT", "https://chatgpt.com/oauth/client.json", ["https://chatgpt.com/connector_platform_oauth_redirect"]),
+        new("claude-code", "https://claude.ai/oauth/claude-code-client-metadata", ["http://localhost/callback", "http://127.0.0.1/callback"]),
+        new("claude", ClaudeWebClientId, ["https://claude.ai/api/mcp/auth_callback"]),
+        new("chatgpt", "https://chatgpt.com/oauth/client.json", ["https://chatgpt.com/connector_platform_oauth_redirect"]),
     ];
-
-    /// <summary>The name a person reads; an app since taken off the list keeps its stored name.</summary>
-    public static string TitleOf(string name) => All.FirstOrDefault(a => a.Name == name)?.Title ?? name;
 }

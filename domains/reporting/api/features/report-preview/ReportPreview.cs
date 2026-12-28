@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Npgsql;
-using Tsr.Access.Api;
 using Tsr.Classes.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
@@ -11,7 +10,7 @@ namespace Tsr.Reporting.Api.Features.ReportPreview;
 
 // Slice: POST /saved-reports/preview?gender&level&search&country&city&from&to, body {columns, conditions, groupBy, orderBy, descending, gender, days} -> the answer of GET /saved-reports/{key} for a report being made; nothing is saved.
 // POST /saved-reports/preview/rows/{id}?figure&(the same) -> the classes, with that figure, of the group that holds the class. Contract: spec/api.yaml.
-// Order: sign-in (401), saved-reports:create (403), the body (422), then as a run: access (403), dates (422), size and time (422, 503), level, country, city (422); for the rows the figure (422) and the group (404).
+// Order: sign-in (401), reports:read (403), the body (422), then as a run: dates (422), size and time (422, 503), level, country, city (422); for the rows the figure (422) and the group (404).
 
 internal static class ReportPreviewSlice
 {
@@ -22,15 +21,15 @@ internal static class ReportPreviewSlice
         return routes;
     }
 
-    private static async Task<IResult> RunAsync(HttpContext context, Permissions permissions, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct)
+    private static async Task<IResult> RunAsync(HttpContext context, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct)
     {
-        var (caller, definition, refusal) = await OpenAsync(context, permissions, ct);
+        var (caller, definition, refusal) = await OpenAsync(context, reports, ct);
         return definition is null ? refusal! : await ReportRunning.AnswerAsync(context, caller!, definition, reports, limits, db, ct);
     }
 
-    private static async Task<IResult> RowsAsync(string id, HttpContext context, Permissions permissions, ClassReports reports, ReportLimits limits, CancellationToken ct)
+    private static async Task<IResult> RowsAsync(string id, HttpContext context, ClassReports reports, ReportLimits limits, CancellationToken ct)
     {
-        var (caller, definition, refusal) = await OpenAsync(context, permissions, ct);
+        var (caller, definition, refusal) = await OpenAsync(context, reports, ct);
         if (definition is null)
         {
             return refusal!;
@@ -40,7 +39,7 @@ internal static class ReportPreviewSlice
         return await Ran.AnswerAsync(context, caller!, opened, ct);
     }
 
-    private static async Task<(Caller? Caller, ReportDefinition? Definition, IResult? Refusal)> OpenAsync(HttpContext context, Permissions permissions, CancellationToken ct)
+    private static async Task<(Caller? Caller, ReportDefinition? Definition, IResult? Refusal)> OpenAsync(HttpContext context, ClassReports reports, CancellationToken ct)
     {
         var caller = context.GetCaller();
         if (caller is null)
@@ -48,7 +47,7 @@ internal static class ReportPreviewSlice
             return (null, null, Problem.Unauthenticated());
         }
 
-        if (!await permissions.CanAsync(caller, ReportMakers.Permission, AccessTarget.None, ct))
+        if (!await reports.MayReadAsync(caller, ct))
         {
             return (null, null, ReportOpening.Refused(noAccess: true, invalid: null));
         }

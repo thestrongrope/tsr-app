@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Tsr.Reporting.Api.Domain;
 
 namespace Tsr.Reporting.Api.Features.Connector;
@@ -27,7 +28,13 @@ internal sealed record AppliedFilters(int Gender, string? Level, string? Country
 internal sealed record ToolFigure(string Key, string Label, string Meaning);
 
 internal sealed record TableAnswer(
-    string Title, string Description, ReportRunning.PeriodFilter? Period, ToolFilters Filters, string Conditions, IReadOnlyList<ToolColumn> Columns, IReadOnlyList<ToolRow> Rows, int TotalRows, int? NextOffset);
+    string Title, string Description, ReportRunning.PeriodFilter? Period, ToolFilters Filters, string Conditions, IReadOnlyList<ToolColumn> Columns, IReadOnlyList<ToolRow> Rows, int TotalRows, int? NextOffset,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Question = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Key = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Saved = null);
+
+/// <summary>What save_question answers.</summary>
+internal sealed record KeptAnswer(string Key, string ShortName, string Title, string Note);
 
 internal sealed record FigureRowsAnswer(
     string Title, string Report, ToolFigure Figure, ReportRunning.PeriodFilter? Period, AppliedFilters Filters, string Conditions, IReadOnlyList<ToolColumn> Columns,

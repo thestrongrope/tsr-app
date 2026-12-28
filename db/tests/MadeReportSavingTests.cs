@@ -8,7 +8,8 @@ using static Tsr.Db.Tests.SavedWeeklyWorld;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// Saving, sharing, changing and deleting a report someone made (issue 526, step 4b), through the API as the limited role on <see cref="SavedWeeklyWorld"/>. A super admin and the gender admins may make reports; a coordinator may not.
+/// Saving, sharing, changing and deleting a report someone made (issue 526, step 4b), through the API as the limited role on <see cref="SavedWeeklyWorld"/>. Whoever may open reports may make one; sharing needs
+/// saved-reports:create, which a super admin has by role and the gents admin here by name.
 /// </summary>
 public sealed class MadeReportSavingTests
 {
@@ -31,7 +32,9 @@ public sealed class MadeReportSavingTests
     public async Task SetUpAsync()
     {
         await SeedAsync(Today);
-        await TestDatabase.ExecuteAsync("truncate platform.made_reports restart identity cascade");
+        await TestDatabase.ExecuteAsync(
+            "truncate platform.made_reports restart identity cascade; "
+            + $"insert into access.user_permissions (user_id, permission) select id, 'saved-reports:create:all' from identity.users where token = {GentsAdmin}");
     }
 
     private static string Text(JsonNode? node) => node switch
@@ -129,7 +132,7 @@ public sealed class MadeReportSavingTests
         }
 
         Assert.That(Text((await GetAsync(Super, $"{Route}/{key}"))["canCopy"]), Is.EqualTo("true"));
-        Assert.That(Text((await GetAsync(Coordinator, $"{Route}/{key}"))["canCopy"]), Is.EqualTo("false"));
+        Assert.That(Text((await GetAsync(Coordinator, $"{Route}/{key}"))["canCopy"]), Is.EqualTo("true"));
         Assert.That(Text((await GetAsync(Super, Route + "/conduction"))["canCopy"]), Is.EqualTo("false"));
         await RefusedAsync(Super, HttpMethod.Get, Route + "/conduction/definition", null, HttpStatusCode.NotFound, NotFound);
     }
@@ -244,34 +247,44 @@ public sealed class MadeReportSavingTests
     }
 
     [Test]
-    public async Task TC_REP_R22_03_a_coordinator_opens_a_shared_report_and_makes_changes_or_removes_none()
+    public async Task TC_REP_R22_03_a_coordinator_opens_and_copies_a_shared_report_and_changes_or_removes_none_of_it()
     {
         var url = await SaveAsync(Super, Low, shared: true);
 
         await GetAsync(Coordinator, url);
+        await GetAsync(Coordinator, url + "/definition");
         foreach (var (method, path, body) in new (HttpMethod, string, string?)[]
         {
-            (HttpMethod.Post, Route, Low), (HttpMethod.Put, url, Low), (HttpMethod.Put, url + "/sharing", """{"shared":false}"""), (HttpMethod.Delete, url, null), (HttpMethod.Delete, Route + "/made-99", null),
-            (HttpMethod.Get, Route + "/figures", null), (HttpMethod.Get, url + "/definition", null),
+            (HttpMethod.Put, url, Low), (HttpMethod.Put, url + "/sharing", """{"shared":false}"""), (HttpMethod.Delete, url, null),
         })
         {
             await RefusedAsync(Coordinator, method, path, body, HttpStatusCode.Forbidden, NotAllowed);
             Assert.That((await kit.SendUnsignedAsync(method, path, body)).Status, Is.EqualTo(HttpStatusCode.Unauthorized), path);
         }
+
+        foreach (var (method, path, body) in new (HttpMethod, string, string?)[] { (HttpMethod.Post, Route, Low), (HttpMethod.Get, Route + "/figures", null) })
+        {
+            await RefusedAsync(Plain, method, path, body, HttpStatusCode.Forbidden, NotAllowed);
+            Assert.That((await kit.SendUnsignedAsync(method, path, body)).Status, Is.EqualTo(HttpStatusCode.Unauthorized), path);
+        }
     }
 
     [Test]
-    public async Task A_maker_who_may_no_longer_make_reports_still_opens_and_deletes_their_own_but_does_not_change_it()
+    public async Task TC_REP_R106_03_a_maker_who_may_no_longer_share_changes_a_report_only_once_it_is_not_shared()
     {
-        await TestDatabase.ExecuteAsync($"insert into access.user_permissions (user_id, permission) select id, 'saved-reports:create:all' from identity.users where token = {Coordinator}");
-        var url = await SaveAsync(Coordinator, Low, shared: true);
+        var url = await SaveAsync(GentsAdmin, Low, shared: true);
         await TestDatabase.ExecuteAsync("delete from access.user_permissions where permission = 'saved-reports:create:all'");
 
-        await GetAsync(Coordinator, url);
-        await RefusedAsync(Coordinator, HttpMethod.Put, url, ByCity, HttpStatusCode.Forbidden, NotAllowed);
-        await DoneAsync(Coordinator, HttpMethod.Put, url + "/sharing", """{"shared":false}""");
-        await RefusedAsync(Coordinator, HttpMethod.Put, url + "/sharing", """{"shared":true}""", HttpStatusCode.Forbidden, NotAllowed);
-        await DoneAsync(Coordinator, HttpMethod.Delete, url);
+        // What is shared reaches everyone, so changing or naming it is sharing.
+        await RefusedAsync(GentsAdmin, HttpMethod.Put, url, ByCity, HttpStatusCode.Forbidden, NotAllowed);
+        await RefusedAsync(GentsAdmin, HttpMethod.Put, url + "/short-name", """{"shortName":"weekly"}""", HttpStatusCode.Forbidden, NotAllowed);
+        Assert.That((await GetAsync(GentsAdmin, url))["made"]!["canChange"]!.GetValue<bool>(), Is.False);
+
+        await DoneAsync(GentsAdmin, HttpMethod.Put, url + "/sharing", """{"shared":false}""");
+        await RefusedAsync(GentsAdmin, HttpMethod.Put, url + "/sharing", """{"shared":true}""", HttpStatusCode.Forbidden, NotAllowed);
+        await OkAsync(GentsAdmin, HttpMethod.Put, url, ByCity);
+        await DoneAsync(GentsAdmin, HttpMethod.Put, url + "/short-name", """{"shortName":"weekly"}""");
+        await DoneAsync(GentsAdmin, HttpMethod.Delete, url);
     }
 
     [TestCase("""{"title":"By name","columns":["class"],"search":"Alif"}""", "A search is not saved with a report")]
@@ -349,7 +362,7 @@ public sealed class MadeReportSavingTests
         async Task<int> AddAsync(int user, string title, bool shared)
         {
             var (_, id) = await MadeReports.CreateAsync(source, user, title, """{"columns":["class"]}""", 100, CancellationToken.None);
-            Assert.That(await MadeReports.ShareAsync(source, id, user, anyShared: false, shared, CancellationToken.None), Is.True);
+            Assert.That(await MadeReports.ShareAsync(source, id, user, anyShared: false, shared, CancellationToken.None), Is.EqualTo(MadeReportSaving.Saved));
             return id;
         }
 

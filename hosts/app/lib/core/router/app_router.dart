@@ -58,6 +58,7 @@ import '../../features/reports/screens/registrations_screen.dart';
 import '../../features/reports/screens/this_week_screen.dart';
 import '../../features/reports/screens/class_sessions_screen.dart';
 import '../../features/reports/screens/conduction_report_screen.dart';
+import '../../features/saved_reports/screens/my_queries_screen.dart';
 import '../../features/saved_reports/screens/report_make_screen.dart';
 import '../../features/saved_reports/screens/saved_report_rows_screen.dart';
 import '../../features/saved_reports/screens/saved_report_screen.dart';
@@ -474,6 +475,7 @@ String? _handleRedirect(
             currentLocation.startsWith(AppRoutes.adminMcqAdherence) ||
             currentLocation.startsWith(AppRoutes.adminSavedReports) ||
             currentLocation == AppRoutes.adminMakeReport ||
+            currentLocation == AppRoutes.adminMyQueries ||
             currentLocation == AppRoutes.adminActiveTeachers ||
             currentLocation == AppRoutes.adminQuranLeaderboard ||
             currentLocation == AppRoutes.adminRegistrations ||
@@ -491,11 +493,6 @@ String? _handleRedirect(
           if (currentLocation == AppRoutes.adminRegistrations &&
               !capabilities.canReadRegistrations) {
             debugPrint('🚫 No registrations permission');
-            return AppRoutes.adminReports;
-          }
-          if (currentLocation == AppRoutes.adminMakeReport &&
-              !capabilities.canMakeReports) {
-            debugPrint('🚫 No report making permission');
             return AppRoutes.adminReports;
           }
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
@@ -1524,10 +1521,18 @@ List<RouteBase> buildRoutes(
                   ),
                 ),
                 GoRoute(
+                  path: 'reports/queries',
+                  name: RouteNames.adminMyQueries,
+                  builder: (context, state) => const MyQueriesScreen(),
+                ),
+                GoRoute(
                   path: 'reports/saved/:key',
                   name: RouteNames.adminSavedReport,
                   builder: (context, state) => SavedReportScreen(
                     reportKey: state.pathParameters['key']!,
+                    search: state.uri.queryParameters['search'],
+                    from: state.uri.queryParameters['from'],
+                    to: state.uri.queryParameters['to'],
                   ),
                   routes: [
                     GoRoute(
