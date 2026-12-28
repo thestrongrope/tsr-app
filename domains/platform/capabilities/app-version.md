@@ -46,7 +46,7 @@ sign-in has expired, and a lost or half-edited catalog file must never lock anyo
 | APPVER-R23 | WHEN an update is required THEN the app SHALL ask for it before sign-in, whoever the person is | an app that is too old may not be able to sign in | Must | Test: `hosts/app/test/app_shell_test.dart` "R23"; S "a required update shows no alert" |
 | APPVER-R24 | IF the app cannot tell which audiences a member belongs to THEN it SHALL count only those it knows, always including everyone, and SHALL NOT delay or block the member; IF the notes cannot be read THEN it SHALL offer nothing and record nothing | a prompt is a courtesy | Must | Test: S "R24" (three cases) |
 | APPVER-R25 | IF a member presses Later THEN the app SHALL NOT offer the same build to that member again on that device, and SHALL still offer it to another member who signs in there | families share a phone | Should | Test: S "R25", "a newer build asks again" |
-| APPVER-R26 | The system SHALL give `latest.notes` as plain text with every note, whatever its audience | builds before 2.0.5 show that list to everyone | Must | Test: U `The_update_prompt_of_an_installed_build_still_gets_every_note_as_text`; H case 1 |
+| APPVER-R26 | The system SHALL give `latest.notes` as plain text with every note, whatever its audience | builds up to 2.1.0 show that list to everyone | Must | Test: U `The_update_prompt_of_an_installed_build_still_gets_every_note_as_text`; H case 1 |
 | APPVER-R27 | WHEN the member's build was released more than 8 weeks before the recommended one THEN the app SHALL offer the update even if no note is for them | otherwise the first they hear may be a required update | Must | Test: A "R27"; S "R27" |
 
 ## 4. Quality requirements (ISO/IEC 25010)

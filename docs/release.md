@@ -75,7 +75,7 @@ Before going back to an image that does not know `event-calendar-import`, remove
 6. **Only after a build is live in its store**, raise `minimumBuild` or `recommendedBuild` and add the release entry in
    `domains/platform/app_versions.json`, then make a server release: the catalog is part of the API image. Raising it
    earlier shows reviewers and members an update that the store does not carry yet (the file's own comment says why).
-   **Each note says who it is for** (`for`; the words are in the file's comment): builds from 2.0.5 on ask a signed-in member to
+   **Each note says who it is for** (`for`; the words are in the file's comment): builds after 2.1.0 ask a signed-in member to
    update only when a note is for them. Propose the audience with the wording, and get both approved together. A small
    change that need not interrupt anyone is `list-only`.
 7. **The WhatsApp announcement**, sent by the owner only once the build is live in both stores and the catalog is on

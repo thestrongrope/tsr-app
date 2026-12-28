@@ -34,7 +34,7 @@
     "students, parents, teachers, coordinators, admins. The app asks a member to",
     "update only when a note since their build is for them. No for means",
     "everyone, and [\"list-only\"] alone means it prompts nobody. Every note is",
-    "listed on the What's new screen. Builds before 2.0.5 ignore the labels.",
+    "listed on the What's new screen. Builds up to 2.1.0 ignore the labels.",
     "",
     "announcement is optional: {id, title, body}, shown once at startup. A new",
     "id is what makes it show again, so reword freely under the same id but",
