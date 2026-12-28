@@ -74,6 +74,8 @@ import '../../features/reports/screens/tsr_report_screen.dart';
 import '../../features/admin/screens/send_notification_screen.dart';
 import '../../features/admin/screens/notification_history_screen.dart';
 import '../../features/admin/screens/syllabus_admin_screen.dart';
+import '../../features/admin/screens/syllabus_copies_admin_screen.dart';
+import '../../features/classes/screens/syllabus_copies_screen.dart';
 import '../../features/notifications/presentation/notification_permission_screen.dart';
 import '../../features/notifications/presentation/user_notifications_screen.dart';
 import '../../features/classes/providers/providers.dart';
@@ -410,6 +412,7 @@ String? _handleRedirect(
         final hasNotif = capabilities.canBroadcast;
         final hasClassEvents = capabilities.canManageClassEvents;
         final hasSyllabus = capabilities.canUpdateSyllabus;
+        final hasSyllabusCopies = capabilities.canManageSyllabusCopies;
         final hasReports = capabilities.canReadReports;
         final hasDeactivated = capabilities.canManageDeactivatedClasses;
         final hasMissingDetails = capabilities.canListClassesMissingDetails;
@@ -498,6 +501,11 @@ String? _handleRedirect(
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
           if (!hasDeactivated) {
             debugPrint('🚫 No deactivated-classes permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminSyllabusCopies) {
+          if (!hasSyllabusCopies) {
+            debugPrint('🚫 No syllabus-copies:manage permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
         } else if (currentLocation == AppRoutes.adminClassesMissingDetails) {
@@ -1024,6 +1032,13 @@ List<RouteBase> buildRoutes(
                   },
                 ),
                 GoRoute(
+                  path: ':classId/syllabus-copies',
+                  name: RouteNames.classSyllabusCopies,
+                  builder: (context, state) => SyllabusCopiesScreen(
+                    classId: int.parse(state.pathParameters['classId']!),
+                  ),
+                ),
+                GoRoute(
                   path: ':classId/guide',
                   name: RouteNames.classGuide,
                   builder: (context, state) {
@@ -1277,6 +1292,12 @@ List<RouteBase> buildRoutes(
                   path: 'syllabus',
                   name: RouteNames.adminSyllabus,
                   builder: (context, state) => const SyllabusAdminScreen(),
+                ),
+                GoRoute(
+                  path: 'syllabus-copies',
+                  name: RouteNames.adminSyllabusCopies,
+                  builder: (context, state) =>
+                      const SyllabusCopiesAdminScreen(),
                 ),
                 GoRoute(
                   path: 'deactivated-classes',

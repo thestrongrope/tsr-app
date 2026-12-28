@@ -60,6 +60,8 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
 
     public DbSet<StudentClaim> StudentClaims => Set<StudentClaim>();
 
+    public DbSet<SyllabusCopyRequest> SyllabusCopyRequests => Set<SyllabusCopyRequest>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureClasses(modelBuilder);
@@ -69,7 +71,26 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
         ConfigureTeachers(modelBuilder);
         ConfigureTeaching(modelBuilder);
         ConfigureEvents(modelBuilder);
+        ConfigureCopyRequests(modelBuilder);
     }
+
+    private static void ConfigureCopyRequests(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<SyllabusCopyRequest>(request =>
+        {
+            request.Property(r => r.SubjectName).HasMaxLength(150);
+            request.Property(r => r.Note).HasMaxLength(500);
+            request.Property(r => r.ClosingNote).HasMaxLength(500);
+            request.Property(r => r.Status).HasMaxLength(9).HasDefaultValue("open");
+            request.Property(r => r.RequestedAt).HasDefaultValueSql(Now);
+            // Two presses at once cannot both be recorded: one open request per class and item.
+            request.HasIndex(r => new { r.ClassId, r.SyllabusId }).IsUnique().HasFilter("status = 'open'").HasDatabaseName("uq_syllabus_copy_requests_open");
+            request.HasIndex(r => r.ClassId).HasDatabaseName("idx_syllabus_copy_requests_class");
+            request.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_syllabus_copy_requests_status", CheckSql.In("status", "open", "fulfilled", "declined", "cancelled"));
+                t.HasCheckConstraint("ck_syllabus_copy_requests_copies", "copies between 1 and 500");
+            });
+        });
 
     private static void ConfigureClasses(ModelBuilder modelBuilder)
     {

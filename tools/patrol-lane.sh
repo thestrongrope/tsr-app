@@ -68,6 +68,7 @@ PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 PATROL_TEACHER_CLASS="db/synthetic/patrol-teacher-class.sql"
 PATROL_DEC21_PIECES="db/synthetic/patrol-dec-21-pieces.sql"
 PATROL_MISSING_DETAILS="db/synthetic/patrol-missing-details.sql"
+PATROL_SYLLABUS_COPIES="db/synthetic/patrol-syllabus-copies.sql"
 PATROL_MCQ_ANSWERS="db/synthetic/patrol-mcq-answers.sql"
 PATROL_TEACHER_REMINDERS="db/synthetic/patrol-teacher-reminders.sql"
 PATROL_EVENT_CALENDAR="db/synthetic/patrol-event-calendar.sql"
@@ -207,6 +208,12 @@ load_patrol_missing_details() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MISSING_DETAILS" > /dev/null
 }
 
+# A syllabus item and a handler of hard copy requests, for the hard copies journey only: it gives a persona a right (issue 400).
+load_patrol_syllabus_copies() {
+  [ "${TSR_PATROL_JOURNEY:-}" = persona_ladies_teacher_hard_copies_test.dart ] || return 0
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_SYLLABUS_COPIES" > /dev/null
+}
+
 # The invented event calendar, for the event calendar journey (issue 407).
 load_patrol_event_calendar() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EVENT_CALENDAR" > /dev/null
@@ -311,6 +318,7 @@ YML
     load_patrol_mcq_answers
     load_patrol_dec21_pieces
     load_patrol_missing_details
+    load_patrol_syllabus_copies
     load_patrol_report_rows
     load_patrol_notification_history
     load_patrol_teach_coordinator

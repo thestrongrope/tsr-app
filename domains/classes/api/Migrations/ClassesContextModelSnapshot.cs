@@ -1172,6 +1172,95 @@ namespace Tsr.Classes.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Classes.Api.SyllabusCopyRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<int?>("ClosedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("closed_by");
+
+                    b.Property<string>("ClosingNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("citext")
+                        .HasColumnName("closing_note");
+
+                    b.Property<int>("Copies")
+                        .HasColumnType("integer")
+                        .HasColumnName("copies");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("citext")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("RequestedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(9)
+                        .HasColumnType("citext")
+                        .HasDefaultValue("open")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SubjectName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("citext")
+                        .HasColumnName("subject_name");
+
+                    b.Property<int>("SyllabusId")
+                        .HasColumnType("integer")
+                        .HasColumnName("syllabus_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassId")
+                        .HasDatabaseName("idx_syllabus_copy_requests_class");
+
+                    b.HasIndex("ClassId", "SyllabusId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_syllabus_copy_requests_open")
+                        .HasFilter("status = 'open'");
+
+                    b.ToTable("syllabus_copy_requests", "classes", t =>
+                        {
+                            t.HasCheckConstraint("ck_syllabus_copy_requests_closing_note_length", "char_length(\"closing_note\") <= 500");
+
+                            t.HasCheckConstraint("ck_syllabus_copy_requests_copies", "copies between 1 and 500");
+
+                            t.HasCheckConstraint("ck_syllabus_copy_requests_note_length", "char_length(\"note\") <= 500");
+
+                            t.HasCheckConstraint("ck_syllabus_copy_requests_status", "status in ('open', 'fulfilled', 'declined', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_syllabus_copy_requests_status_length", "char_length(\"status\") <= 9");
+
+                            t.HasCheckConstraint("ck_syllabus_copy_requests_subject_name_length", "char_length(\"subject_name\") <= 150");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Classes.Api.SyllabusEntry", b =>
                 {
                     b.Property<int>("Id")
