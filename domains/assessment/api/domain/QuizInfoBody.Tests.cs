@@ -146,23 +146,37 @@ internal sealed class QuizInfoBodyTests
         Assert.That(Info(Grand(start: start, stop: stop), Member).ContainsKey("episodes"), Is.False);
 
     [Test]
-    public void A_grand_quiz_is_ended_after_its_episode_and_after_the_quiz_stop()
+    public void A_grand_quiz_is_ended_between_its_episode_and_the_quiz_stop()
     {
-        var afterEpisode = Info(Grand(start: "2026-12-02 08:00:00", stop: "2026-12-02 10:00:00"));
-        var afterStop = Info(Grand(start: "2026-12-02 11:00:00", stop: "2026-12-02 13:00:00", quizStop: "2026-12-02 11:30:00"));
-
-        Assert.That(afterEpisode["status"]!.GetValue<string>(), Is.EqualTo("ended"));
-        Assert.That(afterStop["status"]!.GetValue<string>(), Is.EqualTo("ended"));
-        Assert.That(afterStop["message"]!.GetValue<string>(), Is.EqualTo("The quiz has ended. Winners will be announced on our YouTube channel."));
-    }
-
-    [Test]
-    public void A_grand_quiz_without_a_quiz_stop_is_ended_as_PHP_compares_a_date_with_null()
-    {
-        var info = Info(Grand().Replace("\"quiz_stop\":\"2026-12-06 00:00:00\",", string.Empty, StringComparison.Ordinal));
+        var info = Info(Grand(start: "2026-12-02 08:00:00", stop: "2026-12-02 10:00:00", quizStop: "2026-12-02 12:00:01"));
 
         Assert.That(info["status"]!.GetValue<string>(), Is.EqualTo("ended"));
-        Assert.That(info["timing"]!["quiz_stop"], Is.Null);
+        Assert.That(info["message"]!.GetValue<string>(), Is.EqualTo("The quiz has ended. Winners will be announced on our YouTube channel."));
+    }
+
+    /// <summary>As PHP's website (index_quiz.php), which showed nothing from the quiz stop on. An installed app keeps an "ended" quiz on Home for two days more, and shows no banner only when told "offline".</summary>
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    public void From_the_quiz_stop_on_there_is_no_quiz_for_anyone(bool grand, bool admin)
+    {
+        var text = grand ? Grand(quizStop: "2026-12-02 12:00:00") : MegaText.Replace("2026-12-10 00:00:00", "2026-12-02 12:00:00", StringComparison.Ordinal);
+
+        var info = Info(text, admin ? Member with { IsSuperuser = true } : null);
+
+        Assert.That(info.ToJsonString(), Is.EqualTo("""{"status":"offline","message":"No quiz is currently active"}"""));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_quiz_without_a_quiz_stop_is_not_shown_as_PHP_compares_a_date_with_null(bool grand)
+    {
+        var text = grand
+            ? Grand().Replace("\"quiz_stop\":\"2026-12-06 00:00:00\",", string.Empty, StringComparison.Ordinal)
+            : MegaText.Replace("\"quiz_stop\":\"2026-12-10 00:00:00\",", string.Empty, StringComparison.Ordinal);
+
+        Assert.That(Info(text)["status"]!.GetValue<string>(), Is.EqualTo("offline"));
     }
 
     [Test]
@@ -232,16 +246,14 @@ internal sealed class QuizInfoBodyTests
     }
 
     [Test]
-    public void A_mega_quiz_in_its_registration_period_with_no_episode_started_is_registered_and_before_it_upcoming_and_after_its_stop_ended()
+    public void A_mega_quiz_in_its_registration_period_with_no_episode_started_is_registered_and_before_it_upcoming()
     {
         var registered = MegaText.Replace("2026-12-01 20:00:00", "2026-12-07 20:00:00", StringComparison.Ordinal).Replace("2026-12-02 11:00:00", "2026-12-08 11:00:00", StringComparison.Ordinal);
         var upcoming = registered.Replace("2026-11-20 09:00:00", "2026-12-03 09:00:00", StringComparison.Ordinal);
-        var ended = MegaText.Replace("2026-12-10 00:00:00", "2026-12-02 11:59:00", StringComparison.Ordinal);
 
         Assert.That(Info(registered, Member)["status"]!.GetValue<string>(), Is.EqualTo("registered"));
         Assert.That(Info(registered, Member)["message"]!.GetValue<string>(), Does.StartWith("You are registered."));
         Assert.That(Info(upcoming)["status"]!.GetValue<string>(), Is.EqualTo("upcoming"));
-        Assert.That(Info(ended)["status"]!.GetValue<string>(), Is.EqualTo("ended"));
     }
 
     [Test]
@@ -280,17 +292,13 @@ internal sealed class QuizInfoBodyTests
 
     /// <summary>Episode 3 starts after episode 4, which is listed last: the latest is by its start, not by its place in the list.</summary>
     [Test]
-    public void After_its_last_episode_a_mega_quiz_names_the_one_that_started_last_until_it_stops_and_then_sends_no_form()
+    public void After_its_last_episode_a_mega_quiz_names_the_one_that_started_last_until_it_stops()
     {
         var over = MegaText.Replace("\"mode\":\"Live\"", "\"mode\":\"Live\",\"today_override\":\"2026-12-05 12:00:00\"", StringComparison.Ordinal);
         var open = Info(over, Member);
-        var stopped = Info(over.Replace("2026-12-10 00:00:00", "2026-12-05 00:00:00", StringComparison.Ordinal), Member);
 
         Assert.That(open["episodes"]!["current_episode"]!.GetValue<int>(), Is.EqualTo(3));
         Same(Forms(open), "F1", "F2", "", "F4");
-        Assert.That(stopped["status"]!.GetValue<string>(), Is.EqualTo("ended"));
-        Same(Forms(stopped), null, null, null, null);
-        Assert.That(stopped["episodes"]!["list"]!.AsArray().Select(e => e!["participation"]), Is.All.Null);
     }
 
     [Test]
