@@ -219,6 +219,10 @@ class AppConstants {
   // return anything — see ClassesRepository.getSyllabusTopics.
   static String classSyllabusTopicsEndpoint(int classId) =>
       '/classes/$classId/syllabus-topics';
+  // Syllabus hard copies (issue 400): the teacher's, then whoever handles them
+  static String classSyllabusCopiesEndpoint(int classId) =>
+      '/classes/$classId/syllabus-copies';
+  static const String adminSyllabusCopiesEndpoint = '/admin/syllabus-copies';
   // Class conduction (teacher/admin)
   static String classConductionEndpoint(int classId) =>
       '/classes/$classId/conduction';

@@ -177,6 +177,24 @@ void main() {
       expect(p.canReadStudentMatrixOf(10), isFalse);
     });
 
+    test('hard copies: a teacher asks for a taught class only, and only the '
+        'handling right is an admin module (issue 400)', () {
+      final teacher = _parse(
+        _body(['syllabus-copies:request:taught'], own: [10, 11], taught: [10]),
+      );
+      expect(teacher.canRequestSyllabusCopiesOf(10), isTrue);
+      expect(teacher.canRequestSyllabusCopiesOf(11), isFalse);
+      expect(teacher.canManageSyllabusCopies, isFalse);
+      expect(teacher.hasAdminModule, isFalse);
+
+      for (final scope in ['all', 'assigned']) {
+        final handler = _parse(_body(['syllabus-copies:manage:$scope']));
+        expect(handler.canManageSyllabusCopies, isTrue, reason: scope);
+        expect(handler.hasAdminModule, isTrue, reason: scope);
+        expect(handler.canRequestSyllabusCopiesOf(10), isFalse, reason: scope);
+      }
+    });
+
     test('a class admin without the permission cannot open the matrix', () {
       final p = _parse(_body(['mcqs:manage:own'], own: [10]));
       expect(p.canReadStudentMatrix, isFalse);

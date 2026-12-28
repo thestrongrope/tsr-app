@@ -358,11 +358,33 @@ void main() {
       'class-students:read': '/classes/10/students',
     };
 
-    for (final path in ['/classes/10/notifications/scheduled', '/classes/10/scheduled-events']) {
+    for (final path in [
+      '/classes/10/notifications/scheduled',
+      '/classes/10/scheduled-events',
+    ]) {
       test('$path requires scoped notifications:send', () {
-        expect(redirectFor(const PermissionsPayload.member(), path), AppRoutes.classes);
-        expect(redirectFor(held(['notifications:send:own'], scopes: const PermissionScopes(own: [10])), path), isNull);
-        expect(redirectFor(held(['notifications:send:own'], scopes: const PermissionScopes(own: [99])), path), AppRoutes.classes);
+        expect(
+          redirectFor(const PermissionsPayload.member(), path),
+          AppRoutes.classes,
+        );
+        expect(
+          redirectFor(
+            held([
+              'notifications:send:own',
+            ], scopes: const PermissionScopes(own: [10])),
+            path,
+          ),
+          isNull,
+        );
+        expect(
+          redirectFor(
+            held([
+              'notifications:send:own',
+            ], scopes: const PermissionScopes(own: [99])),
+            path,
+          ),
+          AppRoutes.classes,
+        );
       });
     }
 
@@ -607,22 +629,51 @@ void main() {
       },
     );
 
-    test('placing registrants needs registrations:read and no report right', () {
+    test('hard copy requests need syllabus-copies:manage (issue 400)', () {
       expect(
         redirectFor(
-          held(['registrations:read:gender']),
-          AppRoutes.adminPlaceRegistrants,
+          held(['syllabus-copies:manage:assigned']),
+          AppRoutes.adminSyllabusCopies,
         ),
         isNull,
       );
       expect(
         redirectFor(
           held(['reports:read:gender']),
-          AppRoutes.adminPlaceRegistrants,
+          AppRoutes.adminSyllabusCopies,
         ),
         equals(AppRoutes.admin),
       );
+      expect(
+        redirectFor(
+          held([
+            'syllabus-copies:request:taught',
+          ], scopes: const PermissionScopes(taught: [10])),
+          AppRoutes.adminSyllabusCopies,
+        ),
+        equals(AppRoutes.home),
+      );
     });
+
+    test(
+      'placing registrants needs registrations:read and no report right',
+      () {
+        expect(
+          redirectFor(
+            held(['registrations:read:gender']),
+            AppRoutes.adminPlaceRegistrants,
+          ),
+          isNull,
+        );
+        expect(
+          redirectFor(
+            held(['reports:read:gender']),
+            AppRoutes.adminPlaceRegistrants,
+          ),
+          equals(AppRoutes.admin),
+        );
+      },
+    );
 
     test(
       'the Student Matrix opens for student-matrix:read, and no other report does (MATRIX-R35, R36)',
@@ -677,10 +728,9 @@ void main() {
       expect(redirectFor(held(const []), history), AppRoutes.home);
       expect(
         redirectFor(
-          held(
-            ['student-matrix:read:taught'],
-            scopes: const PermissionScopes(taught: [7]),
-          ),
+          held([
+            'student-matrix:read:taught',
+          ], scopes: const PermissionScopes(taught: [7])),
           history,
         ),
         AppRoutes.home,

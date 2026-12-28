@@ -57,6 +57,7 @@ abstract class AppRoutes {
   static const classQuizzes = '/classes/:classId/quizzes';
   static const classPerformance = '/classes/:classId/performance';
   static const classSyllabus = '/classes/:classId/syllabus';
+  static const classSyllabusCopies = '/classes/:classId/syllabus-copies';
   static const classGuide = '/classes/:classId/guide';
   static const classRegistration = '/class-registration';
   static const classDashboardDetail = '/classes/:classId/dashboard';
@@ -143,6 +144,7 @@ abstract class AppRoutes {
   static const adminNotifications = '/admin/notifications';
   static const adminClassEvents = '/admin/class-events';
   static const adminSyllabus = '/admin/syllabus';
+  static const adminSyllabusCopies = '/admin/syllabus-copies';
   static const adminReports = '/admin/reports';
   static const adminDeactivatedClasses = '/admin/deactivated-classes';
   static const adminClassesMissingDetails = '/admin/classes-missing-details';
@@ -270,6 +272,7 @@ abstract class AppRoutes {
     adminNotifications,
     adminClassEvents,
     adminSyllabus,
+    adminSyllabusCopies,
     adminReports,
     adminDeactivatedClasses,
     adminClassesMissingDetails,
@@ -532,6 +535,7 @@ abstract class RouteNames {
   static const classQuizzes = 'classQuizzes';
   static const classPerformance = 'classPerformance';
   static const classSyllabus = 'classSyllabus';
+  static const classSyllabusCopies = 'classSyllabusCopies';
   static const classGuide = 'classGuide';
   static const classRegistration = 'classRegistration';
   static const quizTaking = 'quizTaking';
@@ -562,6 +566,7 @@ abstract class RouteNames {
   static const adminClassEvents = 'adminClassEvents';
   static const notificationDashboard = 'notificationDashboard';
   static const adminSyllabus = 'adminSyllabus';
+  static const adminSyllabusCopies = 'adminSyllabusCopies';
   static const adminReports = 'adminReports';
   static const adminDeactivatedClasses = 'adminDeactivatedClasses';
   static const adminClassesMissingDetails = 'adminClassesMissingDetails';

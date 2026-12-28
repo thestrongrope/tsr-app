@@ -493,6 +493,21 @@ void main() {
       },
     );
 
+    testWidgets('hard copies show for the teacher of this class only', (
+      tester,
+    ) async {
+      const tile = 'Syllabus hard copies';
+      final teacher = _FixedPermissions(const [
+        ...teacherPermissions,
+        'syllabus-copies:request:taught',
+      ], const PermissionScopes(own: [10, 11], taught: [10]));
+      await pumpDashboard(tester, testClass, teacher);
+      expect(find.text(tile), findsOneWidget);
+
+      await pumpDashboard(tester, otherClass, teacher);
+      expect(find.text(tile), findsNothing);
+    });
+
     testWidgets('the list calls the member the conductor but the grant has no '
         'sessions:create: the badge follows the list, the tile the grant', (
       tester,
