@@ -9,6 +9,7 @@ using Tsr.Reporting.Api.Features.ReportList;
 using Tsr.Reporting.Api.Features.ReportMake;
 using Tsr.Reporting.Api.Features.ReportMessage;
 using Tsr.Reporting.Api.Features.ReportPreview;
+using Tsr.Reporting.Api.Features.ReportQuestions;
 using Tsr.Reporting.Api.Features.ReportRun;
 
 namespace Tsr.Reporting.Api;
@@ -19,7 +20,7 @@ namespace Tsr.Reporting.Api;
 /// </summary>
 public static class ReportingModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the data), platform (the downloads, the run log and the made reports), access (who may make a report; classes asks it for the rest).</summary>
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the data), platform (the downloads, the run log and the made reports), access (who may share a report; classes asks it for the rest).</summary>
     public static readonly IReadOnlyList<string> Dependencies = ["access", "classes", "platform"];
 
     public static IServiceCollection AddReporting(this IServiceCollection services)
@@ -38,6 +39,7 @@ public static class ReportingModule
         routes.MapReportMessage();
         routes.MapReportPreview();
         routes.MapReportMake();
+        routes.MapReportQuestions();
         routes.MapConnector();
         return routes;
     }

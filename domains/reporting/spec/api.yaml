@@ -43,6 +43,9 @@ paths:
                               key: {type: string}
                               title: {type: string}
                               description: {type: string}
+                              shortName: {type: string, description: "Made reports only; left out when it has none"}
+                              madeWith: {type: string, description: "The AI app it was saved through, such as Claude Code; for its maker only, left out otherwise"}
+                              mine: {type: boolean, description: "Made reports only: whether the reader made it"}
                               layout: {type: string, description: '"table" is rows and columns (a row is a class, a class and week, or a teacher); "weeks" is that with a column of kind week for each week, for a grid or one week at a time. A new way of drawing gets a new word.'}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
@@ -50,8 +53,8 @@ paths:
       operationId: savedReportCreate
       summary: Save a report of one's own
       description: |
-        Guards in order: sign-in (401), reports:read, then saved-reports:create (403), the body (422): title ("The title needs 3 to 80 characters", trimmed, no control characters), a search ("A search is not saved with a report"), then as the preview; then
-        "You have 100 reports already. Delete one first.". It is private until it is shared. Only what the body names is kept, never a search. Slice: features/report-make/ReportMake.cs.
+        Guards in order: sign-in (401), reports:read (403), the body (422): title ("The title needs 3 to 80 characters", trimmed, no control characters), shortName ("The short name needs 2 to 40 letters, digits or dashes"), a search ("A search is not saved with a report"), then as the preview; then
+        "You have 100 reports already. Delete one first." and "You already use the short name {name}". It is private until it is shared. Only what the body names is kept, never a search. Slice: features/report-make/ReportMake.cs.
       security:
         - memberToken: []
       requestBody: {$ref: "#/components/requestBodies/MadeReport"}
@@ -79,6 +82,7 @@ paths:
         parameters are ignored. A choosable period (from, to) is refused with 422 in the words of GET /reports/pending (both dates or neither, YYYY-MM-DD, at most 366 days apart;
         an end after yesterday becomes yesterday; without dates, the 28 days to yesterday, UTC). conduction and weekly read whole weeks: without dates the last four completed weeks (Sunday to Saturday), and chosen dates are widened to their weeks, so its to can be after yesterday; filters.period states the days read.
         A report with a fixed week, or with no period, ignores from and to.
+        A latest question (asked- and a number) is 404 unless it is the reader's own; it runs like a made report, has no made object and canCopy true, and its search, from and to are given as query parameters.
         A made report (made- and a number) is 404 unless it is the reader's own or shared, opens with the gender and days it was saved with, and is 422 "This report can no longer be prepared. Unknown column: ..." when it names a figure there no longer is.
         After level: 422 "Unknown country", then 422 "Unknown city". When a parameter is given twice the last value is read. A reader locked to one gender gets it whatever is asked; else only "2" is ladies.
         Each row of the weekly check's six reports carries message (canOpen, openedBy, openedAt) for the WhatsApp button; no teacher's number is ever in this answer.
@@ -112,7 +116,7 @@ paths:
                   canCopy: {type: boolean, description: "Whether the reader may start a report of their own from it (GET /saved-reports/{key}/definition)"}
                   made:
                     type: object
-                    description: Left out for a ready-made report. by is null once the maker's account is deleted. canChange is changing and sharing it, canRemove deleting it and stopping the sharing.
+                    description: Left out for a ready-made report. by is null once the maker's account is deleted. canChange is changing and naming it (sharing, and changing one that is shared, also needs saved-reports:create), canRemove deleting it and stopping the sharing.
                     required: [by, mine, shared, canChange, canRemove]
                     properties:
                       by: {type: [string, "null"]}
@@ -174,7 +178,8 @@ paths:
       operationId: savedReportChange
       summary: Change one's own report
       description: |
-        Guards in order: sign-in (401), reports:read, then saved-reports:create (403), the report (422 "A ready-made report cannot be changed"; 404 for one that is neither the caller's nor shared), its maker (403), the body as for POST. The earlier version and who changed it are kept.
+        Guards in order: sign-in (401), reports:read (403), the report (422 "A ready-made report cannot be changed"; 404 for one that is neither the caller's nor shared), its maker (403), the body as for POST (a PUT without shortName keeps it, null clears it;
+        422 also "A shared report already uses the short name {name}"). The earlier version and who changed it are kept.
       security:
         - memberToken: []
       parameters:
@@ -198,7 +203,7 @@ paths:
       operationId: savedReportDelete
       summary: Delete a report
       description: |
-        One's own (also without saved-reports:create), and for a super admin any that is shared; 403 otherwise. 422 for a ready-made report, 404 for one the caller cannot see (403 for a caller who may not make reports).
+        One's own, and for a super admin any that is shared; 403 otherwise. 422 for a ready-made report, 404 for one the caller cannot see.
       security:
         - memberToken: []
       parameters:
@@ -302,7 +307,7 @@ paths:
       operationId: savedReportPreview
       summary: Run a report being made; nothing is saved
       description: |
-        Guards in order: sign-in (401), saved-reports:create (403), the body (422, naming what it does not know: "Unknown column: marks"), then as GET /saved-reports/{key}: reports:read (403), dates, size and time, level, country, city.
+        Guards in order: sign-in (401), reports:read (403), the body (422, naming what it does not know: "Unknown column: marks"), then as GET /saved-reports/{key}: dates, size and time, level, country, city.
         The answer is that of GET /saved-reports/{key} with key "preview". scopeNote also says the conditions, the grouping and the order in words. A row's id is a class id, with a grouping that of the first class of the group.
         A figure is that of the ready-made report it comes from; one with nothing to count (a share with nothing to divide by, a class with no scheduled class in the period or no standard MCQ) is null, meets no condition and is last in any order.
         The filters and the conditions on level, country and city choose the classes, then they are grouped, then the conditions on figures are checked on the row as shown. The shares and averages of a group are worked out from the counts of its classes.
@@ -364,7 +369,7 @@ paths:
       operationId: savedReportShare
       summary: Share a report with everyone who may read reports, or stop
       description: |
-        Only its maker, with saved-reports:create, shares it. Who may delete it may stop sharing it. A shared report runs with each reader's own access. Refusals as DELETE; 422 "Shared must be true or false".
+        Only its maker, with saved-reports:create, shares it. Who may delete it may stop sharing it. A shared report runs with each reader's own access. Refusals as DELETE; 422 "Shared must be true or false" and, when another shared report has its short name, "A shared report already uses the short name {name}".
       security:
         - memberToken: []
       parameters:
@@ -380,12 +385,120 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+  /saved-reports/{key}/short-name:
+    put:
+      operationId: savedReportShortName
+      summary: Set, change or clear a report's short name
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the report (422 "A ready-made report cannot be changed"; 404), its maker (403), the body (422 "The short name needs 2 to 40 letters, digits or dashes": 2 to 40 ASCII letters, digits and dashes,
+        starting with a letter or digit, not all digits; "You already use the short name {name}"; "A shared report already uses the short name {name}"). Names ignore case.
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [shortName], properties: {shortName: {type: [string, "null"]}}}
+      responses:
+        "204": {description: Done}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /report-questions:
+    get:
+      operationId: reportQuestionList
+      summary: The reader's latest questions, newest first
+      description: |
+        Questions asked through a connected AI app, for their owner only. Guards: sign-in (401), reports:read (403), count (422 "Count must be a number from 1 to 200"). Slice: features/report-questions/ReportQuestions.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: count, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 20}}
+      responses:
+        "200":
+          description: The questions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, title, description, app, askedAt, times, search, from, to, canSave, needsDays]
+                      properties:
+                        key: {type: string, description: "asked- and a number: a report to run, open, download or copy"}
+                        title: {type: string}
+                        description: {type: string}
+                        app: {type: [string, "null"]}
+                        askedAt: {type: string, format: date-time}
+                        times: {type: integer}
+                        search: {type: [string, "null"], description: "Give it as the query search when running it"}
+                        from: {type: [string, "null"], format: date}
+                        to: {type: [string, "null"], format: date}
+                        canSave: {type: boolean, description: "False with a search"}
+                        needsDays: {type: boolean, description: "It has fixed dates: saving it needs days"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /report-questions/{key}:
+    delete:
+      operationId: reportQuestionDelete
+      summary: Remove a latest question
+      description: |
+        Guards: sign-in (401), reports:read (403), the question (404 "Question not found"; only the reader's own).
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      responses:
+        "204": {description: Removed}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /report-questions/{key}/save:
+    post:
+      operationId: reportQuestionSave
+      summary: Save a latest question as a private report with a short name
+      description: |
+        Guards in order: sign-in (401), reports:read (403), the question (404 "Question not found"), the body (422): days ("Days must be 7, 28, 90 or 365"), a question with a search ("A search is not saved with a report"), fixed dates without days
+        ("This question has fixed dates: give days (7, 28, 90 or 365)"), the short name, the title (the question's own when left out); then "You have 100 reports already. Delete one first." and "You already use the short name {name}".
+      security:
+        - memberToken: []
+      parameters:
+        - {$ref: "#/components/parameters/Key"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shortName]
+              properties:
+                shortName: {type: string}
+                title: {type: string}
+                days: {type: integer, enum: [7, 28, 90, 365]}
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema: {type: object, required: [key], properties: {key: {type: string}}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /saved-reports/{key}/definition:
     get:
       operationId: savedReportDefinition
       summary: What a change or a copy of a report starts from
       description: |
-        Needs saved-reports:create (403). For the caller's own or a shared report, as it was saved (it may name a figure there no longer is), and for the ready-made reports whose canCopy is true (class-summary, mcq-adherence); 404 for any other.
+        Needs reports:read (403). For the caller's own or a shared report, for the caller's own latest question (asked-{number}), as it was saved (it may name a figure there no longer is), and for the ready-made reports whose canCopy is true (class-summary, mcq-adherence); 404 for any other.
       security:
         - memberToken: []
       parameters:
@@ -483,6 +596,7 @@ components:
             type: object
             required: [columns]
             properties:
+              shortName: {type: [string, "null"], description: "POST and PUT of /saved-reports only: a name to run it by. A PUT without it keeps it, null clears it."}
               columns:
                 type: array
                 description: |

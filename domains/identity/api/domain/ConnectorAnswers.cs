@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Tsr.Shared.Api;
 
 namespace Tsr.Identity.Api.Domain;
 
@@ -45,9 +46,9 @@ internal static class ConnectorAnswers
 
     internal sealed record Everyone(PersonConnection[] Apps);
 
-    public static Connection Of(ConnectionRow row) => new(row.Id, ConnectedApps.TitleOf(row.App), Instant(row.CreatedAt), Used(row));
+    public static Connection Of(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row));
 
-    public static PersonConnection OfPerson(ConnectionRow row) => new(row.Id, ConnectedApps.TitleOf(row.App), Instant(row.CreatedAt), Used(row), row.Person ?? string.Empty);
+    public static PersonConnection OfPerson(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row), row.Person ?? string.Empty);
 
     private static string? Used(ConnectionRow row) => row.LastUsedAt is { } used ? Instant(used) : null;
 

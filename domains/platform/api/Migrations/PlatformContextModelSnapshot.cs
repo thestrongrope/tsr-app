@@ -470,6 +470,11 @@ namespace Tsr.Platform.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -481,6 +486,11 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("shared");
+
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(40)
+                        .HasColumnType("citext")
+                        .HasColumnName("short_name");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -500,10 +510,24 @@ namespace Tsr.Platform.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ShortName")
+                        .IsUnique()
+                        .HasDatabaseName("uq_made_reports_shared_short_name")
+                        .HasFilter("shared");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("idx_made_reports_user");
 
-                    b.ToTable("made_reports", "platform");
+                    b.HasIndex("UserId", "ShortName")
+                        .IsUnique()
+                        .HasDatabaseName("uq_made_reports_user_short_name");
+
+                    b.ToTable("made_reports", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_made_reports_app_length", "char_length(\"app\") <= 50");
+
+                            t.HasCheckConstraint("ck_made_reports_short_name_length", "char_length(\"short_name\") <= 40");
+                        });
                 });
 
             modelBuilder.Entity("Tsr.Platform.Api.MadeReportVersionEntry", b =>
@@ -731,6 +755,66 @@ namespace Tsr.Platform.Api.Migrations
                     b.ToTable("report_messages", "platform", t =>
                         {
                             t.HasCheckConstraint("ck_report_messages_report_key_length", "char_length(\"report_key\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Platform.Api.ReportQuestionEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<DateTimeOffset>("FirstAskedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_asked_at");
+
+                    b.Property<DateOnly?>("FromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("from_date");
+
+                    b.Property<DateTimeOffset>("LastAskedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_asked_at");
+
+                    b.Property<string>("Search")
+                        .HasColumnType("citext")
+                        .HasColumnName("search");
+
+                    b.Property<int>("Times")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("times");
+
+                    b.Property<DateOnly?>("ToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("to_date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LastAskedAt")
+                        .HasDatabaseName("idx_report_questions_user");
+
+                    b.ToTable("report_questions", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_questions_app_length", "char_length(\"app\") <= 50");
                         });
                 });
 

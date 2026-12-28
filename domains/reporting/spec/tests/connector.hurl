@@ -19,7 +19,7 @@ HTTP 401
 [Asserts]
 body not contains "list_reports"
 
-# 2. Two members connect an app: a gents admin, and a coordinator who may not make reports.
+# 2. Two members connect an app: a gents admin, and a coordinator.
 GET {{base_url}}/oauth/authorize
 [QueryStringParams]
 response_type: code
@@ -83,7 +83,7 @@ GET {{base_url}}/connected-apps/requests/{{request}}
 Authorization: {{auth_r2_nobody}}
 HTTP 404
 
-# 3. The tools, all of them reading
+# 3. The tools: only save_question is not read-only
 POST {{base_url}}/mcp
 Authorization: Bearer {{key_gadmin}}
 Accept: application/json, text/event-stream
@@ -96,7 +96,10 @@ body contains "run_report"
 body contains "open_figure"
 body contains "list_figures"
 body contains "\"name\":\"ask\""
-body not contains "\"readOnlyHint\":false"
+body contains "latest_questions"
+body contains "save_question"
+body contains "run_saved"
+body contains "\"readOnlyHint\":false"
 
 # 4. TC-REP-R37-01: list, run, ask
 POST {{base_url}}/mcp
@@ -154,17 +157,7 @@ HTTP 200
 body contains "\"isError\":true"
 body not contains "totalRows"
 
-# 6. A coordinator reads, and may not ask
-POST {{base_url}}/mcp
-Authorization: Bearer {{key_coord}}
-Accept: application/json, text/event-stream
-Content-Type: application/json
-{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_reports", "arguments": {}}}
-HTTP 200
-[Asserts]
-body contains "\"isError\":false"
-body contains "class-summary"
-
+# 6. TC-REP-R89-01 and R100-01: a coordinator asks, keeps the question under a short name, runs it by that name, and removes it
 POST {{base_url}}/mcp
 Authorization: Bearer {{key_coord}}
 Accept: application/json, text/event-stream
@@ -172,8 +165,75 @@ Content-Type: application/json
 {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "ask", "arguments": {"columns": ["class"]}}}
 HTTP 200
 [Asserts]
+body contains "\"isError\":false"
+body contains "u0022question"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_coord}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "latest_questions", "arguments": {}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "asked-"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_coord}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "save_question", "arguments": {"shortName": "contract-mine", "columns": ["class"]}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "made-"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_coord}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_saved", "arguments": {"name": "contract-mine"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "Your own saved question"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_coord}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_saved", "arguments": {"name": "contract-none"}}}
+HTTP 200
+[Asserts]
 body contains "\"isError\":true"
-body contains "You do not have permission to do that"
+body contains "contract-mine"
+
+GET {{base_url}}/report-questions
+Authorization: {{auth_r2_coord}}
+HTTP 200
+[Captures]
+asked: jsonpath "$.questions[0].key"
+[Asserts]
+jsonpath "$.questions[0].app" == "Claude Code"
+
+GET {{base_url}}/saved-reports/{{asked}}
+Authorization: {{auth_r2_coord}}
+HTTP 200
+
+DELETE {{base_url}}/report-questions/{{asked}}
+Authorization: {{auth_r2_coord}}
+HTTP 204
+
+# The saved one goes too, so that the file runs again.
+GET {{base_url}}/saved-reports
+Authorization: {{auth_r2_coord}}
+HTTP 200
+[Captures]
+mine: jsonpath "$.groups[0].reports[?(@.shortName == 'contract-mine')].key"
+
+DELETE {{base_url}}/saved-reports/{{mine}}
+Authorization: {{auth_r2_coord}}
+HTTP 204
 
 # 7. TC-REP-R86-01: disconnected, the next request is refused
 GET {{base_url}}/connected-apps

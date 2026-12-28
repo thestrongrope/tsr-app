@@ -228,8 +228,7 @@ header "Cache-Control" == "private, no-cache"
 header "Vary" contains "Authorization"
 jsonpath "$.revision" != "{{member_revision}}"
 
-# The two gender admins: the number of permissions and the list from index 33 on differ between the two sides (the new API has saved-reports:create:all, which PHP
-# does not): they are in me-permissions-genderadmins-php-only.hurl and me-permissions-genderadmins-new-api.hurl.
+# The two gender admins: the number of permissions and the end of their lists are in me-permissions-genderadmins-php-only.hurl and me-permissions-genderadmins-new-api.hurl.
 # Gents admin, role 3: the gender scope is 1
 POST {{emulator_url}}/projects/{{project_id}}/accounts
 Authorization: Bearer owner

@@ -13,8 +13,9 @@ extension ManageCapabilities on Capabilities {
   // Manage hub tiles: each reads the permission it gates on.
   bool get canReadReports => payload?.canReadReports ?? false;
 
-  /// Makes reports of their own (526).
-  bool get canMakeReports => payload?.can('saved-reports:create') ?? false;
+  /// Shares a report they made with everyone who may read reports (535).
+  /// Making one needs only `reports:read`.
+  bool get canShareReports => payload?.can('saved-reports:create') ?? false;
 
   /// The Student Matrix opens for a member who reads every report and for a
   /// teacher who holds only `student-matrix:read` (MATRIX-R36).

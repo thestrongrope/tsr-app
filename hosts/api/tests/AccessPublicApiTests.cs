@@ -79,6 +79,7 @@ public sealed class AccessPublicApiTests
         "TYPE SavedReportsCreatePermission",
         "TYPE SearchReach",
         "TYPE SearchReportPermission",
+        "TYPE ShareOnlySavedReportsPermission",
         "TYPE StudentMatrixTaughtPermission",
         "TYPE TeacherEnrolTaughtPermission",
         "TYPE UserAccess",

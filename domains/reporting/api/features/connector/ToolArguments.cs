@@ -7,6 +7,7 @@ namespace Tsr.Reporting.Api.Features.Connector;
 internal sealed class ToolArguments(IDictionary<string, JsonElement>? sent)
 {
     private const int LongestName = 100;
+    private const int LongestSearch = 100;
 
     private static readonly string[] ConditionProperties = ["field", "is", "value", "values"];
 
@@ -80,7 +81,19 @@ internal sealed class ToolArguments(IDictionary<string, JsonElement>? sent)
 
     public ReportFilters Filters() => new(
         Whole("gender", "The argument gender must be 1 (gents) or 2 (ladies)", 1, 2)?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        Text("from"), Text("to"), Text("level"), Text("country"), Text("city"), Text("search"));
+        Text("from"), Text("to"), Text("level"), Text("country"), Text("city"), Search());
+
+    // A search is kept with the question, so it has an end.
+    private string? Search()
+    {
+        var text = Text("search");
+        if (text?.Length > LongestSearch)
+        {
+            Refusal ??= $"The argument search must be at most {LongestSearch} characters";
+        }
+
+        return text;
+    }
 
     public int Offset() => Whole("offset", "The argument offset must be a whole number of 0 or more") ?? 0;
 }

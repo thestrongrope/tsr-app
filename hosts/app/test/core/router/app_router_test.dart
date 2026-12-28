@@ -653,6 +653,25 @@ void main() {
       },
     );
 
+    test('My queries and making a report open with reports:read alone, and '
+        'not without it (535)', () {
+      for (final path in [
+        AppRoutes.adminMyQueries,
+        AppRoutes.adminMakeReport,
+      ]) {
+        expect(
+          redirectFor(held(['reports:read:gender']), path),
+          isNull,
+          reason: path,
+        );
+        expect(
+          redirectFor(held(const []), path),
+          AppRoutes.home,
+          reason: path,
+        );
+      }
+    });
+
     test('TC-REP-R58-02 without reports:read an old address does not lead to '
         'the saved report', () {
       expect(
