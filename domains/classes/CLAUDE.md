@@ -4,25 +4,25 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 110 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 115 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
 | Slices | Count | What |
 |---|---|---|
-| `class-*`, `classes-list` | 26 | levels, list, detail, sessions, manage, create and its options, the two teacher searches, update, deactivate, schedule, roster, add, bulk add, the legacy extra students' migration (`capabilities/extra-students-migrate.md`), edit, remove, restore, transfer, class admin, join by link |
+| `class-*`, `classes-list` | 29 | levels, list, detail, sessions, manage, create and its options, the two teacher searches, update, deactivate, schedule, roster, add, bulk add, the legacy extra students' migration (`capabilities/extra-students-migrate.md`), edit, remove, restore, transfer, class admin, join by link, the teacher's syllabus hard copy requests: read, ask, cancel (`capabilities/syllabus-hard-copies.md`) |
 | `conduction-*` | 6 | a teacher records a class session: list, `new` (the form's data), `check`, one record, `POST`, `PUT` |
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
 | `me-pending-forms` | 1 | Home's reminder: the caller's own classes with conduction forms not filed in the last 28 days, with their dates (`capabilities/home-my-classes.md`, `pending-form-reminders.md`) |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
-| `admin-*` | 20 | classes with missing details (`capabilities/classes-missing-details.md`), syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
+| `admin-*` | 22 | classes with missing details (`capabilities/classes-missing-details.md`), the hard copy requests: list, close (`capabilities/syllabus-hard-copies.md`), syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `claim-*` | 2 | a member opens a claim link, and accepts it (`GET /claims/{code}`, `POST /claims/{code}/accept`; `capabilities/claim-link.md`) |
 | `report-*` | 39 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge, the Student Matrix and its download (`capabilities/student-matrix.md`), the rows behind the figures of the student performance report, the Matrix, the Class summary and the Conduction report (`capabilities/figures-open-rows.md`) |
 
 | Part | State |
 |---|---|
-| Schema `classes`, 19 tables: `classes`, `class_levels`, `tags`, `class_tags`, `class_schedules`, `topics`, `class_schedule_topics`, `class_sessions`, `class_attendance`, `class_students` (enrolment), `student_transfers`, `class_audit_log`, `teachers`, `teachers_history`, `syllabus`, `guides`, `class_events`, `class_events_registration`, `student_claims` (the claim links; migration `StudentClaims`) | built; migration `Initial` |
+| Schema `classes`, 20 tables: `classes`, `class_levels`, `tags`, `class_tags`, `class_schedules`, `topics`, `class_schedule_topics`, `class_sessions`, `class_attendance`, `class_students` (enrolment), `student_transfers`, `class_audit_log`, `teachers`, `teachers_history`, `syllabus`, `guides`, `class_events`, `class_events_registration`, `student_claims` (the claim links; migration `StudentClaims`), `syllabus_copy_requests` (migration `SyllabusCopyRequests`) | built; migration `Initial` |
 | Port `IClassScopes` (access), supplied from `api/ClassScopes.cs` (`Services.Replace`, because `AddAccess` registers first) | built; `IClassEnrolments` (membership) not yet: membership uses its default. The other public interface: `ClassReports`, below |
 | PHP's trigger on `classes` (the share `link`) | not ported as a trigger: `POST /classes` draws the link (ten random base-36 characters) |
 
@@ -131,7 +131,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 ## Checks
 
 ```
-dotnet test domains/classes/api/tests   # the model: the 19 tables in schema "classes"; the *.Tests.cs beside the rules
+dotnet test domains/classes/api/tests   # the model: the 20 tables in schema "classes"; the *.Tests.cs beside the rules
 dotnet test db/tests                    # the migrated database: citext, no cross-schema key, the limited role's rights
 tools/classes-contract.sh test|parity   # loads and resets the fixtures, then every Hurl file but the three groups below; then writes build/<side>/link-holdings.txt (diff the two sides: LINK-Q1)
 tools/contract-reports2.sh test|parity  # report-mcq-*, report-quran-leaderboard*, report-pending-nudge* (classes-contract.sh skips them)
@@ -167,6 +167,7 @@ Database tests of this domain's writes and reports: `db/tests/ConductionWritesTe
 | `classes.student_claim_shared` | claimId, extraToken, sharedBy (never the code) | POST /admin/extra-students/{token}/claim-link |
 | `classes.student_claim_waiting` | claimId, extraToken, memberToken | POST /claims/{code}/accept (the records clash) |
 | `classes.teacher_training_changed` | token, salman, abuzar, miqdad, ammar, bilal, changedBy, batchId | POST /admin/teachers/training, POST /admin/teachers/import (one per teacher) |
+| `classes.syllabus_copies_changed` | requestId, classId, subject, copies, status, changedBy | POST /classes/{id}/syllabus-copies, its `/{request_id}/cancel`, POST /admin/syllabus-copies/{request_id}/close |
 
 Consumed: none.
 

@@ -21,6 +21,7 @@
 # The PENDING-FORMS fixtures (classes-pending-forms-fixtures.sql, tokens 903601 to 903605, classes 9841 to 9843, dates relative to today; the new API only) are loaded last and reset the same way.
 # The EXTRA-MIGRATE fixtures (classes-extra-migrate-fixtures.sql, tokens 902701 to 902703, classes 9831 to 9833, sessions 983101 and 983102; the new API only, PHP has no route) are loaded last and reset the same way; classes-extra-migrate-cleanup.sql first deletes the members a migration created.
 # The MISSING-DETAILS fixtures (classes-missing-details-fixtures.sql, classes 9851 to 9856, no members; the new API only) are loaded last and reset the same way.
+# The HARD-COPIES fixtures (classes-syllabus-copies-fixtures.sql, tokens 903701 to 903706, classes 9861 and 9862; the new API only) are loaded last and reset the same way.
 # After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
@@ -109,6 +110,9 @@ MEMBERS=(
   "pf_admin=pf.903602@example.invalid"
   "pf_student=pf.903603@example.invalid"
   "pf_nobody=pf.903604@example.invalid"
+  "hc_teacher=hc.903701@example.invalid"
+  "hc_lteacher=hc.903702@example.invalid"
+  "hc_handler=hc.903703@example.invalid"
   "lk_op1=lk.902601@example.invalid"
   "lk_op2=lk.902602@example.invalid"
   "lk_op3=lk.902603@example.invalid"
@@ -157,6 +161,7 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-extra-migrate-fixtures.sql
     test_sql < db/synthetic/classes-pending-forms-fixtures.sql
     test_sql < db/synthetic/classes-missing-details-fixtures.sql
+    test_sql < db/synthetic/classes-syllabus-copies-fixtures.sql
     HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
     holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"

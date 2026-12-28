@@ -996,6 +996,70 @@ paths:
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
+  /classes/{class_id}/syllabus-copies:
+    get:
+      operationId: listClassSyllabusCopies
+      summary: A class's syllabus hard copy requests, for its teacher
+      description: |
+        syllabus-copies:request on the class (403; an unknown or deactivated class too). Answers {defaultCopies, items: [{id, subject}], requests: [{id, classId, classCode, level, teacher, subject, copies, note, status,
+        requestedBy, requestedAt, closedBy, closedAt, closingNote}]}, requests newest first, times UTC. New in this API (issue 400). Slice: features/class-syllabus-copies/ClassSyllabusCopies.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: class_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: requestClassSyllabusCopies
+      summary: Ask for hard copies of one syllabus item
+      description: |
+        Body {syllabusId, copies (1 to 500), note (at most 500 characters, optional)}. 422 for a bad body, an item that is not an active one of the class's level, or a level with none; 409 when the item already has an open
+        request. Answers as GET. Slice: features/class-syllabus-copies-request/ClassSyllabusCopiesRequest.cs. Event: classes.syllabus_copies_changed.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: class_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "201":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /classes/{class_id}/syllabus-copies/{request_id}/cancel:
+    post:
+      operationId: cancelClassSyllabusCopies
+      summary: Cancel an open hard copy request of the class
+      description: |
+        syllabus-copies:request on the class (403), a request of this class (404), still open (409). Answers as GET. Slice: features/class-syllabus-copies-cancel/ClassSyllabusCopiesCancel.cs. Event: classes.syllabus_copies_changed.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: class_id, in: path, required: true, schema: {type: string}}
+        - {name: request_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
   /classes/{class_id}/guide:
     get:
       operationId: getClassGuide
@@ -1595,6 +1659,52 @@ paths:
               schema: {type: object}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+  /admin/syllabus-copies:
+    get:
+      operationId: listSyllabusCopies
+      summary: The hard copy requests of the classes the caller handles
+      description: |
+        syllabus-copies:manage (403): every class, or the assigned ones. Answers {requests, complete}, each request as in GET /classes/{class_id}/syllabus-copies, open first, then newest; at most 1000, complete false when there
+        are more. Query status: open, fulfilled, declined or cancelled (422 for another). Slice: features/admin-syllabus-copies/AdminSyllabusCopies.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /admin/syllabus-copies/{request_id}/close:
+    post:
+      operationId: closeSyllabusCopies
+      summary: Mark an open hard copy request fulfilled or declined
+      description: |
+        syllabus-copies:manage (403), the request exists (404), its class is in reach (403). Body {status: fulfilled or declined, note (at most 500 characters, optional)} (422); still open (409). Answers {id, status}.
+        Slice: features/admin-syllabus-copies-close/AdminSyllabusCopiesClose.cs. Event: classes.syllabus_copies_changed.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: request_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /admin/teachers:
     get:
       operationId: listAdminTeachers

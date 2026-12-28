@@ -181,7 +181,7 @@ paths:
       operationId: grantPermission
       summary: Give a member a named permission
       description: |
-        Needs permissions:manage. Only catalog permissions of scope `all` are grantable, never permissions:manage:all,
+        Needs permissions:manage. Only catalog permissions of scope `all` and `syllabus-copies:manage:assigned` are grantable, never permissions:manage:all,
         class-access:manage:all or members:enrol-by-token:all. 409 when the member already holds it, 422 when it cannot be granted, and 422 when the member is the operator themself
         (`You cannot grant a permission to yourself`; stricter than PHP, new API only).
       security:
