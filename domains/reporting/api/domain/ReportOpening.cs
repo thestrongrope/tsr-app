@@ -36,11 +36,11 @@ internal static partial class ReportOpening
 
     /// <summary>403 without access; 422 when the dates are refused or the data is not whole; 503 when reading and calculating, or one query, ran out of time.</summary>
     public static Task<(OpenedReport? Report, IResult? Refusal)> OpenAsync(
-        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct, int? onlyClass = null) =>
+        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportFilters filters, ReportLimits limits, CancellationToken ct, int? onlyClass = null) =>
         InTimeAsync<OpenedReport>(context, definition, limits, async within =>
         {
-            var (from, to) = DaysOf(context, definition);
-            var ask = new ClassReportAsk(GenderOf(Query(context, "gender")) ?? definition.Made?.Gender, from, to, onlyClass);
+            var (from, to) = DaysOf(context, definition, filters);
+            var ask = new ClassReportAsk(GenderOf(filters.Gender) ?? definition.Made?.Gender, from, to, onlyClass);
             var result = await reports.ReadAsync(definition.Source, caller, ask, within);
             if (result.Data is not { } data)
             {
@@ -64,9 +64,9 @@ internal static partial class ReportOpening
         }, ct);
 
     // The dates asked for, else the days a made report was saved with, up to yesterday (UTC, as the 28 days of the others).
-    private static (string? From, string? To) DaysOf(HttpContext context, ReportDefinition definition)
+    private static (string? From, string? To) DaysOf(HttpContext context, ReportDefinition definition, ReportFilters filters)
     {
-        var (from, to) = (Query(context, "from"), Query(context, "to"));
+        var (from, to) = (filters.From, filters.To);
         if (from is not null || to is not null || definition.Made?.Days is not { } days)
         {
             return (from, to);
@@ -101,32 +101,32 @@ internal static partial class ReportOpening
 
     /// <summary><see cref="OpenAsync"/>, then the level, the country and the city (422 when not one of the choices, in that order) and the search.</summary>
     public static async Task<(FilteredReport? Report, IResult? Refusal)> OpenFilteredAsync(
-        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct)
+        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportFilters filters, ReportLimits limits, CancellationToken ct)
     {
-        var (report, refusal) = await OpenAsync(context, reports, caller, definition, limits, ct);
+        var (report, refusal) = await OpenAsync(context, reports, caller, definition, filters, limits, ct);
         if (report is null)
         {
             return (null, refusal);
         }
 
         var table = report.Table;
-        var (level, badLevel) = Choice(context, "level", table.Levels);
-        var (country, badCountry) = Choice(context, "country", table.Countries);
-        var (city, badCity) = Choice(context, "city", table.Cities);
+        var (level, badLevel) = Choice("level", filters.Level, table.Levels);
+        var (country, badCountry) = Choice("country", filters.Country, table.Countries);
+        var (city, badCity) = Choice("city", filters.City, table.Cities);
         if ((badLevel ?? badCountry ?? badCity) is { } unknown)
         {
             return (null, unknown);
         }
 
-        var by = new ReportNarrowing(level, Text(context, "search"), country, city);
+        var by = new ReportNarrowing(level, Text(filters.Search), country, city);
         var lines = definition.Made is { } made ? MadeReportRunner.Lines(made, report.Data, by) : ReportRunner.Filter(table, by);
         return (new FilteredReport(report.Definition, report.Data, table, by, lines), null);
     }
 
     // The choice asked for, as it is spelled in the list; a value that is not in it is refused.
-    private static (string? Value, IResult? Refusal) Choice(HttpContext context, string name, IReadOnlyList<string> choices)
+    private static (string? Value, IResult? Refusal) Choice(string name, string? sent, IReadOnlyList<string> choices)
     {
-        var asked = Text(context, name);
+        var asked = Text(sent);
         var value = choices.FirstOrDefault(c => string.Equals(c, asked, StringComparison.OrdinalIgnoreCase));
         return asked is not null && value is null ? (null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, "Unknown " + name)) : (value, null);
     }
@@ -152,9 +152,9 @@ internal static partial class ReportOpening
     [LoggerMessage(Level = LogLevel.Warning, Message = "The saved report {Report} could not be prepared in time")]
     private static partial void LogOutOfTime(ILogger logger, string report);
 
-    private static string? Text(HttpContext context, string name)
+    private static string? Text(string? sent)
     {
-        var text = Query(context, name)?.Trim();
+        var text = sent?.Trim();
         return string.IsNullOrEmpty(text) ? null : text;
     }
 }
