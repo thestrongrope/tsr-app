@@ -31,7 +31,7 @@ internal static class ClassFigures
     /// <summary>The class's weeks: a week with two sessions counts twice, as in the report this replaces.</summary>
     public static async Task<Found> ConductionAsync(NpgsqlDataSource db, int[] ids, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var read = await ConductionReport.RowsAsync(db, ids, ReportCalendar.Weeks(from, to), ct);
+        var read = await ConductionReport.RowsAsync(db, ids, ReportCalendar.WholeWeeks(from, to), ct);
         // A teacher's number held by two accounts gives every row twice.
         var rows = read.DistinctBy(r => (r.Id, r.From, r.SessionId)).ToList();
         var idOf = rows.DistinctBy(r => r.Class).ToDictionary(r => r.Class, r => r.Id);

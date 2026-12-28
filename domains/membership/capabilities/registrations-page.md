@@ -65,4 +65,4 @@ No tables of its own: reads this domain's profiles and forms, and `classes.v_cla
 - People on the organisation's own email domain are not listed, which includes students a teacher added in bulk and who never gave an address.
 - A person whose only enrolment is still open in a closed class, and who was never removed, is in neither new category.
 - One rejected form also hides a removed person.
-- The waiting list's download holds fewer columns than its screen (issue 389, waiting on a decision).
+- The waiting list's download leaves out the residence, the work location and the class number.

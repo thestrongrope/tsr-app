@@ -66,6 +66,25 @@ internal static class ReportCalendar
         return weeks;
     }
 
+    /// <summary>The weeks of <see cref="Weeks"/>, with the two parts of a week that spans New Year joined into one (a deviation from PHP).</summary>
+    public static IReadOnlyList<Week> WholeWeeks(DateOnly start, DateOnly end)
+    {
+        var whole = new List<Week>();
+        foreach (var week in Weeks(start, end))
+        {
+            // Week 0 is what is left in January of December's last week.
+            if (week.Number == 0 && whole.Count > 0)
+            {
+                whole[^1] = whole[^1] with { Max = week.Max };
+                continue;
+            }
+
+            whole.Add(week);
+        }
+
+        return whole;
+    }
+
     /// <summary>
     /// PHP <c>getDates('MM-YYYY', 'MM-YYYY')</c>: the first day of the start month moved back to a Sunday, the last day of the end month (no later than today) moved forward to a Saturday.
     /// The start can come after the end when the months lie in the future.

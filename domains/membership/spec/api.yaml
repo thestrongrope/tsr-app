@@ -477,7 +477,7 @@ paths:
       operationId: reportRegistrationsDownload
       summary: The people waiting to be placed in a class, as an xlsx or PDF file
       description: |
-        format must be xlsx or pdf (422, checked before the sign-in), then registrations:read for the gender (403; the gender is locked for a gender administrator or a coordinator of one gender). The same people as GET /reports/registrations (no row scope beyond the gender), newest first and numbered, with email, mobile and address; the cells are the raw values (full creation time). Named Registrations-Gents-YYYYMMDD. A PDF that cannot be rendered is 503. Slice: features/report-registrations-download/ReportRegistrationsDownload.cs.
+        format must be xlsx or pdf (422, checked before the sign-in), then registrations:read for the gender (403; the gender is locked for a gender administrator or a coordinator of one gender). The same people as GET /reports/registrations (no row scope beyond the gender), newest first and numbered, with email, mobile and address; the cells are the raw values (full creation time). The status, the level and the interests are the last three columns. Named Registrations-Gents-YYYYMMDD. A PDF that cannot be rendered is 503. Slice: features/report-registrations-download/ReportRegistrationsDownload.cs.
       security:
         - memberToken: []
       parameters:
