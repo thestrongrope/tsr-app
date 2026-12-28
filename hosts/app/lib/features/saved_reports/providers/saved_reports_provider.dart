@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../reports/providers/reports_provider.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 import '../repositories/saved_reports_repository.dart';
+import 'report_make_provider.dart';
 
 /// What the report screen asks for. A null value is not sent; [from] and [to]
 /// are set only where the reader chose them.
@@ -38,9 +40,13 @@ typedef SavedRowsQuery = ({
 /// The reports the server names. Watch it only for a person who may read
 /// reports: the server refuses the others. An answer is kept, so typing in the
 /// search asks once; a failure is not, so the next look asks again.
+/// It holds the person's own reports, so another person signing in asks anew:
+/// show it only from `asData`, as `value` still has the last person's list
+/// while the new one loads or when it fails.
 final savedReportListProvider =
     FutureProvider.autoDispose<List<SavedReportGroup>>((ref) async {
-      final groups = await SavedReportsRepository().list();
+      ref.watch(currentUserProvider.select((user) => user?.id));
+      final groups = await ref.watch(savedReportsRepositoryProvider).list();
       ref.keepAlive();
       return groups;
     }, retry: (retryCount, error) => null);
