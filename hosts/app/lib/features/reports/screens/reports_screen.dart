@@ -163,7 +163,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           r,
     ];
     final groups = [
-      for (final group in saved.value ?? const <SavedReportGroup>[])
+      for (final group in saved.asData?.value ?? const <SavedReportGroup>[])
         (title: group.title, found: matching(group.reports.map(_savedEntry))),
     ].where((group) => group.found.isNotEmpty).toList();
     final others = matching(_reports);
