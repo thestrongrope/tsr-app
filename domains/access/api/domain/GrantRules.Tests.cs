@@ -18,14 +18,17 @@ public sealed class GrantRulesTests
         new("desktop-app:read:all", "Desktop app page"),
         new("reports:read:all", "Reports"),
         new("profile:read:self", "Own profile"),
+        new("syllabus-copies:manage:all", "Hard copies, every class"),
+        new("syllabus-copies:manage:assigned", "Hard copies, assigned classes"),
+        new("syllabus-copies:request:taught", "Ask for hard copies"),
     ];
 
     [Test]
-    public void Only_scope_all_is_grantable_and_the_four_excluded_names_never_are()
+    public void Only_scope_all_and_hard_copies_for_assigned_classes_are_grantable_and_the_four_excluded_names_never_are()
     {
         var grantable = GrantRules.Grantable(Catalog, []);
 
-        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "reports:read:all")));
+        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "reports:read:all", "syllabus-copies:manage:all", "syllabus-copies:manage:assigned")));
     }
 
     [Test]
@@ -33,7 +36,7 @@ public sealed class GrantRulesTests
     {
         var grantable = GrantRules.Grantable(Catalog, ["reports:read:all"]);
 
-        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all")));
+        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "syllabus-copies:manage:all", "syllabus-copies:manage:assigned")));
     }
 
     [Test]
@@ -54,6 +57,8 @@ public sealed class GrantRulesTests
     [TestCase("desktop-app:read:all", null)]
     [TestCase("no-such:permission:all", 422)]
     [TestCase("classes:read:gender", 422)]
+    [TestCase("syllabus-copies:manage:assigned", null)]
+    [TestCase("syllabus-copies:request:taught", 422)]
     public void A_grant_is_refused_as_held_409_or_not_grantable_422(string permission, int? status)
     {
         var held = new[] { "reports:read:all", "permissions:manage:all" };

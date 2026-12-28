@@ -42,6 +42,9 @@ GET,/classes/create-options,classes,create,built
 GET,/classes/teachers,classes,create,built
 GET,/classes/{class_id}/sessions,classes,create,built
 GET,/classes/{class_id}/syllabus-topics,classes,create,built
+GET,/classes/{class_id}/syllabus-copies,classes,create,built
+POST,/classes/{class_id}/syllabus-copies,classes,create,built
+POST,/classes/{class_id}/syllabus-copies/{request_id}/cancel,classes,create,built
 GET,/classes/{class_id}/guide,classes,create,built
 GET,/guides,classes,create,built
 GET,/guides/{level_id},classes,create,built
@@ -242,6 +245,8 @@ POST,/admin/teachers/training,classes,create,built
 POST,/admin/teachers/import,classes,create,built
 PUT,/admin/syllabus/{syllabus_id},classes,create,built
 DELETE,/admin/syllabus/{syllabus_id},classes,create,built
+GET,/admin/syllabus-copies,classes,create,built
+POST,/admin/syllabus-copies/{request_id}/close,classes,create,built
 POST,/notifications/send,notifications,create,built
 GET,/notifications/history,notifications,create,built
 POST,/notifications/cleanup-invalid-tokens,notifications,create,built

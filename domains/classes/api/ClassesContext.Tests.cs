@@ -23,6 +23,7 @@ public sealed class ClassesContextTests
         "student_claims",
         "student_transfers",
         "syllabus",
+        "syllabus_copy_requests",
         "tags",
         "teachers",
         "class_events",
