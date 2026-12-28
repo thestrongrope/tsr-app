@@ -24,6 +24,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR and ask
 | REP-R94 | The connector SHALL offer no students, phone numbers, emails, member numbers, messages, sharing or deleting | What leaves TSR stays out of TSR | Must | Test: DB `TC_REP_R94_01...` |
 | REP-R95 | The system SHALL record each tool call with who, which app, which report, when and how many rows, never the rows or a search text | To see what is used | Must | Test: DB `TC_REP_R95_01...` |
 | REP-R96 | IF a person has made 30 requests in a minute or 500 in a day THEN the system SHALL refuse the next one and say how long to wait | A looping AI app must not slow TSR | Must | Test: DB `TC_REP_R96_01...` |
+| REP-R99 | The connector SHALL tell the AI app to show figures that can be compared as an interactive chart with the table, and to say how many classes have no form | Easier to read; a low percentage is often missing forms | Should | Test: DB `TC_REP_R99_01...` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -64,4 +65,5 @@ All are marked read-only. Cells, conditions and the choices of a filter hold tex
 ## 9. Known limitations, gaps and open questions
 - The answer of `ask` cannot be opened with `open_figure`: it has no key.
 - A figure that counts more than 10,000 things is refused with the screen's words.
+- The AI app draws the chart, so how it looks, and whether it is interactive, differs by app; a terminal shows bars in text.
 - The limits count tool calls; asking for the list of tools is not limited.

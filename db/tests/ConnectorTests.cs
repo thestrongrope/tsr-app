@@ -41,6 +41,8 @@ public sealed partial class ConnectorTests
 
     private static readonly string[] Tools = ["list_reports", "run_report", "open_figure", "list_figures", "ask"];
 
+    private static readonly string[] Charted = ["run_report", "ask"];
+
     private static readonly string[] AnswerParts = ["title", "period", "filters", "conditions", "columns", "rows", "totalRows", "nextOffset"];
 
     private readonly FixedClock clock = new(At(Today));
@@ -246,6 +248,18 @@ public sealed partial class ConnectorTests
         Assert.That(opened["rows"]!.AsArray(), Is.Not.Empty);
         Assert.That(figures["groups"]!.AsArray(), Is.Not.Empty);
         Assert.That(asked["conditions"]!.GetValue<string>(), Is.EqualTo("Only the classes you may see. Only rows with Held at least 4. Ordered by Held, lowest first"));
+    }
+
+    [Test]
+    public async Task TC_REP_R99_01_an_app_is_told_to_show_figures_as_a_chart_with_the_table()
+    {
+        var hello = await RpcAsync(Coordinator, "initialize", """{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}""");
+        var tools = (await RpcAsync(Coordinator, "tools/list", "{}"))["tools"]!.AsArray();
+
+        Assert.That(hello["instructions"]?.GetValue<string>(), Does.Contain("interactive chart").And.Contain("table").And.Contain("no form"));
+        // An app may not read the instructions, but it reads the tools.
+        var charted = tools.Where(t => t!["description"]!.GetValue<string>().Contains("chart", StringComparison.Ordinal)).Select(t => t!["name"]!.GetValue<string>());
+        Assert.That(charted, Is.EquivalentTo(Charted));
     }
 
     [Test]
