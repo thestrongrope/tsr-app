@@ -261,6 +261,8 @@ services:
     # A public web base, so the links the API builds from it exist (a class's joinUrl: without it the app hides Share Join Link).
     environment:
       TSR_PUBLIC_WEB_BASE: https://patrol.example.invalid
+      # Student attendance through a connected AI app (535), for its consent journey.
+      TSR_CONNECTOR_STUDENTS: "on"
     volumes: !override
       - $CATALOG:/etc/tsr/app_versions.json:ro
 YML

@@ -257,6 +257,8 @@ services:
       TSR_CONNECTOR_URL: ${TSR_CONNECTOR_URL:-}
       TSR_CONNECTOR_WEB_URL: ${TSR_CONNECTOR_WEB_URL:-}
       TSR_CONNECTOR_USERS: ${TSR_CONNECTOR_USERS:-}
+      # "on" offers student attendance to connected apps (students' names then go to the company behind the app); empty, the default: not offered.
+      TSR_CONNECTOR_STUDENTS: ${TSR_CONNECTOR_STUDENTS:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

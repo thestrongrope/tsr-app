@@ -59,7 +59,7 @@ Order of checks, every refusal and the events: the header and comments of
 
 ## Connected AI apps (the connector)
 
-A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clients), so that a member's AI app gets a key that opens `/mcp` and nothing else. Shapes: `spec/api.yaml`. Requirements: issue 535 (REP-R82 to R87, R97, R98); what the key opens: `domains/reporting/capabilities/connector.md`. What an agent must not break:
+A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clients), so that a member's AI app gets a key that opens `/mcp` and nothing else. Shapes: `spec/api.yaml`. Requirements: issue 535 (REP-R82 to R87, R97, R98, R118, R119); what the key opens: `domains/reporting/capabilities/connector.md`. What an agent must not break:
 
 - **Off by default.** `TSR_CONNECTOR_APPS` empty: every route of it is 404 before any sign-in. Apps on without `TSR_CONNECTOR_URL`, `TSR_CONNECTOR_WEB_URL` and `TSR_CONNECTOR_USERS` (user ids, or `all`), or a mistyped value: the API does not start (`api/ConnectorSettings.cs`).
 - **The apps** are in code (`api/domain/ConnectedApps.cs`): `client_id` compared, never fetched; return addresses exact, a loopback port aside. Nothing is redirected until both are proven. `claude` has no `client_id` yet.
@@ -69,6 +69,8 @@ A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clie
 - **Limits by address, a minute:** documents 120, authorize 30, token 60. Keys a day past their end are removed when a sign-in starts, 500 at a time.
 - **Not tied to Firebase:** disabling the Firebase account or a new password does not end a connection; a super admin disconnects it (`docs/operations.md`).
 - **Deletion:** completing an account deletion deletes the connections explicitly (the `users` row stays, so no cascade fires).
+- **Student data is consented per connection** (`app_connections.students_allowed_at`, REP-R118). The Allow page never sets it: the member sets and clears it on Connected apps (`PUT` and `DELETE /connected-apps/{id}/students`), behind a dialog that says students' names go to the company behind the app. A new connection starts without it. `PUT` needs `student-attendance:connect` (403) and the setting on (404); `DELETE` needs neither. Both are 404 for a connection that is not the caller's or is over.
+- **The switch** `TSR_CONNECTOR_STUDENTS` (`on`, or empty, the default; anything else stops the start) turns student data off without ending connections or clearing consent (REP-R119). `GET /connected-apps` says `students` (on, and the member holds the permission) and each app's `studentsAllowed`; the gate puts both on the request (`SetStudentData`) for reporting.
 - Keys, codes and tokens are never logged.
 
 Tests: `db/tests/AppConnectionTests.cs`, `spec/tests/connect.hurl` (test stack; `tools/stack-env.sh` switches the connector on), unit tests next to the code.

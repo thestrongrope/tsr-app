@@ -1,5 +1,5 @@
 # The connector: what a member's AI app reads at /mcp (issue 535, new API only). Run by tools/contract-reports2.sh test; the sign-in itself is domains/identity/spec/tests/connect.hurl.
-# Variables: base_url and auth_r2_<alias> (see report-run.hurl). Needs the connector on with claude-code, as tools/test-stack.sh starts it. Answers are event streams, so they are checked as text.
+# Variables: base_url and auth_r2_<alias> (see report-run.hurl). Needs the connector on with claude-code and student data on, as tools/test-stack.sh starts it. Answers are event streams, so they are checked as text.
 
 # 1. Without a key: where to sign in, and nothing else. A member's own sign-in is not a key.
 POST {{base_url}}/mcp
@@ -235,7 +235,99 @@ DELETE {{base_url}}/saved-reports/{{mine}}
 Authorization: {{auth_r2_coord}}
 HTTP 204
 
-# 7. TC-REP-R86-01: disconnected, the next request is refused
+# 7. Student attendance (REP-R108 to R119): a permission by name and a consent of the connection, then one class at a time. The super admin holds the permission; the gents admin does not.
+GET {{base_url}}/oauth/authorize
+[QueryStringParams]
+response_type: code
+client_id: https://claude.ai/oauth/claude-code-client-metadata
+redirect_uri: http://localhost:53101/callback
+code_challenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+code_challenge_method: S256
+HTTP 302
+[Captures]
+request: header "Location" regex "request=([A-Za-z0-9_-]{43})$"
+
+POST {{base_url}}/connected-apps/requests/{{request}}/allow
+Authorization: {{auth_r2_super}}
+Content-Length: 0
+HTTP 200
+[Captures]
+code: jsonpath "$.redirect" regex "[?&]code=([A-Za-z0-9_-]{43})" redact
+
+POST {{base_url}}/oauth/token
+[FormParams]
+grant_type: authorization_code
+client_id: https://claude.ai/oauth/claude-code-client-metadata
+code: {{code}}
+code_verifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+redirect_uri: http://localhost:53101/callback
+HTTP 200
+[Captures]
+key_super: jsonpath "$.access_token" redact
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {"class": "R2-G-101", "from": "2019-01-01", "to": "2019-12-31"}}}
+HTTP 200
+[Asserts]
+body contains "You do not have permission to do that"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {"class": "R2-G-101", "from": "2019-01-01", "to": "2019-12-31"}}}
+HTTP 200
+[Asserts]
+body contains "Allow it on TSR"
+
+GET {{base_url}}/connected-apps
+Authorization: {{auth_r2_super}}
+HTTP 200
+[Captures]
+connection: jsonpath "$.apps[0].id"
+
+PUT {{base_url}}/connected-apps/{{connection}}/students
+Authorization: {{auth_r2_super}}
+Content-Length: 0
+HTTP 204
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {"class": "R2-G-101", "from": "2019-01-01", "to": "2019-12-31"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "percentage"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "never listed across classes"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {"class": "R2-G-105"}}}
+HTTP 200
+[Asserts]
+body contains "Class not found"
+
+DELETE {{base_url}}/connected-apps/{{connection}}
+Authorization: {{auth_r2_super}}
+HTTP 204
+
+# 8. TC-REP-R86-01: disconnected, the next request is refused
 GET {{base_url}}/connected-apps
 Authorization: {{auth_r2_gadmin}}
 HTTP 200

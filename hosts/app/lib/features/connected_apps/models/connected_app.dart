@@ -1,5 +1,13 @@
 import '../../../core/utils/api_datetime.dart';
 
+/// A yes or no that an older server leaves out, which means no.
+bool _flag(Object? json, String name) =>
+    switch (json is Map ? json[name] : null) {
+      null => false,
+      final bool value => value,
+      _ => throw FormatException('connected apps: unreadable $name'),
+    };
+
 /// One AI app a person has connected (535).
 class ConnectedApp {
   const ConnectedApp({
@@ -8,6 +16,7 @@ class ConnectedApp {
     required this.connectedAt,
     this.lastUsedAt,
     this.person,
+    this.studentsAllowed = false,
   });
 
   factory ConnectedApp.fromJson(Object? json) {
@@ -27,6 +36,7 @@ class ConnectedApp {
         connectedAt: connected,
         lastUsedAt: lastUsed is String ? parseApiDateTime(lastUsed) : null,
         person: json['person'] as String?,
+        studentsAllowed: _flag(json, 'studentsAllowed'),
       );
     }
     throw const FormatException('connected app: missing fields');
@@ -46,6 +56,9 @@ class ConnectedApp {
 
   /// Whose it is; only in the super admin's list.
   final String? person;
+
+  /// Whether this connection may ask about student attendance (REP-R118).
+  final bool studentsAllowed;
 }
 
 /// A person's own connections, and the address an AI app is given.
@@ -54,6 +67,7 @@ class ConnectedApps {
     required this.canConnect,
     required this.address,
     required this.apps,
+    this.students = false,
   });
 
   factory ConnectedApps.fromJson(Object? json) {
@@ -65,6 +79,7 @@ class ConnectedApps {
         canConnect: canConnect,
         address: address,
         apps: ConnectedApp.listFromJson(json),
+        students: _flag(json, 'students'),
       );
     }
     throw const FormatException('connected apps: missing fields');
@@ -73,4 +88,7 @@ class ConnectedApps {
   final bool canConnect;
   final String address;
   final List<ConnectedApp> apps;
+
+  /// Whether this person may allow an app to ask about student attendance.
+  final bool students;
 }

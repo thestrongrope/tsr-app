@@ -46,14 +46,14 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_enrol_and_sharing_reports_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_enrol_sharing_reports_student_attendance_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(110));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(111));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 44)]
+    [TestCase(1, 45)]
     [TestCase(3, 20)]
     [TestCase(4, 20)]
     [TestCase(5, 15)]
@@ -103,6 +103,14 @@ public sealed class AccessTests
         Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all'"), Is.EqualTo(1));
         Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all' and roleid = 1"), Is.EqualTo(1));
         Assert.That(await CountAsync("access.permissions where name = 'saved-reports:create:all' and description = 'Share reports with everyone who may open reports'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_REP_R108_03_asking_about_student_attendance_is_granted_to_the_super_admin_role_and_no_other()
+    {
+        Assert.That(await CountAsync("access.role_permissions where permission = 'student-attendance:connect:all'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("access.role_permissions where permission = 'student-attendance:connect:all' and roleid = 1"), Is.EqualTo(1));
+        Assert.That(await CountAsync("access.permissions where name = 'student-attendance:connect:all' and description = 'Ask about student attendance in a connected AI app'"), Is.EqualTo(1));
     }
 
     [Test]

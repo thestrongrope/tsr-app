@@ -48,6 +48,15 @@ class ConnectedAppsRepository {
   Future<void> disconnect(int id) =>
       _apiClient.delete<dynamic>('${AppConstants.connectedAppsEndpoint}/$id');
 
+  String _students(int id) =>
+      '${AppConstants.connectedAppsEndpoint}/$id/students';
+
+  /// Lets one connection ask about student attendance (REP-R118).
+  Future<void> allowStudents(int id) => _apiClient.put<dynamic>(_students(id));
+
+  Future<void> stopStudents(int id) =>
+      _apiClient.delete<dynamic>(_students(id));
+
   Future<void> disconnectAny(int id) => _apiClient.delete<dynamic>(
     '${AppConstants.adminConnectedAppsEndpoint}/$id',
   );

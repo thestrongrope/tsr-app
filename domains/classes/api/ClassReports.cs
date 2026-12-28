@@ -78,7 +78,7 @@ public sealed record TeacherMessageResult(TeacherMessage? Message, bool NoAccess
 /// those of the reports these replace (PendingReport, WeekReview, McqAdherence): the caller only filters, counts and orders.
 /// A class is given once, also when two accounts hold its teacher's number and the loaders return it twice (the old reports list it twice); such a teacher's number is never given, because whose it is cannot be told.
 /// </summary>
-public sealed class ClassReports
+public sealed partial class ClassReports
 {
     private const int MaxClasses = 20000;
 

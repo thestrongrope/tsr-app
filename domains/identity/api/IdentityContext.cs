@@ -199,6 +199,9 @@ internal sealed class AppConnection
     public DateTimeOffset? LastUsedAt { get; set; }
 
     public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>When the member allowed this connection to be given student data (names); null when not.</summary>
+    public DateTimeOffset? StudentsAllowedAt { get; set; }
 }
 
 /// <summary>

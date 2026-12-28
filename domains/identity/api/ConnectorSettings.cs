@@ -5,15 +5,16 @@ using Tsr.Identity.Api.Domain;
 namespace Tsr.Identity.Api;
 
 /// <summary>
-/// The connector's four settings, all empty by default. No apps: the connector is off and every route of it answers 404. Apps on without both
+/// The connector's five settings, all empty by default. <see cref="Students"/> offers student attendance to connected apps: <c>on</c>, or empty. No apps: the connector is off and every route of it answers 404. Apps on without both
 /// addresses or the list of who may connect, an unknown app, an app without a client_id or a mistyped value stops the start.
 /// </summary>
-internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, string Url, string WebUrl, IReadOnlySet<int>? Users)
+internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, string Url, string WebUrl, IReadOnlySet<int>? Users, bool Students)
 {
     private const string AppsKey = "TSR_CONNECTOR_APPS";
     private const string UrlKey = "TSR_CONNECTOR_URL";
     private const string WebKey = "TSR_CONNECTOR_WEB_URL";
     private const string UsersKey = "TSR_CONNECTOR_USERS";
+    private const string StudentsKey = "TSR_CONNECTOR_STUDENTS";
     private const string Everyone = "all";
 
     public bool On => Apps.Count > 0;
@@ -34,8 +35,15 @@ internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, strin
         var apps = Parts(configuration[AppsKey]).Distinct().Select(Named).ToList();
         var url = Address(configuration, UrlKey, required: apps.Count > 0);
         var web = Address(configuration, WebKey, required: apps.Count > 0);
-        return new ConnectorSettings(apps, url, web, PilotList(configuration[UsersKey], required: apps.Count > 0));
+        return new ConnectorSettings(apps, url, web, PilotList(configuration[UsersKey], required: apps.Count > 0), StudentsOn(configuration[StudentsKey]));
     }
+
+    private static bool StudentsOn(string? value) => value?.Trim() switch
+    {
+        null or "" => false,
+        "on" => true,
+        _ => throw new InvalidOperationException(StudentsKey + " must be 'on' or empty."),
+    };
 
     private static string[] Parts(string? value) => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

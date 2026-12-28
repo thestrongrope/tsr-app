@@ -832,6 +832,10 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("app");
 
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
