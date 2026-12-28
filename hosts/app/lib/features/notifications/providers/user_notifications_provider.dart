@@ -131,14 +131,25 @@ class UserNotificationsNotifier extends Notifier<UserNotificationsState> {
   @override
   UserNotificationsState build() {
     Future.microtask(() => fetchUnreadCount());
+    ref.listen(currentUserProvider, (before, now) {
+      if (before == null && now != null) fetchUnreadCount();
+    });
     return const UserNotificationsState();
+  }
+
+  /// The unread count from the server. A seam for tests, as [fetchPage] is.
+  @visibleForTesting
+  Future<int> askUnreadCount() async {
+    final response = await _apiClient.get('/user/notifications/unread-count');
+    return response['unread_count'] as int? ?? 0;
   }
 
   /// Quickly fetch only the unread count from backend
   Future<void> fetchUnreadCount() async {
+    // The server refuses the question without a sign-in.
+    if (ref.read(currentUserProvider) == null) return;
     try {
-      final response = await _apiClient.get('/user/notifications/unread-count');
-      final unread = response['unread_count'] as int? ?? 0;
+      final unread = await askUnreadCount();
       state = state.copyWith(unreadCount: unread);
     } catch (e) {
       debugPrint('Error fetching unread notification count: $e');
