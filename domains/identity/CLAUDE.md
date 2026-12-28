@@ -59,12 +59,15 @@ Order of checks, every refusal and the events: the header and comments of
 
 ## Connected AI apps (the connector)
 
-A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clients), so that a member's AI app gets a key that opens `/mcp` and nothing else. Shapes: `spec/api.yaml`; shared with the other parts: `docs/specs/connector/contract.md`. What an agent must not break:
+A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clients), so that a member's AI app gets a key that opens `/mcp` and nothing else. Shapes: `spec/api.yaml`. Requirements: issue 535 (REP-R82 to R87, R97, R98); what the key opens: `domains/reporting/capabilities/connector.md`. What an agent must not break:
 
-- **Off by default.** `TSR_CONNECTOR_APPS` empty: every route of it is 404 before any sign-in. Apps on without `TSR_CONNECTOR_URL` and `TSR_CONNECTOR_WEB_URL`, or a mistyped value: the API does not start (`api/ConnectorSettings.cs`).
+- **Off by default.** `TSR_CONNECTOR_APPS` empty: every route of it is 404 before any sign-in. Apps on without `TSR_CONNECTOR_URL`, `TSR_CONNECTOR_WEB_URL` and `TSR_CONNECTOR_USERS` (user ids, or `all`), or a mistyped value: the API does not start (`api/ConnectorSettings.cs`).
 - **The apps** are in code (`api/domain/ConnectedApps.cs`): `client_id` compared, never fetched; return addresses exact, a loopback port aside. Nothing is redirected until both are proven. `claude` has no `client_id` yet.
 - **`.RequireConnection()`** (`api/ConnectionGate.cs`, called by `CallerMiddleware`): every request reads the connection, the app, the `users` row, the deletion gate, the pilot list and `reports:read`. A member route never accepts a connector key (it is not a Firebase token) and the connector never accepts a Firebase one.
-- **Once only:** a request, a code and a renewal key are each consumed by one statement. A code used again, or a renewal key again after 60 seconds, ends the connection.
+- **Once only:** a request, a code and a renewal key are each consumed by one statement. A code used again, or a renewal key again after 60 seconds, ends the connection. Within the 60 seconds a renewal key works again: two windows of one app send the same one.
+- **The connection is made at Allow**, before the app has its key, so a sign-in someone was talked into is on their list at once. Only a request on `/mcp` counts as use; 90 days without one end it.
+- **Limits by address, a minute:** documents 120, authorize 30, token 60. Keys a day past their end are removed when a sign-in starts, 500 at a time.
+- **Not tied to Firebase:** disabling the Firebase account or a new password does not end a connection; a super admin disconnects it (`docs/operations.md`).
 - **Deletion:** completing an account deletion deletes the connections explicitly (the `users` row stays, so no cascade fires).
 - Keys, codes and tokens are never logged.
 

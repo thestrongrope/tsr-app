@@ -135,6 +135,8 @@ public sealed class AppConnectionTests
         var request = await api.AuthorizeAsync(new Flow());
 
         Assert.That((await api.MemberAsync(Admin, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await api.MemberAsync(Admin, HttpMethod.Post, $"/connected-apps/requests/{request}/allow")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await CountAsync("identity.app_connections"), Is.Zero);
         Assert.That((bool?)(await api.MemberAsync(Admin, HttpMethod.Get, "/connected-apps")).Json["canConnect"], Is.False);
         Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.OK));
     }
@@ -635,7 +637,7 @@ public sealed class AppConnectionTests
         private readonly HttpClient client;
         private readonly Lines logs = new();
 
-        public Connector(string apps = "claude-code", string users = "", bool realSignIn = false, bool onePooledConnection = false)
+        public Connector(string apps = "claude-code", string users = "all", bool realSignIn = false, bool onePooledConnection = false)
         {
             var host = realSignIn ? RealSignIn() : TestApi.Create();
             factory = host.WithWebHostBuilder(builder =>

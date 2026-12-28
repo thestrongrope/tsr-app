@@ -41,7 +41,7 @@ public sealed class ConnectorSettingsTests
     }
 
     [Test]
-    public void No_pilot_list_lets_every_member_through() => Assert.That(Create("claude-code", Url, Web).MayUse(12345), Is.True);
+    public void All_lets_every_member_through() => Assert.That(Create("claude-code", Url, Web, "all").MayUse(12345), Is.True);
 
     [TestCase("claude-code", null, Web, null, "TSR_CONNECTOR_URL")]
     [TestCase("claude-code", Url, null, null, "TSR_CONNECTOR_WEB_URL")]
@@ -53,6 +53,9 @@ public sealed class ConnectorSettingsTests
     [TestCase("claude-code", Url, "https://app.example.org?x=1", null, "TSR_CONNECTOR_WEB_URL")]
     [TestCase("claude-code", Url, Web, "7,abc", "TSR_CONNECTOR_USERS")]
     [TestCase("claude-code", Url, Web, "0", "TSR_CONNECTOR_USERS")]
+    [TestCase("claude-code", Url, Web, null, "TSR_CONNECTOR_USERS")]
+    [TestCase("claude-code", Url, Web, " , ", "TSR_CONNECTOR_USERS")]
+    [TestCase("claude-code", Url, Web, "all,7", "TSR_CONNECTOR_USERS")]
     public void A_half_set_or_mistyped_setting_stops_the_start(string apps, string? url, string? web, string? users, string named)
     {
         var thrown = Assert.Throws<InvalidOperationException>(() => Create(apps, url, web, users));
@@ -62,7 +65,7 @@ public sealed class ConnectorSettingsTests
 
     [TestCase("http://localhost:8105")]
     [TestCase("http://127.0.0.1:8105")]
-    public void A_local_address_may_be_http(string url) => Assert.That(Create("claude-code", url, url).On, Is.True);
+    public void A_local_address_may_be_http(string url) => Assert.That(Create("claude-code", url, url, "all").On, Is.True);
 
     private static ConnectorSettings Create(string? apps = null, string? url = null, string? web = null, string? users = null) =>
         ConnectorSettings.Create(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>

@@ -33,6 +33,10 @@ commands the server's SSH key. No password or key is written in any file here.
 6. Dokploy, stack `app`, **Logs**, container `workers`: the line `Worker mode: running ...` names the workers of
    "The workers" below, and no error follows it.
 
+## A member's account was taken over
+
+Besides the Firebase account, end what the taker may have connected: Me, **Connected apps**, as a super admin, and disconnect every app of that member. A new password or a disabled Firebase account does not do it. To stop every AI app at once, empty `TSR_CONNECTOR_APPS` and redeploy (the owner's word).
+
 ## Never
 
 - **Never press Deploy, Rebuild or Start on the `account` stack.** It would start PHP's writers on the old database.

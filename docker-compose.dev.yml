@@ -132,6 +132,7 @@ services:
       TSR_CONNECTOR_APPS: ${TSR_CONNECTOR_APPS:-}
       TSR_CONNECTOR_URL: ${TSR_CONNECTOR_URL:-}
       TSR_CONNECTOR_WEB_URL: ${TSR_CONNECTOR_WEB_URL:-}
+      TSR_CONNECTOR_USERS: ${TSR_CONNECTOR_USERS:-}
       # The key GET /reports/missing-conduction checks. Empty on the dev stack (the route answers 500); tools/test-stack.sh exports the synthetic one for the test stack and its lanes.
       TSR_REPORT_API_KEY: ${TSR_REPORT_API_KEY:-}
     volumes:

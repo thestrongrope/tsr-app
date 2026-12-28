@@ -56,12 +56,16 @@ void main() {
       'you may open, with class codes and teachers\' names. What it reads goes '
       'to the company behind Claude Code. It cannot see students, phone '
       'numbers or emails, and cannot send messages.';
+  const warning =
+      'Only allow this if you just started it yourself in Claude Code. Never '
+      'send anyone the address of the page that opens next.';
 
   testWidgets('TC-REP-R83-01 shows the binding words and who is signed in, '
       'and allows nothing by itself', (tester) async {
     await pump(tester);
 
     expect(find.text(binding, findRichText: true), findsOneWidget);
+    expect(find.text(warning), findsOneWidget);
     expect(
       find.text('Signed in as Member 1 (member1@example.invalid)'),
       findsOneWidget,

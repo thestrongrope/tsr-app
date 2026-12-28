@@ -34,6 +34,7 @@ export TSR_REPORT_API_KEY
 export TSR_CONNECTOR_APPS="claude-code"
 export TSR_CONNECTOR_URL="$TSR_TEST_BASE_URL"
 export TSR_CONNECTOR_WEB_URL="http://localhost:$TSR_TEST_APP_PORT"
+export TSR_CONNECTOR_USERS="all"
 OVERRIDE="docker-compose.test.yml"
 if [ -n "${TSR_STACK:-}" ]; then
   OVERRIDE="$TSR_TEST_VARS_DIR/compose.override.yml"

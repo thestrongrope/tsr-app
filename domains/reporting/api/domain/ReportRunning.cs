@@ -40,7 +40,7 @@ internal static class ReportRunning
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MadeBy? Made, bool CanCopy);
 
     /// <summary>The lines of a run with these filters; 422 also when there are more than a screen takes.</summary>
-    public static async Task<(FilteredReport? Report, IResult? Refusal)> OpenAsync(
+    private static async Task<(FilteredReport? Report, IResult? Refusal)> OpenAsync(
         HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportFilters filters, ReportLimits limits, CancellationToken ct)
     {
         var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, filters, limits, ct);

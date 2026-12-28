@@ -6,22 +6,23 @@ namespace Tsr.Identity.Api;
 
 /// <summary>
 /// The connector's four settings, all empty by default. No apps: the connector is off and every route of it answers 404. Apps on without both
-/// addresses, an unknown app, an app without a client_id or a mistyped value stops the start.
+/// addresses or the list of who may connect, an unknown app, an app without a client_id or a mistyped value stops the start.
 /// </summary>
-internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, string Url, string WebUrl, IReadOnlySet<int> Users)
+internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, string Url, string WebUrl, IReadOnlySet<int>? Users)
 {
     private const string AppsKey = "TSR_CONNECTOR_APPS";
     private const string UrlKey = "TSR_CONNECTOR_URL";
     private const string WebKey = "TSR_CONNECTOR_WEB_URL";
     private const string UsersKey = "TSR_CONNECTOR_USERS";
+    private const string Everyone = "all";
 
     public bool On => Apps.Count > 0;
 
     /// <summary>The address of the connector itself: what an AI app is given, and what its <c>resource</c> must name.</summary>
     public string Resource => Url + "/mcp";
 
-    /// <summary>The pilot list: empty lets every member who may open reports through.</summary>
-    public bool MayUse(int userId) => Users.Count == 0 || Users.Contains(userId);
+    /// <summary>The pilot list; without one (<c>all</c>) every member who may open reports may connect.</summary>
+    public bool MayUse(int userId) => Users is null || Users.Contains(userId);
 
     public ConnectedApp? ByClientId(string clientId) => Apps.FirstOrDefault(a => a.ClientId == clientId);
 
@@ -33,8 +34,7 @@ internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, strin
         var apps = Parts(configuration[AppsKey]).Distinct().Select(Named).ToList();
         var url = Address(configuration, UrlKey, required: apps.Count > 0);
         var web = Address(configuration, WebKey, required: apps.Count > 0);
-        var users = Parts(configuration[UsersKey]).Select(UserId).ToHashSet();
-        return new ConnectorSettings(apps, url, web, users);
+        return new ConnectorSettings(apps, url, web, PilotList(configuration[UsersKey], required: apps.Count > 0));
     }
 
     private static string[] Parts(string? value) => (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -63,8 +63,22 @@ internal sealed record ConnectorSettings(IReadOnlyList<ConnectedApp> Apps, strin
         return fine ? value : throw new InvalidOperationException(key + " must be an https address without a query or a trailing slash (http only for localhost).");
     }
 
+    // Null for everyone. That is said in a word, so that a list left out or lost does not open the connector to all.
+    private static HashSet<int>? PilotList(string? value, bool required)
+    {
+        var parts = Parts(value);
+        if (parts is [Everyone])
+        {
+            return null;
+        }
+
+        return parts.Length > 0 || !required
+            ? [.. parts.Select(UserId)]
+            : throw new InvalidOperationException(UsersKey + " is not set, and " + AppsKey + " switches the connector on: name user ids, or '" + Everyone + "'.");
+    }
+
     private static int UserId(string text) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
             ? id
-            : throw new InvalidOperationException(UsersKey + " must be user ids separated by commas.");
+            : throw new InvalidOperationException(UsersKey + " must be user ids separated by commas, or '" + Everyone + "' alone.");
 }

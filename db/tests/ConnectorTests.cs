@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
 using static Tsr.Db.Tests.SavedWeeklyWorld;
 
@@ -29,6 +30,8 @@ public sealed partial class ConnectorTests
     private const string Verifier = "a-verifier-of-this-test-that-is-long-enough-0123456789";
     private const string Return = "http://localhost:53101/callback";
     private const string Refused = "You do not have permission to do that";
+
+    private const string OnlyGents = "You may see only the gents' classes: leave gender out, or give 1";
 
     private static readonly string[] Ready =
     [
@@ -61,6 +64,7 @@ public sealed partial class ConnectorTests
             builder.UseSetting("TSR_CONNECTOR_APPS", App);
             builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
             builder.UseSetting("TSR_CONNECTOR_WEB_URL", "https://app.example.test");
+            builder.UseSetting("TSR_CONNECTOR_USERS", "all");
             builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock));
         });
     }
@@ -187,6 +191,12 @@ public sealed partial class ConnectorTests
 
     private static List<string> Cells(JsonNode? rows) => [.. rows!.AsArray().Select(r => r!["cells"]!.ToJsonString())];
 
+    private static List<string> CellsWithout(JsonNode answer, string column)
+    {
+        var at = answer["columns"]!.AsArray().Select(c => c!["key"]!.GetValue<string>()).ToList().IndexOf(column);
+        return [.. answer["rows"]!.AsArray().Select(r => new JsonArray([.. r!["cells"]!.AsArray().Where((_, i) => i != at).Select(c => c?.DeepClone())]).ToJsonString())];
+    }
+
     private static List<int> RowIds(JsonNode rows, string name) => [.. rows.AsArray().Select(r => r![name]!.GetValue<int>())];
 
     private static List<string> Keys(JsonNode columns) => [.. columns.AsArray().Select(c => c!["key"]!.GetValue<string>() + ":" + c["label"]!.GetValue<string>())];
@@ -242,7 +252,7 @@ public sealed partial class ConnectorTests
     public async Task TC_REP_R88_01_every_report_gives_each_kind_of_reader_the_rows_and_numbers_of_the_route()
     {
         var made = await MadeAsync();
-        var (compared, openedFigures) = (0, 0);
+        var (compared, openedFigures, swapped) = (0, 0, 0);
         foreach (var reader in Readers)
         {
             foreach (var key in Ready.Append(made))
@@ -252,6 +262,14 @@ public sealed partial class ConnectorTests
                     var reply = await kit.SendAsync(reader, HttpMethod.Get, $"/saved-reports/{key}?gender={gender}");
                     var tool = await CallAsync(reader, "run_report", Run(key, $",\"gender\":{gender}"));
                     var told = $"{reader} {key} {gender}: {tool.Text}";
+                    // The screen falls back to the gender the reader may see; an AI app would name the wrong one.
+                    if (reply.Status == HttpStatusCode.OK && reply.Json!["filters"]!["gender"]!["value"]!.GetValue<int>() != gender)
+                    {
+                        Assert.That((tool.IsError, tool.Text), Is.EqualTo((true, gender == 2 ? OnlyGents : "You may see only the ladies' classes: leave gender out, or give 2")), told);
+                        swapped++;
+                        continue;
+                    }
+
                     if (reply.Status != HttpStatusCode.OK)
                     {
                         Assert.That((tool.IsError, tool.Text), Is.EqualTo((true, reply.Json!["detail"]!.GetValue<string>())), told);
@@ -274,6 +292,7 @@ public sealed partial class ConnectorTests
         }
 
         Assert.That(compared, Is.GreaterThan(100));
+        Assert.That(swapped, Is.GreaterThan(0));
         Assert.That(openedFigures, Is.GreaterThan(50));
     }
 
@@ -295,8 +314,10 @@ public sealed partial class ConnectorTests
             var told = $"{reader} {key} {gender} {row} {figure}: {tool.Text}";
             Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), told + reply.Body);
             Assert.That(tool.IsError, Is.False, told);
-            Assert.That(Cells(tool.Json["rows"]), Is.EqualTo(Cells(reply.Json!["rows"])), told);
-            Assert.That(Keys(tool.Json["columns"]!), Is.EqualTo(Keys(reply.Json!["columns"]!)), told);
+            // The reason of a class not held is typed freely, so it is not given.
+            var given = Keys(reply.Json!["columns"]!).FindAll(k => k != "reason:Reason");
+            Assert.That(Keys(tool.Json["columns"]!), Is.EqualTo(given), told);
+            Assert.That(Cells(tool.Json["rows"]), Is.EqualTo(CellsWithout(reply.Json!, "reason")), told);
             opened++;
         }
 
@@ -343,7 +364,7 @@ public sealed partial class ConnectorTests
         Assert.That(await RefusalAsync(Coordinator, "open_figure", Open("class-summary", 98603, "held")), Is.EqualTo("Class not found"));
         Assert.That(await RefusalAsync(Coordinator, "run_report", Run("weekly", ",\"city\":\"Else\"")), Is.EqualTo("Unknown city"));
         Assert.That((await AnswerAsync(Coordinator, "run_report", Run("weekly", ",\"search\":\"WK-3\"")))["rows"]!.AsArray(), Is.Empty);
-        Assert.That((await AnswerAsync(Coordinator, "ask", """{"columns":["class"],"conditions":[{"field":"city","is":"oneOf","values":["Else"]}]}"""))["rows"]!.AsArray(), Is.Empty);
+        Assert.That(await RefusalAsync(Coordinator, "ask", """{"columns":["class"],"conditions":[{"field":"city","is":"oneOf","values":["Else"]}]}"""), Is.EqualTo("Unknown city: Else"));
         Assert.That(await RefusalAsync(Coordinator, "open_figure", Open(made, 98603, "classes")), Is.EqualTo("Group not found"));
         Assert.That(await RefusalAsync(Coordinator, "run_report", Run(hidden)), Is.EqualTo("Report not found"));
     }
@@ -374,6 +395,9 @@ public sealed partial class ConnectorTests
     [TestCase("ask", """{"columns":["income"]}""", "Unknown column: income")]
     [TestCase("ask", """{"columns":["class"],"conditions":[{"field":"income","is":"atLeast","value":1}]}""", "Unknown condition: income")]
     [TestCase("ask", """{"columns":["class"],"conditions":[{"field":"held","is":"atLeast","value":1,"negate":true}]}""", "Unknown condition property: negate")]
+    [TestCase("ask", """{"columns":["class"],"conditions":[{"field":"city","is":"oneOf","values":["Solo","Karchi"]}]}""", "Unknown city: Karchi")]
+    [TestCase("open_figure", """{"key":"class-summary","row":98601,"figure":"held","level":"ADAM"}""", "A row of this report is one class: leave out level, country, city and search")]
+    [TestCase("open_figure", """{"key":"class-summary","row":98601,"figure":"held","search":"alif"}""", "A row of this report is one class: leave out level, country, city and search")]
     [TestCase("ask", """{"columns":["class"],"having":1}""", "Unknown argument: having")]
     [TestCase("ask", """{"columns":["class","held"],"days":7,"from":"2026-11-01"}""", "Give days, or from and to, not both")]
     [TestCase("ask", """{"columns":["class"],"days":7}""", "The period of this report cannot be chosen: leave out from, to and days")]
@@ -383,6 +407,20 @@ public sealed partial class ConnectorTests
     public async Task TC_REP_R91_01_what_there_is_not_is_refused_by_name_with_no_rows(string tool, string arguments, string refusal)
     {
         Assert.That(await RefusalAsync(Super, tool, arguments), Is.EqualTo(refusal));
+    }
+
+    [TestCase("run_report", """{"key":"weekly","gender":2}""")]
+    [TestCase("open_figure", """{"key":"class-summary","row":98601,"figure":"held","gender":2}""")]
+    [TestCase("ask", """{"columns":["class"],"gender":2}""")]
+    public async Task TC_REP_R91_01_a_gender_the_person_may_not_see_is_refused_not_replaced(string tool, string arguments) =>
+        Assert.That(await RefusalAsync(GentsAdmin, tool, arguments), Is.EqualTo(OnlyGents));
+
+    [Test]
+    public async Task What_was_asked_cannot_be_opened_and_does_not_offer_it()
+    {
+        var asked = await AnswerAsync(Super, "ask", """{"columns":["held"],"groupBy":"level"}""");
+
+        Assert.That(asked["columns"]!.AsArray().Select(c => c!["opens"]!.GetValue<bool>()), Has.None.True);
     }
 
     [Test]
@@ -444,11 +482,24 @@ public sealed partial class ConnectorTests
         Assert.That(read, Is.EqualTo(RowIds(route["rows"]!, "id")).And.Count.EqualTo(450));
     }
 
+    // The app draws every row at once and stops at a number of rows; an AI app reads in parts.
+    [Test]
+    public async Task TC_REP_R93_01_a_report_too_long_for_the_screen_is_still_read_in_parts()
+    {
+        using var small = connector.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(new ReportLimits(1, 1, TimeSpan.FromSeconds(20)))));
+        connector.Dispose();
+        connector = small;
+
+        var answer = await AnswerAsync(Super, "run_report", Run("weekly"));
+
+        Assert.That(answer["totalRows"]!.GetValue<int>(), Is.GreaterThan(1));
+    }
+
     [Test]
     public async Task TC_REP_R94_01_no_answer_holds_a_phone_an_email_a_member_number_or_a_students_name()
     {
         await TestDatabase.ExecuteAsync(
-            "update classes.class_sessions set duration = 40; "
+            "update classes.class_sessions set duration = 40, non_conduction_reason = 'Zzstudent was ill, call 9700000002'; "
             + "insert into identity.users (token, email) select 900000 + g, 'student' || g || '@example.invalid' from generate_series(1, 4) g; "
             + "insert into membership.member_profiles (user_id, name, mobile) select id, 'Zzstudent ' || token, '9700000002' from identity.users where token between 900001 and 900004; "
             + "insert into classes.class_students (class_id, token_no, status) select 98601, 900000 + g, 'A' from generate_series(1, 4) g");
@@ -488,7 +539,7 @@ public sealed partial class ConnectorTests
     {
         await AnswerAsync(Super, "list_reports");
         var run = await AnswerAsync(Super, "run_report", Run("weekly", ",\"search\":\"alif\""));
-        var opened = await AnswerAsync(Super, "open_figure", Open("class-summary", 98601, "held", ",\"search\":\"alif\""));
+        var opened = await AnswerAsync(Super, "open_figure", Open("class-summary", 98601, "held"));
         await AnswerAsync(Super, "list_figures");
         var asked = await AnswerAsync(Super, "ask", """{"columns":["class"],"search":"alif"}""");
         await RefusalAsync(Super, "run_report", Run("Some Name", ",\"search\":\"alif\""));
@@ -536,6 +587,7 @@ public sealed partial class ConnectorTests
         var refused = await CallAsync(Super, "list_reports", wait: false);
 
         Assert.That((refused.IsError, refused.Text), Is.EqualTo((true, "Too many requests. Try again in 60 seconds.")));
+        Assert.That(await CallAsync(Super, "nothing", wait: false), Is.EqualTo(refused), "a tool there is not");
         Assert.That((await CallAsync(GentsAdmin, "list_reports", wait: false)).IsError, Is.False);
         Assert.That(await MembershipTestKit.CountAsync("platform.report_runs"), Is.EqualTo(31));
         clock.Now += TimeSpan.FromSeconds(60);

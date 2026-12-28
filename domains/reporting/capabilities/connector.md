@@ -1,6 +1,6 @@
 # Connector
 
-Owner domain: `reporting` · Status: partial: the reading tools are built; connecting (identity) is being built beside it; making reports is not built
+Owner domain: `reporting` · Status: partial: connecting and reading are built; making reports is not built
 
 ## 1. Purpose
 A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR and asks it about the reports. The app answers from live figures, within what that member may see. TSR runs no AI.
@@ -11,11 +11,12 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR and ask
 - **Out of scope:** making, changing, sharing or deleting a report; messages; students, phone numbers, emails, member numbers. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/ConnectorTests.cs`. Until identity's sign-in is in, its tests set the caller and the app with a test header.
+"DB" is `db/tests/ConnectorTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97 and R98 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
 | REP-R37 | WHERE a person connects their own AI app, the system SHALL let it list, run and ask for reports as that person | Questions from live figures | Must | Test: DB `TC_REP_R37_01...` |
+| REP-R86 | WHEN a connection, its member's role or account ends THEN the system SHALL refuse the next request | Leaving works at once | Must | Test: DB `TC_REP_R86_01...` |
 | REP-R88 | The system SHALL apply the same access checks to every request as the app does, and give the same numbers | One truth | Must | Test: DB `TC_REP_R88_01...`, `TC_REP_R88_02...` |
 | REP-R91 | IF a request asks for something the system does not have THEN it SHALL say what, by name, and SHALL NOT answer the rest as if whole | The rest looks whole | Must | Test: DB `TC_REP_R91_01...` |
 | REP-R92 | Each answer SHALL state its period, filters and conditions, and what each figure means | An AI may explain a right number wrongly | Must | Test: DB `TC_REP_R92_01...`; `ToolAnswers.Tests.cs` |
@@ -32,7 +33,9 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR and ask
 ## 5. Rules and permissions
 - Every call asks `ClassReports.MayReadAsync`; `list_figures` and `ask` also `saved-reports:create`. Then each tool runs the code behind the route of the same report, so the gender lock, assigned classes and report limits are those of the app ([saved-reports.md](saved-reports.md)).
 - A refusal is a tool error with the route's text.
-- A period is refused for a report whose period cannot be chosen; the screen ignores it.
+- Where the screen falls back or ignores, a tool refuses, because an AI app would give the figures the wrong name: a gender the person may not see, a period that cannot be chosen, a level or place in a question that no class has, and level, country, city or search for a figure of one class.
+- The reason typed for a class not held is not given: it can name a student. Topics of lessons are given; they are typed too.
+- The screen's most rows do not apply: a long report is read in parts of 200.
 - Who made another's report is not told: it is "Shared by staff".
 - Limits are held in memory, for each API process.
 
@@ -43,14 +46,14 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR and ask
 |---|---|---|
 | `list_reports` | | reports by group (key, title, description), `canAsk` |
 | `run_report` | key, gender, level, country, city, search, from, to, offset | title, period, filters with choices, conditions, columns with meaning, rows (`row`, cells), `totalRows`, `nextOffset` |
-| `open_figure` | key, row, figure, and the filters of the run | what the figure counts, the same parts |
+| `open_figure` | key, row, figure, gender, from, to, offset; for a report of groups also level, country, city, search | what the figure counts, the same parts |
 | `list_figures` | | fields, figures with rules, groupings, periods |
 | `ask` | columns, conditions, groupBy, orderBy, descending, gender, days; level, country, city, search, from, to, offset | as `run_report` |
 
-All are marked read-only. Cells are text that members typed; the tool descriptions say they are data.
+All are marked read-only. Cells, conditions and the choices of a filter hold text that members typed; the tool descriptions say they are data.
 
 ## 7. Data
-`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`. A refused call is a row with 0 rows and gender 0; one refused by the limits is not recorded. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
+`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |
@@ -60,5 +63,5 @@ All are marked read-only. Cells are text that members typed; the tool descriptio
 
 ## 9. Known limitations, gaps and open questions
 - The answer of `ask` cannot be opened with `open_figure`: it has no key.
-- A figure of a report that is not grouped opens one class; level, country, city and search are not applied to it.
-- **Test gaps:** REP-R86 through the connector (the next request follows a disconnect, a lost role, a deletion) and `spec/tests/connector.hurl` wait for identity's sign-in.
+- A figure that counts more than 10,000 things is refused with the screen's words.
+- The limits count tool calls; asking for the list of tools is not limited.

@@ -160,6 +160,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           style: text.titleMedium,
         ),
         const SizedBox(height: AppTheme.spacingLG),
+        // Someone else's request looks the same, and the next page's address
+        // holds the code that lets its sender in.
+        Text(
+          'Only allow this if you just started it yourself in $app. Never '
+          'send anyone the address of the page that opens next.',
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: AppTheme.spacingLG),
         if (user != null)
           Text(
             'Signed in as ${user.name} (${user.email})',

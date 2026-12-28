@@ -70,7 +70,9 @@ internal static class ReportCatalog
             new(["session"], [new("date", "Date", DetailField.Date), new("present", "Present", DetailField.Present), new("marked", "Marked", DetailField.Marked)])));
 
     private static readonly DetailColumn OnDate = new("date", "Date", DetailField.Date);
-    private static readonly DetailColumn Reason = new("reason", "Reason", DetailField.Reason);
+    public const string ReasonKey = "reason";
+
+    private static readonly DetailColumn Reason = new(ReasonKey, "Reason", DetailField.Reason);
     private static readonly DetailColumn Minutes = new("minutes", "Minutes", DetailField.Minutes);
     private static readonly DetailColumn Present = new("present", "Present", DetailField.Present);
 

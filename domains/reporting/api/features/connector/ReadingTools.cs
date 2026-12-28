@@ -13,6 +13,7 @@ namespace Tsr.Reporting.Api.Features.Connector;
 internal static class ReadingTools
 {
     private const int MostRows = 200;
+    private const string OneClass = "A row of this report is one class: leave out level, country, city and search";
     private const string NoPeriod = "The period of this report cannot be chosen: leave out from, to and days";
 
     public static async Task<ToolOutcome> ListReportsAsync(ToolCall call)
@@ -76,7 +77,7 @@ internal static class ReadingTools
 
         // The body holds the gender, as for a preview.
         var definition = ReportFinder.DefinitionOf("preview", 1, "Preview", "A report being made; it is not saved.", made.Value!);
-        return await TableAsync(call, definition, definition.Description, filters with { Gender = null }, offset);
+        return await TableAsync(call, definition, definition.Description, filters, offset, asked: made.Value);
     }
 
     public static async Task<ToolOutcome> OpenFigureAsync(ToolCall call)
@@ -100,6 +101,11 @@ internal static class ReadingTools
             return ToolOutcome.Refused(NoPeriod, definition.Key, definition.Version);
         }
 
+        if (definition.Made is null && (filters.Level ?? filters.Country ?? filters.City ?? filters.Search) is not null)
+        {
+            return ToolOutcome.Refused(OneClass, definition.Key, definition.Version);
+        }
+
         var services = call.Context.RequestServices;
         var (reports, limits) = (services.GetRequiredService<ClassReports>(), services.GetRequiredService<ReportLimits>());
         var id = row!.Value.ToString(CultureInfo.InvariantCulture);
@@ -111,7 +117,12 @@ internal static class ReadingTools
             return await call.RefuseAsync(refusal!, definition.Key, definition.Version);
         }
 
-        var (data, by, figure, found) = (opened.Data, opened.By, opened.Figure, opened.Answer);
+        var (data, by, figure, found) = (opened.Data, opened.By, opened.Figure, WithoutReasons(opened.Answer));
+        if (OtherGender(filters, data) is { } other)
+        {
+            return ToolOutcome.Refused(other, definition.Key, definition.Version);
+        }
+
         var answer = new FigureRowsAnswer(
             found.Title, opened.Definition.Title, new ToolFigure(figure.Key, figure.Label, figure.Rule ?? figure.Label + " of the class."),
             ReportRunning.PeriodOf(definition, data), new AppliedFilters(data.Gender, by.Level, by.Country, by.City, by.Search), definition.ScopeNote,
@@ -123,7 +134,7 @@ internal static class ReadingTools
     private static Task<(ReportDefinition? Definition, Platform.Api.MadeReportSaved? Saved, Microsoft.AspNetCore.Http.IResult? Refusal)> FindAsync(ToolCall call, string key) =>
         ReportFinder.FindAsync(call.Context.RequestServices.GetRequiredService<NpgsqlDataSource>(), call.Caller, key, call.Ct);
 
-    private static async Task<ToolOutcome> TableAsync(ToolCall call, ReportDefinition definition, string description, ReportFilters filters, int offset)
+    private static async Task<ToolOutcome> TableAsync(ToolCall call, ReportDefinition definition, string description, ReportFilters filters, int offset, MadeReport? asked = null)
     {
         if (!TakesPeriod(definition) && (filters.From ?? filters.To) is not null)
         {
@@ -131,7 +142,8 @@ internal static class ReadingTools
         }
 
         var services = call.Context.RequestServices;
-        var (report, refusal) = await ReportRunning.OpenAsync(
+        // Not the screen's most rows: this answer is read in parts.
+        var (report, refusal) = await ReportOpening.OpenFilteredAsync(
             call.Context, services.GetRequiredService<ClassReports>(), call.Caller, definition, filters, services.GetRequiredService<ReportLimits>(), call.Ct);
         if (report is null)
         {
@@ -139,13 +151,53 @@ internal static class ReadingTools
         }
 
         var (data, table, by, total) = (report.Data, report.Table, report.By, report.Lines.Count);
+        if ((OtherGender(filters, data) ?? UnknownPlace(asked, table)) is { } wrong)
+        {
+            return ToolOutcome.Refused(wrong, definition.Key, definition.Version);
+        }
+
+        // A question has no key for open_figure.
+        var columns = report.Definition.Columns.Select(ToolColumn.Of).Select(c => asked is null ? c : c with { Opens = false });
         var answer = new TableAnswer(
             definition.Title, description, ReportRunning.PeriodOf(definition, data),
             new ToolFilters(data.Gender, data.GenderChoices, by.Level, table.Levels, by.Country, table.Countries, by.City, table.Cities, by.Search),
-            definition.ScopeNote, [.. report.Definition.Columns.Select(ToolColumn.Of)],
+            definition.ScopeNote, [.. columns],
             [.. report.Lines.Skip(offset).Take(MostRows).Select(l => new ToolRow(l.ClassId, l.Cells))], total, Next(offset, total));
         return new ToolOutcome(
             JsonSerializer.Serialize(answer, ReportingJson.Answers.TableAnswer), false, definition.Key, definition.Version, data.Gender, by.Level, by.Search is not null, total);
+    }
+
+    // The screen shows the gender the person may see instead of the one asked for; an AI app would give the figures the wrong name.
+    private static string? OtherGender(ReportFilters filters, ClassReportData data) =>
+        filters.Gender is null || filters.Gender == data.Gender.ToString(CultureInfo.InvariantCulture)
+            ? null
+            : $"You may see only the {(data.Gender == 2 ? "ladies'" : "gents'")} classes: leave gender out, or give {data.Gender}";
+
+    // A misspelt place matches no class, which would read as "none".
+    private static string? UnknownPlace(MadeReport? asked, ReportTable table)
+    {
+        foreach (var (field, values) in asked?.Places ?? [])
+        {
+            var known = field.Key switch
+            {
+                "level" => table.Levels,
+                "country" => table.Countries,
+                _ => table.Cities,
+            };
+            if (values.FirstOrDefault(v => !known.Contains(v, StringComparer.OrdinalIgnoreCase)) is { } value)
+            {
+                return $"Unknown {field.Key}: {ToolArguments.Short(value)}";
+            }
+        }
+
+        return null;
+    }
+
+    // Why a class was not held is typed freely and can name a student.
+    private static RowsAnswer WithoutReasons(RowsAnswer found)
+    {
+        var kept = Enumerable.Range(0, found.Columns.Count).Where(i => found.Columns[i].Key != ReportCatalog.ReasonKey).ToList();
+        return found with { Columns = [.. kept.Select(i => found.Columns[i])], Rows = [.. found.Rows.Select(r => new DetailRow([.. kept.Select(i => r.Cells[i])]))] };
     }
 
     private static bool TakesPeriod(ReportDefinition definition) => definition.PeriodCanChange && definition.Made is not { HasPeriod: false };

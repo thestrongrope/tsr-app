@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Tsr.Identity.Api.Domain;
 
-/// <summary>The JSON bodies of the connector's routes (shapes: docs/specs/connector/contract.md, spec/api.yaml).</summary>
+/// <summary>The JSON bodies of the connector's routes (shapes: spec/api.yaml).</summary>
 internal static class ConnectorAnswers
 {
     internal sealed record ProtectedResource(
