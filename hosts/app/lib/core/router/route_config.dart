@@ -198,17 +198,6 @@ abstract class AppRoutes {
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
   static const adminClassSessions = '/admin/reports/class-sessions';
-
-  /// One class's sessions from [from] to [to], narrowed to [show] (416).
-  static String classSessionsPath(
-    int classId, {
-    required String from,
-    required String to,
-    required String show,
-  }) => Uri(
-    path: '$adminClassSessions/$classId',
-    queryParameters: {'from': from, 'to': to, 'show': show},
-  ).toString();
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
   static const adminSavedReports = '/admin/reports/saved';
@@ -234,6 +223,17 @@ abstract class AppRoutes {
     },
   ).toString();
   static const adminActiveTeachers = '/admin/reports/active-teachers';
+
+  /// The old reports a saved report replaced (504), by address, with the key of
+  /// the saved one: they are not listed, and their address opens it. Only these
+  /// addresses, not those below them.
+  static const replacedReports = {
+    adminWeeklyReport: 'weekly',
+    adminSummaryReport: 'class-summary',
+    adminSubjectConduction: 'subjects-taught',
+    adminMcqAdherence: 'mcq-adherence',
+    adminActiveTeachers: 'active-teachers',
+  };
   static const adminQuranLeaderboard = '/admin/reports/quran-leaderboard';
   static const adminRegistrations = '/admin/reports/registrations';
   static const adminThisWeek = '/admin/this-week';
@@ -588,24 +588,18 @@ abstract class RouteNames {
   static const adminTeachers = 'adminTeachers';
   static const adminTeacher = 'adminTeacher';
   static const adminConductionReport = 'adminConductionReport';
-  static const adminWeeklyReport = 'adminWeeklyReport';
-  static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
   static const adminStudentMatrix = 'adminStudentMatrix';
   static const adminStudentRows = 'adminStudentRows';
   static const adminStudentMatrixRows = 'adminStudentMatrixRows';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
-  static const adminSubjectConduction = 'adminSubjectConduction';
   static const adminClassSessions = 'adminClassSessions';
   static const adminClassSessionHistory = 'adminClassSessionHistory';
   static const adminMcqSummary = 'adminMcqSummary';
   static const adminMcqSummaryClass = 'adminMcqSummaryClass';
-  static const adminMcqAdherence = 'adminMcqAdherence';
-  static const adminMcqAdherenceClass = 'adminMcqAdherenceClass';
   static const adminSavedReport = 'adminSavedReport';
   static const adminSavedReportRows = 'adminSavedReportRows';
-  static const adminActiveTeachers = 'adminActiveTeachers';
   static const adminQuranLeaderboard = 'adminQuranLeaderboard';
   static const adminRegistrations = 'adminRegistrations';
   static const adminThisWeek = 'adminThisWeek';

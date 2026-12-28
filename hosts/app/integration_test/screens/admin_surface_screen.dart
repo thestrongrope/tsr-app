@@ -57,16 +57,11 @@ class AdminSurfaceScreenObject {
 
   /// The reports list's tiles.
   PatrolFinder get conductionReportCard => $('Conduction Report');
-  PatrolFinder get weeklyReportCard => $('Weekly Report');
-  PatrolFinder get summaryReportCard => $('Class Summary');
   PatrolFinder get studentPerformanceCard => $('Student Performance');
   PatrolFinder get tsrReportCard => $('TSR at a Glance');
   PatrolFinder get pendingReportCard => $('Pending Work');
-  PatrolFinder get subjectConductionCard => $('Subject Conduction');
   PatrolFinder get classSessionsCard => $('Class Sessions');
   PatrolFinder get mcqSummaryCard => $('MCQ Summary');
-  PatrolFinder get mcqAdherenceCard => $('MCQ Adherence');
-  PatrolFinder get activeTeachersCard => $('Active Teachers');
   PatrolFinder get quranLeaderboardCard => $('Quran Leaderboard');
   PatrolFinder get registrationsCard => $('Registrations');
 
@@ -78,12 +73,6 @@ class AdminSurfaceScreenObject {
   /// The conduction report screen's title, scoped to the AppBar.
   PatrolFinder get conductionReportTitle => $(AppBar).$('Conduction report');
 
-  /// The weekly report screen's title, scoped to the AppBar.
-  PatrolFinder get weeklyReportTitle => $(AppBar).$('Weekly report');
-
-  /// The class summary screen's title, scoped to the AppBar.
-  PatrolFinder get summaryReportTitle => $(AppBar).$('Class summary');
-
   /// The student performance screen's title, scoped to the AppBar.
   PatrolFinder get studentPerformanceTitle =>
       $(AppBar).$('Student performance');
@@ -94,26 +83,11 @@ class AdminSurfaceScreenObject {
   /// The pending work screen's title, scoped to the AppBar.
   PatrolFinder get pendingReportTitle => $(AppBar).$('Pending work');
 
-  /// The subject conduction screen's title, scoped to the AppBar.
-  PatrolFinder get subjectConductionTitle => $(AppBar).$('Subject conduction');
-
-  /// Its level chips ("All" first) and the class control that follows a level
-  /// (#678), and one card per class shown.
-  PatrolFinder get subjectLevelChips => $(ChoiceChip);
-  PatrolFinder get subjectClassDropdown => $(DropdownButtonFormField<int?>);
-  PatrolFinder get subjectClassCards => $(Card);
-
   /// The class sessions screen's title, scoped to the AppBar.
   PatrolFinder get classSessionsTitle => $(AppBar).$('Class sessions');
 
   /// The MCQ summary screen's title, scoped to the AppBar.
   PatrolFinder get mcqSummaryTitle => $(AppBar).$('MCQ summary');
-
-  /// The MCQ adherence screen's title, scoped to the AppBar.
-  PatrolFinder get mcqAdherenceTitle => $(AppBar).$('MCQ adherence');
-
-  /// The active teachers screen's title, scoped to the AppBar.
-  PatrolFinder get activeTeachersTitle => $(AppBar).$('Active teachers');
 
   /// The Quran leaderboard screen's title, scoped to the AppBar.
   PatrolFinder get quranLeaderboardTitle => $(AppBar).$('Quran leaderboard');

@@ -387,10 +387,40 @@ Future<void> expectReportsOnlyAdmin(
   // Before any scrolling, which would take the search box off the screen.
   await $(TextField).enterText('summary');
   await $.pumpAndSettle();
-  await admin.summaryReportCard.scrollTo();
+  await $('Class summary (new)').scrollTo();
   expect(admin.conductionReportCard, findsNothing);
   await $(TextField).enterText('');
   await $.pumpAndSettle();
+
+  // The saved reports that replaced old ones (504), in the list's order: they
+  // stand above the others, and a list scrolls down to a card, not up.
+  for (final (card, title) in const [
+    ('Class summary (new)', 'Class summary'),
+    ('MCQ Adherence (new)', 'MCQ adherence'),
+    ('Weekly report (new)', 'Weekly report'),
+    ('Subjects taught (new)', 'Subjects taught'),
+    ('Active teachers (new)', 'Active teachers'),
+  ]) {
+    await $(card).scrollTo();
+    await $(card).tap();
+    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await $(AppBar).$(title).waitUntilVisible();
+    for (final code in mustNotSee) {
+      expect(
+        $(code),
+        findsNothing,
+        reason: '$title must never show $code to this persona',
+      );
+    }
+    expect(
+      $('Ladies'),
+      findsNothing,
+      reason: 'only a user who reaches every class chooses the gender',
+    );
+    expect($('The report could not be loaded.'), findsNothing);
+    if (shareFile) await _shareAsPdfAndReturn($, $(AppBar).$(title));
+    await popRoute($);
+  }
   await admin.conductionReportCard.scrollTo();
 
   await admin.conductionReportCard.tap();
@@ -424,51 +454,6 @@ Future<void> expectReportsOnlyAdmin(
   );
 
   if (shareFile) await _shareAsPdfAndReturn($, admin.conductionReportTitle);
-
-  // Back to the list, then the weekly report: it opens on the week stepper
-  // (or says the period is empty) and shows no class in [mustNotSee].
-  await popRoute($);
-  await admin.weeklyReportCard.scrollTo();
-  await admin.weeklyReportCard.tap();
-  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-  await admin.weeklyReportTitle.waitUntilVisible();
-  await $(DropdownButtonFormField<String>).first.waitUntilVisible();
-  for (final code in mustNotSee) {
-    expect(
-      $(code),
-      findsNothing,
-      reason: 'the weekly report must never show $code to this persona',
-    );
-  }
-  expect(
-    $('Ladies'),
-    findsNothing,
-    reason: 'only a user who reaches every class chooses the gender',
-  );
-  expect($('The report could not be loaded.'), findsNothing);
-  if (shareFile) await _shareAsPdfAndReturn($, admin.weeklyReportTitle);
-
-  // And the class summary, the same way.
-  await popRoute($);
-  await admin.summaryReportCard.scrollTo();
-  await admin.summaryReportCard.tap();
-  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-  await admin.summaryReportTitle.waitUntilVisible();
-  await $(DropdownButtonFormField<String>).first.waitUntilVisible();
-  for (final code in mustNotSee) {
-    expect(
-      $(code),
-      findsNothing,
-      reason: 'the summary must never show $code to this persona',
-    );
-  }
-  expect(
-    $('Ladies'),
-    findsNothing,
-    reason: 'only a user who reaches every class chooses the gender',
-  );
-  expect($('The report could not be loaded.'), findsNothing);
-  if (shareFile) await _shareAsPdfAndReturn($, admin.summaryReportTitle);
 
   // And the student performance report: its students are those of the
   // persona's own classes, so none of [mustNotSee] may appear.
@@ -559,75 +544,6 @@ Future<void> expectReportsOnlyAdmin(
   }
   if (shareFile) await _shareAsPdfAndReturn($, admin.pendingReportTitle);
 
-  // And subject conduction: the persona's own classes, none of [mustNotSee].
-  await popRoute($);
-  // Below the fold on the reports screen: scroll to it.
-  await admin.subjectConductionCard.scrollTo();
-  await admin.subjectConductionCard.tap();
-  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-  await admin.subjectConductionTitle.waitUntilVisible();
-  await $(DropdownButtonFormField<String>).first.waitUntilVisible();
-  for (final code in mustNotSee) {
-    expect(
-      $(code),
-      findsNothing,
-      reason: 'subject conduction must never show $code to this persona',
-    );
-  }
-  expect(
-    $('Ladies'),
-    findsNothing,
-    reason: 'only a user who reaches every class chooses the gender',
-  );
-  expect($('The report could not be loaded.'), findsNothing);
-  // The class control (#678): absent until a level is chosen, then it narrows
-  // the list to one class. A month with nothing held has no level chips.
-  if (admin.subjectLevelChips.evaluate().length > 1) {
-    expect(
-      admin.subjectClassDropdown,
-      findsNothing,
-      reason: 'the class control waits for a level',
-    );
-    await admin.subjectLevelChips.at(1).tap();
-    await admin.subjectClassDropdown.waitUntilVisible(
-      timeout: const Duration(seconds: 10),
-    );
-    await admin.subjectClassDropdown.tap();
-    await $.pumpAndSettle(timeout: const Duration(seconds: 10));
-    // Choose the first real class, not "All classes": the first row of the open
-    // menu that names a class ("CODE · teacher"). Tapped by text inside the
-    // menu's own list: the closed dropdown also builds its items, and Patrol's
-    // DropdownMenuItem finder cannot tap them.
-    await $.tester.tap(
-      find
-          .descendant(
-            of: find.byType(Scrollable).last,
-            matching: find.textContaining(' · '),
-          )
-          .first,
-    );
-    await $.pumpAndSettle(timeout: const Duration(seconds: 10));
-    expect(admin.subjectClassDropdown, findsOneWidget);
-    expect(
-      admin.subjectClassCards.evaluate().length,
-      lessThanOrEqualTo(1),
-      reason: 'one class chosen shows that class only',
-    );
-    if (admin.subjectClassCards.evaluate().isEmpty) {
-      await $(
-        'No sessions for this class in this period.',
-      ).waitUntilVisible(timeout: const Duration(seconds: 10));
-    }
-    for (final code in mustNotSee) {
-      expect(
-        $(code),
-        findsNothing,
-        reason: 'the class list must never offer $code to this persona',
-      );
-    }
-  }
-  if (shareFile) await _shareAsPdfAndReturn($, admin.subjectConductionTitle);
-
   // And class sessions: the persona's own classes, none of [mustNotSee].
   await popRoute($);
   await admin.classSessionsCard.scrollTo();
@@ -685,45 +601,6 @@ Future<void> expectReportsOnlyAdmin(
     admin.mcqSummaryTitle,
     emptyText: 'No class published MCQs in this period.',
   ); // (#681)
-
-  // And MCQ adherence: the persona's own classes, none of [mustNotSee].
-  await popRoute($);
-  await admin.mcqAdherenceCard.scrollTo();
-  await admin.mcqAdherenceCard.tap();
-  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-  await admin.mcqAdherenceTitle.waitUntilVisible();
-  for (final code in mustNotSee) {
-    expect(
-      $(code),
-      findsNothing,
-      reason: 'MCQ adherence must never show $code to this persona',
-    );
-  }
-  expect(
-    $('Ladies'),
-    findsNothing,
-    reason: 'only a user who reaches every class chooses the gender',
-  );
-  expect($('The report could not be loaded.'), findsNothing);
-  await _expectShareAllOffered(
-    $,
-    admin.mcqAdherenceTitle,
-    emptyText: 'No class has standard MCQs to follow.',
-  ); // (#681)
-
-  // And active teachers: the teachers of the persona's own classes.
-  await popRoute($);
-  await admin.activeTeachersCard.scrollTo();
-  await admin.activeTeachersCard.tap();
-  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-  await admin.activeTeachersTitle.waitUntilVisible();
-  expect(
-    $('Ladies'),
-    findsNothing,
-    reason: 'only a user who reaches every class chooses the gender',
-  );
-  expect($('The report could not be loaded.'), findsNothing);
-  if (shareFile) await _shareAsPdfAndReturn($, admin.activeTeachersTitle);
 
   // And the Quran leaderboard, for whoever holds quran-leaderboard:read: pinned
   // to their gender. That nobody else is offered it is a widget test
