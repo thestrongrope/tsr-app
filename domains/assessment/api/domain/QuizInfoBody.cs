@@ -21,6 +21,7 @@ internal sealed record InfoCaller(int Token, string? Name, bool IsSuperuser, boo
 /// PHP compares the wall clock (get_current_time adds the IST offset and keeps the UTC label) with the sheet's dates as plain numbers, so "now" is the IST wall time labelled +00:00 (<see cref="QuizAdmin.WallLabelledUtc"/>),
 /// the sheet's dates are read as +00:00 unless they carry an offset, and every date is written as PHP's format('c'). A date PHP compares with null (no registration start, no quiz stop) behaves as PHP's comparison does.
 /// A form is sent only to a member: taking part needs a sign-in (owner, 27 Dec 2026), and an installed app opens any form it is given.
+/// From the quiz stop on (or without one) the answer is offline, as PHP's website (index_quiz.php) showed nothing then; PHP's quiz_info.php said "ended".
 /// Deviations: a signed-out caller is never "registered" (see Registration); a live grand quiz also carries "episodes" (see Grand); a mega quiz sends an episode's form only when it may be opened, and names the latest started episode as the current one (see Mega); dates or episodes that cannot be read answer offline "Quiz settings not available" (PHP: a 500).
 /// </summary>
 internal static class QuizInfoBody
@@ -28,6 +29,7 @@ internal static class QuizInfoBody
     private const string EndedMessage = "The quiz has ended. Winners will be announced on our YouTube channel.";
     private const string SignInToTakePart = "Sign in to take part in the quiz.";
     private const string NotAvailable = "Quiz settings not available";
+    private const string NoneActive = "No quiz is currently active";
 
     private sealed record Episode(int Number, DateTimeOffset Start, DateTimeOffset Stop, string? FormId);
 
@@ -48,7 +50,7 @@ internal static class QuizInfoBody
 
         if (QuizEligibility.AsciiLower(mode!) == "offline")
         {
-            return Offline("No quiz is currently active");
+            return Offline(NoneActive);
         }
 
         var isSuperuser = caller?.IsSuperuser ?? false;
@@ -64,6 +66,12 @@ internal static class QuizInfoBody
         }
 
         var today = QuizAdmin.OverrideDate(settings) ?? QuizAdmin.WallLabelledUtc(clock);
+        if (Reached(today, timeline.QuizStop))
+        {
+            // As PHP's website: nothing is shown from the quiz stop on. An installed app keeps an "ended" quiz on Home for two days after it.
+            return Offline(NoneActive);
+        }
+
         var answer = QuizEligibility.AsciiLower(settings.Str("quiz_type") ?? string.Empty) == "grand"
             ? Grand(settings, today, timeline, caller)
             : Mega(settings, today, timeline, caller);
@@ -128,7 +136,7 @@ internal static class QuizInfoBody
         string? message = null;
         JsonNode? participation = null;
         JsonObject? liveList = null;
-        if (Reached(today, timeline.QuizStop) || today >= episode.Stop)
+        if (today >= episode.Stop)
         {
             (status, message) = ("ended", EndedMessage);
         }
@@ -191,13 +199,12 @@ internal static class QuizInfoBody
 
     /// <summary>
     /// The installed apps' one button opens the form of current_episode, else of next_episode, else of the first in the list, and a form without its participation unfilled. So current_episode is the live episode or, between
-    /// episodes and after the last, the one that started last (the website set that one in bold), and an episode carries its form only while it may be opened: started, the quiz not stopped, and the caller signed in.
+    /// episodes and after the last, the one that started last (the website set that one in bold), and an episode carries its form only while it may be opened: started, and the caller signed in.
     /// </summary>
     private static JsonObject Mega(QuizSettings settings, DateTimeOffset today, Timeline timeline, InfoCaller? caller)
     {
         var list = new JsonArray();
         var currentDay = 0;
-        var stopped = Reached(today, timeline.QuizStop);
         int? currentEpisode = null;
         var currentRank = (Live: false, Start: DateTimeOffset.MinValue);
         int? nextEpisode = null;
@@ -225,26 +232,21 @@ internal static class QuizInfoBody
                 (currentEpisode, currentRank) = (episode.Number, (status == "live", episode.Start));
             }
 
-            var opens = !stopped && status != "upcoming" && caller is not null;
+            var opens = status != "upcoming" && caller is not null;
             var participation = opens ? Participation(episode.FormId, settings, caller!) : null;
             list.Add((JsonNode)ListItem(opens ? episode : episode with { FormId = null }, status, participation));
         }
 
-        var started = Reached(today, timeline.RegistrationStart) && timeline.QuizStop is { } quizStop && today <= quizStop;
-        var (overall, message) = MegaStatus(settings, today, timeline, currentDay, started, caller);
+        var started = Reached(today, timeline.RegistrationStart);
+        var (overall, message) = MegaStatus(settings, currentDay, started, caller);
         var timing = new JsonObject { ["registration_start"] = Stamp(timeline.RegistrationStart), ["quiz_stop"] = Stamp(timeline.QuizStop) };
         var total = settings.Str("total_quizzes") is null ? timeline.Episodes.Count : (int)Math.Clamp(settings.Int("total_quizzes"), int.MinValue, int.MaxValue);
         var episodes = new JsonObject { ["total"] = total, ["current_day"] = currentDay, ["current_episode"] = currentEpisode, ["next_episode"] = nextEpisode, ["list"] = list };
         return Assemble(settings, "mega", overall, message, caller, timing, "episodes", episodes);
     }
 
-    private static (string Status, string? Message) MegaStatus(QuizSettings settings, DateTimeOffset today, Timeline timeline, int currentDay, bool started, InfoCaller? caller)
+    private static (string Status, string? Message) MegaStatus(QuizSettings settings, int currentDay, bool started, InfoCaller? caller)
     {
-        if (Reached(today, timeline.QuizStop))
-        {
-            return ("ended", EndedMessage);
-        }
-
         if (currentDay > 0)
         {
             return ("live", caller is null ? SignInToTakePart : "Quiz is ongoing! Check the episodes list for participation links.");
