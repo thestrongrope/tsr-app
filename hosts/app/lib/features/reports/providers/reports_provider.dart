@@ -3,23 +3,18 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
-import '../models/active_teachers_report.dart';
 import '../models/class_sessions_report.dart';
 import '../models/conduction_report.dart';
 import '../models/pending_report.dart';
-import '../models/mcq_adherence_report.dart';
 import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
 import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
 import '../models/student_rows.dart';
-import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
-import '../models/summary_report.dart';
 import '../models/this_week.dart';
 import '../models/removed_registrations.dart';
 import '../models/unplaced_registrations.dart';
-import '../models/weekly_report.dart';
 import '../repositories/reports_repository.dart';
 
 /// Hands a report file to the person, then counts the export.
@@ -46,20 +41,6 @@ final conductionReportProvider = FutureProvider.autoDispose
         year: query.year,
         week: query.week,
         level: query.level,
-      ),
-      retry: (retryCount, error) => null,
-    );
-
-/// What the weekly screen asks for; `MM-YYYY` months, null for the server's
-/// default (the current month).
-typedef WeeklyQuery = ({int? gender, String? from, String? to});
-
-final weeklyReportProvider = FutureProvider.autoDispose
-    .family<WeeklyReport, WeeklyQuery>(
-      (ref, query) => ReportsRepository().getWeekly(
-        gender: query.gender,
-        from: query.from,
-        to: query.to,
       ),
       retry: (retryCount, error) => null,
     );
@@ -105,70 +86,6 @@ final shareConductionAllWeeksProvider = Provider<ShareConductionAllWeeks>(
       Report.conduction,
       bytes,
       'Conduction-all-weeks-${query.week}-${query.year}.csv',
-    );
-  },
-);
-
-/// As [ShareConduction], for the weekly report: the months and level on screen.
-typedef ShareWeekly =
-    Future<void> Function(
-      WeeklyQuery query,
-      String? level,
-      ReportFormat format,
-    );
-
-final shareWeeklyProvider = Provider<ShareWeekly>(
-  (ref) => (query, level, format) async {
-    final bytes = await ReportsRepository().downloadWeekly(
-      format: format.name,
-      gender: query.gender,
-      from: query.from,
-      to: query.to,
-      level: level,
-    );
-    await _shareReport(
-      Report.weekly,
-      bytes,
-      'Weekly-${query.from}-to-${query.to}.${format.name}',
-    );
-  },
-);
-
-/// What the summary screen asks for; `MM-YYYY` months, null for the server's
-/// default (the last three months).
-typedef SummaryQuery = ({int? gender, String? from, String? to});
-
-final summaryReportProvider = FutureProvider.autoDispose
-    .family<SummaryReport, SummaryQuery>(
-      (ref, query) => ReportsRepository().getSummary(
-        gender: query.gender,
-        from: query.from,
-        to: query.to,
-      ),
-      retry: (retryCount, error) => null,
-    );
-
-/// As [ShareWeekly], for the summary.
-typedef ShareSummary =
-    Future<void> Function(
-      SummaryQuery query,
-      String? level,
-      ReportFormat format,
-    );
-
-final shareSummaryProvider = Provider<ShareSummary>(
-  (ref) => (query, level, format) async {
-    final bytes = await ReportsRepository().downloadSummary(
-      format: format.name,
-      gender: query.gender,
-      from: query.from,
-      to: query.to,
-      level: level,
-    );
-    await _shareReport(
-      Report.summary,
-      bytes,
-      'Summary-${query.from}-to-${query.to}.${format.name}',
     );
   },
 );
@@ -332,48 +249,6 @@ final nudgeTeacherProvider = Provider<NudgeTeacher>(
           ),
 );
 
-/// What the subject conduction screen asks for; `MM-YYYY` months, null for the
-/// server's default (the current month).
-typedef SubjectConductionQuery = ({int? gender, String? from, String? to});
-
-final subjectConductionReportProvider = FutureProvider.autoDispose
-    .family<SubjectConductionReport, SubjectConductionQuery>(
-      (ref, query) => ReportsRepository().getSubjectConduction(
-        gender: query.gender,
-        from: query.from,
-        to: query.to,
-      ),
-      retry: (retryCount, error) => null,
-    );
-
-/// As [ShareSummary], for the subject conduction report.
-typedef ShareSubjectConduction =
-    Future<void> Function(
-      SubjectConductionQuery query,
-      String? level,
-      int? classId,
-      ReportFormat format,
-    );
-
-final shareSubjectConductionProvider = Provider<ShareSubjectConduction>(
-  (ref) => (query, level, classId, format) async {
-    final bytes = await ReportsRepository().downloadSubjectConduction(
-      format: format.name,
-      gender: query.gender,
-      from: query.from,
-      to: query.to,
-      level: level,
-      classId: classId,
-    );
-    await _shareReport(
-      Report.subjectConduction,
-      bytes,
-      'Subject-conduction-${query.from}-to-${query.to}'
-      '.${format.name}',
-    );
-  },
-);
-
 /// The class sessions list for a gender; null for the server's default.
 final classSessionsReportProvider = FutureProvider.autoDispose
     .family<ClassSessionsReport, int?>(
@@ -508,62 +383,6 @@ final shareMcqSummaryClassProvider = Provider<ShareMcqSummaryClass>(
       bytes,
       'MCQ-summary-${query.classId}-${query.from}-to-${query.to}'
       '.${format.name}',
-    );
-  },
-);
-
-/// The MCQ adherence list for a gender; null for the server's default.
-final mcqAdherenceReportProvider = FutureProvider.autoDispose
-    .family<McqAdherenceReport, int?>(
-      (ref, gender) => ReportsRepository().getMcqAdherence(gender: gender),
-      retry: (retryCount, error) => null,
-    );
-
-/// As [ShareMcqSummaryAll], for the MCQ adherence of the classes in view.
-typedef ShareMcqAdherenceAll =
-    Future<void> Function({required List<int> classIds, required int gender});
-
-final shareMcqAdherenceAllProvider = Provider<ShareMcqAdherenceAll>(
-  (ref) => ({required classIds, required gender}) async {
-    final bytes = await ReportsRepository().downloadMcqAdherenceAll(
-      classIds: classIds,
-      gender: gender,
-    );
-    await _shareReport(
-      Report.mcqAdherence,
-      bytes,
-      'MCQ-adherence-all-$gender.csv',
-    );
-  },
-);
-
-/// One class's standard MCQs, for the gender the list answered for.
-typedef McqAdherenceClassQuery = ({int classId, int? gender});
-
-final mcqAdherenceClassProvider = FutureProvider.autoDispose
-    .family<McqAdherenceDetail, McqAdherenceClassQuery>(
-      (ref, query) => ReportsRepository().getMcqAdherenceClass(
-        classId: query.classId,
-        gender: query.gender,
-      ),
-      retry: (retryCount, error) => null,
-    );
-
-/// As [ShareMcqSummaryClass], for a class's MCQ adherence.
-typedef ShareMcqAdherenceClass =
-    Future<void> Function(McqAdherenceClassQuery query, ReportFormat format);
-
-final shareMcqAdherenceClassProvider = Provider<ShareMcqAdherenceClass>(
-  (ref) => (query, format) async {
-    final bytes = await ReportsRepository().downloadMcqAdherenceClass(
-      classId: query.classId,
-      format: format.name,
-      gender: query.gender,
-    );
-    await _shareReport(
-      Report.mcqAdherence,
-      bytes,
-      'MCQ-adherence-${query.classId}.${format.name}',
     );
   },
 );
@@ -747,31 +566,6 @@ final shareQuranLeaderboardProvider = Provider<ShareQuranLeaderboard>(
       Report.quranLeaderboard,
       bytes,
       'Quran-leaderboard.${format.name}',
-    );
-  },
-);
-
-/// The active teachers for a gender; null for the server's default.
-final activeTeachersReportProvider = FutureProvider.autoDispose
-    .family<ActiveTeachersReport, int?>(
-      (ref, gender) => ReportsRepository().getActiveTeachers(gender: gender),
-      retry: (retryCount, error) => null,
-    );
-
-/// As [ShareClassSessions], for the active teachers of a gender.
-typedef ShareActiveTeachers =
-    Future<void> Function(int gender, ReportFormat format);
-
-final shareActiveTeachersProvider = Provider<ShareActiveTeachers>(
-  (ref) => (gender, format) async {
-    final bytes = await ReportsRepository().downloadActiveTeachers(
-      format: format.name,
-      gender: gender,
-    );
-    await _shareReport(
-      Report.activeTeachers,
-      bytes,
-      'Active-teachers-$gender.${format.name}',
     );
   },
 );

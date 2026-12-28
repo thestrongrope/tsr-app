@@ -240,11 +240,36 @@ void main() {
       id: 7,
       figure: 'chairs',
       gender: 1,
+      level: null,
+      search: null,
+      country: null,
+      city: null,
       from: null,
       to: null,
     ));
     expect(find.text('SM2'), findsOneWidget);
     expect(find.text('Red chair'), findsOneWidget);
+  });
+
+  testWidgets('TC-REP-R64-02 a figure opens with the filters on screen', (
+    tester,
+  ) async {
+    final opened = <SavedRowsQuery>[];
+    await tester.pumpWidget(
+      _wrap(
+        (_) async => _report(level: 'AMMAR', search: 'sm & co'),
+        rows: (q) async {
+          opened.add(q);
+          return _rows;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chairs: 12'));
+    await tester.pumpAndSettle();
+
+    expect((opened.single.level, opened.single.search), ('AMMAR', 'sm & co'));
   });
 
   testWidgets('a wide window shows a table, and its figures open', (

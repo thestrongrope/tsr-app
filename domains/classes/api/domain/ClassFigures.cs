@@ -18,6 +18,20 @@ internal static class ClassFigures
         return new Found([.. rows.DistinctBy(r => r.Id).Select(r => new ListedClass(r.Id, null, FiguresOf(r)))], [], Complete: true);
     }
 
+    /// <summary>Every class with the counts behind Class summary, Forms filled late and MCQ adherence. Three reads.</summary>
+    public static async Task<Found> CountsAsync(NpgsqlDataSource db, int[] ids, IReadOnlyList<ReportClass> inScope, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
+    {
+        var held = (await SummaryRows.ForDaysAsync(db, ids, from, to, today, ct)).DistinctBy(r => r.Id).ToDictionary(r => r.Id, CountsOf);
+        var (late, complete) = await LateForms.LoadAsync(db, ids, from, to, ct);
+        var lateOf = late.CountBy(f => f.ClassId).ToDictionary(p => p.Key, p => p.Value);
+        var mcqs = (await McqAdherence.FiguresAsync(db, ids, ct)).ToDictionary(m => m.ClassId, m => new McqCounts(m.Expected, m.Conducted, m.Pending));
+        var listed = inScope.Select(c => new ListedClass(c.Id, null, Counts: new ClassCounts(held.GetValueOrDefault(c.Id), lateOf.GetValueOrDefault(c.Id), mcqs.GetValueOrDefault(c.Id))));
+        return new Found([.. listed], [], complete);
+    }
+
+    private static HeldCounts CountsOf(SummaryRows.Row r) => new(
+        r.Expected, r.Submitted, r.Conducted, Math.Max(0, r.Expected - r.Submitted), r.Attended, r.Marked, r.DurationCount, r.Duration, r.Arabic, r.Aqaed, r.Ahkam, r.Akhlaq, r.Other);
+
     /// <summary>What is behind the figures of one class: its sessions of the period, one item per subject taught, and the slot days without a form.</summary>
     public static async Task<IReadOnlyList<ReportItem>> SummaryItemsAsync(
         NpgsqlDataSource db, Permissions permissions, Caller caller, int classId, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
@@ -31,7 +45,7 @@ internal static class ClassFigures
     /// <summary>The class's weeks: a week with two sessions counts twice, as in the report this replaces.</summary>
     public static async Task<Found> ConductionAsync(NpgsqlDataSource db, int[] ids, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var read = await ConductionReport.RowsAsync(db, ids, ReportCalendar.Weeks(from, to), ct);
+        var read = await ConductionReport.RowsAsync(db, ids, ReportCalendar.WholeWeeks(from, to), ct);
         // A teacher's number held by two accounts gives every row twice.
         var rows = read.DistinctBy(r => (r.Id, r.From, r.SessionId)).ToList();
         var idOf = rows.DistinctBy(r => r.Class).ToDictionary(r => r.Class, r => r.Id);
@@ -73,7 +87,7 @@ internal static class ClassFigures
         ["heldOfExpected"] = Share(f.Conducted, f.Expected), ["heldOfForms"] = f.PercentConduction, ["attendance"] = f.PercentAttendance,
     };
 
-    private static int Share(int part, int whole) => whole == 0 ? 0 : (int)Math.Round(part * 100m / whole, MidpointRounding.AwayFromZero);
+    internal static int Share(int part, int whole) => whole == 0 ? 0 : (int)Math.Round(part * 100m / whole, MidpointRounding.AwayFromZero);
 
     private static IEnumerable<ReportItem> ItemsOf(int classId, ClassSessionHistory.Item s)
     {

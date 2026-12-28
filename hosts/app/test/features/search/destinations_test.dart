@@ -5,6 +5,7 @@ import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/permissions/capabilities.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
+import 'package:the_strong_rope/features/saved_reports/models/saved_report_list.dart';
 import 'package:the_strong_rope/features/search/destinations.dart';
 import 'package:the_strong_rope/features/search/models/search_result.dart';
 
@@ -89,12 +90,59 @@ void main() {
       'student attendance': AppRoutes.adminStudentPerformance,
       'pending forms': AppRoutes.adminPendingReport,
       'mcq results': AppRoutes.adminMcqSummary,
-      'summary of classes': AppRoutes.adminSummaryReport,
     };
     for (final MapEntry(key: words, value: route) in first.entries) {
       final found = _find(words, may);
       expect(found, isNotEmpty, reason: words);
       expect(found.first.target, route, reason: words);
+    }
+  });
+
+  test('TC-REP-R58-04 the words that found a replaced report find the saved '
+      'one', () {
+    final may = _holds(['reports:read:all']);
+    final listed = savedReportDestinations([
+      SavedReportGroup(
+        title: 'Class reports (new)',
+        reports: [
+          for (final key in AppRoutes.replacedReports.values)
+            SavedReportEntry(key: key, title: 'Saved $key', description: ''),
+        ],
+      ),
+    ]);
+    const finds = {
+      'week by week': 'weekly',
+      'weekly report': 'weekly',
+      'summary of classes': 'class-summary',
+      'subject conduction': 'subjects-taught',
+      'topics': 'subjects-taught',
+      'standard mcqs': 'mcq-adherence',
+      'mcq adherence': 'mcq-adherence',
+      'active teachers': 'active-teachers',
+      'who is teaching': 'active-teachers',
+    };
+    for (final MapEntry(key: words, value: key) in finds.entries) {
+      final found = matchDestinations(
+        words,
+        may,
+        signedIn: true,
+        listed: listed,
+      );
+      expect(
+        found.map((r) => r.target),
+        contains(AppRoutes.adminSavedReportPath(key)),
+        reason: words,
+      );
+      expect(
+        found.where((r) => AppRoutes.replacedReports.containsKey(r.target)),
+        isEmpty,
+        reason: words,
+      );
+    }
+    for (final d in listed) {
+      for (final k in d.keywords) {
+        expect(k, k.toLowerCase(), reason: d.title);
+      }
     }
   });
 
@@ -188,16 +236,11 @@ void main() {
       AppRoutes.adminAccessLog,
       AppRoutes.adminPermissions,
       AppRoutes.adminConductionReport,
-      AppRoutes.adminWeeklyReport,
-      AppRoutes.adminSummaryReport,
       AppRoutes.adminStudentPerformance,
       AppRoutes.adminTsrReport,
       AppRoutes.adminPendingReport,
-      AppRoutes.adminSubjectConduction,
       AppRoutes.adminClassSessions,
       AppRoutes.adminMcqSummary,
-      AppRoutes.adminMcqAdherence,
-      AppRoutes.adminActiveTeachers,
       AppRoutes.adminQuranLeaderboard,
       AppRoutes.adminRegistrations,
       AppRoutes.profile,
@@ -296,10 +339,8 @@ void main() {
       'guides:manage:all',
     ]);
 
-    expect(
-      _titles(_find('teach', payload)),
-      containsAll(['Teachers', 'Active Teachers']),
-    );
+    expect(_titles(_find('teach', payload)), contains('Teachers'));
+    expect(_titles(_find('conduct', payload)), contains('Conduction Report'));
     expect(_titles(_find('guide', payload)), ['Guides']);
   });
 }

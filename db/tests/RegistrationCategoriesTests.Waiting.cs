@@ -30,7 +30,7 @@ public sealed partial class RegistrationCategoriesTests
     }
 
     [Test]
-    public async Task Today_s_waiting_answer_and_both_downloads_are_unchanged_TC_REGCAT_R7_01()
+    public async Task The_waiting_answer_and_both_downloads_keep_their_people_and_fields_TC_REGCAT_R7_01()
     {
         await SeedWaitingAsync();
 
@@ -42,12 +42,13 @@ public sealed partial class RegistrationCategoriesTests
             + "{\"id\":3,\"token\":931103,\"name\":\"Rc Person 931103\",\"status\":\"Accepted\",\"registeredOn\":\"2025-04-03\",\"requestedClass\":null,\"email\":\"m931103@example.invalid\",\"mobile\":\"+9100931103\",\"residenceLocation\":null,\"preferredLocation\":null,\"workLocation\":null,\"birthYear\":null,\"classLevel\":null,\"classNumber\":null,\"profession\":null,\"islamicStudyYears\":null,\"interests\":null,\"city\":\"Pune\",\"country\":\"India\",\"zip\":\"411001\"},"
             + "{\"id\":1,\"token\":931101,\"name\":\"Rc Person 931101\",\"status\":\"Pending\",\"registeredOn\":\"2025-04-01\",\"requestedClass\":\"RC-A\",\"email\":\"m931101@example.invalid\",\"mobile\":\"+9100931101\",\"residenceLocation\":null,\"preferredLocation\":null,\"workLocation\":null,\"birthYear\":null,\"classLevel\":null,\"classNumber\":null,\"profession\":null,\"islamicStudyYears\":null,\"interests\":null,\"city\":\"Pune\",\"country\":\"India\",\"zip\":\"411001\"}"
             + "]}"));
+        await TestDatabase.ExecuteAsync("update membership.class_registrations set class_level = 'Secondary', interests = 'Teaching,Research' where token = 931101");
         Assert.That(await CellsAsync("/reports/registrations/download?format=xlsx"), Is.EqualTo((string[])
         [
-            "Sr. No.|Token|Name|Created On|For Class|Email|Mobile|Location|Birth Year / Age|Profession|Islamic Study|City|Country|Pincode",
-            "1|931104|Rc Person 931104|2025-04-04 10:00:00|m931104@example.invalid|+9100931104|Pune|India|411001",
-            "2|931103|Rc Person 931103|2025-04-03 10:00:00|m931103@example.invalid|+9100931103|Pune|India|411001",
-            "3|931101|Rc Person 931101|2025-04-01 10:00:00|RC-A|m931101@example.invalid|+9100931101|Pune|India|411001",
+            "Sr. No.|Token|Name|Created On|For Class|Email|Mobile|Location|Birth Year / Age|Profession|Islamic Study|City|Country|Pincode|Status|Level|Interests",
+            "1|931104|Rc Person 931104|2025-04-04 10:00:00|m931104@example.invalid|+9100931104|Pune|India|411001|Accepted",
+            "2|931103|Rc Person 931103|2025-04-03 10:00:00|m931103@example.invalid|+9100931103|Pune|India|411001|Accepted",
+            "3|931101|Rc Person 931101|2025-04-01 10:00:00|RC-A|m931101@example.invalid|+9100931101|Pune|India|411001|Pending|Secondary|Teaching,Research",
         ]));
         Assert.That(await CellsAsync("/reports/registrations/allocated/download?format=xlsx"), Is.EqualTo((string[])
         [

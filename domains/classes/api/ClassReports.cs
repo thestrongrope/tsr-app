@@ -19,6 +19,12 @@ public enum ClassReportSource
     ClassSummary,
     Conduction,
     Weekly,
+    ClassSessions,
+    SubjectsTaught,
+    ActiveTeachers,
+
+    /// <summary>Every class with its counts, for a report made of any figures.</summary>
+    Figures,
 }
 
 /// <summary>
@@ -35,13 +41,18 @@ public sealed record ReportClass(int Id, string Code, string Level, string? Teac
 
 /// <summary>
 /// A class the report lists. <paramref name="Finding"/> is what the report says of it, for a source that says it in words; <paramref name="Figures"/> the whole numbers, by name, of a source that works them out itself
-/// (an average or a share is not a count of items).
+/// (an average or a share is not a count of items), and <paramref name="Words"/> its texts and dates (YYYY-MM-DD), by name. A class may be listed more than once (a row for each week).
+/// <paramref name="Counts"/> are those of the source <see cref="ClassReportSource.Figures"/> only.
+/// <paramref name="Classes"/> are the classes a row is about when it is not about one class (a teacher's); <paramref name="ClassId"/> is then the first of them.
 /// </summary>
-public sealed record ListedClass(int ClassId, string? Finding, IReadOnlyDictionary<string, int>? Figures = null);
+public sealed record ListedClass(
+    int ClassId, string? Finding, IReadOnlyDictionary<string, int>? Figures = null, IReadOnlyDictionary<string, string?>? Words = null, IReadOnlyList<int>? Classes = null,
+    ClassCounts? Counts = null);
 
 /// <summary>One thing a figure counts: a date, a week, a session or an MCQ, by <paramref name="Status"/>. <paramref name="HeldOn"/> is the day of a week's session, whether it was held or not.</summary>
 public sealed record ReportItem(
-    int ClassId, string Status, DateOnly? Date, DateOnly? Until, int? Days, string? Subject, int? Present, int? Marked, McqItem? Mcq, string? Reason = null, int? Minutes = null, DateOnly? HeldOn = null);
+    int ClassId, string Status, DateOnly? Date, DateOnly? Until, int? Days, string? Subject, int? Present, int? Marked, McqItem? Mcq, string? Reason = null, int? Minutes = null, DateOnly? HeldOn = null,
+    string? Quran = null);
 
 /// <summary>A standard MCQ of a class.</summary>
 public sealed record McqItem(string Code, string Topic, string Subject, string Lesson, string Name, DateTimeOffset? PublishedAt);
@@ -89,7 +100,8 @@ public sealed class ClassReports
     private sealed record PlaceRow(int Id, string? City, string? Country);
 
     /// <summary>Whether the source has a message to a class's teacher: the weekly check's do.</summary>
-    public static bool HasMessage(ClassReportSource source) => source is not (ClassReportSource.McqSyllabus or ClassReportSource.ClassSummary or ClassReportSource.Conduction or ClassReportSource.Weekly);
+    public static bool HasMessage(ClassReportSource source) => source is ClassReportSource.PendingWork or ClassReportSource.FormsNotFilled
+        or ClassReportSource.ClassesNotHeld or ClassReportSource.SubjectsNotTaught or ClassReportSource.LowAttendance or ClassReportSource.LateForms;
 
     /// <summary>Whether the reader may open the reports at all: the refusal <see cref="ReadAsync"/> gives when no gender is asked for.</summary>
     public async Task<bool> MayReadAsync(Caller caller, CancellationToken ct) =>
@@ -143,11 +155,16 @@ public sealed class ClassReports
 
         var ids = await IdsAsync(scope, caller, ask.OnlyClass, ct);
         var (inScope, mobiles) = await InScopeAsync(source, caller, ids, ct);
-        var found = await FindAsync(source, ids, inScope, days, today, ct);
-        if (source == ClassReportSource.ClassSummary && ask.OnlyClass is int one && found.Listed.Count > 0)
+        var found = await FindAsync(source, ids, inScope, scope.Gender, days, today, ct);
+        if (ask.OnlyClass is int one && found.Listed.Count > 0)
         {
             // Read for one class only: every class's sessions of a year would be far more than a screen needs.
-            found = found with { Items = await ClassFigures.SummaryItemsAsync(_db, _permissions, caller, one, days!.From, days.To, today, ct) };
+            found = source switch
+            {
+                ClassReportSource.ClassSummary => found with { Items = await ClassFigures.SummaryItemsAsync(_db, _permissions, caller, one, days!.From, days.To, today, ct) },
+                ClassReportSource.ClassSessions => found with { Items = await ClassLists.SessionItemsAsync(_db, _permissions, caller, one, days!.From, days.To, today, ct) },
+                _ => found,
+            };
         }
 
         var locked = (await _permissions.ReachAsync(caller, "reports:read", ct)).GenderLock;
@@ -159,9 +176,10 @@ public sealed class ClassReports
     {
         switch (source)
         {
-            case ClassReportSource.McqSyllabus:
+            case ClassReportSource.McqSyllabus or ClassReportSource.ActiveTeachers:
                 return (null, null);
-            case ClassReportSource.PendingWork or ClassReportSource.LateForms or ClassReportSource.ClassSummary:
+            case ClassReportSource.PendingWork or ClassReportSource.LateForms or ClassReportSource.ClassSummary or ClassReportSource.ClassSessions or ClassReportSource.SubjectsTaught
+                or ClassReportSource.Figures:
                 var (period, invalid) = PendingReport.PeriodOf(ask.From, ask.To, null, null, today);
                 return period is null ? (null, invalid) : (new Days(period.FromDay, period.ToDay), null);
             case ClassReportSource.Conduction or ClassReportSource.Weekly:
@@ -217,7 +235,7 @@ public sealed class ClassReports
             c.Teacher > 0 ? c.Teacher : null, mobiles.ContainsKey(c.Teacher)))], mobiles);
     }
 
-    private async Task<ClassFigures.Found> FindAsync(ClassReportSource source, int[] ids, IReadOnlyList<ReportClass> inScope, Days? days, DateOnly today, CancellationToken ct) => source switch
+    private async Task<ClassFigures.Found> FindAsync(ClassReportSource source, int[] ids, IReadOnlyList<ReportClass> inScope, int gender, Days? days, DateOnly today, CancellationToken ct) => source switch
     {
         ClassReportSource.McqSyllabus => await McqSyllabusAsync(ids, inScope, ct),
         ClassReportSource.PendingWork => await PendingWorkAsync(ids, days!, today, ct),
@@ -225,6 +243,10 @@ public sealed class ClassReports
         ClassReportSource.ClassSummary => await ClassFigures.SummaryAsync(_db, ids, days!.From, days.To, today, ct),
         ClassReportSource.Conduction => await ClassFigures.ConductionAsync(_db, ids, days!.From, days.To, ct),
         ClassReportSource.Weekly => await ClassFigures.WeeklyAsync(_db, ids, inScope, days!.From, days.To, ct),
+        ClassReportSource.ClassSessions => await ClassLists.SessionsAsync(_db, ids, inScope, days!.From, days.To, ct),
+        ClassReportSource.SubjectsTaught => await ClassLists.SubjectsAsync(_db, ids, days!.From, days.To, ct),
+        ClassReportSource.ActiveTeachers => await ClassLists.TeachersAsync(_db, ids, gender, ct),
+        ClassReportSource.Figures => await ClassFigures.CountsAsync(_db, ids, inScope, days!.From, days.To, today, ct),
         _ => Weekly(source, await WeekReview.LoadAsync(_db, ids, today, ct)),
     };
 

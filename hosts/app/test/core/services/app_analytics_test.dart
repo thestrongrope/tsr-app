@@ -112,14 +112,14 @@ void main() {
       final navigator = await _navigator(tester);
       sent.clear();
 
-      navigator.push(_screen(RouteNames.adminWeeklyReport));
+      navigator.push(_screen(RouteNames.adminConductionReport));
       navigator.push(_screen(RouteNames.videoDetail));
       await tester.pumpAndSettle();
       navigator.pop();
       await tester.pumpAndSettle();
 
       expect(sent.map((e) => '${e.$1} ${e.$2}'), [
-        'report_opened {report: weekly}',
+        'report_opened {report: conduction}',
         'library_item_opened {kind: video}',
       ]);
     });

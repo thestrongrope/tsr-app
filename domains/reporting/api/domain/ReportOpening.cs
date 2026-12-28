@@ -17,8 +17,6 @@ internal sealed record FilteredReport(ReportDefinition Definition, ClassReportDa
 /// <summary>What the routes share: reading the class data within the time limit, the filters, the refusals and the run log.</summary>
 internal static partial class ReportOpening
 {
-    public const string ScopeNote = "Only the classes you may see";
-
     public static IResult TooLarge() =>
         Problem.Detail(StatusCodes.Status422UnprocessableEntity, "This report is too large to show. Choose a level or search for a class.");
 
@@ -46,6 +44,11 @@ internal static partial class ReportOpening
             if (result.Data is not { } data)
             {
                 return (null, Refused(result.NoAccess, result.Invalid));
+            }
+
+            if (definition.Made is { HasPeriod: false })
+            {
+                data = data with { From = null, To = null };
             }
 
             if (!data.Complete)
@@ -102,7 +105,8 @@ internal static partial class ReportOpening
         }
 
         var by = new ReportNarrowing(level, Text(context, "search"), country, city);
-        return (new FilteredReport(report.Definition, report.Data, table, by, ReportRunner.Filter(table, by)), null);
+        var lines = definition.Made is { } made ? MadeReportRunner.Lines(made, report.Data, by) : ReportRunner.Filter(table, by);
+        return (new FilteredReport(report.Definition, report.Data, table, by, lines), null);
     }
 
     // The choice asked for, as it is spelled in the list; a value that is not in it is refused.

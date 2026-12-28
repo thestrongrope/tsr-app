@@ -41,7 +41,7 @@ jsonpath "$.groups[0].reports[3].key" == "subjects-not-taught"
 jsonpath "$.groups[0].reports[4].key" == "low-attendance"
 jsonpath "$.groups[0].reports[5].key" == "pending-work"
 jsonpath "$.groups[1].title" == "Class reports (new)"
-jsonpath "$.groups[1].reports" count == 4
+jsonpath "$.groups[1].reports" count == 7
 jsonpath "$.groups[1].reports[0].key" == "class-summary"
 jsonpath "$.groups[1].reports[0].layout" == "table"
 jsonpath "$.groups[1].reports[1].key" == "conduction"
@@ -50,10 +50,16 @@ jsonpath "$.groups[1].reports[2].key" == "mcq-adherence"
 jsonpath "$.groups[1].reports[2].layout" == "table"
 jsonpath "$.groups[1].reports[3].key" == "weekly"
 jsonpath "$.groups[1].reports[3].layout" == "weeks"
+jsonpath "$.groups[1].reports[4].key" == "class-sessions"
+jsonpath "$.groups[1].reports[4].layout" == "table"
+jsonpath "$.groups[1].reports[5].key" == "subjects-taught"
+jsonpath "$.groups[1].reports[5].layout" == "table"
+jsonpath "$.groups[1].reports[6].key" == "active-teachers"
+jsonpath "$.groups[1].reports[6].layout" == "table"
 
 # 3. A reader of one class gets the same list
 GET {{base_url}}/saved-reports
 Authorization: {{auth_r2_one}}
 HTTP 200
 [Asserts]
-jsonpath "$.groups[*].reports[*]" count == 10
+jsonpath "$.groups[*].reports[*]" count == 13

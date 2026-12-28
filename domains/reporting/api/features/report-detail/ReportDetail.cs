@@ -13,10 +13,6 @@ namespace Tsr.Reporting.Api.Features.ReportDetail;
 
 internal static class ReportDetailSlice
 {
-    internal sealed record DetailRow(IReadOnlyList<object?> Cells);
-
-    internal sealed record Answer(string Title, string Figure, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<DetailRow> Rows);
-
     public static IEndpointRouteBuilder MapReportDetail(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/saved-reports/{key}/rows/{id}", HandleAsync).RequireMember(createsMember: true);
@@ -64,7 +60,7 @@ internal static class ReportDetailSlice
             return ReportOpening.TooLarge();
         }
 
-        var answer = new Answer(
+        var answer = new RowsAnswer(
             line.ClassCode, figure.Label,
             [.. behind.Columns.Select(c => new ColumnAnswer(c.Key, c.Label, ColumnAnswer.KindName(KindOf(c.Field)), null, false))],
             [.. items.Select(i => new DetailRow([.. behind.Columns.Select(c => CellOf(c.Field, i))]))]);
@@ -95,6 +91,7 @@ internal static class ReportDetailSlice
         DetailField.Marked => item.Marked,
         DetailField.Reason => string.IsNullOrWhiteSpace(item.Reason) ? null : item.Reason,
         DetailField.Minutes => item.Minutes,
+        DetailField.Quran => item.Quran,
         DetailField.HeldOn => ReportRunner.Day(item.HeldOn!.Value),
         _ => throw new InvalidOperationException("Unknown detail field: " + field),
     };
@@ -103,6 +100,9 @@ internal static class ReportDetailSlice
     {
         "conducted" => "Conducted",
         "pending" => "Pending",
-        _ => "Skipped",
+        "skipped" => "Skipped",
+        "held" => "Held",
+        "notHeld" => "Not held",
+        _ => throw new InvalidOperationException("Unknown status: " + status),
     };
 }
