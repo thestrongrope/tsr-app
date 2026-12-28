@@ -31,7 +31,7 @@ public sealed class PublicSurfaceTests
         // classes: the module; ClassReports (the class data reporting runs its saved reports over, already limited to the reader) with its source, what is asked of it and the records it returns.
         ["classes"] =
         [
-            "ClassesModule", "ClassReports", "ClassReportSource", "ClassReportAsk", "ClassReportData", "ClassReportResult", "ReportClass", "ListedClass", "ReportItem", "McqItem", "ClassCounts", "HeldCounts", "McqCounts", "TeacherMessage", "TeacherMessageResult",
+            "ClassesModule", "ClassReports", "AttendanceAsk", "AttendanceData", "AttendanceResult", "AttendedStudent", "AttendedDay", "ClassReportSource", "ClassReportAsk", "ClassReportData", "ClassReportResult", "ReportClass", "ListedClass", "ReportItem", "McqItem", "ClassCounts", "HeldCounts", "McqCounts", "TeacherMessage", "TeacherMessageResult",
         ],
         ["reporting"] = ["ReportingModule"],
         // assessment: the module; AssessmentCommands (published commands: moving a member's quiz records).

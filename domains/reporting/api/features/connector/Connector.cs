@@ -18,7 +18,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
-// identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
+// identity's middleware (RequireConnection) sets the caller, the app and whether student data is switched on and allowed, or refuses the request. Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403; for student_attendance its permission and consent in its place),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
 /// <summary>The day of the last clean-up of old rows by this process.</summary>
@@ -50,7 +50,7 @@ internal static partial class ConnectorSlice
             {
                 options.ServerInfo = new Implementation { Name = "tsr-reports", Version = "1" };
                 options.ServerInstructions = ConnectorTools.Instructions;
-                options.Handlers.ListToolsHandler = (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = ConnectorTools.Listed });
+                options.Handlers.ListToolsHandler = (request, _) => ValueTask.FromResult(new ListToolsResult { Tools = ConnectorTools.Listed(Context(request.Services!).GetStudentData().Offered) });
                 options.Handlers.CallToolHandler = CallAsync;
             })
             .WithHttpTransport(transport => transport.SessionMode = HttpServerSessionMode.Stateless);
@@ -63,9 +63,11 @@ internal static partial class ConnectorSlice
         return routes;
     }
 
+    private static HttpContext Context(IServiceProvider services) => services.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+
     private static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken ct)
     {
-        var context = request.Services!.GetRequiredService<IHttpContextAccessor>().HttpContext!;
+        var context = Context(request.Services!);
         try
         {
             return await RunAsync(context, request.Params!.Name, request.Params.Arguments, ct);
@@ -92,7 +94,7 @@ internal static partial class ConnectorSlice
             return Result(string.Create(CultureInfo.InvariantCulture, $"Too many requests. Try again in {seconds} seconds."), isError: true);
         }
 
-        if (ConnectorTools.Find(name) is not { } tool)
+        if (ConnectorTools.Find(name, context.GetStudentData().Offered) is not { } tool)
         {
             return Result("Unknown tool: " + ToolArguments.Short(name), isError: true);
         }
@@ -105,20 +107,24 @@ internal static partial class ConnectorSlice
         var call = new ToolCall(context, caller, new ToolArguments(sent), ct);
         var outcome = await OutcomeAsync(tool, call);
         await PlatformCommands.RecordReportRunAsync(
-            context, new Platform.Api.ReportRun(caller.UserId, outcome.Key, outcome.Version, tool.Kind, outcome.Gender, outcome.Level, outcome.Searched, outcome.Rows, app), ct);
+            context, new Platform.Api.ReportRun(caller.UserId, outcome.Key, outcome.Version, tool.Kind, outcome.Gender, outcome.Level, outcome.Searched, outcome.Rows, app, outcome.ClassId), ct);
         return Result(outcome.Text, outcome.IsError);
     }
 
     private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call)
     {
-        var services = call.Context.RequestServices;
-        if (!await services.GetRequiredService<ClassReports>().MayReadAsync(call.Caller, call.Ct))
+        if (await (tool.RefusalAsync ?? ReportsRefusalAsync)(call) is { } refused)
         {
-            return await call.RefuseAsync(ReportOpening.Refused(noAccess: true, invalid: null));
+            return refused;
         }
 
         return call.Arguments.Unknown(tool.Arguments) is { } unknown ? ToolOutcome.Refused(unknown) : await tool.RunAsync(call);
     }
+
+    private static async Task<ToolOutcome?> ReportsRefusalAsync(ToolCall call) =>
+        await call.Context.RequestServices.GetRequiredService<ClassReports>().MayReadAsync(call.Caller, call.Ct)
+            ? null
+            : await call.RefuseAsync(ReportOpening.Refused(noAccess: true, invalid: null));
 
     // The seconds to wait when a limit of the member is reached, else null.
     private static int? Wait(MemberRateLimit limit, int token)

@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Tsr.Identity.Api.Tests;
 
-/// <summary>The four TSR_CONNECTOR_ settings: empty is off, and anything half set or mistyped stops the start.</summary>
+/// <summary>The five TSR_CONNECTOR_ settings: empty is off, and anything half set or mistyped stops the start.</summary>
 public sealed class ConnectorSettingsTests
 {
     private const string Url = "https://api.example.org";
@@ -67,12 +67,25 @@ public sealed class ConnectorSettingsTests
     [TestCase("http://127.0.0.1:8105")]
     public void A_local_address_may_be_http(string url) => Assert.That(Create("claude-code", url, url, "all").On, Is.True);
 
-    private static ConnectorSettings Create(string? apps = null, string? url = null, string? web = null, string? users = null) =>
+    [TestCase(null, false)]
+    [TestCase("", false)]
+    [TestCase("on", true)]
+    [TestCase(" on ", true)]
+    public void TC_REP_R119_02_student_data_is_off_unless_on(string? students, bool offered) => Assert.That(Create(students: students).Students, Is.EqualTo(offered));
+
+    [TestCase("off")]
+    [TestCase("true")]
+    [TestCase("ON")]
+    public void TC_REP_R119_03_any_other_word_stops_the_start(string students) =>
+        Assert.That(Assert.Throws<InvalidOperationException>(() => Create(students: students))!.Message, Does.Contain("TSR_CONNECTOR_STUDENTS"));
+
+    private static ConnectorSettings Create(string? apps = null, string? url = null, string? web = null, string? users = null, string? students = null) =>
         ConnectorSettings.Create(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["TSR_CONNECTOR_APPS"] = apps,
             ["TSR_CONNECTOR_URL"] = url,
             ["TSR_CONNECTOR_WEB_URL"] = web,
             ["TSR_CONNECTOR_USERS"] = users,
+            ["TSR_CONNECTOR_STUDENTS"] = students,
         }).Build());
 }

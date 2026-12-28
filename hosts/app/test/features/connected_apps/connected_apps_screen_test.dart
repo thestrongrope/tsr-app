@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -215,5 +217,174 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Claude Code'), findsOneWidget);
+  });
+
+  final studentSwitch = find.widgetWithText(
+    SwitchListTile,
+    'Student attendance',
+  );
+  bool isOn(WidgetTester tester) =>
+      tester.widget<SwitchListTile>(studentSwitch).value;
+
+  Future<void> pumpStudents(WidgetTester tester, {bool allowed = false}) {
+    repository
+      ..students = true
+      ..apps = [app(1, 'Claude Code', students: allowed)];
+    return pump(tester, const ConnectedAppsScreen());
+  }
+
+  testWidgets('TC-REP-R118-03 turning it on says what is shared, names the '
+      'app, and Allow saves it', (tester) async {
+    await pumpStudents(tester);
+    expect(isOn(tester), isFalse);
+
+    await tester.tap(studentSwitch);
+    await tester.pumpAndSettle();
+
+    Finder said(String text) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.textContaining(text),
+    );
+    expect(
+      said(
+        'Claude Code may ask for the attendance of one student or one class '
+        'at a time, only for students whose report you may open.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      said(
+        "The students' names and attendance go to the company behind "
+        'Claude Code, and TSR cannot take them back.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      said(
+        'Students known to be under 18 are left out, but TSR does not know '
+        "everyone's age.",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      said('You can switch this off here at any time, for what comes after.'),
+      findsOneWidget,
+    );
+    expect(repository.posted, isEmpty);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Allow'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['allow-students 1']);
+    expect(isOn(tester), isTrue);
+  });
+
+  testWidgets('TC-REP-R118-04 Cancel sends nothing and leaves it off', (
+    tester,
+  ) async {
+    await pumpStudents(tester);
+
+    await tester.tap(studentSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, isEmpty);
+    expect(isOn(tester), isFalse);
+  });
+
+  testWidgets('TC-REP-R118-05 turning it off asks nothing', (tester) async {
+    await pumpStudents(tester, allowed: true);
+
+    await tester.tap(studentSwitch);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repository.posted, ['stop-students 1']);
+    expect(isOn(tester), isFalse);
+  });
+
+  testWidgets('TC-REP-R118-06 a failure puts the switch back and says why', (
+    tester,
+  ) async {
+    await pumpStudents(tester);
+    repository.postError = const ApiException('down', 0);
+
+    await tester.tap(studentSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Allow'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('check your internet connection'),
+      findsOneWidget,
+    );
+    expect(isOn(tester), isFalse);
+    expect(tester.widget<SwitchListTile>(studentSwitch).onChanged, isNotNull);
+  });
+
+  testWidgets('TC-REP-R118-07 a 404 reads the list again', (tester) async {
+    await pumpStudents(tester);
+    repository.postError = const ApiException('Not Found', 404);
+
+    await tester.tap(studentSwitch);
+    await tester.pumpAndSettle();
+    repository.apps = [];
+    await tester.tap(find.widgetWithText(FilledButton, 'Allow'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No apps are connected.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('TC-REP-R118-08 a second press while saving does nothing', (
+    tester,
+  ) async {
+    await pumpStudents(tester, allowed: true);
+    repository.hold = Completer<void>();
+
+    await tester.tap(studentSwitch);
+    await tester.tap(studentSwitch);
+    await tester.pump();
+    await tester.tap(studentSwitch);
+    repository.hold!.complete();
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['stop-students 1']);
+  });
+
+  testWidgets('TC-REP-R119-01 not offered to a person who may not allow it', (
+    tester,
+  ) async {
+    await pump(tester, const ConnectedAppsScreen());
+
+    expect(find.text('Student attendance'), findsNothing);
+  });
+
+  testWidgets('TC-REP-R119-02 allowed before and no longer offered: it can '
+      'only be switched off', (tester) async {
+    repository.apps = [app(1, 'Claude Code', students: true)];
+    await pump(tester, const ConnectedAppsScreen());
+    expect(isOn(tester), isTrue);
+
+    await tester.tap(studentSwitch);
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['stop-students 1']);
+    expect(studentSwitch, findsNothing);
+  });
+
+  testWidgets("TC-REP-R118-09 everyone's says where it is allowed, with no "
+      'switch', (tester) async {
+    repository
+      ..apps = []
+      ..everyones = [
+        app(7, 'ChatGPT', person: 'Member 2', students: true),
+        app(8, 'Claude Code', person: 'Member 3'),
+      ];
+    await pump(tester, const ConnectedAppsScreen(), superAdmin: true);
+
+    expect(find.text('May ask about student attendance'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
   });
 }

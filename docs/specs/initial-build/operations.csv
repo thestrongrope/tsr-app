@@ -277,5 +277,7 @@ POST,/connected-apps/requests/{id}/allow,identity,member,built
 POST,/connected-apps/requests/{id}/refuse,identity,member,built
 GET,/connected-apps,identity,member,built
 DELETE,/connected-apps/{id},identity,member,built
+PUT,/connected-apps/{id}/students,identity,member,built
+DELETE,/connected-apps/{id}/students,identity,member,built
 GET,/admin/connected-apps,identity,member,built
 DELETE,/admin/connected-apps/{id},identity,member,built

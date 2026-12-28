@@ -11,9 +11,9 @@ namespace Tsr.Platform.Api;
 
 /// <summary>
 /// What <see cref="PlatformCommands.RecordReportRunAsync"/> stores. <paramref name="Kind"/> is view, detail, xlsx or pdf, and for a connected AI app also list, figures or ask; <paramref name="Searched"/> says a search was used, never what it was.
-/// <paramref name="App"/> is the connected AI app that asked for the member, null when the member did.
+/// <paramref name="App"/> is the connected AI app that asked for the member, null when the member did. <paramref name="ClassId"/> is the one class a question about students was of, else null.
 /// </summary>
-public sealed record ReportRun(int UserId, string ReportKey, int Version, string Kind, int Gender, string? Level, bool Searched, int Rows, string? App = null);
+public sealed record ReportRun(int UserId, string ReportKey, int Version, string Kind, int Gender, string? Level, bool Searched, int Rows, string? App = null, int? ClassId = null);
 
 /// <summary>
 /// The commands platform publishes to other domains (docs/specs/initial-build/fill-phase-design.md D2): public static methods that write platform's tables
@@ -77,8 +77,8 @@ public static partial class PlatformCommands
         {
             await source.ExecuteAsync(
                 $"""
-                insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows, app)
-                select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}, {run.App}
+                insert into platform.report_runs (user_id, report_key, version, kind, gender, level, searched, rows, app, class_id)
+                select {run.UserId}, {run.ReportKey}, {run.Version}, {run.Kind}, {run.Gender}, {run.Level}, {run.Searched}, {run.Rows}, {run.App}, {run.ClassId}
                 from identity.v_users u
                 where u.id = {run.UserId} and coalesce(u.email, '') not like 'deleted-%@deleted.invalid'
                 """,

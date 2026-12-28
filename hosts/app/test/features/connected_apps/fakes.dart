@@ -44,14 +44,20 @@ class FakeAuth extends StateNotifier<AuthState> implements AuthNotifier {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-ConnectedApp app(int id, String name, {String? person, DateTime? lastUsed}) =>
-    ConnectedApp(
-      id: id,
-      app: name,
-      connectedAt: DateTime.utc(2026, 12, 28, 12),
-      lastUsedAt: lastUsed,
-      person: person,
-    );
+ConnectedApp app(
+  int id,
+  String name, {
+  String? person,
+  DateTime? lastUsed,
+  bool students = false,
+}) => ConnectedApp(
+  id: id,
+  app: name,
+  connectedAt: DateTime.utc(2026, 12, 28, 12),
+  lastUsedAt: lastUsed,
+  person: person,
+  studentsAllowed: students,
+);
 
 class FakeRepository implements ConnectedAppsRepository {
   final posted = <String>[];
@@ -66,6 +72,7 @@ class FakeRepository implements ConnectedAppsRepository {
 
   String redirect = 'https://claude.ai/callback?code=abc';
   bool canConnect = true;
+  bool students = false;
   List<ConnectedApp> apps = [];
   List<ConnectedApp> everyones = [];
 
@@ -95,6 +102,7 @@ class FakeRepository implements ConnectedAppsRepository {
     if (readError != null) throw readError!;
     return ConnectedApps(
       canConnect: canConnect,
+      students: students,
       address: 'https://api.example.invalid/mcp',
       apps: List.of(apps),
     );
@@ -111,6 +119,20 @@ class FakeRepository implements ConnectedAppsRepository {
     await _post('disconnect $id');
     apps.removeWhere((a) => a.id == id);
   }
+
+  Future<void> _setStudents(int id, {required bool allowed}) async {
+    await _post('${allowed ? 'allow' : 'stop'}-students $id');
+    apps = [
+      for (final a in apps)
+        a.id == id ? app(a.id, a.app, students: allowed) : a,
+    ];
+  }
+
+  @override
+  Future<void> allowStudents(int id) => _setStudents(id, allowed: true);
+
+  @override
+  Future<void> stopStudents(int id) => _setStudents(id, allowed: false);
 
   @override
   Future<void> disconnectAny(int id) async {

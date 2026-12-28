@@ -48,6 +48,7 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_CONNECTOR_URL` | with apps on | this API's public address (`https://...`, no trailing slash): the sign-in's issuer, and `/mcp` on it is the address a member gives the AI app. Apps on without it stop the start |
 | `TSR_CONNECTOR_WEB_URL` | with apps on | the web app's public address, the same form: the Allow page is on it |
 | `TSR_CONNECTOR_USERS` | with apps on | who may connect: user ids, comma-separated, during a pilot, or `all` for every member who may open reports. Apps on without it stop the start |
+| `TSR_CONNECTOR_STUDENTS` | no | `on` offers student attendance to connected AI apps: a member with `student-attendance:connect` who allows it on the Connected apps page; students' names then go to the company behind the app. Empty, the default, is off: no restart of connections, and consent stays. Any other value stops the start |
 | `TSR_QUIZ_SETTINGS_SHEET_ID` | no | empty switches its feature off |
 | `TSR_NOTIFIER_URL` | fixed | `http://notifier:3000` in `docker-compose.yml`: the WhatsApp gateway |
 | `TSR_REPORT_API_KEY` | no | the key the WhatsApp notifier sends as the `X-API-Key` header to read `GET /reports/missing-conduction` (`domains/classes/capabilities/missing-conduction-reminder.md`). At least 32 characters, or the API does not start; empty, the route answers 500. The notifier's `REPORT_API_KEY` must hold the same value. Set it in Dokploy, never in git |

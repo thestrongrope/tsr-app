@@ -117,6 +117,7 @@ PHP sends no notification for any of them.
 |---|---|---|
 | `v_members` | token, user_id, name, mobile, gender (raw text), city, state, country, zip, age_range (raw text), language (id; last two: migration `PublishMemberAgeRangeLanguage`) | classes (teacher and student names, contact, gender), assessment (the caller's gender: api_require_identity), assessment reports and the quiz city statistics, platform (access log: names) |
 | `v_member_birth_years` | token, birth_year (only members who have one; migration `PublishMemberBirthYears`) | classes (the roster, issue 410) |
+| `v_known_birth_years` | token, birth_year: one row per token, the latest year from 1900 to this year of every class request and every profile of it (migration `PublishKnownBirthYears`) | classes (student attendance leaves out those under 18, issue 535) |
 | `v_registrations` | id, token, for_classid, class_level, class_number, preferred_location, status, created_at | classes (waiting list, placement); columns to re-check in B4 |
 | `v_guardian_links` | id, parent_token, child_token, status | classes (children routes: active link), assessment (the child scores route) |
 | `v_link_blockers` | token, user_id (null), source: one row per `user_guardians.child_token`, `user_guardians.parent_token`, `student_interests.token`, `class_registrations_languages.token` and `students.token_no` (a link in any state, invited included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169) |
