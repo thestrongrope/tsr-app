@@ -128,7 +128,7 @@ internal static class ReportCatalog
         [
             .. ClassColumns(),
             Number("sessions", "Sessions", "Every class form ever recorded, held or not; the period does not change it."),
-            Number("period", "In the period", "Class forms in the period, held or not.",
+            Number("period", "In the period", "Class forms in the period, held or not; the period ends yesterday at the latest.",
                 new(["held", "notHeld"],
                 [
                     OnDate, new("held", "Held", DetailField.Status), new("quran", "Quran", DetailField.Quran), new("subjects", "Subjects", DetailField.Subject), Minutes, Present,
@@ -148,7 +148,7 @@ internal static class ReportCatalog
         "subjects-taught", 1, "Subjects taught", "The subjects each class was taught, week by week.", ClassReportSource.SubjectsTaught, PeriodKind.Last28Days,
         [
             .. ClassColumns(),
-            Text("week", "Week", "Monday to Sunday; only weeks in which the class was held in the period are listed."),
+            Text("week", "Week", "Monday to Sunday, for each week the class was held. Only the days inside the period count, so its first and last week may be incomplete."),
             new("heldOn", "Last held on", ColumnKind.Date, new Words(), "The last day of the week on which the class was held."),
             Topics("arabic", "Arabic"),
             Topics("aqaed", "Aqaed"),
@@ -156,7 +156,7 @@ internal static class ReportCatalog
             Topics("akhlaq", "Akhlaq"),
             Topics("other", "Other"),
         ],
-        Order: null);
+        Order: null, ScreenRows: 3_000);
 
     // A row is a teacher, so it starts with the teacher.
     private static ReportDefinition ActiveTeachers { get; } = new(

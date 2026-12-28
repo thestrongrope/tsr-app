@@ -94,9 +94,11 @@ internal sealed record ReportWeek(DateOnly From, DateOnly To);
 /// <summary>
 /// Rows are ordered by the column <paramref name="Order"/>, ascending, then in the source's order; null keeps the source's order.
 /// With <paramref name="LevelsFromRows"/> the level choices are those of the report's rows; else every level the reader may see.
+/// <paramref name="ScreenRows"/> is the most rows of a screen where that is fewer than <see cref="ReportLimits"/> allows: the app draws every row at once.
 /// </summary>
 internal sealed record ReportDefinition(
-    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false, ReportLayout Layout = ReportLayout.Table)
+    string Key, int Version, string Title, string Description, ClassReportSource Source, PeriodKind Period, IReadOnlyList<ReportColumn> Columns, string? Order, bool LevelsFromRows = false, ReportLayout Layout = ReportLayout.Table,
+    int? ScreenRows = null)
 {
     /// <summary>Whether a row offers the message to the class's teacher.</summary>
     public bool HasMessage => ClassReports.HasMessage(Source);

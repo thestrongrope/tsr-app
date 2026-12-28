@@ -53,7 +53,7 @@ paths:
       description: |
         Guards in order: sign-in (401), the report (404 "Report not found"), access (reports:read for the gender; 403), the dates (422), the read, then size, level (422 "Unknown level"), country and city. The read: 503 "The report could
         not be prepared in time. Please try again." when reading and calculating took over 10 seconds, or one database query over 5 seconds; 422 "This report is too large to show." when the read stopped at its own
-        cap of 200,000 rows. More than 10,000 rows on screen: 422 "This report is too large to show. Choose a level or search for a class.". Other query
+        cap of 200,000 rows. More than 10,000 rows on screen (subjects-taught: 3,000): 422 "This report is too large to show. Choose a level or search for a class.". Other query
         parameters are ignored. A choosable period (from, to) is refused with 422 in the words of GET /reports/pending (both dates or neither, YYYY-MM-DD, at most 366 days apart;
         an end after yesterday becomes yesterday; without dates, the 28 days to yesterday, UTC). conduction and weekly read whole weeks: without dates the last four completed weeks (Sunday to Saturday), and chosen dates are widened to their weeks, so its to can be after yesterday; filters.period states the days read.
         A report with a fixed week, or with no period, ignores from and to.

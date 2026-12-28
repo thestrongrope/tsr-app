@@ -197,6 +197,21 @@ public sealed class SavedClassListTests
         Assert.That(Only(report, "class", "week", "heldOn"), Is.EqualTo((string[])["WK-1|28 Dec to 3 Jan 2027|2027-01-01"]));
     }
 
+    [Test]
+    public async Task TC_REP_R54_02_and_R55_02_a_class_held_today_is_the_last_session_but_in_no_period_yet()
+    {
+        await SessionAsync(new DateOnly(2026, 12, 13), 98601, 0, day: 3);
+
+        var sessions = await GetAsync(Super, Sessions + "?search=WK-1&from=2026-12-01&to=2026-12-31");
+        var subjects = await GetAsync(Super, Subjects + "?search=WK-1&from=2026-12-01&to=2026-12-31");
+        var old = await GetAsync(Super, "/reports/subject-conduction?gender=1&from=12-2026&to=12-2026&classId=98601");
+
+        Assert.That(Only(sessions, "class", "sessions", "period", "lastOn")[^1], Is.EqualTo("WK-1|10|1|2026-12-16"));
+        // The old report counts today.
+        Assert.That(Only(subjects, "class", "heldOn")[^1], Is.EqualTo("WK-1|2026-12-07"));
+        Assert.That(OldWeek(old["rows"]!.AsArray()[^1]), Does.StartWith("WK-1|MIQDAD|Wk Teacher Alif|2026-12-16"));
+    }
+
     // ---- Active teachers ----
 
     [Test]

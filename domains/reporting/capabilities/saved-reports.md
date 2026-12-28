@@ -40,7 +40,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R4 | WHERE a report has a period THEN the system SHALL work out its dates at each run, and let the reader choose other dates where the report allows it | The same question every week | Must | Test: DB week `TC_REP_R4_01...`; Hurl `report-weekly.hurl` |
 | REP-R8 | The system SHALL download the report as Excel and as PDF with the same classes, order and figures as the screen; the MCQ adherence Excel file SHALL also list each standard MCQ of those classes with every column of the spreadsheet of all classes | One file replaces two | Must | Test: DB `TC_REP_R8_01...`, `TC_REP_R8_02...`; DB week `TC_REP_R8_03...`; Hurl `report-download.hurl`, `report-weekly.hurl` |
 | REP-R10 | The system SHALL show the filters and the period in force, and that the report covers only what the reader may see | A total is not mistaken for the whole of TSR | Must | Test: DB `TC_REP_R10_01...`; DB week `TC_REP_R10_03...`; App `TC-REP-R10-02` |
-| REP-R11 | IF a run would show more than 10,000 rows, a file would hold more than 50,000, or the data cannot be read whole THEN the system SHALL say the report is too large; IF reading and calculating takes longer than 10 seconds (a single database query has 5 seconds) THEN it SHALL say it could not be prepared in time; in both cases it gives no figures | A cut list looks complete | Must | Test: `ReportLimits.Tests.cs`; DB limits `TC_REP_R11_02...`, `More_rows_than...`, `A_dataset_that_is_not_whole...`, `A_query_that_runs_into_its_own_timeout...`; DB week `TC_REP_R11_03...` |
+| REP-R11 | IF a run would show more than 10,000 rows (Subjects taught: 3,000, because the app draws every row at once), a file would hold more than 50,000, or the data cannot be read whole THEN the system SHALL say the report is too large; IF reading and calculating takes longer than 10 seconds (a single database query has 5 seconds) THEN it SHALL say it could not be prepared in time; in both cases it gives no figures | A cut list looks complete | Must | Test: `ReportLimits.Tests.cs`; DB limits `TC_REP_R11_02...`, `More_rows_than...`, `A_dataset_that_is_not_whole...`, `A_query_that_runs_into_its_own_timeout...`; DB week `TC_REP_R11_03...` |
 | REP-R12 | The system SHALL show each figure's rule in one sentence | Two people read it the same way | Should | Test: `ReportRunner.Tests.cs` `TC_REP_R12_01...`; Hurl `report-run.hurl`; App `TC-REP-R12-02` |
 | REP-R14 | WHEN a report runs THEN the system SHALL limit its rows to the reader's access at that moment | | Must | Test: DB `TC_REP_R14_01...`; DB week `TC_REP_R14_03...`; Hurl `report-run.hurl` |
 | REP-R18 | IF a reader has no access to the report THEN the system SHALL refuse with the reason, not show an empty report | Empty looks like "nothing to do" | Must | Test: DB limits `A_member_without_reports_is_refused...`; Hurl; App `TC-REP-R18-02` |
@@ -69,7 +69,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R52 | The system SHALL offer Conduction with the classes, order and numbers of today's Conduction report for the same weeks | One of the most used reports | Must | Test: DB class `TC_REP_R52_01...` to `_04`; Hurl `report-class.hurl` |
 | REP-R53 | The system SHALL name each share of classes held by what it is a share of | The two old reports show different shares under one name | Must | Test: DB class `TC_REP_R53_01...`; `ReportCatalog.Tests.cs` `TC_REP_R53_02...` |
 | REP-R54 | The system SHALL offer Class sessions: each class's number of sessions, the last one and its Quran verse, with the classes, order and texts of today's report, opening the sessions of a chosen period | Is the class being recorded, and where it has reached | Must | Test: DB list `TC_REP_R54_01...` to `_03`; Hurl `report-lists.hurl` |
-| REP-R55 | The system SHALL offer Subjects taught: for each class and week, the topics of each subject, as today's Subject conduction report | What was taught | Must | Test: DB list `TC_REP_R55_01...` to `_03`; Hurl `report-lists.hurl` |
+| REP-R55 | The system SHALL offer Subjects taught: for each class and week, the topics of each subject, as today's Subject conduction report | What was taught | Must | Test: DB list `TC_REP_R55_01...` to `_03`; `ReportLimits.Tests.cs` `TC_REP_R55_04...`; Hurl `report-lists.hurl` |
 | REP-R56 | The system SHALL offer Active teachers: for each teacher of the gender shown, the classes taught and attended, as today's report; a filter SHALL keep a teacher one of whose classes it matches | Who is teaching | Must | Test: DB list `TC_REP_R56_01...` to `_03`; Hurl `report-lists.hurl` |
 | REP-R57 | The system SHALL offer the Weekly report, with the classes, order and weeks of today's, as a table of classes and weeks on a wide window and week by week on a phone | A year at a glance; a phone has no room for it | Should | Test: DB class `TC_REP_R57_01...` to `_04`; Hurl `report-weeks.hurl`; App `TC-REP-R57-06` |
 
@@ -89,7 +89,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 - MCQ adherence leaves out a class with no standard MCQ.
 - **Class summary:** Expected counts schedule slots while the class was running; Not filled is Expected less Forms filled, never below 0. A class with no schedule or no teacher is not listed.
 - **Conduction:** a week with two forms counts twice; attendance is over the class's students today.
-- **Class sessions:** a session is a class form, held or not. The number of all sessions and the last session do not follow the period.
+- **Class sessions:** a session is a class form, held or not. The number of all sessions and the last session do not follow the period, so a class held today is the last session before it counts in a period.
 - **Subjects taught:** weeks are Monday to Sunday, as in the report it replaces (the other saved reports use Sunday to Saturday); "Conducted" is a subject taught with no topic written.
 - **Active teachers:** a teacher is listed by their own gender, for classes of that same gender; the classes attended are among those the reader may see.
 - **The button** is on the six weekly reports only. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
@@ -132,13 +132,14 @@ Differences from the reports they replace:
 - Class summary gives the subjects as counts; the old report also gives each as a share of the classes held.
 - A reader who may see all reports but only assigned classes gets the assigned classes; the old Class summary and Conduction show them all.
 - The Weekly report opens on the last four completed weeks, not the current month, and names a week by its first day ("29 Nov"), not "Wk 5".
+- Subjects taught ends yesterday; the old report counts today. The first and last week hold only the days inside the period.
 - Subjects taught counts the week across New Year once; the old report gives it as two weeks. It names a week by its days, not its number, and takes days, not months.
 - Class sessions leaves out a class whose level is missing; the old report lists it with an empty level.
 - Active teachers shows no member number; the old report shows the token.
 - A reader who may see all reports but only assigned classes gets the assigned classes in these three too; the old ones show them all.
 
 Gaps:
-- Subjects taught for every class over a year is above the 10,000 rows of a screen: the reader chooses a level. The old report shows it.
+- Subjects taught for every class over a long period is above the 3,000 rows of a screen: the reader chooses a level, a place or fewer days, or downloads the file. The old report shows it.
 - Forms entered in bulk after their classes (loaded history) show as late, under the class's present teacher.
 - A fixed week can change between the screen and the rows behind a figure on Sunday 00:00 UTC.
 - No Patrol journey as a coordinator: in the lane the persona coordinator reaches only the demo class AYD1, which the reports never list.
