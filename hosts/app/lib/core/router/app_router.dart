@@ -98,6 +98,8 @@ import '../../features/account_deletion/screens/delete_account_screen.dart';
 import '../../features/account_deletion/screens/deletion_pending_screen.dart';
 import '../../features/account_deletion/screens/account_deleted_screen.dart';
 import '../../features/claim/screens/claim_screen.dart';
+import '../../features/connected_apps/screens/connect_screen.dart';
+import '../../features/connected_apps/screens/connected_apps_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
 import '../services/app_analytics.dart';
@@ -621,14 +623,15 @@ String? _handleRedirect(
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
-      // The app was opened by a Classes, MCQ, parent-invite, claim or guide
-      // link: ask for sign-in, which restores it.
+      // The app was opened by a Classes, MCQ, parent-invite, claim, guide or
+      // Allow page link: ask for sign-in, which restores it.
       if (pending != null &&
           (AppRoutes.isClassesLink(Uri.parse(pending).path) ||
               AppRoutes.isMcqLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
-              AppRoutes.isGuideLink(pending))) {
+              AppRoutes.isGuideLink(pending) ||
+              AppRoutes.isConnectLink(pending))) {
         debugPrint('🔗 Guest opened a link that needs sign-in, to login');
         return AppRoutes.login;
       }
@@ -859,6 +862,14 @@ List<RouteBase> buildRoutes(
       name: RouteNames.claimLink,
       builder: (context, state) =>
           ClaimScreen(code: state.pathParameters['code']!),
+    ),
+
+    // The Allow page (535): an AI app asks to connect.
+    GoRoute(
+      path: AppRoutes.connect,
+      name: RouteNames.connect,
+      builder: (context, state) =>
+          ConnectScreen(requestId: state.uri.queryParameters['request']),
     ),
 
     // A guide link (#1138): the level's guide, named by `?guide=<slug>`.
@@ -1670,6 +1681,11 @@ List<RouteBase> buildRoutes(
               path: AppRoutes.myParents,
               name: RouteNames.myParents,
               builder: (context, state) => const MyParentsScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.connectedApps,
+              name: RouteNames.connectedApps,
+              builder: (context, state) => const ConnectedAppsScreen(),
             ),
           ],
         ),

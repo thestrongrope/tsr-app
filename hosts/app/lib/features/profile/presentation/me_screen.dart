@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/version/release_notes_screen.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../connected_apps/providers/connected_apps_provider.dart';
 import '../../notifications/providers/user_notifications_provider.dart';
 import '../widgets/profile_widgets.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -33,6 +34,11 @@ class MeScreen extends ConsumerWidget {
     final canManageOwnParents = ref
         .watch(capabilitiesProvider)
         .canManageOwnParents;
+
+    // No entry, and no error, unless the server says this person can connect
+    // (it answers 404 while the connector is off).
+    final canConnect =
+        ref.watch(connectedAppsProvider).asData?.value.canConnect ?? false;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -82,6 +88,15 @@ class MeScreen extends ConsumerWidget {
               badge: unreadCount,
               onTap: () => context.push(AppRoutes.notifications),
             ),
+            if (canConnect)
+              _MeTile(
+                icon: Icons.hub_outlined,
+                label: 'Connected apps',
+                onTap: () {
+                  ref.invalidate(connectedAppsProvider);
+                  context.push(AppRoutes.connectedApps);
+                },
+              ),
             _MeTile(
               icon: Icons.info_outline_rounded,
               label: 'About',
