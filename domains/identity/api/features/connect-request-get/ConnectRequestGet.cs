@@ -29,7 +29,7 @@ internal static class ConnectRequestGetSlice
         }
 
         return await Connector.MayConnectAsync(settings, permissions, context.GetCaller()!, ct)
-            ? Results.Json(new ConnectorAnswers.RequestingApp(ConnectedApps.TitleOf(app)), IdentityJson.Answers.RequestingApp)
+            ? Results.Json(new ConnectorAnswers.RequestingApp(ConnectedAppTitles.Of(app)), IdentityJson.Answers.RequestingApp)
             : Problem.Forbidden();
     }
 }

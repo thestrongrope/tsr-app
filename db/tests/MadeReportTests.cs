@@ -33,8 +33,7 @@ public sealed class MadeReportTests
     {
         await SeedAsync(Today);
         await TestDatabase.ExecuteAsync(
-            "update classes.class_sessions set duration = 40 where class_id = 98601 and conducted = 1; "
-            + "insert into access.user_permissions (user_id, permission) select id, 'saved-reports:create:all' from identity.users where token in (929104, 929105, 929106)");
+            "update classes.class_sessions set duration = 40 where class_id = 98601 and conducted = 1");
     }
 
     private static string Text(JsonNode? node) => node switch
@@ -183,24 +182,20 @@ public sealed class MadeReportTests
     }
 
     [Test]
-    public async Task TC_REP_R22_01_only_who_may_make_reports_gets_a_preview()
+    public async Task TC_REP_R22_01_only_who_may_open_reports_gets_a_preview()
     {
-        await TestDatabase.ExecuteAsync("delete from access.user_permissions where permission = 'saved-reports:create:all'");
         foreach (var url in new[] { Preview, Preview + "/rows/98601?figure=held" })
         {
-            foreach (var reader in new[] { Coordinator, BothCoordinator, Narrow, Plain, TeacherAlif })
-            {
-                // Refused before the body is read.
-                Assert.That((await kit.SendAsync(reader, HttpMethod.Post, url, "[")).Status, Is.EqualTo(HttpStatusCode.Forbidden), $"{url} {reader}");
-            }
+            // Refused before the body is read.
+            Assert.That((await kit.SendAsync(Plain, HttpMethod.Post, url, "[")).Status, Is.EqualTo(HttpStatusCode.Forbidden), url);
         }
 
-        foreach (var reader in new[] { Super, GentsAdmin, LadiesAdmin })
+        foreach (var reader in Readers)
         {
             await MakeAsync(reader, Body("class"));
         }
 
-        // Making reports does not give the reports themselves.
+        // Sharing reports does not give the reports themselves.
         await TestDatabase.ExecuteAsync($"insert into access.user_permissions (user_id, permission) select id, 'saved-reports:create:all' from identity.users where token = {Plain}");
         Assert.That((await kit.SendAsync(Plain, HttpMethod.Post, Preview, Body("class"))).Status, Is.EqualTo(HttpStatusCode.Forbidden));
     }

@@ -35,10 +35,15 @@ const _searchPause = Duration(milliseconds: 500);
 class SavedReportScreen extends ConsumerStatefulWidget {
   /// Keyed by the report, so that going from one to another starts afresh:
   /// their filters and dates are not each other's.
-  SavedReportScreen({required this.reportKey})
+  SavedReportScreen({required this.reportKey, this.search, this.from, this.to})
     : super(key: ValueKey(reportKey));
 
   final String reportKey;
+
+  /// The search and days a latest query was asked with (535).
+  final String? search;
+  final String? from;
+  final String? to;
 
   @override
   ConsumerState<SavedReportScreen> createState() => _SavedReportScreenState();
@@ -50,9 +55,9 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
   String? _country;
   String? _city;
   // The days chosen; none asks for the server's own.
-  String? _from;
-  String? _to;
-  String _search = '';
+  late String? _from = widget.from;
+  late String? _to = widget.to;
+  late String _search = widget.search ?? '';
   Timer? _typing;
   bool _sharing = false;
 
@@ -239,6 +244,11 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
       appBar: AppBar(
         title: Text(_title ?? 'Report'),
         actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => ref.invalidate(savedReportProvider(_query)),
+          ),
           if (canShare)
             PopupMenuButton<ReportFormat>(
               tooltip: 'Share',
@@ -273,6 +283,11 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // The answer on screen stays while a newer one is fetched.
+            if (report.isLoading && shown != null)
+              const LinearProgressIndicator(
+                semanticsLabel: 'Refreshing the report',
+              ),
             ..._controls(_periodInForce(shown)),
             ...report.when(
               loading: () => [
@@ -298,10 +313,11 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
 
   List<(_MakerAction, String)> _actionsFor(SavedReport? shown) {
     final made = shown?.made;
+    final mayShare = ref.watch(capabilitiesProvider).canShareReports;
     return [
       if (made?.canChange ?? false) (_MakerAction.change, 'Change'),
       if (shown?.canCopy ?? false) (_MakerAction.copy, 'Make a copy'),
-      if (made != null && !made.shared && made.canChange)
+      if (made != null && !made.shared && made.canChange && mayShare)
         (_MakerAction.share, 'Share with staff'),
       if (made != null && made.shared && made.canRemove)
         (_MakerAction.stopSharing, 'Stop sharing'),
@@ -378,7 +394,11 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
       Padding(
         key: const ValueKey('search'),
         padding: const EdgeInsets.only(bottom: 12),
-        child: ReportSearchField(hint: 'Search classes', onChanged: _onSearch),
+        child: ReportSearchField(
+          hint: 'Search classes',
+          initial: widget.search,
+          onChanged: _onSearch,
+        ),
       ),
     ];
   }

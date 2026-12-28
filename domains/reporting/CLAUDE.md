@@ -11,15 +11,16 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-detail` | `GET /saved-reports/{key}/rows/{id}` | built |
 | `report-download` | `GET /saved-reports/{key}/download` | built (xlsx or PDF through platform's `ReportExport`) |
 | `report-message` | `POST /saved-reports/{key}/rows/{id}/message` | built; the WhatsApp text, and with `open` the teacher's number after the record |
-| `report-make` | `POST /saved-reports`, `PUT` and `DELETE /saved-reports/{key}`, `PUT /{key}/sharing`, `GET /{key}/definition`, `GET /saved-reports/figures` | built; save, change, share, delete a report of one's own, and what the form starts from (issue 526, step 4b) |
-| `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `saved-reports:create` (issue 526) |
-| `connector` | `POST /mcp` | built; the reading tools of a member's connected AI app (issue 535); the sign-in is identity's. `capabilities/connector.md` |
+| `report-make` | `POST /saved-reports`, `PUT` and `DELETE /saved-reports/{key}`, `PUT /{key}/sharing`, `PUT /{key}/short-name`, `GET /{key}/definition`, `GET /saved-reports/figures` | built; save, change, share, name, delete a report of one's own, and what the form starts from (issues 526 and 535) |
+| `report-questions` | `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` | built; the reader's latest questions (issue 535) |
+| `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `reports:read` |
+| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, and saved questions (issue 535); the sign-in is identity's. `capabilities/connector.md` |
 
 Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly`, `class-sessions`, `subjects-taught`, `active-teachers` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
 ## Owns
 
-No tables. The reports people make (`platform.made_reports`, `made_report_versions`) and the record of openings `platform.report_messages` are platform's, as the run log. The definitions (`api/domain/ReportCatalog.cs`, data only; `ReportDefinition.cs`), running them (`ReportRunner.cs`, pure), what a person makes (`MadeReport.cs`, the columns there are: `FigureCatalog.cs`, running it: `MadeReportRunner.cs`, pure; the classes behind a group's figure: `GroupRows.cs`), a report by its key (`ReportFinder.cs`), who may do what with a made one (`ReportMakers.cs`), what a copy of a ready-made one starts from (`ReportCopies.cs`), the answer both share (`ReportRunning.cs`), the limits (`ReportLimits.cs`) and the downloads.
+No tables. The reports people make (`platform.made_reports`, `made_report_versions`), the questions they asked (`report_questions`) and the record of openings `platform.report_messages` are platform's, as the run log. The definitions (`api/domain/ReportCatalog.cs`, data only; `ReportDefinition.cs`), running them (`ReportRunner.cs`, pure), what a person makes (`MadeReport.cs`, the columns there are: `FigureCatalog.cs`, running it: `MadeReportRunner.cs`, pure; the classes behind a group's figure: `GroupRows.cs`), a report by its key (`ReportFinder.cs`), who may do what with a made one (`ReportMakers.cs`), saving under a short name and the words of a latest question (`SavedQuestions.cs`), what a copy of a ready-made one starts from (`ReportCopies.cs`), the answer both share (`ReportRunning.cs`), the limits (`ReportLimits.cs`) and the downloads.
 The run log `platform.report_runs` is platform's: identity's account deletion must reach it and cannot reach this domain (a cycle).
 
 ## Dependencies
@@ -30,8 +31,8 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 |---|---|---|
 | `ClassReports.MayReadAsync` | classes | whether the reader gets the list |
 | `ClassCounts` | classes | a group's counts added up, and the figures of counts |
-| `Permissions.CanAsync`, `RoleIdAsync` | access | who may make a report; the super admin, who may remove a shared one |
-| `MadeReports` | platform | keeps the reports people make |
+| `Permissions.CanAsync`, `RoleIdAsync` | access | who may share a report; the super admin, who may remove a shared one |
+| `MadeReports` | platform | keeps the reports people make and the questions they asked |
 | `ClassReports.ReadAsync` | classes | every report's data, already limited to the reader (the access rule and the report rules stay in classes) |
 | `ClassReports.MessageAsync` | classes | the message to one class's teacher, with the number only when the reader may see it |
 | `ReportMessages` | platform | records an opening (with the hourly limit) and answers who last opened |
@@ -47,7 +48,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 - A cell holds only text, a whole number, a one-decimal number (`PhpFloat`) or null; a new type is registered in `api/domain/ReportingJson.cs`.
 - A made report never works out a figure itself: classes gives counts (`ClassCounts`) and turns them, or their sum over a group, into figures. A new figure is a count there and a column in `FigureCatalog`, with the rule of its ready-made report; `db/tests/MadeReportTests.cs` compares each one over HTTP.
 - What a made report does not know is refused by name, never left out.
-- A saved made report is found by `ReportFinder` and from there runs as any other, with the reader's access: a new route by key asks it, never `ReportCatalog`. It holds no class ids and no search text; what is stored is `MadeReport.ToJson`, never the body as sent.
+- A saved made report is found by `ReportFinder` and from there runs as any other, with the reader's access: a new route by key asks it, never `ReportCatalog`. It holds no class ids and no search text (a latest question keeps its search beside the definition, for its owner only); what is stored is `MadeReport.ToJson`, never the body as sent.
 - Renaming or removing a figure key breaks the reports that use it (REP-R71): keep the key, or change the saved definitions in a migration.
 - The run log never holds the search text or the rows.
 - A connector tool runs the code behind the route of the same report (what both need is in `api/domain/`), and its answer writes only the fields named in `features/connector/ToolAnswers.cs`: never `canOpen`, `openedBy`, a teacher's token or another maker's name.

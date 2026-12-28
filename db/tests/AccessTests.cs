@@ -46,7 +46,7 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_enrol_and_making_reports_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_the_teachers_student_matrix_and_enrol_and_sharing_reports_and_7_roles()
     {
         Assert.That(await CountAsync("access.permissions"), Is.EqualTo(110));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
@@ -54,8 +54,8 @@ public sealed class AccessTests
     }
 
     [TestCase(1, 44)]
-    [TestCase(3, 21)]
-    [TestCase(4, 21)]
+    [TestCase(3, 20)]
+    [TestCase(4, 20)]
     [TestCase(5, 15)]
     [TestCase(7, 1)]
     public async Task Each_role_grants_what_PHPs_role_permissions_grant(int role, int count)
@@ -98,10 +98,11 @@ public sealed class AccessTests
     }
 
     [Test]
-    public async Task Making_reports_is_granted_to_the_super_admin_and_the_two_gender_admins_and_no_other_role()
+    public async Task TC_REP_R89_02_sharing_reports_is_granted_to_the_super_admin_role_and_no_other()
     {
-        Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all'"), Is.EqualTo(3));
-        Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all' and roleid in (1, 3, 4)"), Is.EqualTo(3));
+        Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("access.role_permissions where permission = 'saved-reports:create:all' and roleid = 1"), Is.EqualTo(1));
+        Assert.That(await CountAsync("access.permissions where name = 'saved-reports:create:all' and description = 'Share reports with everyone who may open reports'"), Is.EqualTo(1));
     }
 
     [Test]

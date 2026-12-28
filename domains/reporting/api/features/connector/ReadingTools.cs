@@ -1,27 +1,29 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Classes.Api;
+using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
 
 namespace Tsr.Reporting.Api.Features.Connector;
 
-/// <summary>Each tool runs the code behind the route of the same report, as the member. ConnectorSlice has checked the limits, the access and the argument names before.</summary>
+/// <summary>The tools that read. Each runs the code behind the route of the same report, as the member. ConnectorSlice has checked the limits, the access and the argument names before.</summary>
 internal static class ReadingTools
 {
     private const int MostRows = 200;
     private const string OneClass = "A row of this report is one class: leave out level, country, city and search";
-    private const string NoPeriod = "The period of this report cannot be chosen: leave out from, to and days";
+    public const string NoPeriod = "The period of this report cannot be chosen: leave out from, to and days";
 
     public static async Task<ToolOutcome> ListReportsAsync(ToolCall call)
     {
         var services = call.Context.RequestServices;
         var groups = await ReportShelves.ListAsync(services.GetRequiredService<NpgsqlDataSource>(), call.Caller, ReportShelves.Entry.ForTool, call.Ct);
-        var canAsk = await services.GetRequiredService<Permissions>().CanAsync(call.Caller, ReportMakers.Permission, AccessTarget.None, call.Ct);
-        return new ToolOutcome(JsonSerializer.Serialize(new ReportsAnswer(groups, canAsk), ReportingJson.Answers.ReportsAnswer), false, Rows: groups.Sum(g => g.Reports.Count));
+        // Who may open reports may ask, and a call gets here only then.
+        return new ToolOutcome(JsonSerializer.Serialize(new ReportsAnswer(groups, CanAsk: true), ReportingJson.Answers.ReportsAnswer), false, Rows: groups.Sum(g => g.Reports.Count));
     }
 
     public static Task<ToolOutcome> ListFiguresAsync(ToolCall call)
@@ -53,31 +55,74 @@ internal static class ReadingTools
     public static async Task<ToolOutcome> AskAsync(ToolCall call)
     {
         var (filters, offset) = (call.Arguments.Filters(), call.Arguments.Offset());
+        var (made, bad) = QuestionOf(call, filters);
+        if (made is null)
+        {
+            return ToolOutcome.Refused(bad!);
+        }
+
+        var definition = PreviewOf(made);
+        var (report, refusal) = await OpenAsync(call, definition, filters, asked: made);
+        if (report is null)
+        {
+            return refusal!;
+        }
+
+        // A question has no key for open_figure.
+        var answer = AnswerOf(report, definition.Title, definition.Description, offset) with { Columns = [.. report.Definition.Columns.Select(c => ToolColumn.Of(c) with { Opens = false })] };
+        if (offset > 0)
+        {
+            return OutcomeOf(report, answer);
+        }
+
+        var (narrowed, tooMany) = Narrowed(made, report.By);
+        if (narrowed is null)
+        {
+            return ToolOutcome.Refused(tooMany!, definition.Key, definition.Version);
+        }
+
+        var services = call.Context.RequestServices;
+        var (from, to) = (filters.From is null ? null : answer.Period?.From, filters.To is null ? null : answer.Period?.To);
+        var number = await MadeReports.KeepQuestionAsync(
+            services.GetRequiredService<NpgsqlDataSource>(), call.Caller.UserId, call.Context.GetConnectedApp(), narrowed.ToJson(), report.By.Search, from, to,
+            services.GetRequiredService<TimeProvider>().GetUtcNow(), call.Ct);
+        return OutcomeOf(report, answer with { Question = number });
+    }
+
+    /// <summary>The question the arguments ask, as the body of a preview holds it; else why it is refused.</summary>
+    public static (MadeReport? Made, string? Refusal) QuestionOf(ToolCall call, ReportFilters filters)
+    {
         if (call.Arguments.Refusal is { } bad)
         {
-            return ToolOutcome.Refused(bad);
+            return (null, bad);
         }
 
         var asksDays = call.Arguments.Value("days").ValueKind != JsonValueKind.Undefined;
         if (asksDays && (filters.From ?? filters.To) is not null)
         {
-            return ToolOutcome.Refused("Give days, or from and to, not both");
+            return (null, "Give days, or from and to, not both");
         }
 
         var made = MadeReport.Parse(BodyOf(call.Arguments));
         if (!made.IsSuccess)
         {
-            return ToolOutcome.Refused(made.Error!);
+            return (null, made.Error);
         }
 
-        if (asksDays && !made.Value!.HasPeriod)
-        {
-            return ToolOutcome.Refused(NoPeriod);
-        }
+        return asksDays && !made.Value!.HasPeriod ? (null, NoPeriod) : (made.Value, null);
+    }
 
-        // The body holds the gender, as for a preview.
-        var definition = ReportFinder.DefinitionOf("preview", 1, "Preview", "A report being made; it is not saved.", made.Value!);
-        return await TableAsync(call, definition, definition.Description, filters, offset, asked: made.Value);
+    /// <summary>A question being asked, as a report to run. Its body holds the gender, as for a preview.</summary>
+    public static ReportDefinition PreviewOf(MadeReport made) => ReportFinder.DefinitionOf("preview", 1, "Preview", "A report being made; it is not saved.", made);
+
+    /// <summary>The question with the level, country and city it was narrowed to as conditions of it, so that keeping it needs nothing besides.</summary>
+    public static (MadeReport? Made, string? Refusal) Narrowed(MadeReport made, ReportNarrowing by)
+    {
+        var places = new[] { ("level", by.Level), ("country", by.Country), ("city", by.City) }
+            .Where(p => p.Item2 is not null)
+            .Select(p => new PlaceCondition(FigureCatalog.Fields.Single(f => f.Key == p.Item1), [p.Item2!]));
+        var narrowed = ReportFinder.Parse((made with { Places = [.. made.Places, .. places] }).ToJson());
+        return narrowed.IsSuccess ? (narrowed.Value, null) : (null, narrowed.Error);
     }
 
     public static async Task<ToolOutcome> OpenFigureAsync(ToolCall call)
@@ -131,14 +176,21 @@ internal static class ReadingTools
             JsonSerializer.Serialize(answer, ReportingJson.Answers.FigureRowsAnswer), false, definition.Key, definition.Version, data.Gender, by.Level, by.Search is not null, found.Rows.Count);
     }
 
-    private static Task<(ReportDefinition? Definition, Platform.Api.MadeReportSaved? Saved, Microsoft.AspNetCore.Http.IResult? Refusal)> FindAsync(ToolCall call, string key) =>
+    private static Task<(ReportDefinition? Definition, MadeReportSaved? Saved, IResult? Refusal)> FindAsync(ToolCall call, string key) =>
         ReportFinder.FindAsync(call.Context.RequestServices.GetRequiredService<NpgsqlDataSource>(), call.Caller, key, call.Ct);
 
-    private static async Task<ToolOutcome> TableAsync(ToolCall call, ReportDefinition definition, string description, ReportFilters filters, int offset, MadeReport? asked = null)
+    private static async Task<ToolOutcome> TableAsync(ToolCall call, ReportDefinition definition, string description, ReportFilters filters, int offset)
+    {
+        var (report, refusal) = await OpenAsync(call, definition, filters);
+        return report is null ? refusal! : OutcomeOf(report, AnswerOf(report, definition.Title, description, offset));
+    }
+
+    /// <summary>The report run for the member with these filters, or why a tool does not answer it.</summary>
+    public static async Task<(FilteredReport? Report, ToolOutcome? Refusal)> OpenAsync(ToolCall call, ReportDefinition definition, ReportFilters filters, MadeReport? asked = null)
     {
         if (!TakesPeriod(definition) && (filters.From ?? filters.To) is not null)
         {
-            return ToolOutcome.Refused(NoPeriod, definition.Key, definition.Version);
+            return (null, ToolOutcome.Refused(NoPeriod, definition.Key, definition.Version));
         }
 
         var services = call.Context.RequestServices;
@@ -147,25 +199,27 @@ internal static class ReadingTools
             call.Context, services.GetRequiredService<ClassReports>(), call.Caller, definition, filters, services.GetRequiredService<ReportLimits>(), call.Ct);
         if (report is null)
         {
-            return await call.RefuseAsync(refusal!, definition.Key, definition.Version);
+            return (null, await call.RefuseAsync(refusal!, definition.Key, definition.Version));
         }
 
-        var (data, table, by, total) = (report.Data, report.Table, report.By, report.Lines.Count);
-        if ((OtherGender(filters, data) ?? UnknownPlace(asked, table)) is { } wrong)
-        {
-            return ToolOutcome.Refused(wrong, definition.Key, definition.Version);
-        }
-
-        // A question has no key for open_figure.
-        var columns = report.Definition.Columns.Select(ToolColumn.Of).Select(c => asked is null ? c : c with { Opens = false });
-        var answer = new TableAnswer(
-            definition.Title, description, ReportRunning.PeriodOf(definition, data),
-            new ToolFilters(data.Gender, data.GenderChoices, by.Level, table.Levels, by.Country, table.Countries, by.City, table.Cities, by.Search),
-            definition.ScopeNote, [.. columns],
-            [.. report.Lines.Skip(offset).Take(MostRows).Select(l => new ToolRow(l.ClassId, l.Cells))], total, Next(offset, total));
-        return new ToolOutcome(
-            JsonSerializer.Serialize(answer, ReportingJson.Answers.TableAnswer), false, definition.Key, definition.Version, data.Gender, by.Level, by.Search is not null, total);
+        return (OtherGender(filters, report.Data) ?? UnknownPlace(asked, report.Table)) is { } wrong
+            ? (null, ToolOutcome.Refused(wrong, definition.Key, definition.Version))
+            : (report, null);
     }
+
+    public static TableAnswer AnswerOf(FilteredReport report, string title, string description, int offset)
+    {
+        var (definition, data, table, by, total) = (report.Definition, report.Data, report.Table, report.By, report.Lines.Count);
+        return new TableAnswer(
+            title, description, ReportRunning.PeriodOf(definition, data),
+            new ToolFilters(data.Gender, data.GenderChoices, by.Level, table.Levels, by.Country, table.Countries, by.City, table.Cities, by.Search),
+            definition.ScopeNote, [.. definition.Columns.Select(ToolColumn.Of)],
+            [.. report.Lines.Skip(offset).Take(MostRows).Select(l => new ToolRow(l.ClassId, l.Cells))], total, Next(offset, total));
+    }
+
+    public static ToolOutcome OutcomeOf(FilteredReport report, TableAnswer answer) => new(
+        JsonSerializer.Serialize(answer, ReportingJson.Answers.TableAnswer), false, report.Definition.Key, report.Definition.Version, report.Data.Gender, report.By.Level,
+        report.By.Search is not null, answer.TotalRows);
 
     // The screen shows the gender the person may see instead of the one asked for; an AI app would give the figures the wrong name.
     private static string? OtherGender(ReportFilters filters, ClassReportData data) =>

@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: live on the server and in the web app since 0.15.39; on phones with app 2.1.0, not yet released; a member's own AI app reads them through the [connector](connector.md)
+Owner domain: `reporting` · Status: live on the server and in the web app since 0.15.39; on phones with app 2.1.0, not yet released; saved and latest questions are not yet released; a member's own AI app reads them through the [connector](connector.md)
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
@@ -8,7 +8,7 @@ An administrator or coordinator opens a report that is described once, always as
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
 - **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log, the message to one teacher and the record of its opening.
-- **In scope:** making a report of any figures, saving it, changing, copying, sharing and deleting it, for those who may make reports.
+- **In scope:** making a report of any figures, saving it under a short name, changing, copying and deleting it, for everyone who may open reports; sharing it, for those who may share; the latest questions asked through an AI app ([connector.md](connector.md)).
 - **Out of scope:** an assistant inside TSR (a member's own AI app: [connector.md](connector.md)); showing earlier versions; sharing with chosen people only; sending without a person, free text or several teachers at once; reports that name students; named regions.
 
 The reports, in the order of the weekly check. All start Class, Level, Teacher, except Active teachers, whose row is a teacher; all are version 1.
@@ -32,7 +32,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 "Class order" is gender, level order, class id. The last completed week is Sunday to Saturday, of the UTC day.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB list" is `db/tests/SavedClassListTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`, "DB made" is `db/tests/MadeReportTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
+"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB list" is `db/tests/SavedClassListTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`, "DB made" is `db/tests/MadeReportTests.cs`, "DB connector" is `db/tests/ConnectorSavedTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -74,7 +74,10 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R56 | The system SHALL offer Active teachers: for each teacher of the gender shown, the classes taught and attended, as today's report; a filter SHALL keep a teacher one of whose classes it matches | Who is teaching | Must | Test: DB list `TC_REP_R56_01...` to `_03`; Hurl `report-lists.hurl` |
 | REP-R57 | The system SHALL offer the Weekly report, with the classes, order and weeks of today's, as a table of classes and weeks on a wide window and week by week on a phone | A year at a glance; a phone has no room for it | Should | Test: DB class `TC_REP_R57_01...` to `_04`; Hurl `report-weeks.hurl`; App `TC-REP-R57-06` |
 | REP-R58 | WHEN someone follows the address of a hidden report THEN the app SHALL open the saved report that replaced it; its everyday words SHALL find that report in search | Saved links keep working | Must | Test: App `TC-REP-R58-01` (`replaced_reports_router_test.dart`), `-02` and `-03` (`app_router_test.dart`), `TC-REP-R58-04` (`destinations_test.dart`); Patrol `persona_gents_admin_weeks_test.dart` |
-| REP-R22 | Making reports SHALL need its own permission, checked by the server | | Must | Test: DB made `TC_REP_R22_01...`; Hurl `report-preview.hurl` |
+| REP-R22 | The server SHALL check who may make reports and who may share them | | Must | Test: DB made `TC_REP_R22_01...`; Hurl `report-preview.hurl` |
+| REP-R89 | A person who may open reports SHALL be able to ask new questions and save them for themselves; sharing SHALL need the permission to share reports | Keeping one's own question harms nobody; a common one reaches everyone | Must | Test: DB connector `TC_REP_R89_01...`, `_02`; `db/tests/AccessTests.cs` |
+| REP-R100 | WHEN a person saves a question THEN they SHALL be able to give it a short name, unique among their own | Asked again by name | Must | Test: DB connector `TC_REP_R100_01...` to `_03`; Hurl `report-make.hurl` |
+| REP-R106 | People who may share SHALL be able to make a question common, with a short name unique among common ones, in TSR | One name, one common question | Must | Test: DB connector `TC_REP_R106_01...`, `_02` |
 | REP-R59 | The system SHALL run a report made of any class figures together, in the chosen column order | | Must | Test: DB made `TC_REP_R59_01...`; `MadeReport.Tests.cs` |
 | REP-R60 | The system SHALL give each figure the same number, for the same class and days, as the ready-made report it comes from | One truth | Must | Test: DB made `TC_REP_R60_01...`; `ClassCounts.Tests.cs` |
 | REP-R61 | WHERE a report has conditions, the system SHALL list only the rows that meet all of them (a figure at least, at most or equal to a number; a level, country or city that is one of those chosen) | | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R61_01...`, `_02`; DB made |
@@ -84,7 +87,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R65 | IF there is nothing to count THEN a made report SHALL show the figure as empty, and a condition on it SHALL NOT match | 0% attendance is not "no attendance taken" | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R65_01...`; DB made |
 | REP-R66 | The system SHALL state the conditions, the grouping and the order in words with the report | | Must | Test: `MadeReport.Tests.cs` `TC_REP_R66_01...`; DB made; in the file: DB saving `TC_REP_R66_02...` |
 | REP-R71 | IF a report names a figure that does not exist THEN the system SHALL say which one, and SHALL NOT run the rest | The rest looks whole | Must | Test: `MadeReport.Tests.cs` `TC_REP_R71_01...`; DB made; DB saving `TC_REP_R71_03...` |
-| REP-R67 | WHERE a person may make reports, the system SHALL let them start from nothing or from a copy of a report, choose its title, columns, conditions, grouping, order, period and gender, and see the result before saving | | Must | Test: DB saving `TC_REP_R67_02...`, `_03`; App `TC-REP-R67-01`; Patrol `persona_gents_admin_make_report_test.dart` |
+| REP-R67 | WHERE a person may open reports, the system SHALL let them start from nothing or from a copy of a report, choose its title, columns, conditions, grouping, order, period and gender, and see the result before saving | | Must | Test: DB saving `TC_REP_R67_02...`, `_03`; App `TC-REP-R67-01`; Patrol `persona_gents_admin_make_report_test.dart` |
 | REP-R6 | The system SHALL NOT let anyone change a ready-made report | | Must | Test: DB saving `TC_REP_R6_01...`; Hurl `report-make.hurl` |
 | REP-R68 | The system SHALL keep a made report private to its maker until they share it, and then list it for everyone who may open reports | | Must | Test: DB saving `TC_REP_R68_01...`; Hurl `report-make.hurl` |
 | REP-R5 | WHEN a report is changed THEN the system SHALL keep the earlier version and who changed it | | Should | Test: DB saving `TC_REP_R5_01...` |
@@ -113,14 +116,15 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 - **Subjects taught:** weeks are Monday to Sunday, as in the report it replaces (the other saved reports use Sunday to Saturday); "Conducted" is a subject taught with no topic written.
 - **Active teachers:** a teacher is listed by their own gender, for classes of that same gender; the classes attended are among those the reader may see.
 - **The button** is on the six weekly reports only. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
-- **Made reports** need `saved-reports:create` (super admin and the gents and ladies admins) as well as `reports:read`. The reader's filters and the conditions on level, country and city choose the classes; then they are grouped; then the conditions on figures are checked on the row as shown. A teacher is one member, not one name; a city is one of its country; classes without the value are one group without a name. Empty cells are last in any order, ties are in class order.
-- **A made report** is found like a ready-made one, by its key, so an app that knows no made reports lists, opens and downloads a shared one. It opens with the gender and the days (7, 28, 90 or 365, up to yesterday) it was saved with; the reader may ask for others. Another's private report answers as one that does not exist. The app asks for the list again when another person signs in on the same device (App `saved_report_list_person_test.dart`). A maker who may no longer make reports still opens and deletes theirs. At most 100 a person.
+- **Made reports** need `reports:read` to ask, preview, save, change and copy; sharing with everyone also needs `saved-reports:create` (the super admin role, and those given it by name). The reader's filters and the conditions on level, country and city choose the classes; then they are grouped; then the conditions on figures are checked on the row as shown. A teacher is one member, not one name; a city is one of its country; classes without the value are one group without a name. Empty cells are last in any order, ties are in class order.
+- **A made report** is found like a ready-made one, by its key, so an app that knows no made reports lists, opens and downloads a shared one. It opens with the gender and the days (7, 28, 90 or 365, up to yesterday) it was saved with; the reader may ask for others. Another's private report answers as one that does not exist. The app asks for the list again when another person signs in on the same device (App `saved_report_list_person_test.dart`). A maker who may no longer share still changes and deletes theirs, and may stop sharing them. At most 100 a person. A report may have a short name: a maker's own are unique, and so are the shared ones, ignoring case; a report saved through an AI app shows that app to its maker only.
+- **A latest question** is a report by the key `asked-{number}`, for its owner only: it runs, opens, downloads and is copied like a made one, and cannot be changed or shared. Its search text and fixed dates are not part of the key: whoever runs it gives them as filters. Saved under a short name (in TSR or in the AI app) it becomes a private report with a period in days; one with a search cannot be saved.
 - **A copy** of a ready-made report is offered for Class summary and MCQ adherence, whose every column is a figure of the engine.
 - **"Opened by"** is the latest opening of the last 7 days of the same report, for the class's present teacher.
 
 ## 6. Interfaces
 - **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), the rows behind a figure, and the form that makes a report. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
-- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}`; for made reports `POST /saved-reports`, `PUT` and `DELETE /{key}`, `PUT /{key}/sharing`, `GET /{key}/definition`, `GET /saved-reports/figures` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
+- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}`; for made reports `POST /saved-reports`, `PUT` and `DELETE /{key}`, `PUT /{key}/sharing`, `PUT /{key}/short-name`, `GET /{key}/definition`, `GET /saved-reports/figures`; for latest questions `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
 - **Events:** none.
 
 ## 7. Data
@@ -128,7 +132,7 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 
 `platform.report_messages` (opener's user id, teacher's member number, class, report, time): never the number or the text; a member's rows, as opener or teacher, are deleted when their account deletion is completed. No retention limit yet.
 
-`platform.made_reports` (maker's user id, shared, version, times) and `platform.made_report_versions` (title, definition, who changed it, time): append only until the report is deleted. When the maker's account deletion is completed the private ones are deleted and the shared ones name nobody.
+`platform.made_reports` (maker's user id, shared, short name, app, version, times) and `platform.made_report_versions` (title, definition, who changed it, time): append only until the report is deleted. When the maker's account deletion is completed the private ones are deleted and the shared ones name nobody. `platform.report_questions`: see [connector.md](connector.md).
 
 ## 8. Decisions in force
 | ID | Decision | Reason |

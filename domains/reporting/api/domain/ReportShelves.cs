@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Npgsql;
 using Tsr.Platform.Api;
 using Tsr.Shared.Api;
@@ -9,12 +10,17 @@ internal static class ReportShelves
 {
     public const string SharedByStaff = "Shared by staff";
 
-    // A tool's answer has no layout.
+    // A tool's answer has no layout. Only a made report has a short name and Mine; MadeWith, the AI app it was saved through, is for its maker.
     internal sealed record Entry(
-        string Key, string Title, string Description, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Layout)
+        string Key, string Title, string Description,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Layout,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ShortName = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MadeWith = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Mine = null)
     {
-        /// <summary>The entry without its layout, and without the name of who made another's report.</summary>
-        public static Entry ForTool(Entry entry, bool anothers) => entry with { Layout = null, Description = anothers ? SharedByStaff : entry.Description };
+        /// <summary>The entry with what a tool gives: no layout, and not the name of who made another's report.</summary>
+        public static Entry ForTool(Entry entry, bool anothers) =>
+            entry with { Layout = null, MadeWith = null, Mine = null, Description = anothers ? SharedByStaff : entry.Description };
     }
 
     internal sealed record Group(string Title, IReadOnlyList<Entry> Reports);
@@ -35,7 +41,14 @@ internal static class ReportShelves
     }
 
     private static Group Made(string title, IEnumerable<MadeReportSaved> reports, Caller caller) =>
-        new(title, [.. reports.Select(r => new Entry(ReportFinder.KeyOf(r.Id), r.Title, ReportFinder.MakerOf(r, caller), LayoutName(ReportLayout.Table)))]);
+        new(title, [.. reports.Select(r => EntryOf(r, caller))]);
+
+    private static Entry EntryOf(MadeReportSaved report, Caller caller)
+    {
+        var mine = report.MakerId == caller.UserId;
+        var madeWith = mine && report.App is { } app ? ConnectedAppTitles.Of(app) : null;
+        return new(ReportFinder.KeyOf(report.Id), report.Title, ReportFinder.MakerOf(report, caller), LayoutName(ReportLayout.Table), report.ShortName, madeWith, mine);
+    }
 
     private static string LayoutName(ReportLayout layout) => layout switch
     {

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/report_draft.dart';
+import '../models/saved_question.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 
@@ -16,6 +17,9 @@ class SavedReportsRepository {
 
   String _path(String key) =>
       '${AppConstants.savedReportsEndpoint}/${Uri.encodeComponent(key)}';
+
+  String _questionPath(String key) =>
+      '${AppConstants.reportQuestionsEndpoint}/${Uri.encodeComponent(key)}';
 
   Map<String, dynamic> _filters({
     int? gender,
@@ -124,6 +128,10 @@ class SavedReportsRepository {
             data: definition,
           )
         : await _apiClient.put<dynamic>(_path(key), data: definition);
+    return _keyOf(body);
+  }
+
+  String _keyOf(dynamic body) {
     if (body is! Map<String, dynamic> || body['key'] is! String) {
       throw const FormatException('saved report: no key');
     }
@@ -134,6 +142,35 @@ class SavedReportsRepository {
       .put<dynamic>('${_path(key)}/sharing', data: {'shared': shared});
 
   Future<void> remove(String key) => _apiClient.delete<dynamic>(_path(key));
+
+  /// The latest [count] queries, newest first.
+  Future<List<SavedQuestion>> questions(int count) async =>
+      SavedQuestion.listFromJson(
+        await _apiClient.get<dynamic>(
+          AppConstants.reportQuestionsEndpoint,
+          queryParameters: {'count': count},
+        ),
+      );
+
+  /// Saves a latest query as a report of one's own. Answers its key. [days] is
+  /// for one with fixed days.
+  Future<String> saveQuestion(
+    String key, {
+    required String shortName,
+    int? days,
+  }) async => _keyOf(
+    await _apiClient.post<dynamic>(
+      '${_questionPath(key)}/save',
+      data: {'shortName': shortName, 'days': ?days},
+    ),
+  );
+
+  Future<void> removeQuestion(String key) =>
+      _apiClient.delete<dynamic>(_questionPath(key));
+
+  /// A null [shortName] clears it.
+  Future<void> setShortName(String key, String? shortName) => _apiClient
+      .put<dynamic>('${_path(key)}/short-name', data: {'shortName': shortName});
 
   /// The message for one class. With [open] the server records the opening and
   /// adds the number; without it nothing is recorded.

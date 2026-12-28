@@ -40,6 +40,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<ReportMessageEntry> ReportMessages => Set<ReportMessageEntry>();
 
+    public DbSet<ReportQuestionEntry> ReportQuestions => Set<ReportQuestionEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -101,6 +103,20 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             report.Property(r => r.CreatedAt).HasDefaultValueSql("now()");
             report.Property(r => r.UpdatedAt).HasDefaultValueSql("now()");
             report.HasIndex(r => r.UserId).HasDatabaseName("idx_made_reports_user");
+            report.Property(r => r.ShortName).HasMaxLength(40);
+            report.Property(r => r.App).HasMaxLength(50);
+            // A maker's names are their own, and a shared name is one for everyone; a report without a name is in neither.
+            report.HasIndex(r => new { r.UserId, r.ShortName }).IsUnique().HasDatabaseName("uq_made_reports_user_short_name");
+            report.HasIndex(r => r.ShortName).IsUnique().HasFilter("shared").HasDatabaseName("uq_made_reports_shared_short_name");
+        });
+
+        modelBuilder.Entity<ReportQuestionEntry>(question =>
+        {
+            question.ToTable("report_questions");
+            question.Property(q => q.App).HasMaxLength(50);
+            question.Property(q => q.Definition).HasColumnType("jsonb");
+            question.Property(q => q.Times).HasDefaultValue(1);
+            question.HasIndex(q => new { q.UserId, q.LastAskedAt }).HasDatabaseName("idx_report_questions_user");
         });
 
         modelBuilder.Entity<MadeReportVersionEntry>(version =>
@@ -314,6 +330,34 @@ internal sealed class MadeReportEntry
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    public string? ShortName { get; set; }
+
+    public string? App { get; set; }
+}
+
+/// <summary>A question a member asked through an AI app: what was asked, never an answer. One row for each different question of a person.</summary>
+internal sealed class ReportQuestionEntry
+{
+    public int Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string? App { get; set; }
+
+    public string Definition { get; set; } = "{}";
+
+    public string? Search { get; set; }
+
+    public DateOnly? FromDate { get; set; }
+
+    public DateOnly? ToDate { get; set; }
+
+    public DateTimeOffset FirstAskedAt { get; set; }
+
+    public DateTimeOffset LastAskedAt { get; set; }
+
+    public int Times { get; set; }
 }
 
 /// <summary>One version of a made report, append only: what it was called, what it showed, and who changed it (null once their account is deleted).</summary>

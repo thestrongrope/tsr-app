@@ -54,8 +54,10 @@ void main() {
   const binding =
       'Claude Code wants to connect to TSR as you. It can read the reports '
       'you may open, with class codes and teachers\' names. What it reads goes '
-      'to the company behind Claude Code. It cannot see students, phone '
-      'numbers or emails, and cannot send messages.';
+      'to the company behind Claude Code. It can also save queries for you, '
+      'which only you see; TSR keeps what was asked, not the answers. It '
+      'cannot see students, phone numbers or emails, and cannot send '
+      'messages.';
   const warning =
       'Only allow this if you just started it yourself in Claude Code. Never '
       'send anyone the address of the page that opens next.';

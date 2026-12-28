@@ -501,21 +501,18 @@ void main() {
     });
   });
 
-  testWidgets('only someone who may make reports is offered it', (
-    tester,
-  ) async {
-    await _pump(tester, _app(_Reports(), at: AppRoutes.adminReports));
-    expect(find.text('Make a report'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox());
+  testWidgets('everyone who may open reports is offered Make a report and '
+      'My queries', (tester) async {
     await _pump(
       tester,
       _app(
         _Reports(),
         at: AppRoutes.adminReports,
-        permissions: const ['reports:read:all'],
+        permissions: const ['reports:read:gender'],
       ),
     );
-    expect(find.text('Make a report'), findsNothing);
+
+    expect(find.text('Make a report'), findsOneWidget);
+    expect(find.text('My queries'), findsOneWidget);
   });
 }

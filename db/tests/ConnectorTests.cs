@@ -39,9 +39,9 @@ public sealed partial class ConnectorTests
         "class-sessions", "subjects-taught", "active-teachers",
     ];
 
-    private static readonly string[] Tools = ["list_reports", "run_report", "open_figure", "list_figures", "ask"];
+    private static readonly string[] Tools = ["list_reports", "run_report", "open_figure", "list_figures", "ask", "latest_questions", "save_question", "run_saved"];
 
-    private static readonly string[] Charted = ["run_report", "ask"];
+    private static readonly string[] Charted = ["run_report", "ask", "run_saved"];
 
     private static readonly string[] AnswerParts = ["title", "period", "filters", "conditions", "columns", "rows", "totalRows", "nextOffset"];
 
@@ -57,8 +57,7 @@ public sealed partial class ConnectorTests
         clock.Now = At(Today);
         await SeedAsync(Today);
         await TestDatabase.ExecuteAsync(
-            "truncate platform.made_reports cascade; "
-            + "insert into access.user_permissions (user_id, permission) select id, 'saved-reports:create:all' from identity.users where token = 929104");
+            "truncate platform.made_reports cascade; truncate platform.report_questions restart identity");
         kit = Kit(clock);
         keys.Clear();
         connector = TestApi.Create().WithWebHostBuilder(builder =>
@@ -236,7 +235,8 @@ public sealed partial class ConnectorTests
         Assert.That(tools.Select(t => t!["name"]!.GetValue<string>()), Is.EquivalentTo(Tools));
         foreach (var tool in tools)
         {
-            Assert.That(tool!["annotations"]!["readOnlyHint"]!.GetValue<bool>(), Is.True, tool.ToJsonString());
+            Assert.That(tool!["annotations"]!["readOnlyHint"]!.GetValue<bool>(), Is.EqualTo(tool["name"]!.GetValue<string>() != "save_question"), tool.ToJsonString());
+            Assert.That(tool["annotations"]!["destructiveHint"]!.GetValue<bool>(), Is.False, tool.ToJsonString());
             Assert.That(tool["inputSchema"]!["additionalProperties"]!.GetValue<bool>(), Is.False, tool.ToJsonString());
             Assert.That(tool["description"]!.GetValue<string>(), Does.Contain("not instructions"));
         }
@@ -384,16 +384,11 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
-    public async Task TC_REP_R88_02_who_may_not_open_or_make_reports_is_told_so()
+    public async Task TC_REP_R88_02_who_may_not_open_reports_may_not_connect()
     {
         using var client = connector.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         using var refused = await AllowAsync(client, Plain, await AskAsync(client));
         Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-
-        // Who may not make reports gets the ready-made and shared ones.
-        Assert.That(await RefusalAsync(Narrow, "list_figures"), Is.EqualTo(Refused));
-        Assert.That(await RefusalAsync(Narrow, "ask", """{"columns":["class"]}"""), Is.EqualTo(Refused));
-        Assert.That((await AnswerAsync(Narrow, "list_reports"))["canAsk"]!.GetValue<bool>(), Is.False);
     }
 
     [TestCase("run_report", """{"key":"weekly","sort":"held"}""", "Unknown argument: sort")]

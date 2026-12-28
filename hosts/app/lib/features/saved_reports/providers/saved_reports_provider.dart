@@ -5,6 +5,7 @@ import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../reports/providers/reports_provider.dart';
+import '../models/saved_question.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 import '../repositories/saved_reports_repository.dart';
@@ -49,6 +50,18 @@ final savedReportListProvider =
       final groups = await ref.watch(savedReportsRepositoryProvider).list();
       ref.keepAlive();
       return groups;
+    }, retry: (retryCount, error) => null);
+
+/// How many latest queries the page asks for.
+const latestQuestionCount = 20;
+
+/// The person's latest queries (535). Not kept: the page asks each time.
+final latestQuestionsProvider =
+    FutureProvider.autoDispose<List<SavedQuestion>>((ref) {
+      ref.watch(currentUserProvider.select((user) => user?.id));
+      return ref
+          .watch(savedReportsRepositoryProvider)
+          .questions(latestQuestionCount);
     }, retry: (retryCount, error) => null);
 
 /// No automatic retry: the screen shows why it failed and offers one.

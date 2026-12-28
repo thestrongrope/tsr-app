@@ -130,6 +130,7 @@ class AppConstants {
   static const String reportsMcqSummaryDownloadAllEndpoint =
       '/reports/mcq-summary/download-all';
   static const String savedReportsEndpoint = '/saved-reports';
+  static const String reportQuestionsEndpoint = '/report-questions';
   static const String connectedAppsEndpoint = '/connected-apps';
   static const String adminConnectedAppsEndpoint = '/admin/connected-apps';
   static const String reportsThisWeekEndpoint = '/reports/this-week';

@@ -1,4 +1,5 @@
-# GET /me/permissions for the gents and ladies admins on the new API: the number of permissions and the end of the list, which has saved-reports:create:all.
+# GET /me/permissions for the gents and ladies admins on the new API: the number of permissions and the end of the list, which is PHP's: these roles
+# share reports only when given saved-reports:create by name.
 # The rest of the answer is asserted in me-permissions.hurl. Runs on the new API only (tools/access-contract.sh dev|test). Variables as me-permissions.hurl.
 # Gents admin, role 3
 POST {{emulator_url}}/projects/{{project_id}}/accounts
@@ -18,16 +19,15 @@ GET {{base_url}}/me/permissions
 Authorization: Bearer {{gentsadmin_token}}
 HTTP 200
 [Asserts]
-jsonpath "$.permissions" count == 42
-jsonpath "$.permissions[33]" == "saved-reports:create:all"
-jsonpath "$.permissions[34]" == "sessions:create:gender"
-jsonpath "$.permissions[35]" == "sessions:read:enrolled"
-jsonpath "$.permissions[36]" == "sessions:update:gender"
-jsonpath "$.permissions[37]" == "students:enrol:gender"
-jsonpath "$.permissions[38]" == "students:link:gender"
-jsonpath "$.permissions[39]" == "syllabus:read:all"
-jsonpath "$.permissions[40]" == "teachers:lookup:gender"
-jsonpath "$.permissions[41]" == "teachers:read:gender"
+jsonpath "$.permissions" count == 41
+jsonpath "$.permissions[33]" == "sessions:create:gender"
+jsonpath "$.permissions[34]" == "sessions:read:enrolled"
+jsonpath "$.permissions[35]" == "sessions:update:gender"
+jsonpath "$.permissions[36]" == "students:enrol:gender"
+jsonpath "$.permissions[37]" == "students:link:gender"
+jsonpath "$.permissions[38]" == "syllabus:read:all"
+jsonpath "$.permissions[39]" == "teachers:lookup:gender"
+jsonpath "$.permissions[40]" == "teachers:read:gender"
 
 # Ladies admin, role 4
 POST {{emulator_url}}/projects/{{project_id}}/accounts
@@ -47,13 +47,12 @@ GET {{base_url}}/me/permissions
 Authorization: Bearer {{ladiesadmin_token}}
 HTTP 200
 [Asserts]
-jsonpath "$.permissions" count == 42
-jsonpath "$.permissions[33]" == "saved-reports:create:all"
-jsonpath "$.permissions[34]" == "sessions:create:gender"
-jsonpath "$.permissions[35]" == "sessions:read:enrolled"
-jsonpath "$.permissions[36]" == "sessions:update:gender"
-jsonpath "$.permissions[37]" == "students:enrol:gender"
-jsonpath "$.permissions[38]" == "students:link:gender"
-jsonpath "$.permissions[39]" == "syllabus:read:all"
-jsonpath "$.permissions[40]" == "teachers:lookup:gender"
-jsonpath "$.permissions[41]" == "teachers:read:gender"
+jsonpath "$.permissions" count == 41
+jsonpath "$.permissions[33]" == "sessions:create:gender"
+jsonpath "$.permissions[34]" == "sessions:read:enrolled"
+jsonpath "$.permissions[35]" == "sessions:update:gender"
+jsonpath "$.permissions[36]" == "students:enrol:gender"
+jsonpath "$.permissions[37]" == "students:link:gender"
+jsonpath "$.permissions[38]" == "syllabus:read:all"
+jsonpath "$.permissions[39]" == "teachers:lookup:gender"
+jsonpath "$.permissions[40]" == "teachers:read:gender"

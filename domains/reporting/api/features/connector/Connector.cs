@@ -10,7 +10,6 @@ using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Npgsql;
-using Tsr.Access.Api;
 using Tsr.Classes.Api;
 using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
@@ -20,7 +19,7 @@ namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
 // identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
-// for list_figures and ask saved-reports:create (403), the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
+// the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
 /// <summary>The day of the last clean-up of old rows by this process.</summary>
 internal sealed class ConnectorDay
@@ -113,8 +112,7 @@ internal static partial class ConnectorSlice
     private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call)
     {
         var services = call.Context.RequestServices;
-        if (!await services.GetRequiredService<ClassReports>().MayReadAsync(call.Caller, call.Ct)
-            || (tool.Makes && !await services.GetRequiredService<Permissions>().CanAsync(call.Caller, ReportMakers.Permission, AccessTarget.None, call.Ct)))
+        if (!await services.GetRequiredService<ClassReports>().MayReadAsync(call.Caller, call.Ct))
         {
             return await call.RefuseAsync(ReportOpening.Refused(noAccess: true, invalid: null));
         }

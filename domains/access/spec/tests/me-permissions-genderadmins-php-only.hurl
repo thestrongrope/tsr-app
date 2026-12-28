@@ -1,4 +1,4 @@
-# GET /me/permissions for the gents and ladies admins on PHP: the number of permissions and the end of the list, which PHP has without saved-reports:create:all.
+# GET /me/permissions for the gents and ladies admins on PHP: the number of permissions and the end of the list.
 # The rest of the answer is asserted in me-permissions.hurl. Runs on PHP only (tools/access-contract.sh parity). Variables as me-permissions.hurl.
 # Gents admin, role 3
 POST {{emulator_url}}/projects/{{project_id}}/accounts

@@ -9,6 +9,19 @@ namespace Tsr.Shared.Api;
 /// </summary>
 public sealed record ConnectionRoute;
 
+/// <summary>The name a person reads of a connected AI app. identity keeps the list of apps; reporting names the one a saved or asked question came through.</summary>
+public static class ConnectedAppTitles
+{
+    /// <summary>An app since taken off the list keeps its stored name.</summary>
+    public static string Of(string app) => app switch
+    {
+        "claude-code" => "Claude Code",
+        "claude" => "Claude",
+        "chatgpt" => "ChatGPT",
+        _ => app,
+    };
+}
+
 public static class ConnectionRouteExtensions
 {
     private const string AppKey = "tsr.connected-app";
