@@ -8,6 +8,8 @@ import 'package:the_strong_rope/core/version/startup_alert_host.dart';
 import 'package:the_strong_rope/core/version/version_gate.dart';
 import 'package:the_strong_rope/core/version/version_provider.dart';
 
+import '../../support/broken_links.dart';
+
 /// Dismissals held in memory, so the test needs no Hive box.
 class _MemoryStore extends StartupAlertStore {
   int? release;
@@ -107,6 +109,22 @@ void main() {
       expect(store.release, 16);
     },
   );
+
+  testWidgets('a store that cannot be opened closes the prompt and says so', (
+    tester,
+  ) async {
+    breakLinks(tester);
+    final store = _MemoryStore();
+    await tester.pumpWidget(_app(store: store, check: () async => _check()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Update available'), findsNothing);
+    expect(find.textContaining("Couldn't open the store"), findsOneWidget);
+    // Not a dismissal: the next start asks again.
+    expect(store.release, isNull);
+  });
 
   testWidgets('a dismissed release is not shown again on the next launch', (
     tester,
