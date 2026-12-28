@@ -111,7 +111,7 @@ Authorization: {{auth_r2_coord}}
 HTTP 200
 [Asserts]
 jsonpath "$.groups[0].title" == "Shared by staff"
-jsonpath "$.groups[0].reports[*].key" includes "{{key}}"
+jsonpath "$.groups[0].reports[?(@.key == '{{key}}')].description" exists
 jsonpath "$.groups[0].reports[0].layout" == "table"
 
 GET {{base_url}}/saved-reports/{{key}}
