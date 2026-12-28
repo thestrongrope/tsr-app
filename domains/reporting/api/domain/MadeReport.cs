@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Tsr.Shared.Api;
 
@@ -19,24 +20,28 @@ internal sealed record PlaceCondition(ReportColumn Field, IReadOnlyList<string> 
 
 /// <summary>
 /// A report someone made: any columns of <see cref="FigureCatalog"/> with conditions, a grouping and an order. <paramref name="Columns"/> are the ones it shows: with a grouping, the group and its number of classes come first.
-/// <paramref name="GroupBy"/> is null for a row a class, <paramref name="OrderBy"/> for the class order.
+/// <paramref name="GroupBy"/> is null for a row a class, <paramref name="OrderBy"/> for the class order. <paramref name="Gender"/> and <paramref name="Days"/> (back from yesterday) are what it opens with; the reader may ask for others.
 /// </summary>
 internal sealed record MadeReport(
-    IReadOnlyList<ReportColumn> Columns, IReadOnlyList<PlaceCondition> Places, IReadOnlyList<FigureCondition> Conditions, ReportColumn? GroupBy, ReportColumn? OrderBy, bool Descending)
+    IReadOnlyList<ReportColumn> Columns, IReadOnlyList<PlaceCondition> Places, IReadOnlyList<FigureCondition> Conditions, ReportColumn? GroupBy, ReportColumn? OrderBy, bool Descending,
+    int? Gender = null, int? Days = null)
 {
     private const int MostConditions = 20;
     private const int MostChoices = 100;
     private const int MostText = 100;
     private const decimal MostValue = 1_000_000_000;
 
-    private static readonly string[] Groupings = ["teacher", "level", "city", "country"];
-    private static readonly string[] PlaceFields = ["level", "country", "city"];
+    public static IReadOnlyList<string> Groupings { get; } = ["teacher", "level", "city", "country"];
+
+    public static IReadOnlyList<string> PlaceFields { get; } = ["level", "country", "city"];
+
+    public static IReadOnlyList<int> Periods { get; } = [7, 28, 90, 365];
 
     /// <summary>Whether a figure shown or asked about follows the period; a report without one states none.</summary>
     public bool HasPeriod => Columns.Concat(Conditions.Select(c => c.Figure)).Any(FigureCatalog.FollowsThePeriod);
 
     /// <summary>
-    /// Reads <c>{columns: [key], conditions: [{field, is: atLeast|atMost|equal, value} or {field, is: oneOf, values: [text]}], groupBy, orderBy, descending}</c>. What it does not know is refused by name, never left out:
+    /// Reads <c>{columns: [key], conditions: [{field, is: atLeast|atMost|equal, value} or {field, is: oneOf, values: [text]}], groupBy, orderBy, descending, gender, days}</c>. What it does not know is refused by name, never left out:
     /// the rest would look like the whole report.
     /// </summary>
     public static Result<MadeReport> Parse(JsonBody body)
@@ -86,9 +91,85 @@ internal sealed record MadeReport(
             badOrder = "Descending must be true or false";
         }
 
-        return badOrder is null
-            ? Result.Ok(new MadeReport(columns, places, conditions, group, order, descending.ValueKind == JsonValueKind.True))
-            : Result.Fail<MadeReport>(badOrder);
+        var (gender, badGender) = OneOf(body.Get("gender"), [1, 2], "Gender must be 1 or 2");
+        var (days, badDays) = OneOf(body.Get("days"), Periods, "Days must be 7, 28, 90 or 365");
+        return (badOrder ?? badGender ?? badDays) is { } refusal
+            ? Result.Fail<MadeReport>(refusal)
+            : Result.Ok(new MadeReport(columns, places, conditions, group, order, descending.ValueKind == JsonValueKind.True, gender, days));
+    }
+
+    /// <summary>What <see cref="Parse"/> reads, with nothing else that was sent.</summary>
+    public string ToJson()
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteStartArray("columns");
+            // A grouped report's first two, the group and its number of classes, are not chosen.
+            foreach (var column in Columns.Skip(GroupBy is null ? 0 : 2))
+            {
+                json.WriteStringValue(column.Key);
+            }
+
+            json.WriteEndArray();
+            json.WriteStartArray("conditions");
+            foreach (var place in Places)
+            {
+                json.WriteStartObject();
+                json.WriteString("field", place.Field.Key);
+                json.WriteString("is", "oneOf");
+                json.WriteStartArray("values");
+                foreach (var value in place.OneOf)
+                {
+                    json.WriteStringValue(value);
+                }
+
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
+
+            foreach (var condition in Conditions)
+            {
+                json.WriteStartObject();
+                json.WriteString("field", condition.Figure.Key);
+                json.WriteString("is", condition.Is switch { Comparison.AtLeast => "atLeast", Comparison.AtMost => "atMost", _ => "equal" });
+                json.WriteNumber("value", condition.Value);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            json.WriteString("groupBy", GroupBy?.Key);
+            json.WriteString("orderBy", OrderBy?.Key);
+            json.WriteBoolean("descending", Descending);
+            WriteNumber(json, "gender", Gender);
+            WriteNumber(json, "days", Days);
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private static void WriteNumber(Utf8JsonWriter json, string name, int? value)
+    {
+        if (value is { } number)
+        {
+            json.WriteNumber(name, number);
+        }
+        else
+        {
+            json.WriteNull(name);
+        }
+    }
+
+    private static (int? Value, string? Bad) OneOf(JsonElement asked, IReadOnlyList<int> choices, string refusal)
+    {
+        if (IsMissing(asked))
+        {
+            return (null, null);
+        }
+
+        return asked.ValueKind == JsonValueKind.Number && asked.TryGetInt32(out var value) && choices.Contains(value) ? (value, null) : (null, refusal);
     }
 
     /// <summary>The conditions, the grouping and the order in words; empty when there are none.</summary>

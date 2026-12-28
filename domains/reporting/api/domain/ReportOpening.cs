@@ -39,7 +39,8 @@ internal static partial class ReportOpening
         HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportLimits limits, CancellationToken ct, int? onlyClass = null) =>
         InTimeAsync<OpenedReport>(context, definition, limits, async within =>
         {
-            var ask = new ClassReportAsk(GenderOf(Query(context, "gender")), Query(context, "from"), Query(context, "to"), onlyClass);
+            var (from, to) = DaysOf(context, definition);
+            var ask = new ClassReportAsk(GenderOf(Query(context, "gender")) ?? definition.Made?.Gender, from, to, onlyClass);
             var result = await reports.ReadAsync(definition.Source, caller, ask, within);
             if (result.Data is not { } data)
             {
@@ -61,6 +62,19 @@ internal static partial class ReportOpening
             within.ThrowIfCancellationRequested();
             return (new OpenedReport(shown, data, table), null);
         }, ct);
+
+    // The dates asked for, else the days a made report was saved with, up to yesterday (UTC, as the 28 days of the others).
+    private static (string? From, string? To) DaysOf(HttpContext context, ReportDefinition definition)
+    {
+        var (from, to) = (Query(context, "from"), Query(context, "to"));
+        if (from is not null || to is not null || definition.Made?.Days is not { } days)
+        {
+            return (from, to);
+        }
+
+        var today = DateOnly.FromDateTime(context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        return (ReportRunner.Day(today.AddDays(-days)), ReportRunner.Day(today.AddDays(-1)));
+    }
 
     /// <summary>Runs <paramref name="read"/> within the report's time limit: 503 when it, or one database query, ran out of time.</summary>
     public static async Task<(T? Value, IResult? Refusal)> InTimeAsync<T>(
