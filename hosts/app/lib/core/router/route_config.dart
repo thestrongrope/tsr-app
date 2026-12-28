@@ -198,17 +198,6 @@ abstract class AppRoutes {
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
   static const adminClassSessions = '/admin/reports/class-sessions';
-
-  /// One class's sessions from [from] to [to], narrowed to [show] (416).
-  static String classSessionsPath(
-    int classId, {
-    required String from,
-    required String to,
-    required String show,
-  }) => Uri(
-    path: '$adminClassSessions/$classId',
-    queryParameters: {'from': from, 'to': to, 'show': show},
-  ).toString();
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
   static const adminSavedReports = '/admin/reports/saved';
@@ -599,24 +588,18 @@ abstract class RouteNames {
   static const adminTeachers = 'adminTeachers';
   static const adminTeacher = 'adminTeacher';
   static const adminConductionReport = 'adminConductionReport';
-  static const adminWeeklyReport = 'adminWeeklyReport';
-  static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
   static const adminStudentMatrix = 'adminStudentMatrix';
   static const adminStudentRows = 'adminStudentRows';
   static const adminStudentMatrixRows = 'adminStudentMatrixRows';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
-  static const adminSubjectConduction = 'adminSubjectConduction';
   static const adminClassSessions = 'adminClassSessions';
   static const adminClassSessionHistory = 'adminClassSessionHistory';
   static const adminMcqSummary = 'adminMcqSummary';
   static const adminMcqSummaryClass = 'adminMcqSummaryClass';
-  static const adminMcqAdherence = 'adminMcqAdherence';
-  static const adminMcqAdherenceClass = 'adminMcqAdherenceClass';
   static const adminSavedReport = 'adminSavedReport';
   static const adminSavedReportRows = 'adminSavedReportRows';
-  static const adminActiveTeachers = 'adminActiveTeachers';
   static const adminQuranLeaderboard = 'adminQuranLeaderboard';
   static const adminRegistrations = 'adminRegistrations';
   static const adminThisWeek = 'adminThisWeek';

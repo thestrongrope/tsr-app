@@ -32,7 +32,6 @@ import '../../features/admin/screens/notification_dashboard_screen.dart';
 import '../../features/admin/screens/class_events_picker_screen.dart';
 import '../../features/admin/screens/access_log_screen.dart';
 import '../../features/admin/screens/admin_screen.dart';
-import '../../features/reports/screens/active_teachers_screen.dart';
 import '../../features/reports/screens/quran_leaderboard_screen.dart';
 import '../../features/admin/screens/classes_missing_details_screen.dart';
 import '../../features/admin/screens/deactivated_classes_screen.dart';
@@ -59,7 +58,6 @@ import '../../features/reports/screens/registrations_screen.dart';
 import '../../features/reports/screens/this_week_screen.dart';
 import '../../features/reports/screens/class_sessions_screen.dart';
 import '../../features/reports/screens/conduction_report_screen.dart';
-import '../../features/reports/screens/mcq_adherence_screen.dart';
 import '../../features/saved_reports/screens/saved_report_rows_screen.dart';
 import '../../features/saved_reports/screens/saved_report_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
@@ -70,10 +68,7 @@ import '../../features/reports/screens/student_matrix_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
 import '../../features/reports/screens/student_rows_screen.dart';
 import '../../features/reports/models/student_rows.dart';
-import '../../features/reports/screens/subject_conduction_screen.dart';
-import '../../features/reports/screens/summary_report_screen.dart';
 import '../../features/reports/screens/tsr_report_screen.dart';
-import '../../features/reports/screens/weekly_report_screen.dart';
 import '../../features/admin/screens/send_notification_screen.dart';
 import '../../features/admin/screens/notification_history_screen.dart';
 import '../../features/admin/screens/syllabus_admin_screen.dart';
@@ -493,10 +488,6 @@ String? _handleRedirect(
               !capabilities.canReadRegistrations) {
             debugPrint('🚫 No registrations permission');
             return AppRoutes.adminReports;
-          }
-          final replacement = AppRoutes.replacedReports[currentLocation];
-          if (replacement != null) {
-            return AppRoutes.adminSavedReportPath(replacement);
           }
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
           if (!hasDeactivated) {
@@ -1424,16 +1415,14 @@ List<RouteBase> buildRoutes(
                   name: RouteNames.adminConductionReport,
                   builder: (context, state) => const ConductionReportScreen(),
                 ),
-                GoRoute(
-                  path: 'reports/weekly',
-                  name: RouteNames.adminWeeklyReport,
-                  builder: (context, state) => const WeeklyReportScreen(),
-                ),
-                GoRoute(
-                  path: 'reports/summary',
-                  name: RouteNames.adminSummaryReport,
-                  builder: (context, state) => const SummaryReportScreen(),
-                ),
+                // The permission check on the address has run before these.
+                for (final MapEntry(key: old, value: key)
+                    in AppRoutes.replacedReports.entries)
+                  GoRoute(
+                    path: old.substring('${AppRoutes.admin}/'.length),
+                    redirect: (context, state) =>
+                        AppRoutes.adminSavedReportPath(key),
+                  ),
                 GoRoute(
                   path: 'reports/students',
                   name: RouteNames.adminStudentPerformance,
@@ -1475,11 +1464,6 @@ List<RouteBase> buildRoutes(
                   builder: (context, state) => const PendingReportScreen(),
                 ),
                 GoRoute(
-                  path: 'reports/subject-conduction',
-                  name: RouteNames.adminSubjectConduction,
-                  builder: (context, state) => const SubjectConductionScreen(),
-                ),
-                GoRoute(
                   path: 'reports/class-sessions',
                   name: RouteNames.adminClassSessions,
                   builder: (context, state) => const ClassSessionsScreen(),
@@ -1514,27 +1498,6 @@ List<RouteBase> buildRoutes(
                   ],
                 ),
                 GoRoute(
-                  path: 'reports/mcq-adherence',
-                  name: RouteNames.adminMcqAdherence,
-                  builder: (context, state) => const McqAdherenceScreen(),
-                  routes: [
-                    GoRoute(
-                      path: ':classId',
-                      name: RouteNames.adminMcqAdherenceClass,
-                      // The class's gender comes from the list that opened it;
-                      // opened any other way there is nothing to show.
-                      redirect: (context, state) =>
-                          state.extra is McqAdherenceClassArgs
-                          ? null
-                          : AppRoutes.adminMcqAdherence,
-                      builder: (context, state) => McqAdherenceClassScreen(
-                        classId: int.parse(state.pathParameters['classId']!),
-                        args: state.extra as McqAdherenceClassArgs,
-                      ),
-                    ),
-                  ],
-                ),
-                GoRoute(
                   path: 'reports/saved/:key',
                   name: RouteNames.adminSavedReport,
                   builder: (context, state) => SavedReportScreen(
@@ -1553,11 +1516,6 @@ List<RouteBase> buildRoutes(
                       ),
                     ),
                   ],
-                ),
-                GoRoute(
-                  path: 'reports/active-teachers',
-                  name: RouteNames.adminActiveTeachers,
-                  builder: (context, state) => const ActiveTeachersScreen(),
                 ),
                 GoRoute(
                   path: 'reports/quran-leaderboard',

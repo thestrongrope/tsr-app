@@ -111,10 +111,6 @@ class AppConstants {
       '/reports/conduction/download';
   static const String reportsConductionDownloadAllEndpoint =
       '/reports/conduction/download-all';
-  static const String reportsWeeklyEndpoint = '/reports/weekly';
-  static const String reportsWeeklyDownloadEndpoint =
-      '/reports/weekly/download';
-  static const String reportsSummaryEndpoint = '/reports/summary';
   static const String reportsStudentsEndpoint = '/reports/students';
   static const String reportsStudentsDownloadEndpoint =
       '/reports/students/download';
@@ -133,14 +129,7 @@ class AppConstants {
   static const String reportsMcqSummaryEndpoint = '/reports/mcq-summary';
   static const String reportsMcqSummaryDownloadAllEndpoint =
       '/reports/mcq-summary/download-all';
-  static const String reportsMcqAdherenceEndpoint = '/reports/mcq-adherence';
-  static const String reportsMcqAdherenceDownloadAllEndpoint =
-      '/reports/mcq-adherence/download-all';
   static const String savedReportsEndpoint = '/saved-reports';
-  static const String reportsActiveTeachersEndpoint =
-      '/reports/active-teachers';
-  static const String reportsActiveTeachersDownloadEndpoint =
-      '/reports/active-teachers/download';
   static const String reportsThisWeekEndpoint = '/reports/this-week';
   static const String searchEndpoint = '/search';
   static const String reportsRegistrationsEndpoint = '/reports/registrations';
@@ -161,12 +150,6 @@ class AppConstants {
       '/reports/quran-leaderboard';
   static const String reportsQuranLeaderboardDownloadEndpoint =
       '/reports/quran-leaderboard/download';
-  static const String reportsSubjectConductionEndpoint =
-      '/reports/subject-conduction';
-  static const String reportsSubjectConductionDownloadEndpoint =
-      '/reports/subject-conduction/download';
-  static const String reportsSummaryDownloadEndpoint =
-      '/reports/summary/download';
 
   // Class-specific endpoints (append class_id)
   static String classDetailEndpoint(int classId) => '/classes/$classId';

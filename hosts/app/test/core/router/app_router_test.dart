@@ -653,24 +653,6 @@ void main() {
       },
     );
 
-    test('TC-REP-R58-01 an old report\'s address opens the saved report that '
-        'replaced it', () {
-      final admin = held(['reports:read:gender']);
-      const opens = {
-        '/admin/reports/weekly': '/admin/reports/saved/weekly',
-        '/admin/reports/summary': '/admin/reports/saved/class-summary',
-        '/admin/reports/subject-conduction':
-            '/admin/reports/saved/subjects-taught',
-        '/admin/reports/mcq-adherence': '/admin/reports/saved/mcq-adherence',
-        '/admin/reports/active-teachers':
-            '/admin/reports/saved/active-teachers',
-      };
-      for (final MapEntry(key: old, value: saved) in opens.entries) {
-        expect(redirectFor(admin, old), saved, reason: old);
-        expect(redirectFor(admin, saved), isNull, reason: saved);
-      }
-    });
-
     test('TC-REP-R58-02 without reports:read an old address does not lead to '
         'the saved report', () {
       expect(

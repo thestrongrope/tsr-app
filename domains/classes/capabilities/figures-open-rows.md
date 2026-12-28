@@ -3,7 +3,7 @@
 Owner domain: `classes` · Status: partial (Student performance, Student Matrix, Class summary and Conduction report; issue 416)
 
 ## 1. Purpose
-A person who sees a figure on the student performance report, the Student Matrix, the Class summary or the Conduction report taps it and sees the rows it counts, over a stated period.
+A person who sees a figure on the student performance report, the Student Matrix or the Conduction report taps it and sees the rows it counts, over a stated period.
 
 ## 2. Actors and scope
 - **Actors:** a member holding `reports:read` (all four reports); a teacher without it (the Student Matrix, own classes: `student-matrix.md`).
@@ -31,7 +31,7 @@ Tests: **DB** = `db/tests/ClassRowsTests.cs` (summary) and `ConductionRowsTests.
 
 | ID | Requirement (EARS) | Priority | Verification |
 |---|---|---|---|
-| FIG-R8 | WHEN a person taps a figure of a class on the Class summary THEN the system SHALL open that class's sessions of the days the summary counted, narrowed to what the figure counts, and each list SHALL count what the figure counts | Must | Test: DB `TC_FIG_R1_10`, `_13`; Hurl (class sessions, summary); App `summary_report_screen_test.dart` (`$figure opens show=$show`), `class_session_history_period_test.dart`; Patrol |
+| FIG-R8 | WHEN the address of a class's sessions gives a period and what to show THEN the system SHALL list the sessions of those days that count for it, and each list SHALL count what the figure counts | Must | Test: DB `TC_FIG_R1_10`, `_13`; Hurl (class sessions, summary); App `class_session_history_period_test.dart`. The old Class summary opened it; that report is now the saved Class summary, whose figures open their own rows (REP-R46), and its old address leads there |
 | FIG-R9 | WHEN the person opens a class's "not filled" figure THEN the system SHALL list the class dates no session covers: a form covers the class date it is filled on, and one filled on another day covers the nearest uncovered class date, the earlier on a tie; as many dates remain as the figure | Must | Test: `UnfilledSlots.Tests.cs`; DB `TC_FIG_R1_11`, `_12`, `_19`, `TC_FIG_R9_01`; App `class_session_history_period_test.dart` (`not filled lists the dates and says how they are worked out`); Patrol |
 | FIG-R10 | WHEN a person taps an overall figure of a class on the Conduction report THEN the system SHALL show that class's weeks of the window, narrowed to what the figure counts, with the days counted and a chip with a count for each status | Must | Test: DB `TC_FIG_R1_15`, `_16`, `_17`; Hurl (Conduction); App `conduction_report_figures_test.dart` (`"$figure" opens the rows it counts`, `each chip states its count and shows those rows`); Patrol |
 | FIG-R11 | WHEN a person taps "N present" of a week on the Conduction report THEN the system SHALL show that session's students, on Present; IF the person may not open the session's names (`sessions:update` on the class), or the names marked present do not number the stored figure (a linked student can lose a mark), THEN the figure SHALL be plain text | Must | Test: DB `TC_FIG_R7_11`, `TC_FIG_R1_18`; App `conduction_report_figures_test.dart` (`"N present" …`), `conduction_detail_sheet_test.dart` |
