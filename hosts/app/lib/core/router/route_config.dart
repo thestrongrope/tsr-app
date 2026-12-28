@@ -201,6 +201,16 @@ abstract class AppRoutes {
   static const adminMcqSummary = '/admin/reports/mcq-summary';
   static const adminMcqAdherence = '/admin/reports/mcq-adherence';
   static const adminSavedReports = '/admin/reports/saved';
+  static const adminMakeReport = '/admin/reports/make';
+
+  /// The form that makes a report: a new one, a change of [change], or a copy
+  /// of [copy].
+  static String adminMakeReportPath({String? change, String? copy}) => Uri(
+    path: adminMakeReport,
+    queryParameters: change == null && copy == null
+        ? null
+        : {'change': ?change, 'copy': ?copy},
+  ).toString();
   static String adminSavedReportPath(String key) =>
       '$adminSavedReports/${Uri.encodeComponent(key)}';
 
@@ -312,6 +322,7 @@ abstract class AppRoutes {
     adminMcqSummary,
     adminMcqAdherence,
     adminSavedReports,
+    adminMakeReport,
     adminActiveTeachers,
     adminQuranLeaderboard,
     adminRegistrations,
@@ -608,6 +619,7 @@ abstract class RouteNames {
   static const adminMcqSummary = 'adminMcqSummary';
   static const adminMcqSummaryClass = 'adminMcqSummaryClass';
   static const adminSavedReport = 'adminSavedReport';
+  static const adminMakeReport = 'adminMakeReport';
   static const adminSavedReportRows = 'adminSavedReportRows';
   static const adminQuranLeaderboard = 'adminQuranLeaderboard';
   static const adminRegistrations = 'adminRegistrations';
