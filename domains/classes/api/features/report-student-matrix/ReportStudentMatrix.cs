@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Features.ReportStudentMatrix;
 
-// Slice: GET /reports/student-matrix?months=3|6|12 -> {from, to, months, rows[{token, name, level, class, teacher, attendance, mcqAttempted, mcqScore, conduction, teaches}]}: one row per brother per active Abuzar or Salman class in the caller's reach.
+// Slice: GET /reports/student-matrix?months=3|6|12&students=own -> {from, to, months, rows[{token, name, level, class, teacher, attendance, mcqAttempted, mcqScore, conduction, teaches}]}: one row per brother per active Abuzar or Salman class in the caller's reach; with students=own, per class the caller teaches, at any level.
 // Contract: spec/api.yaml. PHP: routes/reports.php route_reports_student_matrix (:608). The guard, the period and the rows are domain/StudentMatrix.cs (shared with the download). Writes nothing.
 
 internal static class ReportStudentMatrixSlice

@@ -1,4 +1,4 @@
-# GET /students/{token}: the year of birth and the teacher's card (issue 410). New API only (PHP has no birthYear and no card for a teacher). Variables: base_url and auth_<alias>.
+# GET /students/{token}: the year of birth and the teacher's card (issue 410), and rows on its classes (issue 542). New API only (PHP has no birthYear and no card for a teacher). Variables: base_url and auth_<alias>.
 # Fixtures (db/synthetic/membership-card-fixtures.sql): 901201 teaches 99301 (CARD-G-01), 901202 is a classmate, 901203 is the student, born 2018. 901107 (b4b_card_admin) is a super admin; 901172 (B4b) has no year.
 
 # 1. The class's teacher, a plain member otherwise: the card and the year
@@ -9,6 +9,8 @@ HTTP 200
 jsonpath "$.birthYear" == 2018
 jsonpath "$.classes" count == 1
 jsonpath "$.classes[0].code" == "CARD-G-01"
+jsonpath "$.classes[0].rows" == "own"
+jsonpath "$.classes[0].gender" not exists
 jsonpath "$.mobile" not exists
 
 # 2. An administrator: the year; a student with none recorded has the key with null
@@ -17,6 +19,8 @@ Authorization: {{auth_b4b_card_admin}}
 HTTP 200
 [Asserts]
 jsonpath "$.birthYear" == 2018
+jsonpath "$.classes[0].rows" == "report"
+jsonpath "$.classes[0].gender" == 1
 
 GET {{base_url}}/students/901172
 Authorization: {{auth_b4b_card_admin}}

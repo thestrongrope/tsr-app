@@ -192,6 +192,9 @@ abstract class AppRoutes {
   static const adminStudentPerformance = '/admin/reports/students';
   static const adminStudentMatrix = '/admin/reports/student-matrix';
 
+  /// The matrix of the classes the member teaches, opened from a class's page.
+  static const ownStudentMatrix = '$adminStudentMatrix?students=own';
+
   /// One student's rows in one class (416), under [report]: [adminStudentPerformance]
   /// or [adminStudentMatrix].
   static String studentRowsPath(

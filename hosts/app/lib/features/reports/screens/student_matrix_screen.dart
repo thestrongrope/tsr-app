@@ -21,9 +21,15 @@ Color _bandColour(MatrixBand band) => switch (band) {
 
 /// The student matrix (#1194): every student of the Abuzar and Salman classes
 /// the user may see, with attendance, MCQ and teaching figures over the last
-/// 3, 6 or 12 months. The server decides which students those are.
+/// 3, 6 or 12 months. The server decides which students those are. With [own],
+/// "My students' progress": only the classes the member teaches.
 class StudentMatrixScreen extends ConsumerStatefulWidget {
-  const StudentMatrixScreen({super.key});
+  const StudentMatrixScreen({super.key, this.own = false});
+
+  factory StudentMatrixScreen.fromRoute(GoRouterState state) =>
+      StudentMatrixScreen(own: state.uri.queryParameters['students'] == 'own');
+
+  final bool own;
 
   @override
   ConsumerState<StudentMatrixScreen> createState() =>
@@ -35,12 +41,14 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
   MatrixSort _sort = MatrixSort.name;
   bool _sharing = false;
 
+  StudentMatrixQuery get _query => (months: _months, own: widget.own);
+
   /// Shares the report for the months on screen; the server builds the file
   /// from the same figures, and a failure sends nothing.
   Future<void> _share(ReportFormat format) async {
     setState(() => _sharing = true);
     try {
-      await ref.read(shareStudentMatrixProvider)(_months, format);
+      await ref.read(shareStudentMatrixProvider)(_query, format);
     } catch (_) {
       if (mounted) {
         AppSnackBar.showError(
@@ -55,12 +63,12 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final report = ref.watch(studentMatrixProvider(_months));
+    final report = ref.watch(studentMatrixProvider(_query));
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
-        title: const Text('Student matrix'),
+        title: Text(widget.own ? "My students' progress" : 'Student matrix'),
         actions: [
           if (report.asData != null)
             PopupMenuButton<ReportFormat>(
@@ -120,7 +128,7 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
                 alignment: Alignment.centerLeft,
                 child: ElevatedButton(
                   onPressed: () =>
-                      ref.invalidate(studentMatrixProvider(_months)),
+                      ref.invalidate(studentMatrixProvider(_query)),
                   child: const Text('Try again'),
                 ),
               ),
@@ -160,7 +168,13 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
                 DataRow(
                   cells: [
                     DataCell(Text(r.token)),
-                    DataCell(Text(r.name)),
+                    DataCell(
+                      FigureLink(
+                        r.name,
+                        onTap: _opens(data, r, 'sessions', hasRows: true),
+                        minHeight: 40,
+                      ),
+                    ),
                     DataCell(Text(r.level)),
                     DataCell(Text(r.className)),
                     DataCell(Text(r.teacher)),
@@ -226,7 +240,12 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
         AppRoutes.adminStudentMatrix,
         row.token,
         classId,
-        {'from': data.from, 'to': data.to, 'show': show},
+        {
+          if (widget.own) 'students': 'own',
+          'from': data.from,
+          'to': data.to,
+          'show': show,
+        },
       ),
     );
   }

@@ -3,10 +3,10 @@
 Owner domain: `classes` · Status: partial (Student performance, Student Matrix, Class summary and Conduction report; issue 416)
 
 ## 1. Purpose
-A person who sees a figure on the student performance report, the Student Matrix or the Conduction report taps it and sees the rows it counts, over a stated period.
+A person who sees a figure on the student performance report, the Student Matrix or the Conduction report taps it and sees the rows it counts, over a stated period. A student's name there, and a button on the student's card, open the same page.
 
 ## 2. Actors and scope
-- **Actors:** a member holding `reports:read` (all four reports); a teacher without it (the Student Matrix, own classes: `student-matrix.md`).
+- **Actors:** a member holding `reports:read` (all four reports); anyone who teaches (the Student Matrix of their own students: `student-matrix.md`).
 - **In scope:** one student's sessions, MCQs, recitation and sessions taught in one class; one class's sessions, dates without a form and weeks; who was present at a session.
 - **Out of scope:** figures of the other reports and pages (the Pending report included), editing a row, downloading the rows.
 
@@ -24,6 +24,14 @@ Tests: **DB** = `db/tests/StudentRowsTests.cs` (performance) and `StudentMatrixR
 | FIG-R5 | WHEN a figure opens its rows THEN the system SHALL use the report's days, and on the performance report its gender, counting both edge days as the figure does | Must | Test: Hurl; DB `TC_FIG_R1_01`, `_04`; App, the `opens show=` tests |
 | FIG-R6 | The system SHALL open the rows only to who may see the report, for a student of a class in their reach; a student out of reach, a missing one and, on the performance report, one with no attendance mark in the period (whom the report leaves out) SHALL get the same 404 "No record of this student in this class for these dates" | Must | Test: Hurl; DB `TC_FIG_R6_01`, `_03`, `_05` |
 | FIG-R7 | IF any row behind recitation or sessions taught is in a class whose session history the person may not open THEN the app SHALL show that figure as plain text and the API SHALL give no such list; a list with no row SHALL be answered the same way (null, never empty) | Must | Test: DB `TC_FIG_R7_01`, `_02`, `_03`, `_04`; App `recitation out of reach is plain`, `conduction out of reach is plain` |
+
+The student's card and names. Tests: **Card rows** = `db/tests/StudentCardRowsTests.cs`; **App** = `hosts/app/test/features/reports/` and `features/members/entity_cards_test.dart`; **Patrol** = `persona_teaching_coordinator_students_test.dart`.
+
+| ID | Requirement (EARS) | Priority | Verification |
+|---|---|---|---|
+| FIG-R20 | WHEN a student's card is read THEN each class SHALL say which rows route opens the student there: `own` when the caller holds `student-matrix:read` on the class, else `report` (with the class's gender) when the performance report would open the class to them; the app SHALL offer "Sessions and MCQs" on such a class, opening that route's page without dates | Must | Test: Card rows `TC_FIG_R20_01` (calls the named route); App `entity_cards_test.dart`; Patrol |
+| FIG-R21 | WHEN a person taps a student's name in Student performance or a Student Matrix THEN the system SHALL open the student's sessions for the report's days | Must | Test: App `student_performance_screen_test.dart`, `student_matrix_screen_test.dart`; Patrol |
+| FIG-R22 | IF no rows route would open the class to the caller (no permission, a class of the other gender, without a gender, or the demo class AYD1), or an answer carries no `rows` or `classId`, THEN nothing SHALL be offered to tap | Must | Test: Card rows `TC_FIG_R22_01`; App as FIG-R20 and R21 |
 
 Class figures (Class summary and Conduction report).
 
@@ -51,13 +59,14 @@ On the class reports, Conduction and Attendance open the conducted sessions, ave
 - Each student route has its report's guard and reach: the performance report's scope (gender included), and the Matrix's (`student-matrix.md`).
 - A class's sessions need `reports:read` on the class, as before; the class reports keep their gender and reach.
 - The Class summary counts whole weeks: its months are widened to the Sunday before and the Saturday after, and it states those days. A period of class sessions has no length limit, as the summary allows 24 months.
-- Sessions taught (Matrix) and recitation (performance) count sessions in any class, so they are listed only when every one is in a class of the caller's `reports:read` reach. A teacher without `reports:read` never gets the sessions taught.
+- The card's `rows` follows the same two guards (`domains/membership/api/features/student-card/StudentCard.cs`); it opens nothing by itself.
+- Sessions taught (Matrix) and recitation (performance) count sessions in any class, so they are listed only when every one is in a class of the caller's `reports:read` reach. A teacher without `reports:read`, and anyone with `students=own`, never gets the sessions taught.
 - On the student routes `class_id` must be a class and the range at most a year on the Matrix and ten on the performance report (422); the Matrix page defaults to the last 365 days and the performance page to the last 30 when no dates are sent. Test: DB `TC_FIG_R6_02`, `_04`.
 
 ## 6. Interfaces
-- **Screens:** "Sessions and MCQs" (`hosts/app/lib/features/reports/screens/student_rows_screen.dart`), a child page of each report. Period and filter are in the address, so a reload keeps them.
+- **Screens:** "Sessions and MCQs" (`hosts/app/lib/features/reports/screens/student_rows_screen.dart`), a child page of each report, also reached from the student's card (`features/members/screens/student_card_screen.dart`). Period and filter are in the address, so a reload keeps them.
 - **Class screens:** the class's session history (`class_sessions_screen.dart`, the same page as from Class sessions, with `from`, `to` and `show` in the address); on the Conduction report a sheet of the class's weeks, and the session sheet shared with Class Conduction (`features/classes/widgets/conduction_detail_sheet.dart`).
-- **API:** `GET /reports/students/{token}/rows?class_id&gender&from&to` and `GET /reports/student-matrix/{token}/rows?class_id&from&to` (`spec/api.yaml`). The two reports' rows carry `classId` and `recitationOpens` or `conductionOpens`. `GET /reports/class-sessions/{class_id}` takes optional `from` and `to`, and each session says its `duration`, `present`, `marked` and `subjects`; with dates it also gives the days and `notFilled`. `GET /reports/summary` gives `periodFrom` and `periodTo`; `GET /reports/conduction` gives them, and `rows` (every week behind the class figures, with `attendanceSessionId` where the names may be opened).
+- **API:** `GET /reports/students/{token}/rows?class_id&gender&from&to` and `GET /reports/student-matrix/{token}/rows?class_id&from&to&students` (`spec/api.yaml`); `rows` and `gender` on `GET /students/{token}` (`domains/membership/spec/api.yaml`). The two reports' rows carry `classId` and `recitationOpens` or `conductionOpens`. `GET /reports/class-sessions/{class_id}` takes optional `from` and `to`, and each session says its `duration`, `present`, `marked` and `subjects`; with dates it also gives the days and `notFilled`. `GET /reports/summary` gives `periodFrom` and `periodTo`; `GET /reports/conduction` gives them, and `rows` (every week behind the class figures, with `attendanceSessionId` where the names may be opened).
 - **Events:** none (a read).
 
 ## 7. Data

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/layout/width_class.dart';
 import 'package:the_strong_rope/features/reports/models/student_matrix.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
@@ -38,7 +39,7 @@ Widget _wrap(
 }) => ProviderScope(
   key: UniqueKey(),
   overrides: [
-    studentMatrixProvider.overrideWith((ref, months) => load(months)),
+    studentMatrixProvider.overrideWith((ref, query) => load(query.months)),
     if (share != null) shareStudentMatrixProvider.overrideWithValue(share),
   ],
   child: const MaterialApp(home: StudentMatrixScreen()),
@@ -145,7 +146,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         (m) async => _report(months: m),
-        share: (months, format) async => shared.add((months, format)),
+        share: (query, format) async => shared.add((query.months, format)),
       ),
     );
     await tester.pumpAndSettle();
@@ -167,7 +168,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         (_) async => _report(),
-        share: (months, format) async => throw Exception('offline'),
+        share: (query, format) async => throw Exception('offline'),
       ),
     );
     await tester.pumpAndSettle();
@@ -252,6 +253,56 @@ void main() {
     });
   });
 
+  // TC-MATRIX-R36-02
+  for (final (address, title, own) in const [
+    (
+      '/admin/reports/student-matrix?students=own',
+      "My students' progress",
+      true,
+    ),
+    ('/admin/reports/student-matrix', 'Student matrix', false),
+  ]) {
+    testWidgets('$address is "$title" and asks and shares accordingly', (
+      tester,
+    ) async {
+      final asked = <StudentMatrixQuery>[];
+      final shared = <StudentMatrixQuery>[];
+      final router = GoRouter(
+        initialLocation: address,
+        routes: [
+          GoRoute(
+            path: '/admin/reports/student-matrix',
+            builder: (_, state) => StudentMatrixScreen.fromRoute(state),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            studentMatrixProvider.overrideWith((ref, query) async {
+              asked.add(query);
+              return _report();
+            }),
+            shareStudentMatrixProvider.overrideWithValue(
+              (query, format) async => shared.add(query),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Share'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share as Excel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(title), findsOneWidget);
+      expect(asked, [(months: 12, own: own)]);
+      expect(shared, [(months: 12, own: own)]);
+    });
+  }
+
   group('figures open their rows', () {
     StudentMatrixRow figures({
       int? classId = 12,
@@ -275,7 +326,11 @@ void main() {
       teaches: null,
     );
 
-    Future<List<String>> pump(WidgetTester tester, StudentMatrixRow row) async {
+    Future<List<String>> pump(
+      WidgetTester tester,
+      StudentMatrixRow row, {
+      bool own = false,
+    }) async {
       tester.view.physicalSize = const Size(2400, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -284,11 +339,11 @@ void main() {
         ProviderScope(
           overrides: [
             studentMatrixProvider.overrideWith(
-              (ref, months) async => _report(rows: [row]),
+              (ref, query) async => _report(rows: [row]),
             ),
           ],
           child: MaterialApp.router(
-            routerConfig: reportRouter(const StudentMatrixScreen(), pushed),
+            routerConfig: reportRouter(StudentMatrixScreen(own: own), pushed),
           ),
         ),
       );
@@ -337,11 +392,12 @@ void main() {
         figures(attendance: 0, mcqAttempted: 0, mcqScore: null, conduction: 0),
       );
 
-      expect(find.byType(FigureLink), findsNWidgets(4));
+      // The four figures and the name, which opens whatever the figures say.
+      expect(find.byType(FigureLink), findsNWidgets(5));
       for (final cell in tester.widgetList<FigureLink>(
         find.byType(FigureLink),
       )) {
-        expect(cell.onTap, isNull);
+        expect(cell.onTap, cell.text == 'Ann Test' ? isNotNull : isNull);
       }
     });
 
@@ -362,6 +418,44 @@ void main() {
       expect(older.classId, isNull);
       expect(older.conductionOpens, isFalse);
       await expectPlain(tester, older, ['90%', '75%']);
+      // TC-FIG-R22-02: nor does the name.
+      expect(
+        tester
+            .widgetList<FigureLink>(find.byType(FigureLink))
+            .map((l) => l.onTap),
+        everyElement(isNull),
+      );
+    });
+
+    // TC-FIG-R21-01
+    for (final own in const [false, true]) {
+      testWidgets('the name opens the sessions of the report\'s days '
+          '(${own ? 'own' : 'under Reports'})', (tester) async {
+        final pushed = await pump(tester, figures(), own: own);
+
+        await tester.tap(find.text('Ann Test'));
+        await tester.pumpAndSettle();
+
+        expect(pushed, [
+          '/admin/reports/student-matrix/900101/12'
+              '?${own ? 'students=own&' : ''}'
+              'from=2025-11-27&to=2026-11-27&show=sessions',
+        ]);
+      });
+    }
+
+    testWidgets('a figure of their own students keeps students=own', (
+      tester,
+    ) async {
+      final pushed = await pump(tester, figures(), own: true);
+
+      await tester.tap(find.text('90%'));
+      await tester.pumpAndSettle();
+
+      expect(pushed, [
+        '/admin/reports/student-matrix/900101/12'
+            '?students=own&from=2025-11-27&to=2026-11-27&show=present',
+      ]);
     });
 
     test('reads classId and conductionOpens', () {

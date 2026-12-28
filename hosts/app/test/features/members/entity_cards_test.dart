@@ -39,6 +39,11 @@ Widget _wrap(Widget screen, {List<Override> overrides = const []}) {
       routerConfig: GoRouter(
         routes: [
           GoRoute(path: '/', builder: (_, _) => screen),
+          for (final report in ['students', 'student-matrix'])
+            GoRoute(
+              path: '/admin/reports/$report/:token/:classId',
+              builder: (_, state) => Scaffold(body: Text('${state.uri}')),
+            ),
           GoRoute(
             path: '/classes/:classId/dashboard',
             builder: (_, state) => Scaffold(
@@ -164,6 +169,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('AYD1'), findsOneWidget);
+    });
+  });
+
+  // TC-FIG-R20-02, TC-FIG-R22-02
+  group('student card sessions and MCQs', () {
+    Future<void> pump(WidgetTester tester, Map<String, dynamic> cls) async {
+      await tester.pumpWidget(
+        _wrap(
+          const StudentCardScreen(token: 101),
+          overrides: [
+            studentCardProvider.overrideWith(
+              (ref, token) async => StudentCard.fromJson({
+                ..._student,
+                'classes': [
+                  {'id': 4, 'code': 'AYD2', 'level': 'BILAL', ...cls},
+                ],
+              }),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final (cls, address) in const [
+      ({'rows': 'own'}, '/admin/reports/student-matrix/101/4?students=own'),
+      (
+        {'rows': 'report', 'gender': 2},
+        '/admin/reports/students/101/4?gender=2',
+      ),
+    ]) {
+      testWidgets('rows=${cls['rows']} opens $address', (tester) async {
+        await pump(tester, cls);
+
+        await tester.tap(find.text('Sessions and MCQs'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(address), findsOneWidget);
+      });
+    }
+
+    testWidgets('a class without rows offers nothing', (tester) async {
+      await pump(tester, const {});
+
+      expect(find.text('AYD2'), findsOneWidget);
+      expect(find.text('Sessions and MCQs'), findsNothing);
     });
   });
 

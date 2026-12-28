@@ -94,23 +94,32 @@ class ReportsRepository {
     return StudentsReport.fromJson(body);
   }
 
-  /// [months] is 3, 6 or 12; the server answers 422 for anything else.
-  Future<StudentMatrix> getStudentMatrix({required int months}) async {
+  /// [months] is 3, 6 or 12; the server answers 422 for anything else. [own]
+  /// asks for the students of the classes the member teaches.
+  Future<StudentMatrix> getStudentMatrix({
+    required int months,
+    bool own = false,
+  }) async {
     final body = await _apiClient.get<dynamic>(
       AppConstants.reportsStudentMatrixEndpoint,
-      queryParameters: {'months': months},
+      queryParameters: {'months': months, if (own) 'students': 'own'},
     );
     return StudentMatrix.fromJson(body);
   }
 
-  /// The student matrix as a file for the same [months] as [getStudentMatrix].
+  /// The student matrix as a file for the same choices as [getStudentMatrix].
   Future<List<int>> downloadStudentMatrix({
     required String format,
     required int months,
+    bool own = false,
   }) {
     return _apiClient.get<List<int>>(
       AppConstants.reportsStudentMatrixDownloadEndpoint,
-      queryParameters: {'format': format, 'months': months},
+      queryParameters: {
+        'format': format,
+        'months': months,
+        if (own) 'students': 'own',
+      },
       options: Options(responseType: ResponseType.bytes),
     );
   }
@@ -400,6 +409,7 @@ class ReportsRepository {
     int? gender,
     String? from,
     String? to,
+    bool own = false,
   }) async {
     final report = switch (source) {
       StudentRowsSource.performance => AppConstants.reportsStudentsEndpoint,
@@ -412,6 +422,7 @@ class ReportsRepository {
         'gender': ?gender,
         'from': ?from,
         'to': ?to,
+        if (own) 'students': 'own',
       },
     );
     return StudentRows.fromJson(body);

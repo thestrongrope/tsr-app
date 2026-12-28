@@ -1456,7 +1456,8 @@ List<RouteBase> buildRoutes(
                 GoRoute(
                   path: 'reports/student-matrix',
                   name: RouteNames.adminStudentMatrix,
-                  builder: (context, state) => const StudentMatrixScreen(),
+                  builder: (context, state) =>
+                      StudentMatrixScreen.fromRoute(state),
                   routes: [
                     GoRoute(
                       path: ':token/:classId',

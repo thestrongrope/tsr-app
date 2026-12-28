@@ -354,6 +354,120 @@ public sealed partial class StudentMatrixTests
         Assert.That(classes, Is.EquivalentTo(CoordinatorSees));
     }
 
+    private const int Lead = 929065;
+    private const int IdleLead = 929066;
+    private const string Own = Screen + "?students=own";
+
+    /// <summary>A coordinator assigned MX-O-1 (SALMAN) who teaches MX-M-1 (MIQDAD); a second one assigned the same class who teaches nothing.</summary>
+    private static async Task LeadWorldAsync()
+    {
+        var rule = 0;
+        foreach (var token in new[] { Lead, IdleLead })
+        {
+            var id = await MembershipTestKit.AddMemberAsync(token, "Mx Lead " + token, "1");
+            rule++;
+            await TestDatabase.ExecuteAsync(
+                $"insert into access.user_roles (user_id, roleid) values ({id}, 5); "
+                + $"insert into access.class_access_rules (id, token, gender, note) values ({rule}, {token}, 1, 'mx'); "
+                + $"insert into access.class_access_rule_conditions (rule_id, field, negate, value) values ({rule}, 'city', false, 'Mxassigned')");
+        }
+
+        await ClassAsync(101, "MX-O-1", 1, 1, null, city: "Mxassigned");
+        await ClassAsync(105, "MX-M-1", 3, 1, Lead);
+        await MembershipTestKit.AddMemberAsync(929073, "Mx Assigned Pupil", "1");
+        await EnrolAsync(101, 929073, Ago(30));
+        await MembershipTestKit.AddMemberAsync(929075, "Mx Taught Pupil", "1");
+        await EnrolAsync(105, 929075, Ago(30));
+        await AttendAsync(await SessionAsync(105, Lead, Ago(5)), 929075);
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R41_01_A_coordinator_who_teaches_asks_for_their_own_and_gets_only_the_taught_class_at_its_level()
+    {
+        await LeadWorldAsync();
+
+        var row = RowsOf(await kit.SendAsync(Lead, HttpMethod.Get, Own)).Single();
+
+        Assert.That(((string?)row["token"], (string?)row["class"], (string?)row["level"]), Is.EqualTo(("929075", "MX-M-1", "MIQDAD")));
+        Assert.That((bool)row["conductionOpens"]!, Is.False);
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R41_02_The_download_of_their_own_holds_the_rows_of_the_screen()
+    {
+        await LeadWorldAsync();
+
+        var file = await kit.DownloadAsync(Lead, Download + "?format=xlsx&students=own");
+
+        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK));
+        using var book = file.Workbook();
+        var tokens = book.Worksheets.First().RowsUsed().Skip(3).Select(r => r.Cell(1).GetString()).ToList();
+        Assert.That(tokens, Is.EqualTo((string[])["929075"]));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R41_04_Own_is_refused_to_whoever_teaches_nothing_on_all_three_routes()
+    {
+        await LeadWorldAsync();
+        await MembershipTestKit.AddMemberAsync(ClassAdmin, "Mx ClassAdmin", "1");
+        await EnrolAsync(101, ClassAdmin, null);
+        await TestDatabase.ExecuteAsync($"update classes.class_students set mcq_admin = 1 where token_no = {ClassAdmin}");
+
+        foreach (var who in new[] { Super, IdleLead, ClassAdmin })
+        {
+            foreach (var path in new[] { Own, Download + "?format=xlsx&students=own", $"{Screen}/929073/rows?class_id=101&students=own" })
+            {
+                var answer = await kit.SendAsync(who, HttpMethod.Get, path);
+                Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.Forbidden, "You do not have permission to do that")), who + " " + path);
+            }
+        }
+    }
+
+    [Test]
+    [TestCase("students=all")]
+    [TestCase("students=OWN")]
+    [TestCase("students=own&students=own")]
+    [TestCase("students=&students=")]
+    [TestCase("students%5B%5D=own")]
+    [TestCase("students=own&students%5B0%5D=own")]
+    public async Task TC_MATRIX_R41_05_Any_other_students_is_422_before_the_period_and_the_class_and_after_the_permission(string query)
+    {
+        await LeadWorldAsync();
+        await MembershipTestKit.AddMemberAsync(PlainStudent, "Mx Plain", "1");
+
+        foreach (var path in new[] { $"{Screen}?months=7&{query}", $"{Download}?format=xlsx&{query}", $"{Screen}/929073/rows?{query}" })
+        {
+            var answer = await kit.SendAsync(Lead, HttpMethod.Get, path);
+            var refused = await kit.SendAsync(PlainStudent, HttpMethod.Get, path);
+            Assert.That((answer.Status, answer.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "students must be own")), path);
+            Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden), path);
+        }
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R41_06_A_class_or_a_teacher_added_to_the_request_changes_nothing()
+    {
+        await LeadWorldAsync();
+
+        var plain = await kit.SendAsync(Lead, HttpMethod.Get, Own);
+        var added = await kit.SendAsync(Lead, HttpMethod.Get, $"{Own}&class_id=101&classId=101&token={IdleLead}&teacher={IdleLead}&gender=2");
+
+        Assert.That(added.Body, Is.EqualTo(plain.Body));
+        Assert.That(RowsOf(plain), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_MATRIX_R37_03_Without_students_or_with_it_empty_the_coordinator_gets_the_answer_of_today()
+    {
+        await LeadWorldAsync();
+
+        var plain = await kit.SendAsync(Lead, HttpMethod.Get, Screen);
+        var empty = await kit.SendAsync(Lead, HttpMethod.Get, Screen + "?students=");
+
+        Assert.That(Classes(plain), Is.EqualTo((string[])["MX-O-1"]));
+        Assert.That(empty.Body, Is.EqualTo(plain.Body));
+    }
+
     [Test]
     public async Task TC_MATRIX_R8_02_The_window_starts_at_the_later_of_the_period_start_and_the_joining_day()
     {
