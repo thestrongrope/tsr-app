@@ -179,6 +179,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             onChanged: (value) => setState(() => _search = value),
           ),
           const SizedBox(height: 12),
+          if (capabilities.canMakeReports) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: () => context.push(AppRoutes.adminMakeReport),
+                icon: const Icon(Icons.add),
+                label: const Text('Make a report'),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (saved.isLoading) ...[
             const LinearProgressIndicator(
               semanticsLabel: 'Loading the new reports',

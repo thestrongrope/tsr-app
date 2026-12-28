@@ -16,11 +16,16 @@ import '../../reports/widgets/level_filter.dart';
 import '../../reports/widgets/report_dates.dart';
 import '../../reports/widgets/report_search.dart';
 import '../models/saved_report.dart';
+import '../providers/report_make_provider.dart';
 import '../providers/saved_reports_provider.dart';
+import '../repositories/saved_reports_repository.dart';
 import '../widgets/saved_failure.dart';
 import '../widgets/saved_table.dart';
 import '../widgets/saved_weeks.dart';
 import '../widgets/teacher_message.dart';
+
+/// What a maker does with a report (526).
+enum _MakerAction { change, copy, share, stopSharing, delete }
 
 /// How long the typing has to stop before a class search is sent.
 const _searchPause = Duration(milliseconds: 500);
@@ -55,6 +60,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
   /// the next answer loads or is refused.
   String? _title;
   SavedFilters? _choices;
+  SavedMade? _made;
 
   SavedReportQuery get _query => (
     reportKey: widget.reportKey,
@@ -120,12 +126,109 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
     }
   }
 
+  Future<void> _act(_MakerAction action) async {
+    switch (action) {
+      case _MakerAction.change:
+        await context.push(
+          AppRoutes.adminMakeReportPath(change: widget.reportKey),
+        );
+      case _MakerAction.copy:
+        await context.push(
+          AppRoutes.adminMakeReportPath(copy: widget.reportKey),
+        );
+      case _MakerAction.share:
+        await _confirmed(
+          title: 'Share with staff?',
+          text:
+              'Everyone who may read reports will see it in their list, with '
+              'your name. Each of them sees only their own classes.',
+          button: 'Share',
+          done: 'The report is shared.',
+          run: (reports) => reports.setShared(widget.reportKey, shared: true),
+        );
+      case _MakerAction.stopSharing:
+        await _confirmed(
+          title: 'Stop sharing?',
+          text: 'Only the person who made it will still see it.',
+          button: 'Stop sharing',
+          done: 'The report is no longer shared.',
+          run: (reports) => reports.setShared(widget.reportKey, shared: false),
+          // Someone else's report is then no longer theirs to open.
+          leave: !(_made?.canChange ?? false),
+        );
+      case _MakerAction.delete:
+        await _confirmed(
+          title: 'Delete this report?',
+          text: _made?.shared ?? false
+              ? 'It is deleted for everyone it is shared with. This cannot be '
+                    'undone.'
+              : 'This cannot be undone.',
+          button: 'Delete',
+          done: 'The report is deleted.',
+          run: (reports) => reports.remove(widget.reportKey),
+          leave: true,
+        );
+    }
+  }
+
+  /// Asks, does it, then shows the report again or, with [leave], the list.
+  Future<void> _confirmed({
+    required String title,
+    required String text,
+    required String button,
+    required String done,
+    required Future<void> Function(SavedReportsRepository reports) run,
+    bool leave = false,
+  }) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(button),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await run(ref.read(savedReportsRepositoryProvider));
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          message: savedFailureText(e, 'That did not work. Please try again.'),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    ref.invalidate(savedReportListProvider);
+    AppSnackBar.showSuccess(context, message: done);
+    if (!leave) {
+      ref.invalidate(savedReportProvider);
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.adminReports);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final report = ref.watch(savedReportProvider(_query));
     final shown = report.asData?.value;
     _title = shown?.title ?? _title;
     _choices = shown?.filters ?? _choices;
+    _made = shown?.made ?? _made;
+    final actions = _actionsFor(shown);
     final canShare =
         ref.watch(capabilitiesProvider).canReadReports &&
         shown != null &&
@@ -151,6 +254,15 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
                   value: ReportFormat.pdf,
                   child: Text('Share as PDF'),
                 ),
+              ],
+            ),
+          if (actions.isNotEmpty)
+            PopupMenuButton<_MakerAction>(
+              tooltip: 'More',
+              onSelected: _act,
+              itemBuilder: (_) => [
+                for (final (action, label) in actions)
+                  PopupMenuItem(value: action, child: Text(label)),
               ],
             ),
         ],
@@ -182,6 +294,19 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
         ),
       ),
     );
+  }
+
+  List<(_MakerAction, String)> _actionsFor(SavedReport? shown) {
+    final made = shown?.made;
+    return [
+      if (made?.canChange ?? false) (_MakerAction.change, 'Change'),
+      if (shown?.canCopy ?? false) (_MakerAction.copy, 'Make a copy'),
+      if (made != null && !made.shared && made.canChange)
+        (_MakerAction.share, 'Share with staff'),
+      if (made != null && made.shared && made.canRemove)
+        (_MakerAction.stopSharing, 'Stop sharing'),
+      if (made?.canRemove ?? false) (_MakerAction.delete, 'Delete'),
+    ];
   }
 
   /// The answer's period. While one loads or is refused: the days picked, so
@@ -322,6 +447,8 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
             ),
         ],
       ),
+      // Who made it; a ready-made report's line is on its card.
+      if (report.made != null) Text(report.description),
       Text(
         report.scopeNote,
         style: Theme.of(

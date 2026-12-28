@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released; the engine for reports people make built (issue 526, step 4a), with no screen and no saving yet)
+Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released; the engine for reports people make live on the server since 0.15.38; making, saving and sharing them (issue 526, step 4b) built, not yet released)
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
@@ -8,8 +8,8 @@ An administrator or coordinator opens a report that is described once, always as
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
 - **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log, the message to one teacher and the record of its opening.
-- **In scope, without a screen yet:** running a report made of any figures, for those who may make reports.
-- **Out of scope:** saving or sharing a made report (step 4b of issue 526); sending without a person, free text or several teachers at once; reports that name students; named regions.
+- **In scope:** making a report of any figures, saving it, changing, copying, sharing and deleting it, for those who may make reports.
+- **Out of scope:** describing a report in words to an assistant (step 4c of issue 526); showing earlier versions; sharing with chosen people only; sending without a person, free text or several teachers at once; reports that name students; named regions.
 
 The reports, in the order of the weekly check. All start Class, Level, Teacher, except Active teachers, whose row is a teacher; all are version 1.
 
@@ -82,8 +82,16 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R63 | The system SHALL order a made report by any chosen column, either way | | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R63_01...` |
 | REP-R64 | WHEN a figure of a group is opened THEN the system SHALL list its classes with that figure, under the filters on screen | A number can be checked | Should | Test: DB made `TC_REP_R62_01_and_R64_01...`; App `TC-REP-R64-02` |
 | REP-R65 | IF there is nothing to count THEN a made report SHALL show the figure as empty, and a condition on it SHALL NOT match | 0% attendance is not "no attendance taken" | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R65_01...`; DB made |
-| REP-R66 | The system SHALL state the conditions, the grouping and the order in words with the report | | Must | Test: `MadeReport.Tests.cs` `TC_REP_R66_01...`; DB made; in the file: step 4b |
-| REP-R71 | IF a report names a figure that does not exist THEN the system SHALL say which one, and SHALL NOT run the rest | The rest looks whole | Must | Test: `MadeReport.Tests.cs` `TC_REP_R71_01...`; DB made |
+| REP-R66 | The system SHALL state the conditions, the grouping and the order in words with the report | | Must | Test: `MadeReport.Tests.cs` `TC_REP_R66_01...`; DB made; in the file: DB saving `TC_REP_R66_02...` |
+| REP-R71 | IF a report names a figure that does not exist THEN the system SHALL say which one, and SHALL NOT run the rest | The rest looks whole | Must | Test: `MadeReport.Tests.cs` `TC_REP_R71_01...`; DB made; DB saving `TC_REP_R71_03...` |
+| REP-R67 | WHERE a person may make reports, the system SHALL let them start from nothing or from a copy of a report, choose its title, columns, conditions, grouping, order, period and gender, and see the result before saving | | Must | Test: DB saving `TC_REP_R67_02...`, `_03`; App `TC-REP-R67-01`; Patrol `persona_gents_admin_make_report_test.dart` |
+| REP-R6 | The system SHALL NOT let anyone change a ready-made report | | Must | Test: DB saving `TC_REP_R6_01...`; Hurl `report-make.hurl` |
+| REP-R68 | The system SHALL keep a made report private to its maker until they share it, and then list it for everyone who may open reports | | Must | Test: DB saving `TC_REP_R68_01...`; Hurl `report-make.hurl` |
+| REP-R5 | WHEN a report is changed THEN the system SHALL keep the earlier version and who changed it | | Should | Test: DB saving `TC_REP_R5_01...` |
+| REP-R69 | The system SHALL show who made a shared report | | Must | Test: DB saving `TC_REP_R68_01_and_R69_01...`; App `TC-REP-R69-01` |
+| REP-R70 | The maker SHALL be able to stop sharing or delete their report; a super admin SHALL be able to do so for any that is shared | | Must | Test: DB saving `TC_REP_R70_01...`; Hurl `report-make.hurl` |
+| REP-R23 | The system SHALL NOT save a search text or a member number in a report, and SHALL ask the maker to leave people's names out of the title | A shared title reaches every reader | Must | Test: DB saving `TC_REP_R23_01...`; App `TC-REP-R23-01` |
+| REP-R72 | WHEN a maker's account is deleted THEN the system SHALL remove their private reports and their name from the shared ones | | Must | Test: DB saving `TC_REP_R72_01...` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -106,11 +114,13 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 - **Active teachers:** a teacher is listed by their own gender, for classes of that same gender; the classes attended are among those the reader may see.
 - **The button** is on the six weekly reports only. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
 - **Made reports** need `saved-reports:create` (super admin and the gents and ladies admins) as well as `reports:read`. The reader's filters and the conditions on level, country and city choose the classes; then they are grouped; then the conditions on figures are checked on the row as shown. A teacher is one member, not one name; a city is one of its country; classes without the value are one group without a name. Empty cells are last in any order, ties are in class order.
+- **A made report** is found like a ready-made one, by its key, so an app that knows no made reports lists, opens and downloads a shared one. It opens with the gender and the days (7, 28, 90 or 365, up to yesterday) it was saved with; the reader may ask for others. Another's private report answers as one that does not exist. A maker who may no longer make reports still opens and deletes theirs. At most 100 a person.
+- **A copy** of a ready-made report is offered for Class summary and MCQ adherence, whose every column is a figure of the engine.
 - **"Opened by"** is the latest opening of the last 7 days of the same report, for the class's present teacher.
 
 ## 6. Interfaces
-- **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), and the rows behind a figure. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
-- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
+- **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), the rows behind a figure, and the form that makes a report. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
+- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}`; for made reports `POST /saved-reports`, `PUT` and `DELETE /{key}`, `PUT /{key}/sharing`, `GET /{key}/definition`, `GET /saved-reports/figures` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
 - **Events:** none.
 
 ## 7. Data
@@ -118,10 +128,12 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 
 `platform.report_messages` (opener's user id, teacher's member number, class, report, time): never the number or the text; a member's rows, as opener or teacher, are deleted when their account deletion is completed. No retention limit yet.
 
+`platform.made_reports` (maker's user id, shared, version, times) and `platform.made_report_versions` (title, definition, who changed it, time): append only until the report is deleted. When the maker's account deletion is completed the private ones are deleted and the shared ones name nobody.
+
 ## 8. Decisions in force
 | ID | Decision | Reason |
 |---|---|---|
-| REP-D1 | Definitions are held in code | Saving definitions comes later |
+| REP-D1 | Ready-made definitions are held in code; those people make are kept by platform, a row for each version | Account deletion must reach them and cannot reach this domain |
 | REP-D2 | The data and its access rule stay in the domain that owns the question (`ClassReports` in classes) | One home for the rule |
 | REP-D3 | Filtering, counting and ordering are done in memory | A few hundred classes |
 | REP-D4 | A run that is refused is not recorded; a failed write of the log never fails the report | The log is for use, not security |
@@ -155,6 +167,9 @@ Differences from the reports they replace:
 - A made report shows a share or average with nothing to count as empty; the ready-made ones show 0.
 
 Gaps:
+- Nothing checks a title for people's names; the form asks.
+- Two changes to one report at once: the later one is the present version, and neither person is told.
+- The app keeps the list of reports until it is opened again: a report someone else shares or deletes meanwhile shows then.
 - Subjects taught for every class over a long period is above the 3,000 rows of a screen: the reader chooses a level, a place or fewer days, or downloads the file. The old report shows it.
 - Forms entered in bulk after their classes (loaded history) show as late, under the class's present teacher.
 - A fixed week can change between the screen and the rows behind a figure on Sunday 00:00 UTC.

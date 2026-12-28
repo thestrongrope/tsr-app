@@ -32,12 +32,17 @@ internal static class ReportRunning
         int Id, IReadOnlyList<object?> Cells,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RowMessage? Message);
 
-    internal sealed record Answer(
-        string Key, int Version, string Title, string Description, string ScopeNote, Filters Filters, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<RunRow> Rows);
+    /// <summary>Who made the report and what this reader may do with it. A ready-made report leaves it out.</summary>
+    internal sealed record MadeBy(string? By, bool Mine, bool Shared, bool CanChange, bool CanRemove);
 
-    /// <summary>Runs the definition with the filters of the request, and records the run.</summary>
+    internal sealed record Answer(
+        string Key, int Version, string Title, string Description, string ScopeNote, Filters Filters, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<RunRow> Rows,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MadeBy? Made, bool CanCopy);
+
+    /// <summary>Runs the definition with the filters of the request, and records the run. <paramref name="made"/> and <paramref name="canCopy"/> go into the answer as they are.</summary>
     public static async Task<IResult> AnswerAsync(
-        HttpContext context, Caller caller, ReportDefinition definition, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct)
+        HttpContext context, Caller caller, ReportDefinition definition, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct,
+        MadeBy? made = null, bool canCopy = false)
     {
         var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, limits, ct);
         if (report is null)
@@ -63,7 +68,7 @@ internal static class ReportRunning
             new PlaceFilter(by.Country, report.Table.Countries), new PlaceFilter(by.City, report.Table.Cities), PeriodOf(definition, report.Data));
         var answer = new Answer(
             definition.Key, definition.Version, definition.Title, definition.Description, definition.ScopeNote, filters,
-            [.. report.Definition.Columns.Select(ColumnAnswer.Of)], rows);
+            [.. report.Definition.Columns.Select(ColumnAnswer.Of)], rows, made, canCopy);
         await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, by.Level, by.Search is not null, report.Lines.Count, ct);
         return Results.Json(answer, ReportingJson.Answers.RunAnswer);
     }
