@@ -44,7 +44,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 - The reason typed for a class not held is not given: it can name a student. Topics of lessons are given; they are typed too.
 - The screen's most rows do not apply: a long report is read in parts of 200.
 - Who made another's report is not told: it is "Shared by staff".
-- `ask` keeps its question when it answers the first part (offset 0): the columns, conditions, grouping, order, gender and period in days, with the level, country and city it was narrowed to as conditions, and beside them a search text and chosen dates. The same question again is the same one, asked once more. The answer gives its number.
+- `ask` keeps its question when it answers the first part (offset 0): the columns, conditions, grouping, order, gender and period in days, with the level, country and city it was narrowed to as conditions, and beside them a search text (at most 100 characters) and chosen dates. The same question again is the same one, asked once more. The answer gives its number.
 - A short name is 2 to 40 letters, digits and dashes, starts with a letter or digit, is not all digits, and ignores case. A person's own names are unique, and so are the shared ones.
 - `save_question` saves a private report with a period in days: a search is refused, and a question with fixed dates needs `days`. A question given in place of a number is run once first, so that what `ask` would refuse is refused.
 - `run_saved` says whether the person's own or a common one ran. An unknown name is answered with the person's own and the common names, never another's private one. Dates given with a question's number replace its kept ones.

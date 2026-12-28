@@ -375,6 +375,16 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
+    public async Task A_search_longer_than_100_characters_is_refused_and_not_kept()
+    {
+        await QuestionAsync(Coordinator, $$"""{"columns":["class"],"search":"{{new string('a', 100)}}"}""");
+
+        Assert.That(
+            await RefusalAsync(Coordinator, "ask", $$"""{"columns":["class"],"search":"{{new string('a', 101)}}"}"""), Is.EqualTo("The argument search must be at most 100 characters"));
+        Assert.That((await RouteAsync(Coordinator, HttpMethod.Get, Questions))["questions"]!.AsArray(), Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public async Task TC_REP_R90_02_save_question_takes_a_questions_number_or_the_question_itself()
     {
         var number = await QuestionAsync(Coordinator, """{"columns":["held"],"groupBy":"level"}""");
