@@ -16,6 +16,13 @@ class ConnectedAppsScreenObject {
   Finder get confirmDisconnect =>
       find.widgetWithText(FilledButton, 'Disconnect');
   Finder get nothingConnected => find.text('No apps are connected.');
+  Finder get studentSwitch =>
+      find.widgetWithText(SwitchListTile, 'Student attendance');
+  Finder get studentConsent => find.textContaining('TSR cannot take them back');
+  Finder get confirmStudents => find.widgetWithText(FilledButton, 'Allow');
+  Finder get mayAskStudents => find.text('May ask about student attendance');
+
+  bool get studentsOn => $.tester.widget<SwitchListTile>(studentSwitch).value;
 
   Future<void> disconnectFirst() async {
     await $(disconnectButtons.first).scrollTo().tap();

@@ -38,17 +38,17 @@ internal static class ConnectorAnswers
 
     internal sealed record ReturnTo(string Redirect);
 
-    internal sealed record Connection(int Id, string App, string ConnectedAt, string? LastUsedAt);
+    internal sealed record Connection(int Id, string App, string ConnectedAt, string? LastUsedAt, bool StudentsAllowed);
 
-    internal sealed record Mine(bool CanConnect, string Address, Connection[] Apps);
+    internal sealed record Mine(bool CanConnect, string Address, Connection[] Apps, bool Students);
 
-    internal sealed record PersonConnection(int Id, string App, string ConnectedAt, string? LastUsedAt, string Person);
+    internal sealed record PersonConnection(int Id, string App, string ConnectedAt, string? LastUsedAt, string Person, bool StudentsAllowed);
 
     internal sealed record Everyone(PersonConnection[] Apps);
 
-    public static Connection Of(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row));
+    public static Connection Of(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row), row.StudentsAllowed);
 
-    public static PersonConnection OfPerson(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row), row.Person ?? string.Empty);
+    public static PersonConnection OfPerson(ConnectionRow row) => new(row.Id, ConnectedAppTitles.Of(row.App), Instant(row.CreatedAt), Used(row), row.Person ?? string.Empty, row.StudentsAllowed);
 
     private static string? Used(ConnectionRow row) => row.LastUsedAt is { } used ? Instant(used) : null;
 

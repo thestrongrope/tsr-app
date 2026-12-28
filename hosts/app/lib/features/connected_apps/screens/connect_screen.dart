@@ -153,8 +153,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     'you may open, with class codes and teachers\' names. What '
                     'it reads goes to the company behind $app. It can also '
                     'save queries for you, which only you see; TSR keeps what '
-                    'was asked, not the answers. It cannot see students, phone '
-                    'numbers or emails, and cannot send messages.',
+                    'was asked, not the answers. It cannot see phone numbers or '
+                    'emails, and cannot send messages. It cannot see students '
+                    'unless you allow that separately, under Connected apps.',
               ),
             ],
           ),

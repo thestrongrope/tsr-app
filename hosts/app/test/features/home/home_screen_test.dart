@@ -140,8 +140,10 @@ class _FixedNotifications extends UserNotificationsNotifier {
   @override
   UserNotificationsState build() => const UserNotificationsState();
 
+  var loaded = 0;
+
   @override
-  Future<void> fetchNotifications({bool refresh = false}) async {}
+  Future<void> fetchNotifications({bool refresh = false}) async => loaded++;
 }
 
 class _Online extends OfflineNotifier {
@@ -216,6 +218,7 @@ Widget _home({
   _FakePendingForms? pendingForms,
   List<Override> extraOverrides = const [],
   FakeRepository? calendar,
+  _FixedNotifications? notifications,
 }) {
   tz_data.initializeTimeZones();
   return ProviderScope(
@@ -234,7 +237,9 @@ Widget _home({
       ),
       authStateProvider.overrideWith((ref) => _FixedAuth(auth)),
       grandQuizProvider.overrideWith((ref) => _FixedQuiz()),
-      userNotificationsProvider.overrideWith(_FixedNotifications.new),
+      userNotificationsProvider.overrideWith(
+        () => notifications ?? _FixedNotifications(),
+      ),
       recentActionsProvider.overrideWith(
         (ref) => _FixedRecent([
           RecentAction(
@@ -322,6 +327,27 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
 void main() {
   const teacher = ['sessions:create:taught', 'notifications:send:taught'];
   const reports = 'reports:read:gender';
+
+  testWidgets('nobody signed in: Home asks for no notifications', (
+    tester,
+  ) async {
+    final guest = _FixedNotifications();
+    await _pump(
+      tester,
+      _home(
+        auth: const AuthState(status: AuthStatus.unauthenticated),
+        notifications: guest,
+      ),
+    );
+    await _pullToRefresh(tester);
+    expect(guest.loaded, 0);
+
+    final member = _FixedNotifications();
+    await _pump(tester, _home(notifications: member));
+    expect(member.loaded, 1);
+    await _pullToRefresh(tester);
+    expect(member.loaded, 2);
+  });
 
   testWidgets('on the web the app download card sits below the banner', (
     tester,

@@ -114,6 +114,33 @@ connection: jsonpath "$.apps[0].id"
 jsonpath "$.canConnect" == true
 jsonpath "$.address" == "{{base_url}}/mcp"
 jsonpath "$.apps[0].app" == "Claude Code"
+jsonpath "$.students" == true
+jsonpath "$.apps[0].studentsAllowed" == false
+
+# The member allows student data to this connection, sees it, and takes it back (issue 535, REP-R118)
+PUT {{base_url}}/connected-apps/{{connection}}/students
+Authorization: Bearer {{super_token}}
+Content-Length: 0
+HTTP 204
+
+GET {{base_url}}/connected-apps
+Authorization: Bearer {{super_token}}
+HTTP 200
+[Asserts]
+jsonpath "$.apps[0].studentsAllowed" == true
+
+DELETE {{base_url}}/connected-apps/{{connection}}/students
+Authorization: Bearer {{super_token}}
+HTTP 204
+
+PUT {{base_url}}/connected-apps/0/students
+Authorization: Bearer {{super_token}}
+Content-Length: 0
+HTTP 404
+
+PUT {{base_url}}/connected-apps/{{connection}}/students
+Content-Length: 0
+HTTP 401
 
 DELETE {{base_url}}/connected-apps/{{connection}}
 Authorization: Bearer {{super_token}}

@@ -297,6 +297,9 @@ internal sealed class ReportRunEntry
     /// <summary>The connected AI app that asked for the member; null for the member's own run.</summary>
     public string? App { get; set; }
 
+    /// <summary>The one class a connected AI app's question about students was of; else null.</summary>
+    public int? ClassId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 

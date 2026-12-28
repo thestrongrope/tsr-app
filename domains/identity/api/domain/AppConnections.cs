@@ -10,10 +10,10 @@ internal sealed record SignInRequest(string App, string RedirectUri, string? Sta
 internal sealed record TakenRequest(string App, string RedirectUri, string? State);
 
 /// <summary>The connection an access key belongs to, and its member.</summary>
-internal sealed record LiveConnection(int Id, string App, int UserId, int Token);
+internal sealed record LiveConnection(int Id, string App, int UserId, int Token, bool StudentsAllowed);
 
 /// <summary>A connection as the lists show it; <c>Person</c> is filled for the super admin's list only.</summary>
-internal sealed record ConnectionRow(int Id, string App, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, string? Person);
+internal sealed record ConnectionRow(int Id, string App, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, string? Person, bool StudentsAllowed);
 
 /// <summary>
 /// The statements of the connector. Keys are looked up by their hash. A request, a code and a renewal key are each consumed by one statement,
@@ -137,14 +137,14 @@ internal static class AppConnections
     public static async Task<LiveConnection?> FindAsync(NpgsqlDataSource source, string access, DateTimeOffset now, CancellationToken ct) =>
         (await source.ListAsync(
             $"""
-            select c.id as "Id", c.app::text as "App", u.id as "UserId", u.token as "Token"
+            select c.id as "Id", c.app::text as "App", u.id as "UserId", u.token as "Token", c.students_allowed_at is not null as "StudentsAllowed"
             from identity.app_connection_keys k
             join identity.app_connections c on c.id = k.connection_id
             join identity.users u on u.id = c.user_id
             where k.key_hash = {ConnectorKeys.Hash(access)} and k.kind = 'access' and k.expires_at > {now}
               and c.ended_at is null and coalesce(c.last_used_at, c.created_at) > {now - IdleLife}
             """,
-            row => new LiveConnection(row.Int("Id"), row.Text("App"), row.Int("UserId"), row.Int("Token")),
+            row => new LiveConnection(row.Int("Id"), row.Text("App"), row.Int("UserId"), row.Int("Token"), row.Bool("StudentsAllowed")),
             ct)).FirstOrDefault();
 
     /// <summary>Records the use, at most once a minute.</summary>
@@ -157,7 +157,7 @@ internal static class AppConnections
     public static Task<List<ConnectionRow>> ListAsync(NpgsqlDataSource source, int userId, DateTimeOffset now, CancellationToken ct) =>
         source.ListAsync(
             $"""
-            select id as "Id", app::text as "App", created_at as "CreatedAt", last_used_at as "LastUsedAt", null::text as "Person"
+            select id as "Id", app::text as "App", created_at as "CreatedAt", last_used_at as "LastUsedAt", null::text as "Person", students_allowed_at is not null as "StudentsAllowed"
             from identity.app_connections
             where user_id = {userId} and ended_at is null and coalesce(last_used_at, created_at) > {now - IdleLife}
             order by id desc
@@ -170,7 +170,7 @@ internal static class AppConnections
     public static Task<List<ConnectionRow>> ListAllAsync(NpgsqlDataSource source, DateTimeOffset now, CancellationToken ct) =>
         source.ListAsync(
             $"""
-            select c.id as "Id", c.app::text as "App", c.created_at as "CreatedAt", c.last_used_at as "LastUsedAt", coalesce(m.name, '')::text as "Person"
+            select c.id as "Id", c.app::text as "App", c.created_at as "CreatedAt", c.last_used_at as "LastUsedAt", coalesce(m.name, '')::text as "Person", c.students_allowed_at is not null as "StudentsAllowed"
             from identity.app_connections c
             left join membership.v_members m on m.user_id = c.user_id
             where c.ended_at is null and coalesce(c.last_used_at, c.created_at) > {now - IdleLife}
@@ -186,10 +186,21 @@ internal static class AppConnections
             $"update identity.app_connections set ended_at = {now} where id = {id} and ended_at is null and ({userId}::int is null or user_id = {userId}::int)",
             ct) > 0;
 
+    /// <summary>
+    /// Records that the member allows their connection to be given student data (the first time is kept), or takes it back. False when it is not theirs or is over.
+    /// </summary>
+    public static async Task<bool> SetStudentsAsync(NpgsqlDataSource source, int id, int userId, bool allowed, DateTimeOffset now, CancellationToken ct) =>
+        await source.ExecuteAsync(
+            $"""
+            update identity.app_connections set students_allowed_at = case when {allowed} then coalesce(students_allowed_at, {now}) end
+            where id = {id} and user_id = {userId} and ended_at is null and coalesce(last_used_at, created_at) > {now - IdleLife}
+            """,
+            ct) > 0;
+
     /// <summary>Account deletion: the connections of these users, and with them their keys (the users row itself stays, anonymised).</summary>
     public static Task EraseAsync(DbTx tx, int[] userIds, CancellationToken ct) =>
         tx.ExecuteAsync($"delete from identity.app_connections where user_id = any({userIds})", ct);
 
     private static ConnectionRow Read(DbRow row) =>
-        new(row.Int("Id"), row.Text("App"), row.Instant("CreatedAt"), row.InstantOrNull("LastUsedAt"), row.TextOrNull("Person"));
+        new(row.Int("Id"), row.Text("App"), row.Instant("CreatedAt"), row.InstantOrNull("LastUsedAt"), row.TextOrNull("Person"), row.Bool("StudentsAllowed"));
 }

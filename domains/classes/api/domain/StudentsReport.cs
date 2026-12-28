@@ -25,7 +25,7 @@ internal static class StudentsReport
     private const int MostYears = 10;
 
     private const int LeaderboardRows = 1000;
-    private const int MaxStudents = 20000;
+    public const int MaxStudents = 20000;
     private const int MostAccounts = 20;
 
     internal sealed record Student(
@@ -33,12 +33,25 @@ internal static class StudentsReport
 
     internal sealed record Loaded(int Gender, string From, string To, IReadOnlyList<Student> Students);
 
-    private sealed record StudentRow(
-        long Token, string? Name, string Level, int ClassId, string Class, int Sessions, long Present, int Quizzes, long Questions, int Responded, long Correct);
+    internal sealed record StudentRow(
+        long Token, string? Name, string Level, int ClassId, string Class, int Sessions, long Present, int Quizzes, long Questions, int Responded, long Correct, bool Matches);
 
     private sealed record Member(string Name, string Class, string Level);
 
-    private sealed record Mark(DateOnly Day, short Present, int Recitation);
+    internal sealed record Mark(DateOnly Day, short Present, int Recitation);
+
+    // Which roster rows are read: those with a mark (the report), or all of them, saying which the name matches (a connected AI app).
+    private sealed record Roster(int[] Ids, DateRange Range, string? Name, bool Unmarked);
+
+    /// <summary>The report's period: the days asked for, else the last 30, at most ten years.</summary>
+    public static (DateRange? Range, string? Invalid) PeriodOf(string? from, string? to, DateOnly today) => ReportDates.Check(from, to, today, DefaultDays, MostYears);
+
+    /// <summary>
+    /// The report's rows for these classes with the students of no mark kept (sessions 0), each saying whether <paramref name="name"/> (null: every one) is part of one of the names of its member number,
+    /// whatever the case; no pattern is read from it.
+    /// </summary>
+    public static Task<List<StudentRow>> RosterAsync(NpgsqlDataSource db, int[] ids, DateRange range, string? name, CancellationToken ct) =>
+        StudentsAsync(db, new Roster(ids, range, name, Unmarked: true), ct);
 
     public static async Task<(Loaded? Report, IResult? Refusal)> OpenAsync(HttpContext context, NpgsqlDataSource db, Permissions permissions, Caller caller, DateOnly today, CancellationToken ct)
     {
@@ -49,14 +62,14 @@ internal static class StudentsReport
             return (null, refusal);
         }
 
-        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays, MostYears);
+        var (range, invalid) = PeriodOf(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today);
         if (invalid is not null)
         {
             return (null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, invalid));
         }
 
         var ids = await scope!.ClassIdsAsync(db, 0, ct);
-        var rows = await StudentsAsync(db, ids, range!, ct);
+        var rows = await StudentsAsync(db, new Roster(ids, range!, Name: null, Unmarked: false), ct);
         var reach = await permissions.ReachAsync(caller, "reports:read", ct);
         if (rows.Count == 0)
         {
@@ -86,7 +99,7 @@ internal static class StudentsReport
             return (null, StudentRows.Invalid(StudentRows.NoClass));
         }
 
-        var (range, invalid) = ReportDates.Check(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today, DefaultDays, MostYears);
+        var (range, invalid) = PeriodOf(ReportMonths.Param(context, "from"), ReportMonths.Param(context, "to"), today);
         if (invalid is not null)
         {
             return (null, StudentRows.Invalid(invalid));
@@ -179,8 +192,9 @@ internal static class StudentsReport
         await db.ListAsync($"""select name::text as "Name" from classes.class_levels order by sort_order, id limit 1000""", r => r.Text("Name"), ct);
 
     // PHP studentPerformance: the roster (not removed) of the classes in reach joined to the attendance of the held sessions in the range (inner join: no mark, no row) and to the class's quizzes and the student's answers.
-    private static async Task<List<StudentRow>> StudentsAsync(NpgsqlDataSource db, int[] ids, DateRange range, CancellationToken ct)
+    private static async Task<List<StudentRow>> StudentsAsync(NpgsqlDataSource db, Roster roster, CancellationToken ct)
     {
+        var (ids, range, name, unmarked) = roster;
         var from = range.FromDay;
         var to = range.ToDay;
         var fromTime = new DateTimeOffset(range.FromDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
@@ -203,26 +217,27 @@ internal static class StudentsReport
                     from assessment.v_quiz_results r
                     where r.class_id = any({ids}) and r.published_at >= {fromTime} and r.published_at <= {toTime} and r.mcq_code is not null and r.deactivated_at is null
                     group by r.class_id, r.token)
-                select u.token::bigint as "Token", u.name::text as "Name", cl.name::text as "Level", c.id as "ClassId", c.code::text as "Class", att.sessions as "Sessions", att.present as "Present",
-                       coalesce(qc.quizzes, 0) as "Quizzes", coalesce(qc.questions, 0)::bigint as "Questions", coalesce(qr.responded, 0) as "Responded", coalesce(qr.correct, 0)::bigint as "Correct"
+                select u.token::bigint as "Token", u.name::text as "Name", cl.name::text as "Level", c.id as "ClassId", c.code::text as "Class", coalesce(att.sessions, 0) as "Sessions", coalesce(att.present, 0)::bigint as "Present",
+                       coalesce(qc.quizzes, 0) as "Quizzes", coalesce(qc.questions, 0)::bigint as "Questions", coalesce(qr.responded, 0) as "Responded", coalesce(qr.correct, 0)::bigint as "Correct",
+                       ({name}::text is null or exists (select 1 from membership.v_members n where n.token = cs.token_no and strpos(lower(n.name::text), lower({name}::text)) > 0)) as "Matches"
                 from classes.class_students cs
                 join classes.classes c on c.id = cs.class_id
                 join classes.class_levels cl on cl.id = c.class_level_id
                 join membership.v_members u on u.token = cs.token_no
-                join att on att.class_id = c.id and att.token = cs.token_no
+                left join att on att.class_id = c.id and att.token = cs.token_no
                 left join qc on qc.class_id = c.id
                 left join qr on qr.class_id = c.id and qr.token = cs.token_no
-                where c.id = any({ids}) and c.status = 'A' and cs.removed_at is null
+                where c.id = any({ids}) and c.status = 'A' and cs.removed_at is null and (att.class_id is not null or {unmarked})
                 order by c.id, u.token
                 limit {MaxStudents}
                 """,
             r => new StudentRow(
-                r.Long("Token"), r.TextOrNull("Name"), r.Text("Level"), r.Int("ClassId"), r.Text("Class"), r.Int("Sessions"), r.Long("Present"), r.Int("Quizzes"), r.Long("Questions"), r.Int("Responded"), r.Long("Correct")),
+                r.Long("Token"), r.TextOrNull("Name"), r.Text("Level"), r.Int("ClassId"), r.Text("Class"), r.Int("Sessions"), r.Long("Present"), r.Int("Quizzes"), r.Long("Questions"), r.Int("Responded"), r.Long("Correct"), r.Bool("Matches")),
             ct);
     }
 
     // The rows of att above: one per attendance mark of a held session in the range, deleted sessions included.
-    private static Task<List<Mark>> MarksAsync(NpgsqlDataSource db, int classId, int token, DateRange range, CancellationToken ct)
+    public static Task<List<Mark>> MarksAsync(NpgsqlDataSource db, int classId, int token, DateRange range, CancellationToken ct)
     {
         var from = range.FromDay;
         var to = range.ToDay;

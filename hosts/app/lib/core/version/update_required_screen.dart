@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
+
+/// Said when the phone has no app that opens the store's address.
+const storeNotOpened = SnackBar(
+  content: Text("Couldn't open the store. Update the app from your app store."),
+);
 
 /// Shown when this build is below the server's minimum.
 ///
@@ -58,7 +64,7 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
     }
   }
 
-  Future<void> _launch() async {
+  Future<void> _launch(BuildContext context) async {
     // If the server sent no URL there is nothing useful to do, and a button
     // that visibly does nothing is worse than no button. The message alone
     // still tells the user what to do.
@@ -67,7 +73,13 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
     final uri = Uri.tryParse(storeUrl);
     if (uri == null) return;
 
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on PlatformException catch (e) {
+      debugPrint('Store link not opened: $e');
+      messenger.showSnackBar(storeNotOpened);
+    }
   }
 
   @override
@@ -112,7 +124,7 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
                       width: double.infinity,
                       height: AppTheme.buttonHeightLarge,
                       child: ElevatedButton(
-                        onPressed: _launch,
+                        onPressed: () => _launch(context),
                         child: const Text('Update'),
                       ),
                     ),
