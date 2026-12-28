@@ -7,6 +7,8 @@ import 'package:the_strong_rope/features/grand_quiz/models/quiz_info.dart';
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
 import 'package:the_strong_rope/features/grand_quiz/widgets/grand_quiz_banner.dart';
 
+import '../../support/broken_links.dart';
+
 /// The live pulse repeats for ever. A member who turns animations off, and
 /// the Patrol emulator, must get a still banner (no frame left scheduled).
 void main() {
@@ -43,6 +45,28 @@ void main() {
 
     expect(find.text('LIVE'), findsOneWidget);
     expect(find.text('Quiz Link'), findsOneWidget);
+  });
+
+  testWidgets('a link that cannot be opened says so', (tester) async {
+    breakLinks(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [grandQuizProvider.overrideWith((ref) => _LiveQuiz(_grand))],
+        child: const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(child: GrandQuizBanner()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Quiz Link'));
+    await tester.pump();
+
+    expect(find.textContaining("Couldn't open the link"), findsOneWidget);
   });
 
   for (final status in ['live', 'upcoming']) {

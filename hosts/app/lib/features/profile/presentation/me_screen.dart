@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -149,8 +150,14 @@ class MeScreen extends ConsumerWidget {
     }
   }
 
-  static Future<bool> _openInBrowser(Uri uri) =>
-      launchUrl(uri, mode: LaunchMode.externalApplication);
+  static Future<bool> _openInBrowser(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on PlatformException catch (e) {
+      debugPrint('Page not opened: $e');
+      return false;
+    }
+  }
 }
 
 class _MeTile extends StatelessWidget {
