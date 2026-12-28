@@ -1,10 +1,8 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Tsr.Reporting.Api.Features.ReportDetail;
 using Tsr.Reporting.Api.Features.ReportList;
 using Tsr.Reporting.Api.Features.ReportMessage;
-using Tsr.Reporting.Api.Features.ReportRun;
 using Tsr.Shared.Api;
 
 namespace Tsr.Reporting.Api.Domain;
@@ -12,8 +10,8 @@ namespace Tsr.Reporting.Api.Domain;
 /// <summary>What reporting writes as JSON, without reflection. The types a cell can hold are listed, because a cell is an <c>object</c>.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(ReportListSlice.Answer), TypeInfoPropertyName = "ListAnswer")]
-[JsonSerializable(typeof(ReportRunSlice.Answer), TypeInfoPropertyName = "RunAnswer")]
-[JsonSerializable(typeof(ReportDetailSlice.Answer), TypeInfoPropertyName = "DetailAnswer")]
+[JsonSerializable(typeof(ReportRunning.Answer), TypeInfoPropertyName = "RunAnswer")]
+[JsonSerializable(typeof(RowsAnswer), TypeInfoPropertyName = "DetailAnswer")]
 [JsonSerializable(typeof(ReportMessageSlice.Answer), TypeInfoPropertyName = "MessageAnswer")]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(int))]

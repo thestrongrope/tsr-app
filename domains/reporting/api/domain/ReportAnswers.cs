@@ -10,7 +10,7 @@ internal sealed record ColumnAnswer(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? From = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? To = null)
 {
     public static ColumnAnswer Of(ReportColumn column) =>
-        new(column.Key, column.Label, KindName(column.Kind), column.Rule, column.Behind is not null, column.Week is { } from ? ReportRunner.Day(from.From) : null, column.Week is { } to ? ReportRunner.Day(to.To) : null);
+        new(column.Key, column.Label, KindName(column.Kind), column.Rule, column.Opens, column.Week is { } from ? ReportRunner.Day(from.From) : null, column.Week is { } to ? ReportRunner.Day(to.To) : null);
 
     public static string KindName(ColumnKind kind) => kind switch
     {
@@ -22,3 +22,8 @@ internal sealed record ColumnAnswer(
         _ => throw new InvalidOperationException("Unknown column kind: " + kind),
     };
 }
+
+internal sealed record DetailRow(IReadOnlyList<object?> Cells);
+
+/// <summary>What is behind one figure of a row: <paramref name="Title"/> is the class or the group, <paramref name="Figure"/> the column's label.</summary>
+internal sealed record RowsAnswer(string Title, string Figure, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<DetailRow> Rows);

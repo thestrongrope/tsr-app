@@ -81,7 +81,7 @@ internal static class ReportDownloadSlice
     {
         var gender = report.Data.Gender == 2 ? "ladies" : "gents";
         var by = report.By;
-        var heading = $"{ReportOpening.ScopeNote}. Gender: {gender}. Level: {by.Level ?? "all"}. Search: {by.Search ?? "none"}. Country: {by.Country ?? "all"}. City: {by.City ?? "all"}";
+        var heading = $"{report.Definition.ScopeNote}. Gender: {gender}. Level: {by.Level ?? "all"}. Search: {by.Search ?? "none"}. Country: {by.Country ?? "all"}. City: {by.City ?? "all"}";
         if (report.Data is { From: { } from, To: { } to })
         {
             heading += $". Period: {ReportRunner.Day(from)} to {ReportRunner.Day(to)}";

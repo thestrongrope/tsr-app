@@ -69,6 +69,10 @@ class SavedReportsRepository {
     int id, {
     required String figure,
     required int gender,
+    String? level,
+    String? search,
+    String? country,
+    String? city,
     String? from,
     String? to,
   }) async {
@@ -76,9 +80,15 @@ class SavedReportsRepository {
       '${_path(key)}/rows/$id',
       queryParameters: {
         'figure': figure,
-        'gender': gender,
-        'from': ?from,
-        'to': ?to,
+        ..._filters(
+          gender: gender,
+          level: level,
+          search: search,
+          country: country,
+          city: city,
+          from: from,
+          to: to,
+        ),
       },
     );
     return SavedRows.fromJson(body);

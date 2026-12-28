@@ -255,3 +255,5 @@ GET,/saved-reports/{key},reporting,create,built
 GET,/saved-reports/{key}/rows/{id},reporting,create,built
 GET,/saved-reports/{key}/download,reporting,create,built
 POST,/saved-reports/{key}/rows/{id}/message,reporting,create,built
+POST,/saved-reports/preview,reporting,create,built
+POST,/saved-reports/preview/rows/{id},reporting,create,built

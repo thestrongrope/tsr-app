@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released)
+Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released; the engine for reports people make built (issue 526, step 4a), with no screen and no saving yet)
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
@@ -8,7 +8,8 @@ An administrator or coordinator opens a report that is described once, always as
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
 - **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log, the message to one teacher and the record of its opening.
-- **Out of scope:** making, changing, saving or sharing reports; sending without a person, free text or several teachers at once; reports that name students; named regions.
+- **In scope, without a screen yet:** running a report made of any figures, for those who may make reports.
+- **Out of scope:** saving or sharing a made report (step 4b of issue 526); sending without a person, free text or several teachers at once; reports that name students; named regions.
 
 The reports, in the order of the weekly check. All start Class, Level, Teacher, except Active teachers, whose row is a teacher; all are version 1.
 
@@ -31,7 +32,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 "Class order" is gender, level order, class id. The last completed week is Sunday to Saturday, of the UTC day.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB list" is `db/tests/SavedClassListTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
+"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB list" is `db/tests/SavedClassListTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`, "DB made" is `db/tests/MadeReportTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -73,6 +74,16 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R56 | The system SHALL offer Active teachers: for each teacher of the gender shown, the classes taught and attended, as today's report; a filter SHALL keep a teacher one of whose classes it matches | Who is teaching | Must | Test: DB list `TC_REP_R56_01...` to `_03`; Hurl `report-lists.hurl` |
 | REP-R57 | The system SHALL offer the Weekly report, with the classes, order and weeks of today's, as a table of classes and weeks on a wide window and week by week on a phone | A year at a glance; a phone has no room for it | Should | Test: DB class `TC_REP_R57_01...` to `_04`; Hurl `report-weeks.hurl`; App `TC-REP-R57-06` |
 | REP-R58 | WHEN someone follows the address of a hidden report THEN the app SHALL open the saved report that replaced it; its everyday words SHALL find that report in search | Saved links keep working | Must | Test: App `TC-REP-R58-01` (`replaced_reports_router_test.dart`), `-02` and `-03` (`app_router_test.dart`), `TC-REP-R58-04` (`destinations_test.dart`); Patrol `persona_gents_admin_weeks_test.dart` |
+| REP-R22 | Making reports SHALL need its own permission, checked by the server | | Must | Test: DB made `TC_REP_R22_01...`; Hurl `report-preview.hurl` |
+| REP-R59 | The system SHALL run a report made of any class figures together, in the chosen column order | | Must | Test: DB made `TC_REP_R59_01...`; `MadeReport.Tests.cs` |
+| REP-R60 | The system SHALL give each figure the same number, for the same class and days, as the ready-made report it comes from | One truth | Must | Test: DB made `TC_REP_R60_01...`; `ClassCounts.Tests.cs` |
+| REP-R61 | WHERE a report has conditions, the system SHALL list only the rows that meet all of them (a figure at least, at most or equal to a number; a level, country or city that is one of those chosen) | | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R61_01...`, `_02`; DB made |
+| REP-R62 | WHERE a report is grouped by teacher, level, city or country, the system SHALL give one row per group with its number of classes, and SHALL work out shares and averages from the counts behind them | An average of percentages misleads | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R62_01...`, `_02`; DB made `TC_REP_R62_03...` |
+| REP-R63 | The system SHALL order a made report by any chosen column, either way | | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R63_01...` |
+| REP-R64 | WHEN a figure of a group is opened THEN the system SHALL list its classes with that figure, under the filters on screen | A number can be checked | Should | Test: DB made `TC_REP_R62_01_and_R64_01...`; App `TC-REP-R64-02` |
+| REP-R65 | IF there is nothing to count THEN a made report SHALL show the figure as empty, and a condition on it SHALL NOT match | 0% attendance is not "no attendance taken" | Must | Test: `MadeReportRunner.Tests.cs` `TC_REP_R65_01...`; DB made |
+| REP-R66 | The system SHALL state the conditions, the grouping and the order in words with the report | | Must | Test: `MadeReport.Tests.cs` `TC_REP_R66_01...`; DB made; in the file: step 4b |
+| REP-R71 | IF a report names a figure that does not exist THEN the system SHALL say which one, and SHALL NOT run the rest | The rest looks whole | Must | Test: `MadeReport.Tests.cs` `TC_REP_R71_01...`; DB made |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -94,11 +105,12 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 - **Subjects taught:** weeks are Monday to Sunday, as in the report it replaces (the other saved reports use Sunday to Saturday); "Conducted" is a subject taught with no topic written.
 - **Active teachers:** a teacher is listed by their own gender, for classes of that same gender; the classes attended are among those the reader may see.
 - **The button** is on the six weekly reports only. The number is seen as in This Week (`teachers:lookup` for the teacher's gender); a number held by two accounts is given to nobody. The hourly limit counts openings, not texts shown.
+- **Made reports** need `saved-reports:create` (super admin and the gents and ladies admins) as well as `reports:read`. The reader's filters and the conditions on level, country and city choose the classes; then they are grouped; then the conditions on figures are checked on the row as shown. A teacher is one member, not one name; a city is one of its country; classes without the value are one group without a name. Empty cells are last in any order, ties are in class order.
 - **"Opened by"** is the latest opening of the last 7 days of the same report, for the class's present teacher.
 
 ## 6. Interfaces
 - **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), and the rows behind a figure. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
-- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
+- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
 - **Events:** none.
 
 ## 7. Data
@@ -140,6 +152,7 @@ Differences from the reports they replace:
 - Active teachers shows no member number; the old report shows the token.
 - A reader who may see all reports but only assigned classes gets the assigned classes in these three too; the old ones show them all.
 - The hidden MCQ Adherence also gave a file of one class; the saved one gives the file of the classes shown (search for one class).
+- A made report shows a share or average with nothing to count as empty; the ready-made ones show 0.
 
 Gaps:
 - Subjects taught for every class over a long period is above the 3,000 rows of a screen: the reader chooses a level, a place or fewer days, or downloads the file. The old report shows it.

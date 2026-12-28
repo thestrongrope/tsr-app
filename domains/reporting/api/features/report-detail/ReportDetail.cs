@@ -13,10 +13,6 @@ namespace Tsr.Reporting.Api.Features.ReportDetail;
 
 internal static class ReportDetailSlice
 {
-    internal sealed record DetailRow(IReadOnlyList<object?> Cells);
-
-    internal sealed record Answer(string Title, string Figure, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<DetailRow> Rows);
-
     public static IEndpointRouteBuilder MapReportDetail(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/saved-reports/{key}/rows/{id}", HandleAsync).RequireMember(createsMember: true);
@@ -64,7 +60,7 @@ internal static class ReportDetailSlice
             return ReportOpening.TooLarge();
         }
 
-        var answer = new Answer(
+        var answer = new RowsAnswer(
             line.ClassCode, figure.Label,
             [.. behind.Columns.Select(c => new ColumnAnswer(c.Key, c.Label, ColumnAnswer.KindName(KindOf(c.Field)), null, false))],
             [.. items.Select(i => new DetailRow([.. behind.Columns.Select(c => CellOf(c.Field, i))]))]);

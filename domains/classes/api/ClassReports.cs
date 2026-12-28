@@ -22,6 +22,9 @@ public enum ClassReportSource
     ClassSessions,
     SubjectsTaught,
     ActiveTeachers,
+
+    /// <summary>Every class with its counts, for a report made of any figures.</summary>
+    Figures,
 }
 
 /// <summary>
@@ -39,10 +42,12 @@ public sealed record ReportClass(int Id, string Code, string Level, string? Teac
 /// <summary>
 /// A class the report lists. <paramref name="Finding"/> is what the report says of it, for a source that says it in words; <paramref name="Figures"/> the whole numbers, by name, of a source that works them out itself
 /// (an average or a share is not a count of items), and <paramref name="Words"/> its texts and dates (YYYY-MM-DD), by name. A class may be listed more than once (a row for each week).
+/// <paramref name="Counts"/> are those of the source <see cref="ClassReportSource.Figures"/> only.
 /// <paramref name="Classes"/> are the classes a row is about when it is not about one class (a teacher's); <paramref name="ClassId"/> is then the first of them.
 /// </summary>
 public sealed record ListedClass(
-    int ClassId, string? Finding, IReadOnlyDictionary<string, int>? Figures = null, IReadOnlyDictionary<string, string?>? Words = null, IReadOnlyList<int>? Classes = null);
+    int ClassId, string? Finding, IReadOnlyDictionary<string, int>? Figures = null, IReadOnlyDictionary<string, string?>? Words = null, IReadOnlyList<int>? Classes = null,
+    ClassCounts? Counts = null);
 
 /// <summary>One thing a figure counts: a date, a week, a session or an MCQ, by <paramref name="Status"/>. <paramref name="HeldOn"/> is the day of a week's session, whether it was held or not.</summary>
 public sealed record ReportItem(
@@ -173,7 +178,8 @@ public sealed class ClassReports
         {
             case ClassReportSource.McqSyllabus or ClassReportSource.ActiveTeachers:
                 return (null, null);
-            case ClassReportSource.PendingWork or ClassReportSource.LateForms or ClassReportSource.ClassSummary or ClassReportSource.ClassSessions or ClassReportSource.SubjectsTaught:
+            case ClassReportSource.PendingWork or ClassReportSource.LateForms or ClassReportSource.ClassSummary or ClassReportSource.ClassSessions or ClassReportSource.SubjectsTaught
+                or ClassReportSource.Figures:
                 var (period, invalid) = PendingReport.PeriodOf(ask.From, ask.To, null, null, today);
                 return period is null ? (null, invalid) : (new Days(period.FromDay, period.ToDay), null);
             case ClassReportSource.Conduction or ClassReportSource.Weekly:
@@ -240,6 +246,7 @@ public sealed class ClassReports
         ClassReportSource.ClassSessions => await ClassLists.SessionsAsync(_db, ids, inScope, days!.From, days.To, ct),
         ClassReportSource.SubjectsTaught => await ClassLists.SubjectsAsync(_db, ids, days!.From, days.To, ct),
         ClassReportSource.ActiveTeachers => await ClassLists.TeachersAsync(_db, ids, gender, ct),
+        ClassReportSource.Figures => await ClassFigures.CountsAsync(_db, ids, inScope, days!.From, days.To, today, ct),
         _ => Weekly(source, await WeekReview.LoadAsync(_db, ids, today, ct)),
     };
 

@@ -1,0 +1,57 @@
+# GET /me/permissions for the gents and ladies admins on PHP: the number of permissions and the end of the list, which PHP has without saved-reports:create:all.
+# The rest of the answer is asserted in me-permissions.hurl. Runs on PHP only (tools/access-contract.sh parity). Variables as me-permissions.hurl.
+# Gents admin, role 3
+POST {{emulator_url}}/projects/{{project_id}}/accounts
+Authorization: Bearer owner
+Content-Type: application/json
+{"email": "{{gentsadmin_email}}", "password": "{{emulator_password}}", "emailVerified": true}
+HTTP *
+
+POST {{emulator_url}}/accounts:signInWithPassword?key=local
+Content-Type: application/json
+{"email": "{{gentsadmin_email}}", "password": "{{emulator_password}}", "returnSecureToken": true}
+HTTP 200
+[Captures]
+gentsadmin_token: jsonpath "$.idToken"
+
+GET {{base_url}}/me/permissions
+Authorization: Bearer {{gentsadmin_token}}
+HTTP 200
+[Asserts]
+jsonpath "$.permissions" count == 41
+jsonpath "$.permissions[33]" == "sessions:create:gender"
+jsonpath "$.permissions[34]" == "sessions:read:enrolled"
+jsonpath "$.permissions[35]" == "sessions:update:gender"
+jsonpath "$.permissions[36]" == "students:enrol:gender"
+jsonpath "$.permissions[37]" == "students:link:gender"
+jsonpath "$.permissions[38]" == "syllabus:read:all"
+jsonpath "$.permissions[39]" == "teachers:lookup:gender"
+jsonpath "$.permissions[40]" == "teachers:read:gender"
+
+# Ladies admin, role 4
+POST {{emulator_url}}/projects/{{project_id}}/accounts
+Authorization: Bearer owner
+Content-Type: application/json
+{"email": "{{ladiesadmin_email}}", "password": "{{emulator_password}}", "emailVerified": true}
+HTTP *
+
+POST {{emulator_url}}/accounts:signInWithPassword?key=local
+Content-Type: application/json
+{"email": "{{ladiesadmin_email}}", "password": "{{emulator_password}}", "returnSecureToken": true}
+HTTP 200
+[Captures]
+ladiesadmin_token: jsonpath "$.idToken"
+
+GET {{base_url}}/me/permissions
+Authorization: Bearer {{ladiesadmin_token}}
+HTTP 200
+[Asserts]
+jsonpath "$.permissions" count == 41
+jsonpath "$.permissions[33]" == "sessions:create:gender"
+jsonpath "$.permissions[34]" == "sessions:read:enrolled"
+jsonpath "$.permissions[35]" == "sessions:update:gender"
+jsonpath "$.permissions[36]" == "students:enrol:gender"
+jsonpath "$.permissions[37]" == "students:link:gender"
+jsonpath "$.permissions[38]" == "syllabus:read:all"
+jsonpath "$.permissions[39]" == "teachers:lookup:gender"
+jsonpath "$.permissions[40]" == "teachers:read:gender"
