@@ -27,7 +27,7 @@ A coordinator or admin sees, for a range of months, in which weeks each class in
 
 ## 6. Interfaces
 - **Screen:** `hosts/app/lib/features/saved_reports/widgets/saved_weeks.dart`; the table is `features/reports/widgets/weekly_grid.dart`.
-- **API:** `GET /reports/weekly` and `/reports/weekly/download` (`spec/api.yaml`), for apps up to 2.1.0; the app now reads `GET /saved-reports/weekly`.
+- **API:** `GET /reports/weekly` and `/reports/weekly/download` (`spec/api.yaml`), for apps before 2.1.0; the app now reads `GET /saved-reports/weekly`.
 
 ## 9. Known limitations, gaps and open questions
 - Only the rows in sight are built: 160 classes by 53 weeks is too much to draw on every letter of a search.
