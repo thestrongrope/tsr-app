@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Npgsql;
 using Tsr.Classes.Api;
-using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
 
@@ -14,21 +13,7 @@ namespace Tsr.Reporting.Api.Features.ReportList;
 
 internal static class ReportListSlice
 {
-    internal sealed record Entry(string Key, string Title, string Description, string Layout);
-
-    internal sealed record Group(string Title, IReadOnlyList<Entry> Reports);
-
-    internal sealed record Answer(IReadOnlyList<Group> Groups);
-
-    private static readonly IReadOnlyList<Group> Ready =
-        [.. ReportCatalog.Shelves.Select(s => new Group(s.Title, [.. s.Reports.Select(r => new Entry(r.Definition.Key, r.Name, r.Line, LayoutName(r.Definition.Layout)))]))];
-
-    private static string LayoutName(ReportLayout layout) => layout switch
-    {
-        ReportLayout.Table => "table",
-        ReportLayout.Weeks => "weeks",
-        _ => throw new InvalidOperationException("Unknown layout: " + layout),
-    };
+    internal sealed record Answer(IReadOnlyList<ReportShelves.Group> Groups);
 
     public static IEndpointRouteBuilder MapReportList(this IEndpointRouteBuilder routes)
     {
@@ -49,11 +34,7 @@ internal static class ReportListSlice
             return ReportOpening.Refused(noAccess: true, invalid: null);
         }
 
-        var saved = (await MadeReports.ListAsync(db, caller.UserId, ct)).ToLookup(r => r.MakerId == caller.UserId);
-        List<Group> made = [Made("My reports", saved[true], caller), Made("Shared by staff", saved[false], caller)];
-        return Results.Json(new Answer([.. made.Where(g => g.Reports.Count > 0), .. Ready]), ReportingJson.Answers.ListAnswer);
+        var groups = await ReportShelves.ListAsync(db, caller, (entry, _) => entry, ct);
+        return Results.Json(new Answer(groups), ReportingJson.Answers.ListAnswer);
     }
-
-    private static Group Made(string title, IEnumerable<MadeReportSaved> reports, Caller caller) =>
-        new(title, [.. reports.Select(r => new Entry(ReportFinder.KeyOf(r.Id), r.Title, ReportFinder.MakerOf(r, caller), LayoutName(ReportLayout.Table)))]);
 }

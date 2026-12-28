@@ -1,0 +1,221 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
+import 'package:the_strong_rope/features/connected_apps/providers/connected_apps_provider.dart';
+import 'package:the_strong_rope/features/connected_apps/screens/connect_screen.dart';
+
+import 'fakes.dart';
+
+/// TC-REP-R83-01 (app part): the Allow page names the app and where results
+/// go, and nothing is allowed without a press.
+void main() {
+  late FakeAuth auth;
+  late FakeRepository repository;
+  late List<Uri> opened;
+  var opens = true;
+  PlatformException? openError;
+
+  setUp(() {
+    auth = FakeAuth();
+    repository = FakeRepository();
+    opened = [];
+    opens = true;
+    openError = null;
+  });
+
+  Future<void> pump(WidgetTester tester, {String? request = 'req1'}) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => auth),
+          connectedAppsRepositoryProvider.overrideWithValue(repository),
+          openRedirectProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            if (openError != null) throw openError!;
+            return opens;
+          }),
+        ],
+        child: MaterialApp(home: ConnectScreen(requestId: request)),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder button(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+  );
+
+  const binding =
+      'Claude Code wants to connect to TSR as you. It can read the reports '
+      'you may open, with class codes and teachers\' names. What it reads goes '
+      'to the company behind Claude Code. It cannot see students, phone '
+      'numbers or emails, and cannot send messages.';
+  const warning =
+      'Only allow this if you just started it yourself in Claude Code. Never '
+      'send anyone the address of the page that opens next.';
+
+  testWidgets('TC-REP-R83-01 shows the binding words and who is signed in, '
+      'and allows nothing by itself', (tester) async {
+    await pump(tester);
+
+    expect(find.text(binding, findRichText: true), findsOneWidget);
+    expect(find.text(warning), findsOneWidget);
+    expect(
+      find.text('Signed in as Member 1 (member1@example.invalid)'),
+      findsOneWidget,
+    );
+    expect(button('Allow'), findsOneWidget);
+    expect(button('Cancel'), findsOneWidget);
+    expect(repository.asked, ['request req1']);
+    expect(repository.posted, isEmpty);
+    expect(opened, isEmpty);
+  });
+
+  for (final choice in {'Allow': 'allow', 'Cancel': 'refuse'}.entries) {
+    testWidgets('TC-REP-R83-01 ${choice.key} posts once however often it is '
+        'pressed, then goes to the redirect', (tester) async {
+      await pump(tester);
+      repository.hold = Completer<void>();
+
+      await tester.tap(button(choice.key));
+      await tester.tap(button(choice.key));
+      await tester.pump();
+      await tester.tap(button('Allow'), warnIfMissed: false);
+      await tester.tap(button('Cancel'), warnIfMissed: false);
+      repository.hold!.complete();
+      await tester.pumpAndSettle();
+
+      expect(repository.posted, ['${choice.value} req1']);
+      expect(opened, [Uri.parse(repository.redirect)]);
+      expect(button('Allow'), findsNothing);
+      expect(find.textContaining('Going back to Claude Code'), findsOneWidget);
+    });
+  }
+
+  for (final refusal in {
+    404: 'This request has expired or was already used.',
+    403: 'This account may not connect an AI app.',
+  }.entries) {
+    testWidgets('TC-REP-R83-01 a ${refusal.key} on opening is said plainly, '
+        'with no redirect', (tester) async {
+      repository.readError = ApiException('x', refusal.key);
+      await pump(tester);
+
+      expect(find.textContaining(refusal.value), findsOneWidget);
+      expect(button('Allow'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('TC-REP-R83-01 a ${refusal.key} on Allow is said plainly, '
+        'with no redirect', (tester) async {
+      await pump(tester);
+      repository.postError = ApiException('x', refusal.key);
+
+      await tester.tap(button('Allow'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(refusal.value), findsOneWidget);
+      expect(button('Allow'), findsNothing);
+      expect(opened, isEmpty);
+    });
+  }
+
+  testWidgets('TC-REP-R83-01 a network error on opening offers Retry', (
+    tester,
+  ) async {
+    repository.readError = const ApiException('down', 0);
+    await pump(tester);
+
+    expect(button('Allow'), findsNothing);
+    repository.readError = null;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(button('Allow'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('TC-REP-R83-01 a network error on Allow keeps the buttons, with '
+      'no redirect', (tester) async {
+    await pump(tester);
+    repository.postError = const ApiException('down', 0);
+
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('check your internet connection'),
+      findsOneWidget,
+    );
+    expect(button('Allow'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
+
+  for (final bad in ['javascript:alert(1)', 'data:text/html,x', '', '/home']) {
+    testWidgets('TC-REP-R83-01 a redirect of "$bad" is not opened', (
+      tester,
+    ) async {
+      await pump(tester);
+      repository.redirect = bad;
+
+      await tester.tap(button('Allow'));
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty);
+      expect(find.textContaining('Could not go back'), findsOneWidget);
+    });
+  }
+
+  testWidgets('TC-REP-R83-01 a redirect the device cannot open is said', (
+    tester,
+  ) async {
+    opens = false;
+    await pump(tester);
+
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not go back'), findsOneWidget);
+    expect(button('Allow'), findsNothing);
+  });
+
+  testWidgets('TC-REP-R83-01 a launch that fails outright after Allow ends '
+      'the page, as the request is used', (tester) async {
+    openError = PlatformException(code: 'no-browser');
+    await pump(tester);
+
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not go back'), findsOneWidget);
+    expect(button('Allow'), findsNothing);
+  });
+
+  for (final request in <String?>[null, '', '..', 'a/b', 'a?b']) {
+    testWidgets('TC-REP-R83-01 a request id of "$request" asks nothing', (
+      tester,
+    ) async {
+      await pump(tester, request: request);
+
+      expect(repository.asked, isEmpty);
+      expect(find.textContaining('expired or was already'), findsOneWidget);
+    });
+  }
+
+  testWidgets('TC-REP-R83-01 using another account signs out', (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.text('Use another account'));
+    await tester.pump();
+
+    expect(auth.signOuts, 1);
+    expect(repository.posted, isEmpty);
+  });
+}

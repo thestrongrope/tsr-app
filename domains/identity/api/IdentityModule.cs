@@ -6,11 +6,18 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using Tsr.Identity.Api.Features.AdminConnectedApps;
 using Tsr.Identity.Api.Features.AdminDeletionComplete;
 using Tsr.Identity.Api.Features.AdminDeletionConfirmationSent;
 using Tsr.Identity.Api.Features.AdminDeletionHold;
 using Tsr.Identity.Api.Features.AdminDeletionList;
 using Tsr.Identity.Api.Features.AdminDeletionRaise;
+using Tsr.Identity.Api.Features.ConnectAuthorize;
+using Tsr.Identity.Api.Features.ConnectedAppsOwn;
+using Tsr.Identity.Api.Features.ConnectMetadata;
+using Tsr.Identity.Api.Features.ConnectRequestAnswer;
+using Tsr.Identity.Api.Features.ConnectRequestGet;
+using Tsr.Identity.Api.Features.ConnectToken;
 using Tsr.Identity.Api.Features.DebugToken;
 using Tsr.Identity.Api.Features.DeletionRequestCancel;
 using Tsr.Identity.Api.Features.DeletionRequestCreate;
@@ -51,7 +58,9 @@ public static class IdentityModule
         var settings = FirebaseSettings.Create(configuration, env);
         services.AddTsrDataSource();
         services.AddFirebaseVerification(settings);
+        services.AddSingleton(ConnectorSettings.Create(configuration));
         services.AddScoped<MemberDirectory>();
+        services.AddScoped<ConnectionGate>();
         services.TryAddScoped<IProfileSink, NoProfileSink>();
         services.TryAddScoped<IMemberErasure, NoMemberErasure>();
         services.TryAddSingleton<MemberRateLimit>();
@@ -96,6 +105,13 @@ public static class IdentityModule
         routes.MapAdminDeletionHold();
         routes.MapAdminDeletionConfirmationSent();
         routes.MapAdminDeletionComplete();
+        routes.MapConnectMetadata();
+        routes.MapConnectAuthorize();
+        routes.MapConnectToken();
+        routes.MapConnectRequestGet();
+        routes.MapConnectRequestAnswer();
+        routes.MapConnectedApps();
+        routes.MapAdminConnectedApps();
         return routes;
     }
 }

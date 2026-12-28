@@ -138,6 +138,12 @@ abstract class AppRoutes {
   static const parentLinks = '/parent/links';
   static const myParents = '/me/parents';
 
+  // AI apps a person connects (535). The server sends the browser to [connect].
+  static const connect = '/connect';
+  static String connectPath(String request) =>
+      Uri(path: connect, queryParameters: {'request': request}).toString();
+  static const connectedApps = '/me/connected-apps';
+
   // === ADMIN ROUTES (Admin permission required) ===
   static const admin = '/admin';
   static const adminNotifications = '/admin/notifications';
@@ -337,6 +343,7 @@ abstract class AppRoutes {
     profile,
     myChildren,
     myParents,
+    connectedApps,
     notifications,
     about,
     accreditation,
@@ -393,7 +400,12 @@ abstract class AppRoutes {
   /// teacher reminder opens it. A path beneath it is a screen, not a link.
   static bool isClassesLink(String path) => path == classes;
 
-  /// Whether a path is one of the links the app claims on the TSR hosts.
+  /// Whether a path is the Allow page, with or without its query (535).
+  static bool isConnectLink(String path) =>
+      path == connect || path.startsWith('$connect?');
+
+  /// Whether a path is a link from outside that start-up and sign-in keep: the
+  /// links the app claims on the TSR hosts, and the Allow page.
   static bool isAppLink(String path) =>
       isClassesLink(path) ||
       isMcqLink(path) ||
@@ -401,7 +413,8 @@ abstract class AppRoutes {
       isArticleLink(path) ||
       isParentInviteLink(path) ||
       isClaimLink(path) ||
-      isGuideLink(path);
+      isGuideLink(path) ||
+      isConnectLink(path);
 
   /// Check if a route path requires admin permissions.
   static bool isAdminRoute(String path) {
@@ -485,7 +498,10 @@ abstract class AppRoutes {
     if (RegExp(r'^/parent/children/\d+/classes$').hasMatch(path)) {
       return myChildren;
     }
-    if (path == myChildren || path == parentLinks || path == myParents) {
+    if (path == myChildren ||
+        path == parentLinks ||
+        path == myParents ||
+        path == connectedApps) {
       return me;
     }
 
@@ -633,4 +649,6 @@ abstract class RouteNames {
   static const childClassPerformance = 'childClassPerformance';
   static const parentLinks = 'parentLinks';
   static const myParents = 'myParents';
+  static const connect = 'connect';
+  static const connectedApps = 'connectedApps';
 }

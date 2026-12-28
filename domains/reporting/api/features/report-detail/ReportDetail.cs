@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -35,81 +34,10 @@ internal static class ReportDetailSlice
             return unknown!;
         }
 
-        if (definition.Made is not null)
-        {
-            return await GroupRows.AnswerAsync(id, context, caller, definition, reports, limits, ct);
-        }
-
-        // Strictly a number: anything else is no class, which 0 asks for.
-        var classId = int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
-        var (report, refusal) = await ReportOpening.OpenAsync(context, reports, caller, definition, limits, ct, onlyClass: classId);
-        if (report is null)
-        {
-            return refusal!;
-        }
-
-        var asked = ReportOpening.Query(context, "figure");
-        var figure = definition.Columns.FirstOrDefault(c => c.Key == asked && c.Behind is not null);
-        if (figure?.Behind is not { } behind)
-        {
-            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, "Unknown figure");
-        }
-
-        var line = report.Table.Lines.FirstOrDefault(l => l.ClassId == classId);
-        if (line is null)
-        {
-            return Problem.Detail(StatusCodes.Status404NotFound, "Class not found");
-        }
-
-        var items = ReportRunner.Behind(behind, report.Data.Items, line.ClassId);
-        if (!limits.AllowsScreen(items.Count))
-        {
-            return ReportOpening.TooLarge();
-        }
-
-        var answer = new RowsAnswer(
-            line.ClassCode, figure.Label,
-            [.. behind.Columns.Select(c => new ColumnAnswer(c.Key, c.Label, ColumnAnswer.KindName(KindOf(c.Field)), null, false))],
-            [.. items.Select(i => new DetailRow([.. behind.Columns.Select(c => CellOf(c.Field, i))]))]);
-        await ReportOpening.RecordAsync(context, caller, definition, "detail", report.Data.Gender, level: null, searched: false, items.Count, ct);
-        return Results.Json(answer, ReportingJson.Answers.DetailAnswer);
+        var (asked, filters) = (ReportOpening.Query(context, "figure"), ReportFilters.Of(context));
+        var opened = definition.Made is null
+            ? await ClassRows.OpenAsync(id, asked, context, caller, definition, filters, reports, limits, ct)
+            : await GroupRows.OpenAsync(id, asked, context, caller, definition, filters, reports, limits, ct);
+        return await Ran.AnswerAsync(context, caller, opened, ct);
     }
-
-    private static ColumnKind KindOf(DetailField field) => field switch
-    {
-        DetailField.Date or DetailField.Until or DetailField.HeldOn => ColumnKind.Date,
-        DetailField.Days or DetailField.Present or DetailField.Marked or DetailField.Minutes => ColumnKind.Number,
-        _ => ColumnKind.Text,
-    };
-
-    // A column only names fields that its statuses' items carry.
-    private static object? CellOf(DetailField field, ReportItem item) => field switch
-    {
-        DetailField.Topic => item.Mcq!.Topic,
-        DetailField.McqSubject => item.Mcq!.Subject,
-        DetailField.Lesson => item.Mcq!.Lesson,
-        DetailField.Name => item.Mcq!.Name,
-        DetailField.Status => Word(item.Status),
-        DetailField.Date => ReportRunner.Day(item.Date!.Value),
-        DetailField.Until => ReportRunner.Day(item.Until!.Value),
-        DetailField.Days => item.Days!.Value,
-        DetailField.Subject => item.Subject,
-        DetailField.Present => item.Present,
-        DetailField.Marked => item.Marked,
-        DetailField.Reason => string.IsNullOrWhiteSpace(item.Reason) ? null : item.Reason,
-        DetailField.Minutes => item.Minutes,
-        DetailField.Quran => item.Quran,
-        DetailField.HeldOn => ReportRunner.Day(item.HeldOn!.Value),
-        _ => throw new InvalidOperationException("Unknown detail field: " + field),
-    };
-
-    private static string Word(string status) => status switch
-    {
-        "conducted" => "Conducted",
-        "pending" => "Pending",
-        "skipped" => "Skipped",
-        "held" => "Held",
-        "notHeld" => "Not held",
-        _ => throw new InvalidOperationException("Unknown status: " + status),
-    };
 }

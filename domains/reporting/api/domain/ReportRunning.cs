@@ -39,20 +39,28 @@ internal static class ReportRunning
         string Key, int Version, string Title, string Description, string ScopeNote, Filters Filters, IReadOnlyList<ColumnAnswer> Columns, IReadOnlyList<RunRow> Rows,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MadeBy? Made, bool CanCopy);
 
+    /// <summary>The lines of a run with these filters; 422 also when there are more than a screen takes.</summary>
+    private static async Task<(FilteredReport? Report, IResult? Refusal)> OpenAsync(
+        HttpContext context, ClassReports reports, Caller caller, ReportDefinition definition, ReportFilters filters, ReportLimits limits, CancellationToken ct)
+    {
+        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, filters, limits, ct);
+        if (report is null)
+        {
+            return (null, refusal);
+        }
+
+        return limits.AllowsScreen(definition, report.Lines.Count) ? (report, null) : (null, ReportOpening.TooLarge());
+    }
+
     /// <summary>Runs the definition with the filters of the request, and records the run. <paramref name="made"/> and <paramref name="canCopy"/> go into the answer as they are.</summary>
     public static async Task<IResult> AnswerAsync(
         HttpContext context, Caller caller, ReportDefinition definition, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct,
         MadeBy? made = null, bool canCopy = false)
     {
-        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, limits, ct);
+        var (report, refusal) = await OpenAsync(context, reports, caller, definition, ReportFilters.Of(context), limits, ct);
         if (report is null)
         {
             return refusal!;
-        }
-
-        if (!limits.AllowsScreen(definition, report.Lines.Count))
-        {
-            return ReportOpening.TooLarge();
         }
 
         var by = report.By;
@@ -91,6 +99,6 @@ internal static class ReportRunning
 
     private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
-    private static PeriodFilter? PeriodOf(ReportDefinition definition, ClassReportData data) =>
+    public static PeriodFilter? PeriodOf(ReportDefinition definition, ClassReportData data) =>
         data is { From: { } from, To: { } to } ? new(ReportRunner.Day(from), ReportRunner.Day(to), definition.PeriodCanChange) : null;
 }

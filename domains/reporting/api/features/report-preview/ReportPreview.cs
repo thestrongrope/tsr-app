@@ -31,7 +31,13 @@ internal static class ReportPreviewSlice
     private static async Task<IResult> RowsAsync(string id, HttpContext context, Permissions permissions, ClassReports reports, ReportLimits limits, CancellationToken ct)
     {
         var (caller, definition, refusal) = await OpenAsync(context, permissions, ct);
-        return definition is null ? refusal! : await GroupRows.AnswerAsync(id, context, caller!, definition, reports, limits, ct);
+        if (definition is null)
+        {
+            return refusal!;
+        }
+
+        var opened = await GroupRows.OpenAsync(id, ReportOpening.Query(context, "figure"), context, caller!, definition, ReportFilters.Of(context), reports, limits, ct);
+        return await Ran.AnswerAsync(context, caller!, opened, ct);
     }
 
     private static async Task<(Caller? Caller, ReportDefinition? Definition, IResult? Refusal)> OpenAsync(HttpContext context, Permissions permissions, CancellationToken ct)

@@ -46,7 +46,7 @@ internal static class ReportDownloadSlice
             return unknown!;
         }
 
-        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, limits, ct);
+        var (report, refusal) = await ReportOpening.OpenFilteredAsync(context, reports, caller, definition, ReportFilters.Of(context), limits, ct);
         if (report is null)
         {
             return refusal!;

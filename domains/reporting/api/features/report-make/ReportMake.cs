@@ -26,16 +26,6 @@ internal static class ReportMakeSlice
 
     internal sealed record DefinitionAnswer(string Title, JsonElement Definition);
 
-    internal sealed record FigureAnswer(string Key, string Label, string Kind, string? Rule);
-
-    internal sealed record FigureGroup(string Title, IReadOnlyList<FigureAnswer> Figures);
-
-    internal sealed record FiguresAnswer(
-        IReadOnlyList<FigureAnswer> Fields, IReadOnlyList<FigureGroup> Groups, IReadOnlyList<string> Groupings, IReadOnlyList<string> Places, IReadOnlyList<int> Days);
-
-    private static readonly FiguresAnswer Offered = new(
-        [.. FigureCatalog.Fields.Select(Of)], [.. FigureCatalog.Groups.Select(g => new FigureGroup(g.Title, [.. g.Figures.Select(Of)]))], MadeReport.Groupings, MadeReport.PlaceFields, MadeReport.Periods);
-
     private sealed record Opened(Caller Caller, ReportMakers Makers);
 
     public static IEndpointRouteBuilder MapReportMake(this IEndpointRouteBuilder routes)
@@ -57,7 +47,7 @@ internal static class ReportMakeSlice
             return refusal!;
         }
 
-        return opened.Makers.MayMake ? Results.Json(Offered, ReportingJson.Answers.FiguresAnswer) : Forbidden();
+        return opened.Makers.MayMake ? Results.Json(OfferedFigures.All, ReportingJson.Answers.FiguresAnswer) : Forbidden();
     }
 
     private static async Task<IResult> CreateAsync(HttpContext context, Permissions permissions, ClassReports reports, NpgsqlDataSource db, CancellationToken ct)
@@ -256,8 +246,6 @@ internal static class ReportMakeSlice
         var made = MadeReport.Parse(body);
         return made.IsSuccess ? (title, made.Value, null) : (title, null, Invalid(made.Error!));
     }
-
-    private static FigureAnswer Of(ReportColumn column) => new(column.Key, column.Label, ColumnAnswer.KindName(column.Kind), column.Rule);
 
     private static IResult Forbidden() => ReportOpening.Refused(noAccess: true, invalid: null);
 

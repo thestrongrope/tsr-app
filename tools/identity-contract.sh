@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the sign-in contract (domains/identity/spec/tests/link-account.hurl) against one side.
+# Run the sign-in contract (domains/identity/spec/tests/link-account.hurl) against one side; on test also the sign-in of AI apps (connect.hurl), which PHP does not have.
 # Usage: tools/identity-contract.sh dev|test|parity [extra hurl args]
 #   dev     the new API on the dev stack (http://localhost:8088, docker-compose.dev.yml must be up)
 #   test    the new API on the synthetic TEST stack (http://localhost:8089, or TSR_STACK=n for lane n; tools/test-stack.sh up); never run dev against real data
@@ -21,7 +21,7 @@ cd "$ROOT"
 . tools/parity-php/db.sh
 
 FIXTURES="domains/identity/spec/tests/fixtures.vars"
-FILE="domains/identity/spec/tests/link-account.hurl"
+FILES=(domains/identity/spec/tests/link-account.hurl)
 
 dev_fixtures() {
   docker compose -p "${PROJECT:-tsr-app-dev}" -f docker-compose.dev.yml exec -T db \
@@ -59,6 +59,7 @@ case "$SIDE" in
     "$ROOT/tools/require-synthetic-stack.sh" "$PROJECT"
     dev_fixtures
     tools/dev-auth/mint-token.sh member.gents@example.invalid "$VARS_DIR"/token.vars
+    if [ "$SIDE" = test ]; then FILES+=(domains/identity/spec/tests/connect.hurl); fi
     BASE="http://localhost:$PORT"; VARS="$VARS_DIR/token.vars" ;;
   parity)
     parity_lock
@@ -68,4 +69,4 @@ case "$SIDE" in
   *) echo "side must be dev, test or parity" >&2; exit 1 ;;
 esac
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" --variables-file "$FIXTURES" "$@" "$FILE"
+hurl --test --variable "base_url=$BASE" --variables-file "$VARS" --variables-file "$FIXTURES" "$@" "${FILES[@]}"

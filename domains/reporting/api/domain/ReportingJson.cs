@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Tsr.Reporting.Api.Features.Connector;
 using Tsr.Reporting.Api.Features.ReportList;
 using Tsr.Reporting.Api.Features.ReportMake;
 using Tsr.Reporting.Api.Features.ReportMessage;
@@ -15,7 +16,10 @@ namespace Tsr.Reporting.Api.Domain;
 [JsonSerializable(typeof(RowsAnswer), TypeInfoPropertyName = "DetailAnswer")]
 [JsonSerializable(typeof(ReportMakeSlice.SavedAnswer))]
 [JsonSerializable(typeof(ReportMakeSlice.DefinitionAnswer))]
-[JsonSerializable(typeof(ReportMakeSlice.FiguresAnswer))]
+[JsonSerializable(typeof(OfferedFigures.Answer), TypeInfoPropertyName = "FiguresAnswer")]
+[JsonSerializable(typeof(ReportsAnswer))]
+[JsonSerializable(typeof(TableAnswer))]
+[JsonSerializable(typeof(FigureRowsAnswer))]
 [JsonSerializable(typeof(ReportMessageSlice.Answer), TypeInfoPropertyName = "MessageAnswer")]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(int))]

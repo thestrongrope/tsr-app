@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Reporting.Api.Domain;
+using Tsr.Reporting.Api.Features.Connector;
 using Tsr.Reporting.Api.Features.ReportDetail;
 using Tsr.Reporting.Api.Features.ReportDownload;
 using Tsr.Reporting.Api.Features.ReportList;
@@ -24,6 +25,7 @@ public static class ReportingModule
     public static IServiceCollection AddReporting(this IServiceCollection services)
     {
         services.TryAddSingleton(ReportLimits.Default);
+        services.AddConnector();
         return services;
     }
 
@@ -36,6 +38,7 @@ public static class ReportingModule
         routes.MapReportMessage();
         routes.MapReportPreview();
         routes.MapReportMake();
+        routes.MapConnector();
         return routes;
     }
 }

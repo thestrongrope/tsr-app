@@ -1,0 +1,36 @@
+using Tsr.Reporting.Api.Domain;
+
+namespace Tsr.Reporting.Api.Features.Connector;
+
+// What the tools answer. Never a phone number, an email, a member number, a student's name, who opened a message or a teacher's token: only what is named here is written.
+
+internal sealed record ToolColumn(string Key, string Label, string Kind, string Meaning, bool Opens)
+{
+    public static ToolColumn Of(ReportColumn column) => new(
+        column.Key, column.Label, ColumnAnswer.KindName(column.Kind),
+        column.Rule ?? (column.Week is null ? column.Label + " of the row." : "How many times the class was held in these days: 0 when it was not held, empty when there is no form."),
+        column.Opens);
+
+    public static ToolColumn Of(ColumnAnswer column) => new(column.Key, column.Label, column.Kind, column.Rule ?? column.Label + " of each item listed.", false);
+}
+
+/// <summary>A row of a report; <paramref name="Row"/> is what open_figure takes.</summary>
+internal sealed record ToolRow(int Row, IReadOnlyList<object?> Cells);
+
+/// <summary>The filters in force and the choices the reader has.</summary>
+internal sealed record ToolFilters(
+    int Gender, IReadOnlyList<int> GenderChoices, string? Level, IReadOnlyList<string> Levels, string? Country, IReadOnlyList<string> Countries, string? City, IReadOnlyList<string> Cities, string? Search);
+
+/// <summary>The filters applied to what a figure counts.</summary>
+internal sealed record AppliedFilters(int Gender, string? Level, string? Country, string? City, string? Search);
+
+internal sealed record ToolFigure(string Key, string Label, string Meaning);
+
+internal sealed record TableAnswer(
+    string Title, string Description, ReportRunning.PeriodFilter? Period, ToolFilters Filters, string Conditions, IReadOnlyList<ToolColumn> Columns, IReadOnlyList<ToolRow> Rows, int TotalRows, int? NextOffset);
+
+internal sealed record FigureRowsAnswer(
+    string Title, string Report, ToolFigure Figure, ReportRunning.PeriodFilter? Period, AppliedFilters Filters, string Conditions, IReadOnlyList<ToolColumn> Columns,
+    IReadOnlyList<DetailRow> Rows, int TotalRows, int? NextOffset);
+
+internal sealed record ReportsAnswer(IReadOnlyList<ReportShelves.Group> Groups, bool CanAsk);

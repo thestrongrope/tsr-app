@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: partial (server and web app live since 0.15.36, Class sessions, Subjects taught and Active teachers built and not yet live; five old reports hidden in the app's code, not yet released; the engine for reports people make live on the server since 0.15.38; making, saving and sharing them (issue 526, step 4b) built, not yet released)
+Owner domain: `reporting` · Status: live on the server and in the web app since 0.15.39; on phones with app 2.1.0, not yet released; a member's own AI app reads them through the [connector](connector.md)
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
@@ -9,7 +9,7 @@ An administrator or coordinator opens a report that is described once, always as
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
 - **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log, the message to one teacher and the record of its opening.
 - **In scope:** making a report of any figures, saving it, changing, copying, sharing and deleting it, for those who may make reports.
-- **Out of scope:** describing a report in words to an assistant (step 4c of issue 526); showing earlier versions; sharing with chosen people only; sending without a person, free text or several teachers at once; reports that name students; named regions.
+- **Out of scope:** an assistant inside TSR (a member's own AI app: [connector.md](connector.md)); showing earlier versions; sharing with chosen people only; sending without a person, free text or several teachers at once; reports that name students; named regions.
 
 The reports, in the order of the weekly check. All start Class, Level, Teacher, except Active teachers, whose row is a teacher; all are version 1.
 
@@ -124,7 +124,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 - **Events:** none.
 
 ## 7. Data
-No tables of its own. `platform.report_runs` (user id, report, version, kind, gender, level, searched, rows, time): append only; a member's rows are deleted when their account deletion is completed, and a run that ends after that is not recorded. No retention limit yet.
+No tables of its own. `platform.report_runs` (user id, report, version, kind, gender, level, searched, rows, time): append only; a member's rows are deleted when their account deletion is completed, and a run that ends after that is not recorded. A row of a connected AI app is kept 12 months; the others have no retention limit yet.
 
 `platform.report_messages` (opener's user id, teacher's member number, class, report, time): never the number or the text; a member's rows, as opener or teacher, are deleted when their account deletion is completed. No retention limit yet.
 
