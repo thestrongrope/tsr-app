@@ -26,9 +26,9 @@ Schema `identity`: `users` (identity columns only; the profile columns, `gender`
 
 ## Dependencies
 
-`access`, `platform`, `notifications` (`IdentityModule.Dependencies`: permissions, and the erasure commands
+`access`, `platform`, `notifications`, `assessment` (`IdentityModule.Dependencies`: permissions, and the erasure commands
 `PlatformCommands.EraseFeedbackAsync` / `EraseReportRunsAsync` / `RedactRecipientsAsync`, `ReportMessages.EraseAsync`, `NotificationsErasure.EraseDevicesAsync` and
-`EraseFeedbackNoticesAsync` and `EraseEventSettingsAsync`). `membership` is not listed: it references identity, so identity reads its published view
+`EraseFeedbackNoticesAsync` and `EraseEventSettingsAsync`, `AssessmentCommands.EraseWinnerDetailsAsync`). `membership` is not listed: it references identity, so identity reads its published view
 `membership.v_members` (name, mobile, zip) and declares the second port `IMemberErasure`, which membership implements
 (`MembershipCommands.EraseMemberAsync`). Other domains read the caller from `HttpContext.GetCaller()` (shared plumbing).
 
@@ -53,6 +53,7 @@ Order of checks, every refusal and the events: the header and comments of
 - Completing a deletion deletes the Firebase account of EVERY `users` row of the token (PHP deletes only one): each row's stored `firebase_uid`, and for a row with none the uid Firebase returns for that row's email (`IFirebaseAccounts.FindUidByEmailAsync`, then delete by uid).
 - All of it happens before the transaction and cannot be rolled back. Every lookup and check runs before the first delete. The first failure is 409 with nothing written (accounts already deleted stay deleted, and a retry succeeds because an account Firebase no longer knows counts as done).
 - The completion is 409 (nothing deleted or written, no email named) when a no-uid row's email (citext, case-blind) is also held by a `users` row of another token, or the uid returned for it is the `firebase_uid` of another token's row. A token with more than 20 rows is 409 before any Firebase call.
+- Quiz winners of the token, replaced ones too, lose name and city (assessment's command); entries, scores and the left out rows hold only the number and stay.
 - Feedback of every row is erased; the queued messages of every row's mobile (distinct) are redacted.
 - Firebase deletion goes through `IFirebaseAccounts` (real client with `TSR_GOOGLE_SERVICE_ACCOUNT_B64`; none without it, every completion then refused 409; emulator mode no-op).
 - Events: completing writes `identity.member_erased` and `identity.deletion_completed`; the other state changes write `identity.deletion_requested`, `_cancelled`, `_held`.

@@ -12,7 +12,7 @@ namespace Tsr.Assessment.Api.Features.AdminCompetitionQuestions;
 // Slice: GET /admin/competitions/{id}/episodes/{number}/questions -> the episode's questions with their ids, their correct options and the number of entries; PUT {version, confirm_entries, questions} -> save them: one sent with its id
 // is kept, one without is new, one left out goes. Contract: spec/api.yaml.
 // THE ANSWER KEY: this slice and a member's own result are the only places that send it; it is in no log, event or error text.
-// Order: quiz:admin (401, 403), body (413, 422), the checks of domain/Competition.cs (422), the quiz and the episode (404), the version (409), the ids (422), and with entries: a question added, an option removed or an option moved to another place (409),
+// Order: quiz:admin (401, 403), body (413, 422), the checks of domain/Competition.cs (422), the quiz and the episode (404), the version (409), the ids (422), and with entries, or once the live quiz's episode has started: a question added, an option removed or an option moved to another place (409); with entries,
 // a change without confirm_entries (409). A removed question or another correct option scores every entry again; winners already drawn stay. One transaction with the quiz row locked, so no entry is made meanwhile.
 // Event assessment.competition_changed {competitionId, action: questions_saved}.
 
@@ -94,7 +94,8 @@ internal static class AdminCompetitionQuestionsSlice
         var episodeId = episode!.Id!.Value;
         var before = await CompetitionStore.QuestionsAsync(tx, episodeId, ct);
         var entries = await CompetitionEntryStore.CountAsync(tx, episodeId, ct);
-        if (Refusal(before, questions, entries, input.ConfirmEntries) is { } refused)
+        var answering = entries > 0 || (quiz.State == Competition.Live && episode.StartsAt <= clock.GetUtcNow());
+        if (Refusal(before, questions, answering, entries, input.ConfirmEntries) is { } refused)
         {
             return refused;
         }
@@ -112,7 +113,7 @@ internal static class AdminCompetitionQuestionsSlice
         return Results.Json(new QuestionsBody(episode.Number, quiz.Version + 1, saved, entries), AssessmentJson.Competitions.QuestionsBody);
     }
 
-    private static IResult? Refusal(IReadOnlyList<CompetitionQuestion> before, IReadOnlyList<CompetitionQuestion> sent, int entries, bool confirmed)
+    private static IResult? Refusal(IReadOnlyList<CompetitionQuestion> before, IReadOnlyList<CompetitionQuestion> sent, bool answering, int entries, bool confirmed)
     {
         var stored = before.ToDictionary(q => q.Id!.Value);
         int[] kept = [.. sent.Select(q => q.Id).OfType<int>()];
@@ -121,28 +122,28 @@ internal static class AdminCompetitionQuestionsSlice
             return Problem.Detail(StatusCodes.Status422UnprocessableEntity, "questions: one of them is not a question of this episode, or is listed twice");
         }
 
-        if (entries == 0 || Same(before, sent))
+        if (!answering || Same(before, sent))
         {
             return null;
         }
 
         if (kept.Length < sent.Count)
         {
-            return Conflict("Members have already answered, so a question cannot be added.");
+            return Conflict("Members are already answering this quiz, so a question cannot be added.");
         }
 
         if (sent.Any(q => q.Options!.Count < stored[q.Id!.Value].Options!.Count))
         {
-            return Conflict("Members have already answered, so an option cannot be removed. You can add one at the end.");
+            return Conflict("Members are already answering this quiz, so an option cannot be removed. You can add one at the end.");
         }
 
         if (sent.Any(q => Moved(stored[q.Id!.Value].Options!, q.Options!)))
         {
-            return Conflict("Members have already answered, so an option cannot be moved. Correct its text where it stands, or add one at the end.");
+            return Conflict("Members are already answering this quiz, so an option cannot be moved. Correct its text where it stands, or add one at the end.");
         }
 
         var many = entries == 1 ? "1 entry" : string.Create(CultureInfo.InvariantCulture, $"{entries} entries");
-        return confirmed ? null : Conflict($"This quiz has {many}. Confirm that you want to change its questions.");
+        return confirmed || entries == 0 ? null : Conflict($"This quiz has {many}. Confirm that you want to change its questions.");
     }
 
     // Entries store an answer as the option's place, so a text that was there before must not turn up at another one.

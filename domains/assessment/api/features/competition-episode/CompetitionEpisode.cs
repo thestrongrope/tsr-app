@@ -12,14 +12,26 @@ namespace Tsr.Assessment.Api.Features.CompetitionEpisodes;
 // Slice: GET /competitions/{id}/episodes/{number} -> the episode as the signed-in member sees it (state upcoming|open|entered|closed|excluded, whether they can win, the questions only while open, their result once entered);
 // POST .../entry {answers:[{question_id, option}]} -> their one entry, scored, with the same view. Contract: spec/api.yaml.
 // A correct option is sent only to a member who has entered (domain/CompetitionPlay.cs). A quiz in testing is seen by quiz admins only; anyone else gets the 404 of an unknown quiz.
-// Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country (403), not opened or closed (409), the answers (422). The quiz row is shared-locked, so no admin save
+// Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country or a profile without a name or country (403), not opened or closed (409), the answers (422). The quiz row is shared-locked, so no admin save
 // falls between the checks and the insert. Event assessment.competition_entered {competitionId, episode, token}, never an answer or a score.
 
 internal static class CompetitionEpisodeSlice
 {
     private sealed record Request(StoredCompetition Quiz, CompetitionEpisode Episode, int Token, Profile Profile)
     {
-        public bool Excluded => CompetitionPlay.IsExcluded(Quiz.Settings.ExcludedCountries, Profile.Country);
+        /// <summary>Why this member may not enter, or null: an excluded country, else a profile without a name or a country.</summary>
+        public string? Barred
+        {
+            get
+            {
+                if (CompetitionPlay.IsExcluded(Quiz.Settings.ExcludedCountries, Profile.Country))
+                {
+                    return CompetitionRules.ExcludedFrom(Profile.Country);
+                }
+
+                return CompetitionPlay.HasNameAndCountry(Profile.Name, Profile.Country) ? null : CompetitionRules.ProfileIncomplete;
+            }
+        }
     }
 
     public static IEndpointRouteBuilder MapCompetitionEpisode(this IEndpointRouteBuilder routes)
@@ -72,9 +84,9 @@ internal static class CompetitionEpisodeSlice
 
     private static async Task<IResult?> RecordAsync(DbTx tx, Request request, EntryInput input, TimeProvider clock, CancellationToken ct)
     {
-        if (request.Excluded)
+        if (request.Barred is { } barred)
         {
-            return Problem.Detail(StatusCodes.Status403Forbidden, CompetitionRules.ExcludedFrom(request.Profile.Country));
+            return Problem.Detail(StatusCodes.Status403Forbidden, barred);
         }
 
         var now = clock.GetUtcNow();
@@ -137,7 +149,7 @@ internal static class CompetitionEpisodeSlice
             CompetitionBody.InIndia(quiz.Settings.EndsAt),
             CompetitionBody.InIndia(now)!,
             state,
-            !request.Excluded && leftOut is null,
+            request.Barred is null && leftOut is null,
             Reason(request, leftOut),
             state == CompetitionPlay.Open ? [.. questions.Select(q => new QuestionView(q.Id!.Value, q.Text!, [.. q.Options!.Select(o => o!)]))] : null,
             entry is null ? null : Result(entry, questions, quiz.Settings.PassingPercent));
@@ -151,16 +163,16 @@ internal static class CompetitionEpisodeSlice
             return CompetitionPlay.Entered;
         }
 
-        return request.Excluded
+        return request.Barred is not null
             ? CompetitionPlay.Excluded
             : CompetitionPlay.Phase(request.Episode.StartsAt, request.Quiz.Settings.EndsAt, request.Episode.QuestionCount, now);
     }
 
     private static string? Reason(Request request, string? leftOut)
     {
-        if (request.Excluded)
+        if (request.Barred is { } barred)
         {
-            return CompetitionRules.ExcludedFrom(request.Profile.Country);
+            return barred;
         }
 
         return leftOut switch

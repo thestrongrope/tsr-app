@@ -239,7 +239,7 @@ internal static class CompetitionCheck
         return prize!.Winners is null or (>= 1 and <= MaxWinners) ? null : $"Prize {number}: the number of winners must be between 1 and {MaxWinners}.";
     }
 
-    private static string? Countries(IReadOnlyList<string?>? countries) =>
+    internal static string? Countries(IReadOnlyList<string?>? countries) =>
         countries is null ? null
         : countries.Any(c => c is null) ? "excluded_countries must be a list of country names"
         : countries.Count > MaxCountries ? $"There can be at most {MaxCountries} excluded countries."

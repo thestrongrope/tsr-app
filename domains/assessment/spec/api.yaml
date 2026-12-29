@@ -855,7 +855,7 @@ paths:
       operationId: saveCompetition
       summary: Save the settings and episodes
       description: |
-        Permission quiz:admin (401, 403), the body (413, 422), the quiz (404), the limits (422, naming the field), the version (409), the episodes (422 for one of another quiz; 409 for one with questions left out without remove_questions). The whole quiz is replaced; kind is fixed. Episodes are numbered from 1 in the order sent. Answers the Competition.
+        Permission quiz:admin (401, 403), the body (413, 422), the quiz (404), the limits (422, naming the field), an excluded country that is not in the country list (422, naming it; no check while the list is empty), the version (409), the episodes (422 for one of another quiz; 409 for one with questions left out without remove_questions). The whole quiz is replaced; kind is fixed. Episodes are numbered from 1 in the order sent. Answers the Competition.
       security:
         - memberToken: []
       requestBody:
@@ -909,7 +909,7 @@ paths:
       operationId: saveCompetitionQuestions
       summary: Replace an episode's questions
       description: |
-        Permission quiz:admin (401, 403), the body (413, 422), the quiz and episode (404), the version (409; it is the quiz's one version), an id that is not this episode's (422). With entries: adding a question, removing an option or moving one to another place is 409, and any change needs confirm_entries (409 naming the number of entries); a removed question or another correct option scores every entry again. Answers {number, version, entries, questions}.
+        Permission quiz:admin (401, 403), the body (413, 422), the quiz and episode (404), the version (409; it is the quiz's one version), an id that is not this episode's (422). With entries, or once the live quiz's episode has started: adding a question, removing an option or moving one to another place is 409. With entries any change also needs confirm_entries (409 naming the number of entries); a removed question or another correct option scores every entry again. Answers {number, version, entries, questions}.
       security:
         - memberToken: []
       requestBody:
@@ -1055,7 +1055,7 @@ paths:
       operationId: enterCompetitionEpisode
       summary: Send the one entry
       description: |
-        Sign-in (401), the body (413, 422), 404. An entry already made is answered again, also after the end. Else 403 for a member of an excluded country, 409 before the start or from the end on, 422 for an option that does not exist or a question answered twice. An unanswered question is wrong, an unknown question is ignored. Answers the episode view with the result.
+        Sign-in (401), the body (413, 422), 404. An entry already made is answered again, also after the end. Else 403 for a member of an excluded country or one whose profile has no name or no country (they read state excluded with that reason, and /quiz/info says it with can_take_part false), 409 before the start or from the end on, 422 for an option that does not exist or a question answered twice. An unanswered question is wrong, an unknown question is ignored. Answers the episode view with the result.
       security:
         - memberToken: []
       requestBody:

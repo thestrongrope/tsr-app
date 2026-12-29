@@ -5,12 +5,13 @@ using Microsoft.AspNetCore.Routing;
 using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Assessment.Api.Domain;
+using Tsr.Platform.Api;
 using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Features.AdminCompetition;
 
 // Slice: GET /admin/competitions/{id} -> the quiz, its episodes, what it lacks and its version; PUT the same -> save every setting and the episodes. No question and no answer is read here. Contract: spec/api.yaml.
-// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the checks of domain/Competition.cs (422, they need the kind), the version (409), the episodes (422 one that is not this quiz's, 409 one with entries left out, 409 one with questions left out
+// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the checks of domain/Competition.cs (422, they need the kind), an excluded country that is not in the country list (422; platform's Geo, no check while the list is empty), the version (409), the episodes (422 one that is not this quiz's, 409 one with entries left out, 409 one with questions left out
 // without remove_questions). One transaction with the quiz row locked. Event assessment.competition_changed {competitionId, action: saved}.
 
 internal static class AdminCompetitionSlice
@@ -36,7 +37,7 @@ internal static class AdminCompetitionSlice
     }
 
     private static async Task<IResult> SaveAsync(
-        string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
+        string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, Geo geo, TimeProvider clock, CancellationToken ct)
     {
         var (caller, refusal) = await QuizAdmin.GuardAsync(context, permissions, ct);
         if (refusal is not null)
@@ -50,6 +51,8 @@ internal static class AdminCompetitionSlice
             return bodyRefusal;
         }
 
+        // Asked before the transaction: the country list is read on its own connection, and a request holds one at a time.
+        var unlisted = await UnlistedCountryAsync(geo, input!.ExcludedCountries, ct);
         await using var tx = await source.BeginAsync(ct);
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number) || await CompetitionStore.LockAsync(tx, number, ct) is null)
         {
@@ -61,6 +64,11 @@ internal static class AdminCompetitionSlice
         if (!checkedInput.IsSuccess)
         {
             return Problem.Detail(StatusCodes.Status422UnprocessableEntity, checkedInput.Error!);
+        }
+
+        if (unlisted is not null)
+        {
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, $"Excluded countries: \"{unlisted}\" is not in the country list. Check its spelling.");
         }
 
         var save = checkedInput.Value!;
@@ -80,6 +88,26 @@ internal static class AdminCompetitionSlice
         var saved = await CompetitionStore.FindAsync(tx, number, ct);
         await tx.CommitAsync(ct);
         return Results.Json(CompetitionBody.From(saved!), AssessmentJson.Competitions.CompetitionBody);
+    }
+
+    // The first sent country that no member's profile could hold (membership checks profiles against the same list); none while the list is not loaded.
+    // A list that fails its own checks is left to them.
+    private static async Task<string?> UnlistedCountryAsync(Geo geo, IReadOnlyList<string?>? sent, CancellationToken ct)
+    {
+        if (sent is null || CompetitionCheck.Countries(sent) is not null || !await geo.HasCountriesAsync(ct))
+        {
+            return null;
+        }
+
+        foreach (var name in sent.Select(c => c!.Trim()).Where(c => c.Length > 0))
+        {
+            if (await geo.CountryByNameAsync(name, ct) is null)
+            {
+                return name;
+            }
+        }
+
+        return null;
     }
 
     private static async Task<IResult?> EpisodeRefusalAsync(DbTx tx, StoredCompetition stored, CompetitionSave save, CancellationToken ct)

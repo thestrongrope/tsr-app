@@ -69,7 +69,8 @@ internal static class QuizInfoSlice
             return null;
         }
 
-        var canTakePart = !CompetitionPlay.IsExcluded(quiz.Settings.ExcludedCountries, caller?.Country);
+        var canTakePart = !CompetitionPlay.IsExcluded(quiz.Settings.ExcludedCountries, caller?.Country)
+            && CompetitionPlay.HasNameAndCountry(caller?.Name, caller?.Country);
         return CompetitionHome.Answer(quiz, appBase, clock, caller is null ? null : caller with { CanTakePart = canTakePart });
     }
 

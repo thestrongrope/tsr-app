@@ -17,6 +17,8 @@ internal static class CompetitionRules
 
     public const string LeftOutByHand = "You're welcome to take part and see your score. You're not in the draw this time.";
 
+    public const string ProfileIncomplete = "Please complete your profile first. We need your name and country before you can take part.";
+
     public static string ExcludedFrom(string country) =>
         $"We're sorry, you can't enter this quiz. It is held from India, and the Indian laws that apply to us do not let us accept entries from {country.Trim()}. If this is not where you live, please correct your profile.";
 

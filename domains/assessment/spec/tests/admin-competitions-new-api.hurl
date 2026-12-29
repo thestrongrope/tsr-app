@@ -70,14 +70,14 @@ Authorization: {{auth_sheets_quiz}}
 {
   "version": 1, "title": "Synthetic Grand", "series": "S1", "winners_frame_url": null,
   "registration_at": "2027-01-01T09:00:00+05:30", "ends_at": "2027-01-02T22:00:00+05:30", "leaves_home_at": "2027-01-05T00:00:00+05:30",
-  "passing_percent": 80, "recent_winner_episodes": 2, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": ["Atlantis"], "minimum_episodes": null,
+  "passing_percent": 80, "recent_winner_episodes": 2, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": ["Cuba"], "minimum_episodes": null,
   "episodes": [{"id": {{episode}}, "starts_at": "2027-01-02T21:00:00+05:30"}]
 }
 HTTP 200
 [Asserts]
 jsonpath "$.version" == 2
 jsonpath "$.ends_at" == "2027-01-02T22:00:00+05:30"
-jsonpath "$.excluded_countries[0]" == "Atlantis"
+jsonpath "$.excluded_countries[0]" == "Cuba"
 jsonpath "$.prizes[0].winners" == 1
 jsonpath "$.missing" count == 1
 jsonpath "$.missing[0]" == "Add at least one question."

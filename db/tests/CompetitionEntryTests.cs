@@ -246,9 +246,9 @@ public sealed class CompetitionEntryTests
         var fewer = corrected.ToArray();
         fewer[1] = Question("Two?", 1, 3, ids[1]);
         var removedOption = await world.PutQuestions(id, true, fewer);
-        Assert.That((removedOption.Status, removedOption.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members have already answered, so an option cannot be removed. You can add one at the end.")));
+        Assert.That((removedOption.Status, removedOption.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members are already answering this quiz, so an option cannot be removed. You can add one at the end.")));
         var added = await world.PutQuestions(id, true, [.. corrected, Question("Four?", 1)]);
-        Assert.That((added.Status, added.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members have already answered, so a question cannot be added.")));
+        Assert.That((added.Status, added.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members are already answering this quiz, so a question cannot be added.")));
 
         Assert.That((await world.PutQuestions(id, true, corrected[0], corrected[1])).Status, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(Result(await world.Look(id, Member)), Is.EqualTo((2, 2, true)), "a removed question scores every entry again");
@@ -273,10 +273,50 @@ public sealed class CompetitionEntryTests
         moved[0]["options"] = new JsonArray([.. order.Select(n => (JsonNode)JsonValue.Create(n < 0 ? "A new one" : texts[n])!)]);
         var refused = await world.PutQuestions(id, true, moved);
 
-        Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members have already answered, so an option cannot be moved. Correct its text where it stands, or add one at the end.")));
+        Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members are already answering this quiz, so an option cannot be moved. Correct its text where it stands, or add one at the end.")));
         var reworded = Four();
         reworded[0]["options"]![1] = "Spelled right";
         Assert.That((await world.PutQuestions(id, true, reworded)).Status, Is.EqualTo(HttpStatusCode.OK), "a text correction in place");
+    }
+
+    [Test]
+    public async Task Once_the_live_quiz_is_being_answered_its_questions_keep_their_shape_without_any_entry()
+    {
+        var id = await world.CreateLiveAsync();
+        world.To(Start);
+        var ids = await world.QuestionIds(id);
+        JsonObject[] Same() => [Question("One?", 1, id: ids[0]), Question("Two?", 2, id: ids[1]), Question("Three?", 3, id: ids[2])];
+
+        var reordered = Same();
+        var options = reordered[0]["options"]!.AsArray();
+        reordered[0]["options"] = new JsonArray(options[1]!.DeepClone(), options[0]!.DeepClone(), options[2]!.DeepClone());
+        var moved = await world.PutQuestions(id, false, reordered);
+        Assert.That((moved.Status, moved.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members are already answering this quiz, so an option cannot be moved. Correct its text where it stands, or add one at the end.")));
+        var replaced = await world.PutQuestions(id, false, Same()[0], Same()[1], Question("Another?", 1));
+        Assert.That((replaced.Status, replaced.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members are already answering this quiz, so a question cannot be added.")));
+        var fewer = Same();
+        fewer[0]["options"]!.AsArray().RemoveAt(2);
+        var removed = await world.PutQuestions(id, false, fewer);
+        Assert.That((removed.Status, removed.Detail), Is.EqualTo((HttpStatusCode.Conflict, "Members are already answering this quiz, so an option cannot be removed. You can add one at the end.")));
+
+        var corrected = Same();
+        corrected[0]["text"] = "Once?";
+        corrected[1]["correct_option"] = 1;
+        Assert.That((await world.PutQuestions(id, false, corrected)).Status, Is.EqualTo(HttpStatusCode.OK), "a text and the correct option, with nothing to confirm");
+        Assert.That((await world.PutQuestions(id, false, corrected[0], corrected[1])).Status, Is.EqualTo(HttpStatusCode.OK), "a question may be removed");
+    }
+
+    [Test]
+    public async Task Before_its_start_a_live_quiz_takes_any_change_of_questions()
+    {
+        var id = await world.CreateLiveAsync();
+        var ids = await world.QuestionIds(id);
+        var first = Question("One?", 1, 2, ids[0]);
+        first["options"] = new JsonArray("One? option 2", "One? option 1");
+
+        var changed = await world.PutQuestions(id, false, first, Question("Another?", 1));
+
+        Assert.That(changed.Status, Is.EqualTo(HttpStatusCode.OK), changed.Body);
     }
 
     [Test]
@@ -314,6 +354,42 @@ public sealed class CompetitionEntryTests
         Assert.That((home["can_take_part"]!.GetValue<bool>(), home["message"]!.GetValue<string>()), Is.EqualTo((false, Sentence)));
         Assert.That((await Home(Member))["can_take_part"]!.GetValue<bool>(), Is.True);
     }
+
+    [Test]
+    public async Task A_member_without_a_name_or_a_country_cannot_enter_or_win_and_an_entry_made_keeps_its_result()
+    {
+        var id = await world.CreateLiveAsync();
+        foreach (var token in new[] { 923010, 923011, 923012, 923013 })
+        {
+            await CompetitionWorld.AddAsync(token);
+        }
+
+        await Blank("name", 923010);
+        await Blank("country", 923011);
+        world.To(Start);
+        const string Sentence = "Please complete your profile first. We need your name and country before you can take part.";
+
+        foreach (var token in new[] { 923010, 923011 })
+        {
+            var view = await world.Look(id, token);
+            Assert.That((State(view), view["can_win"]!.GetValue<bool>(), view["reason"]!.GetValue<string>(), view["questions"]), Is.EqualTo(("excluded", false, Sentence, (JsonNode?)null)));
+            var refused = await world.Enter(id, token, Answers([]));
+            Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.Forbidden, Sentence)));
+            var home = await Home(token);
+            Assert.That((home["can_take_part"]!.GetValue<bool>(), home["message"]!.GetValue<string>()), Is.EqualTo((false, Sentence)));
+        }
+
+        await world.Score(id, 923012, 3);
+        await world.Score(id, 923013, 3);
+        await Blank("name", 923012);
+        var entered = await world.Look(id, 923012);
+        Assert.That((State(entered), Result(entered).Correct), Is.EqualTo(("entered", 3)));
+        world.To(End);
+        Assert.That(CompetitionWorld.Winners(await world.Draw(id)), Is.EqualTo((List<int>)[923013]));
+    }
+
+    private static Task Blank(string column, int token) =>
+        TestDatabase.ExecuteAsync($"update membership.member_profiles p set {column} = '' from identity.users u where u.id = p.user_id and u.token = {token}");
 
     [Test]
     public async Task A_recent_winner_and_a_member_left_out_by_hand_enter_and_are_told_why_they_cannot_win()

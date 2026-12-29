@@ -56,7 +56,7 @@ internal sealed class CompetitionWorld : IDisposable
         await TestDatabase.ExecuteAsync(
             """
             truncate access.user_permissions, platform.outbox, platform.outbound_messages, notifications.user_notifications, notifications.notifications,
-              notifications.user_devices, assessment.quiz_state, assessment.competitions restart identity cascade
+              notifications.user_devices, assessment.quiz_state, assessment.competitions, platform.geo_countries restart identity cascade
             """);
     }
 

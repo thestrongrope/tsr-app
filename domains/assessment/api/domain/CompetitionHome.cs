@@ -67,7 +67,9 @@ internal static class CompetitionHome
         };
         if (caller?.CanTakePart == false)
         {
-            answer["message"] = CompetitionRules.ExcludedFrom(caller.Country!);
+            answer["message"] = CompetitionPlay.HasNameAndCountry(caller.Name, caller.Country)
+                ? CompetitionRules.ExcludedFrom(caller.Country!)
+                : CompetitionRules.ProfileIncomplete;
         }
 
         return answer;

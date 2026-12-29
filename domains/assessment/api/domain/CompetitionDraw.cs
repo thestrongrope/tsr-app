@@ -1,6 +1,6 @@
 namespace Tsr.Assessment.Api.Domain;
 
-/// <summary>A member who entered, with what decides whether they can win.</summary>
+/// <summary>A member who entered, with what decides whether they can win; <c>Member</c> is one whose profile has a name and a country.</summary>
 internal sealed record Entrant(int Token, bool Passed, bool Member, bool ExcludedCountry, bool LeftOut);
 
 /// <summary>One winner's place: the prize (from 1) and the place within it (from 1).</summary>

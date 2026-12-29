@@ -30,6 +30,9 @@ internal static class CompetitionPlay
     public static bool IsExcluded(IReadOnlyList<string> excluded, string? country) =>
         country is not null && excluded.Contains(country.Trim(), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Taking part needs both in the profile.</summary>
+    public static bool HasNameAndCountry(string? name, string? country) => !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(country);
+
     /// <summary>The option chosen for each of the episode's questions that was answered; an unknown question is ignored.</summary>
     public static Result<Dictionary<int, int>> Choices(IReadOnlyList<EntryAnswer?>? sent, IReadOnlyList<CompetitionQuestion> questions)
     {

@@ -318,13 +318,18 @@ String? _handleRedirect(
         return AppRoutes.home;
       }
 
-      // A claim link opened with the app already running by a member who has
-      // not finished registering: the server turns such a member away, so
-      // finish registering first and return to the link after (#1136).
-      if (AppRoutes.isClaimLink(currentLocation) &&
+      // A claim link or a quiz of our own opened with the app already running
+      // by a member who has not finished registering: the server turns such a
+      // member away, so finish registering first and return to the link after
+      // (#1136). A quiz's rules stay open.
+      final needsProfile =
+          AppRoutes.isClaimLink(currentLocation) ||
+          AppRoutes.isQuizLink(currentLocation) &&
+              !AppRoutes.isQuizRulesLink(currentLocation);
+      if (needsProfile &&
           currentUser != null &&
           !currentUser.isProfileComplete) {
-        debugPrint('⚠️ Profile incomplete, finishing it before the claim link');
+        debugPrint('⚠️ Profile incomplete, finishing it before the link');
         ref
             .read(pendingDeepLinkProvider.notifier)
             .setPendingLink(currentLocation);

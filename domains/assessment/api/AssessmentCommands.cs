@@ -31,6 +31,17 @@ public static class AssessmentCommands
         await MoveCompetitionRecordsAsync(tx, fromToken, toToken, ct);
     }
 
+    /// <summary>
+    /// Account deletion, the quiz step: every winner row of <paramref name="token"/>, replaced ones too, loses its name and city and keeps the number. Entries, scores and the left out rows hold only
+    /// the number and stay. Run inside the caller's transaction.
+    /// </summary>
+    public static async Task EraseWinnerDetailsAsync(DbTx tx, int token, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(token);
+        await tx.ExecuteAsync($"update assessment.competition_winners set name = '', city = '' where token = {token}", ct);
+    }
+
     /// <summary>A quiz of our own: the entries, winners and left out rows follow the kept number. Where both entered an episode, or both are on a quiz's list, the kept number's row stays.</summary>
     private static async Task MoveCompetitionRecordsAsync(DbTx tx, int fromToken, int toToken, CancellationToken ct)
     {

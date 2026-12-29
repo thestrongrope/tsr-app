@@ -22,7 +22,7 @@ public sealed class CompetitionTests
     public async Task StartAsync()
     {
         await MembershipTestKit.ResetAsync();
-        await TestDatabase.ExecuteAsync("truncate access.user_permissions, platform.outbox, assessment.quiz_state, assessment.competitions restart identity cascade");
+        await TestDatabase.ExecuteAsync("truncate access.user_permissions, platform.outbox, assessment.quiz_state, assessment.competitions, platform.geo_countries restart identity cascade");
         kit = new MembershipTestKit();
         foreach (var token in new[] { Admin, OtherAdmin, Nobody })
         {
@@ -152,6 +152,27 @@ public sealed class CompetitionTests
         {
             var sent = Saving(quiz, Fill);
             Assert.That(Text(read, field).Replace("\\u002B", "+", StringComparison.Ordinal), Is.EqualTo(Text(sent, field).Replace("\\u002B", "+", StringComparison.Ordinal)), field);
+        }
+    }
+
+    [Test]
+    public async Task An_excluded_country_that_is_not_in_the_country_list_is_422_and_nothing_changes()
+    {
+        await TestDatabase.ExecuteAsync("insert into platform.geo_countries (code, name, has_postal_codes) values ('CU', 'Cuba', false), ('CH', 'Switzerland', false)");
+        try
+        {
+            var quiz = await Create("grand");
+
+            var refused = await Put(quiz, body => body["excluded_countries"] = JsonNode.Parse("""["Cuba","Switzerlnd"]"""));
+
+            Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "Excluded countries: \"Switzerlnd\" is not in the country list. Check its spelling.")));
+            Assert.That(Version(await Read(quiz)), Is.EqualTo(1));
+            var saved = await Save(quiz, body => body["excluded_countries"] = JsonNode.Parse("""[" cuba ","SWITZERLAND"]"""));
+            Assert.That(saved["excluded_countries"]!.ToJsonString(), Is.EqualTo("""["cuba","SWITZERLAND"]"""));
+        }
+        finally
+        {
+            await TestDatabase.ExecuteAsync("delete from platform.geo_countries");
         }
     }
 

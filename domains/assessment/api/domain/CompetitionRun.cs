@@ -21,7 +21,7 @@ internal static class CompetitionRun
         var entrants = scores.Select(s => new Entrant(
             s.Token,
             CompetitionPlay.Passes(s.Correct, s.Questions, quiz.Settings.PassingPercent),
-            profiles.ContainsKey(s.Token),
+            profiles.TryGetValue(s.Token, out var held) && CompetitionPlay.HasNameAndCountry(held.Name, held.Country),
             profiles.TryGetValue(s.Token, out var profile) && CompetitionPlay.IsExcluded(quiz.Settings.ExcludedCountries, profile.Country),
             leftOut.ContainsKey(s.Token)));
         return new CompetitionField([.. entrants], profiles, leftOut, await CompetitionEntryStore.WinnersAsync(tx, quiz.Id, ct));
