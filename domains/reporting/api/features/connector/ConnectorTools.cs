@@ -56,6 +56,16 @@ internal static class ConnectorTools
         ("closedFrom", """{"type":"string","description":"YYYY-MM-DD; closed on or after"}"""), ("closedTo", """{"type":"string","description":"YYYY-MM-DD; closed on or before"}"""), Offset,
     ];
 
+    private static readonly IReadOnlyList<(string Name, string Schema)> McqsBy =
+    [
+        ("subject", """{"type":"string","description":"Part of a subject"}"""), ("topic", """{"type":"string","description":"Part of a topic"}"""),
+        ("lesson", """{"type":"string","description":"Part of a lesson"}"""), ("level", """{"type":"string","description":"Part of a level's name"}"""),
+        ("language", """{"type":"string","description":"Part of a language's name"}"""), ("name", """{"type":"string","description":"Part of an MCQ's name"}"""),
+        ("class", """{"type":"string","description":"The class code; its MCQs, and whether and when each was published there"}"""),
+        ("publishedFrom", """{"type":"string","description":"YYYY-MM-DD; published in the class on or after; needs class"}"""),
+        ("publishedTo", """{"type":"string","description":"YYYY-MM-DD; published in the class on or before; needs class"}"""), Offset,
+    ];
+
     private static readonly IReadOnlyList<(string Name, string Schema)> Narrowing =
     [
         ("level", """{"type":"string","description":"One of the answer's filters.levels"}"""),
@@ -107,6 +117,9 @@ internal static class ConnectorTools
             PeopleBy, [], LookupTools.PeopleAsync),
         new(LookupTools.FindClasses, "classes", false,
             "Finds classes this person may see, by any details together; active classes unless a state or closing date is given." + PeopleData, ClassesBy, [], LookupTools.ClassesAsync),
+        new(LookupTools.FindMcqs, "mcqs", false,
+            "Finds standard MCQs this person may see, by any details together: their codes, topics, subjects, lessons, levels and languages, never a question or an answer. With a class: its MCQs, whether and when each was published there, and its own quizzes (own) where this person manages them." + PeopleData,
+            McqsBy, [], LookupTools.McqsAsync),
         new(StudentTools.Name, "students", false,
             "Attendance of one student, or of the students of one class, over a period (the last 30 days when not given). Give a class code, part of a student's name or a member number (from find_people), or a class with one of them; students are never listed across classes. "
             + StudentTools.Counts + " A student with no attendance recorded has no percentage: do not show it as 0. "

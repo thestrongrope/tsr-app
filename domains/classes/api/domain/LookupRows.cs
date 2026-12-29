@@ -9,6 +9,8 @@ internal static class LookupRows
     public const int MaxPeople = 100_000;
     private const int MaxLinks = 500_000;
     private const int MaxClasses = 20_000;
+    private const int MaxMcqs = 20_000;
+    private const int MaxQuizzes = 5_000;
 
     // A phone of this many digits or more may be given by its last digits, without the country code.
     private const int PhoneTail = 8;
@@ -92,6 +94,41 @@ internal static class LookupRows
             limit {MaxLinks}
             """,
             row => new Link(row.Int("Token"), row.Int("ClassId"), row.Bool("Current"), row.Bool("OnRoster"), row.Bool("Removed")),
+            ct);
+
+    internal sealed record Quiz(string? McqCode, string Name, string? Topic, DateTimeOffset? PublishedAt, DateTimeOffset? DeactivatedAt);
+
+    /// <summary>
+    /// The standard MCQs of the levels and languages of these classes, one for each code of a level and language. Where several rows share a code, the first of the sheet (the lowest sort order, which is the order of the ids ManageStandard goes by).
+    /// </summary>
+    public static Task<List<FoundMcq>> StandardMcqsAsync(NpgsqlDataSource db, int[] classIds, CancellationToken ct) =>
+        db.ListAsync(
+            $"""
+            select distinct on (l.sort_order, m.level_id, m.language_id, m.code)
+                   m.code::text as "Code", m.topic::text as "Topic", m.subject::text as "Subject", m.lesson::text as "Lesson", m.name::text as "Name", l.name::text as "Level", g.name::text as "Language"
+            from classes.classes c
+            join classes.class_levels l on l.id = c.class_level_id
+            join assessment.v_standard_mcqs m on m.level_id = c.class_level_id and m.language_id = coalesce(c.language_id, 1)
+            left join platform.v_languages g on g.id = m.language_id
+            where c.id = any({classIds})
+            order by l.sort_order, m.level_id, m.language_id, m.code, m.sort_order nulls first
+            limit {MaxMcqs}
+            """,
+            row => new FoundMcq(
+                row.Text("Code"), row.Text("Topic"), row.Text("Subject"), row.Text("Lesson"), row.Text("Name"), row.Text("Level"), row.TextOrNull("Language"), Own: false, null, null, null),
+            ct);
+
+    /// <summary>A class's quizzes, deactivated ones too, newest first.</summary>
+    public static Task<List<Quiz>> QuizzesAsync(NpgsqlDataSource db, int classId, CancellationToken ct) =>
+        db.ListAsync(
+            $"""
+            select mcq_code::text as "McqCode", coalesce(name::text, '') as "Name", topic::text as "Topic", published_at as "PublishedAt", deactivated_at as "DeactivatedAt"
+            from assessment.v_quizzes
+            where class_id = {classId}
+            order by quiz_id desc
+            limit {MaxQuizzes}
+            """,
+            row => new Quiz(row.TextOrNull("McqCode"), row.Text("Name"), Filled(row.TextOrNull("Topic")), row.InstantOrNull("PublishedAt"), row.InstantOrNull("DeactivatedAt")),
             ct);
 
     private static string? Filled(string? value) => string.IsNullOrEmpty(value) ? null : value;
