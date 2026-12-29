@@ -76,6 +76,11 @@ class PermissionsState {
 
   bool get hasPermissions => payload != null;
 
+  /// [payload] is an answer about the signed-in member, saved or fresh, and not
+  /// the guest base.
+  bool get isMemberAnswer =>
+      payload != null && !identical(payload, const PermissionsPayload.member());
+
   /// See [PermissionsPayload.can]. No payload yet means nothing is granted.
   bool can(String permission, {int? classId, int? classGender}) =>
       payload?.can(permission, classId: classId, classGender: classGender) ??

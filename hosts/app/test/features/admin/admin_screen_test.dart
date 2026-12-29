@@ -237,6 +237,33 @@ void main() {
     expect(find.byKey(const ValueKey('classes-missing-details')), findsNothing);
   });
 
+  testWidgets('only whoever handles hard copy requests sees that card', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const card = ValueKey('syllabus-copies');
+    for (final scope in ['all', 'assigned']) {
+      await _pump(
+        tester,
+        const AdminScreen(),
+        _FixedPermissions([...superAdmin, 'syllabus-copies:manage:$scope']),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(card), findsOneWidget, reason: scope);
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions([...superAdmin, 'syllabus-copies:request:taught']),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(card), findsNothing);
+  });
+
   testWidgets('only whoever may admin the quiz sees that card', (tester) async {
     await _pump(
       tester,

@@ -73,6 +73,10 @@ void main() {
     await $.pumpAndSettle();
 
     await $(AppBar).$('Save').tap();
+    // RTM1 has standard MCQs it has not added, so the MCQ offer (issue 513)
+    // comes first; the form stays busy behind it, so nothing settles till then.
+    await $('Add an MCQ for this class?').waitUntilVisible();
+    await $('Skip').tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
     // Back on the list: the new card carries "Online".

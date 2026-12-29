@@ -134,6 +134,13 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['curriculum', 'books', 'syllabus', 'pdf'],
   ),
   SearchDestination(
+    title: 'Syllabus hard copies',
+    subtitle: 'Manage',
+    route: AppRoutes.adminSyllabusCopies,
+    allowed: (c) => c.canManageSyllabusCopies,
+    keywords: const ['print', 'printed', 'copies', 'books', 'syllabus'],
+  ),
+  SearchDestination(
     title: 'Reports',
     subtitle: 'Manage',
     route: AppRoutes.adminReports,

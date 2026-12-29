@@ -705,6 +705,9 @@ class ClassDashboardContent extends ConsumerWidget {
           // How each student is doing, for whoever manages the class's MCQs (#692)
           _StudentFiguresQuickAction(classModel: classModel),
 
+          // Ask for printed syllabus material (class teacher only, issue 400)
+          _SyllabusCopiesQuickAction(classModel: classModel),
+
           // Share the join link (class teacher only)
           _ShareJoinLinkQuickAction(classModel: classModel),
 
@@ -1574,6 +1577,29 @@ class _StudentFiguresQuickAction extends ConsumerWidget {
       subtitle: 'Attendance, MCQs and recitation by student',
       path: '/classes/${classModel.id}/students/performance',
       icon: Icons.insights_rounded,
+    );
+  }
+}
+
+/// Syllabus hard copies (SYLREQ-R8), for the teacher of this class.
+class _SyllabusCopiesQuickAction extends ConsumerWidget {
+  final ClassModel classModel;
+
+  const _SyllabusCopiesQuickAction({required this.classModel});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canAsk = ref
+        .watch(capabilitiesProvider)
+        .canRequestSyllabusCopiesOf(classModel.id);
+    if (!canAsk) return const SizedBox.shrink();
+
+    return _ManageClassQuickAction._tile(
+      context,
+      title: 'Syllabus hard copies',
+      subtitle: 'Ask for printed material for your class',
+      path: '/classes/${classModel.id}/syllabus-copies',
+      icon: Icons.print_outlined,
     );
   }
 }

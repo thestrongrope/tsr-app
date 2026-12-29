@@ -28,6 +28,23 @@ public sealed class AppCatalogProductionTests
         Assert.That(read, Is.EqualTo(written), "a release entry is not valid and would be dropped");
     }
 
+    [Test]
+    public void Every_audience_is_a_word_the_app_knows_and_list_only_stands_alone()
+    {
+        string[] known = ["everyone", "students", "parents", "teachers", "coordinators", "admins", "list-only"];
+        using var catalog = AppCatalog.Decode(File(), NullLogger.Instance);
+        var labels = AppCatalog.Releases(catalog, NullLogger.Instance)
+            .SelectMany(release => release!["audiences"]!.AsArray())
+            .Select(words => words!.AsArray().Select(word => word!.GetValue<string>()).ToArray())
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(labels.SelectMany(words => words), Is.SubsetOf(known), "an unknown word prompts everyone");
+            Assert.That(labels.Where(words => words.Contains("list-only")), Has.All.Length.EqualTo(1));
+        });
+    }
+
     [TestCase("android")]
     [TestCase("ios")]
     public void Each_platform_has_a_real_minimum_and_a_recommended_build_with_its_release(string platform)

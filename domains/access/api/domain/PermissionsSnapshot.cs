@@ -32,7 +32,7 @@ internal static class PermissionsSnapshot
     private const int RevisionLength = 16;
 
     /// <summary>
-    /// PHP ADMIN_MODULE_PERMISSIONS (the first 18), then this API's own, which PHP does not have: the search report and feedback review (owner's decision, 2 Dec 2026).
+    /// PHP ADMIN_MODULE_PERMISSIONS (the first 18), then this API's own, which PHP does not have: the search report and feedback review (owner's decision, 2 Dec 2026) and the syllabus hard copies (issue 400).
     /// Broadcast, send and syllabus updates count only at <c>all</c>, as the app always read them.
     /// </summary>
     public static readonly IReadOnlyList<AdminModulePermission> AdminModulePermissions =
@@ -58,6 +58,7 @@ internal static class PermissionsSnapshot
         new("audit-log:read", false),
         new("search-report:read", false),
         new("feedback:review", false),
+        new("syllabus-copies:manage", false),
     ];
 
     /// <summary>

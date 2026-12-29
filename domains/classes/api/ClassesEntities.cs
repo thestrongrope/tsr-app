@@ -554,3 +554,31 @@ internal sealed class StudentClaim
 
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>A teacher's request for printed copies of one syllabus item for their class (issue 400). <c>SubjectName</c> is kept as it was, so the row stays readable after the item is edited or deleted.</summary>
+internal sealed class SyllabusCopyRequest
+{
+    public int Id { get; set; }
+
+    public int ClassId { get; set; }
+
+    public int SyllabusId { get; set; }
+
+    public string SubjectName { get; set; } = string.Empty;
+
+    public int Copies { get; set; }
+
+    public string? Note { get; set; }
+
+    public string Status { get; set; } = "open";
+
+    public int RequestedBy { get; set; }
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public int? ClosedBy { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public string? ClosingNote { get; set; }
+}

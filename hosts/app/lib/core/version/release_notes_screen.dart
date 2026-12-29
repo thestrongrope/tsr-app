@@ -147,7 +147,7 @@ class _ReleaseCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('•  '),
-                    Expanded(child: Text(note)),
+                    Expanded(child: Text(note.text)),
                   ],
                 ),
               ),

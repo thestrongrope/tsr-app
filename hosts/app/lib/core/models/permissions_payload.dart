@@ -190,7 +190,8 @@ class PermissionsPayload {
       canReadAuditLog ||
       canReviewFeedback ||
       canManageParentLinks ||
-      canReadSearchReport;
+      canReadSearchReport ||
+      canManageSyllabusCopies;
 
   bool get canBroadcast => can('notifications:broadcast');
 
@@ -217,6 +218,16 @@ class PermissionsPayload {
   /// whether or not they also hold `reports:read` (MATRIX-R36).
   bool canReadStudentMatrixOf(int classId) =>
       can('student-matrix:read', classId: classId);
+
+  /// May the user ask for syllabus hard copies for class [classId]? Only its
+  /// teacher holds the right (SYLREQ-R8).
+  bool canRequestSyllabusCopiesOf(int classId) =>
+      can('syllabus-copies:request', classId: classId);
+
+  /// Holds `syllabus-copies:manage`, for every class or for the assigned ones:
+  /// may fulfil and decline hard copy requests. The server narrows which.
+  bool get canManageSyllabusCopies =>
+      _heldScopes('syllabus-copies:manage').isNotEmpty;
 
   /// Holds `quran-leaderboard:read` in any scope (a gender admin holds it for
   /// their gender; the server narrows what they see).

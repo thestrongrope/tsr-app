@@ -1,10 +1,6 @@
 /// Which alerts a member is owed at startup, and what they have already
-/// dismissed (#519).
-///
-/// The decision is pure — status, policy and the dismissals go in, an ordered
-/// list comes out — for the same reason the update gate is: the interesting
-/// behaviour is what happens when information is missing, and that is only
-/// testable if deciding is separate from fetching and showing.
+/// dismissed (#519). Whether a release is worth offering at all is decided in
+/// `update_audience.dart` (issue 470).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,79 +9,34 @@ import 'package:hive_ce/hive_ce.dart';
 import '../constants/app_constants.dart';
 import 'version_gate.dart';
 
-/// One thing to show the member, once.
-sealed class StartupAlert {
-  const StartupAlert();
-}
-
-/// A newer build is available, with what changed in it.
-class ReleaseAlert extends StartupAlert {
-  /// The recommended build this alert is about. Dismissing records it, so the
-  /// next recommended build alerts again.
-  final int build;
-  final String version;
-  final List<String> notes;
-  final String storeUrl;
-
-  const ReleaseAlert({
-    required this.build,
-    required this.version,
-    required this.notes,
-    required this.storeUrl,
-  });
-}
-
-/// A message from the team, such as a new initiative.
-class AnnouncementAlert extends StartupAlert {
-  final Announcement announcement;
-
-  const AnnouncementAlert(this.announcement);
-}
-
-/// The alerts due now, in the order to show them: the release, then the
-/// announcement.
+/// The team's announcement, when it is due: shown once per id, signed in or
+/// not.
 ///
 /// A required update returns nothing: the blocking screen owns that case and an
-/// alert must never appear under it. A release is only offered when the server
-/// has a record for the recommended build, because the alert's job is to say
-/// what changed.
-List<StartupAlert> dueStartupAlerts({
+/// alert must never appear under it.
+Announcement? dueAnnouncement({
   required VersionStatus status,
-  required VersionPolicy policy,
   required Announcement? announcement,
-  required int? dismissedReleaseBuild,
-  required String? dismissedAnnouncementId,
+  required String? dismissedId,
 }) {
-  if (status == VersionStatus.updateRequired) return const [];
-
-  final latest = policy.latest;
-  return [
-    if (status == VersionStatus.updateRecommended &&
-        latest != null &&
-        policy.recommendedBuild > (dismissedReleaseBuild ?? 0))
-      ReleaseAlert(
-        build: policy.recommendedBuild,
-        version: latest.version,
-        notes: latest.notes,
-        storeUrl: policy.storeUrl,
-      ),
-    if (announcement != null && announcement.id != dismissedAnnouncementId)
-      AnnouncementAlert(announcement),
-  ];
+  if (status == VersionStatus.updateRequired) return null;
+  return announcement?.id == dismissedId ? null : announcement;
 }
 
-/// What the member has dismissed, kept on the device.
+/// What has been dismissed, kept on the device.
 ///
-/// On the device rather than the server because the alert is public and
-/// pre-login: there may be no account to remember against.
+/// An update is remembered per member, because families share a phone and a
+/// release can matter to one of them only. An announcement is public and shown
+/// before sign-in, so it is remembered for the device.
 class StartupAlertStore {
   static const _releaseKey = 'dismissedReleaseBuild';
   static const _announcementKey = 'dismissedAnnouncementId';
 
   Box get _box => Hive.box(AppConstants.settingsBoxKey);
 
-  int? get dismissedReleaseBuild {
-    final value = _box.get(_releaseKey);
+  /// The build the member with [token] last said Later to.
+  int? dismissedReleaseBuild(int token) {
+    final value = _box.get('$_releaseKey:$token');
     return value is int ? value : null;
   }
 
@@ -94,7 +45,8 @@ class StartupAlertStore {
     return value is String ? value : null;
   }
 
-  Future<void> dismissRelease(int build) => _box.put(_releaseKey, build);
+  Future<void> dismissRelease(int token, int build) =>
+      _box.put('$_releaseKey:$token', build);
 
   Future<void> dismissAnnouncement(String id) => _box.put(_announcementKey, id);
 }

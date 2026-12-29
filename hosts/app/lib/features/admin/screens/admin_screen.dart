@@ -300,6 +300,15 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminEnrolByToken,
           ),
+        if (capabilities.canManageSyllabusCopies)
+          const _AdminTool(
+            keyName: 'syllabus-copies',
+            title: 'Syllabus hard copies',
+            description: 'Printed material teachers asked for',
+            icon: Icons.print_outlined,
+            color: AppTheme.primaryGreen,
+            route: AppRoutes.adminSyllabusCopies,
+          ),
         if (capabilities.canListClassesMissingDetails)
           const _AdminTool(
             keyName: 'classes-missing-details',

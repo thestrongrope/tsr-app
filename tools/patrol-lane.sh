@@ -6,6 +6,8 @@
 #   up     starts lane n (tools/test-stack.sh up), gives its API the real app-version catalog (domains/platform/app_versions.json) (the synthetic
 #          contract catalog demands a build the app does not have, so the app would show its update gate), and builds
 #          the cohort source.
+#          TSR_PATROL_CATALOG=<file, relative to the repo root> at up gives the lane another catalog: the update prompt
+#          journeys need db/synthetic/patrol-app-versions.json (an update always waits). Run only those two on such a lane.
 #   reset  puts the lane's database back to the reviewer demo cohort and nothing else, and makes sure the reviewer can
 #          sign in at the lane's Auth emulator. The runner calls it before every journey.
 #   run    calls tools/patrol/run.sh, pointed at the lane (it resets before each journey).
@@ -18,8 +20,9 @@
 #   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
 #   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn),
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
-#   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history) and
-#   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class).
+#   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history),
+#   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class),
+#   and patrol-mcq-after-form.sql (two standard MCQs for the offer after the class form).
 #
 # The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -42,7 +45,7 @@ case "${TSR_STACK:-}" in [1-8]) ;; *) echo "patrol-lane: set TSR_STACK to a lane
 USAGE="usage: TSR_STACK=n tools/patrol-lane.sh up|reset|run [journey] (or up-personas|reset-personas|run-personas [journeys])"
 COMMAND="${1:?$USAGE}"
 COHORT="db/synthetic/cohort-source/reviewer-demo-cohort.sql"
-CATALOG="$ROOT/domains/platform/app_versions.json"
+CATALOG="$ROOT/${TSR_PATROL_CATALOG:-domains/platform/app_versions.json}"
 PERSONA_TEARDOWN="db/synthetic/cohort-source/persona-cohort-teardown.sql"
 PERSONA_SEED="db/synthetic/cohort-source/persona-cohort.sql"
 REVIEWER=appreview@demo.invalid
@@ -65,6 +68,7 @@ PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 PATROL_TEACHER_CLASS="db/synthetic/patrol-teacher-class.sql"
 PATROL_DEC21_PIECES="db/synthetic/patrol-dec-21-pieces.sql"
 PATROL_MISSING_DETAILS="db/synthetic/patrol-missing-details.sql"
+PATROL_SYLLABUS_COPIES="db/synthetic/patrol-syllabus-copies.sql"
 PATROL_MCQ_ANSWERS="db/synthetic/patrol-mcq-answers.sql"
 PATROL_TEACHER_REMINDERS="db/synthetic/patrol-teacher-reminders.sql"
 PATROL_EVENT_CALENDAR="db/synthetic/patrol-event-calendar.sql"
@@ -72,6 +76,7 @@ PATROL_MATRIX_SESSIONS="db/synthetic/patrol-matrix-sessions.sql"
 PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
 PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
 PATROL_TEACH_COORDINATOR="db/synthetic/patrol-teach-coordinator.sql"
+PATROL_MCQ_AFTER_FORM="db/synthetic/patrol-mcq-after-form.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -203,6 +208,12 @@ load_patrol_missing_details() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MISSING_DETAILS" > /dev/null
 }
 
+# A syllabus item and a handler of hard copy requests, for the hard copies journey only: it gives a persona a right (issue 400).
+load_patrol_syllabus_copies() {
+  [ "${TSR_PATROL_JOURNEY:-}" = persona_ladies_teacher_hard_copies_test.dart ] || return 0
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_SYLLABUS_COPIES" > /dev/null
+}
+
 # The invented event calendar, for the event calendar journey (issue 407).
 load_patrol_event_calendar() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EVENT_CALENDAR" > /dev/null
@@ -226,6 +237,11 @@ load_patrol_report_rows() {
 # Two sent notifications that once stopped the send history from loading, for the send history journey.
 load_patrol_notification_history() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_NOTIFICATION_HISTORY" > /dev/null
+}
+
+# The two standard MCQs the class form's offer journey picks from.
+load_patrol_mcq_after_form() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_AFTER_FORM" > /dev/null
 }
 
 # The persona coordinator who also teaches, with one taught and one assigned class (issue 542).
@@ -302,9 +318,11 @@ YML
     load_patrol_mcq_answers
     load_patrol_dec21_pieces
     load_patrol_missing_details
+    load_patrol_syllabus_copies
     load_patrol_report_rows
     load_patrol_notification_history
     load_patrol_teach_coordinator
+    load_patrol_mcq_after_form
     load_patrol_teacher_class
     load_patrol_event_calendar
     load_patrol_matrix_sessions
