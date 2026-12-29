@@ -23,8 +23,9 @@ internal sealed record HandChoice(int Token, bool LeftOut);
 /// </summary>
 internal static class CompetitionEntryStore
 {
-    private const int MaxEntries = 100_000;
-    private const int MaxWinnerRows = 20_000;
+    private const int MaxEntries = 1_000_000;
+    // Above what the settings allow: 30 episodes of 1,000 daily winners and the 2 overall ones.
+    private const int MaxWinnerRows = 40_000;
 
     public static async Task<StoredEntry?> FindAsync(DbTx tx, int episodeId, int token, CancellationToken ct)
     {

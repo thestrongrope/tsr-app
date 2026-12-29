@@ -12,7 +12,7 @@ namespace Tsr.Assessment.Api.Features.CompetitionEpisodes;
 // Slice: GET /competitions/{id} -> the quiz's episodes as the signed-in member sees them; GET /competitions/{id}/episodes/{number} -> the episode as they see it (state upcoming|not_ready|open|entered|closed|excluded, whether they can win, the questions only while open, their result once entered);
 // POST .../entry {answers:[{question_id, option}]} -> their one entry, scored, with the same view. Contract: spec/api.yaml.
 // A correct option is sent only to a member who has entered (domain/CompetitionPlay.cs). A quiz in testing is seen by quiz admins only; anyone else gets the 404 of an unknown quiz.
-// Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country or a profile without a name or country (403), not opened, without questions or closed (by its end or by a quiz admin, 409), the answers (422). The quiz row is shared-locked, so no admin save
+// Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country or a profile without a name or country (403), not opened, without questions or closed (by its end or by a quiz admin, 409), the answers (422), answers of which none is of this episode (the episodes were renumbered, 409). The quiz row is shared-locked, so no admin save
 // falls between the checks and the insert. Event assessment.competition_entered {competitionId, episode, token}, never an answer or a score.
 
 internal static class CompetitionEpisodeSlice
@@ -148,6 +148,12 @@ internal static class CompetitionEpisodeSlice
         if (!choices.IsSuccess)
         {
             return Problem.Detail(StatusCodes.Status422UnprocessableEntity, choices.Error!);
+        }
+
+        // Answers that all belong elsewhere: an earlier episode was removed, so this number is now another episode.
+        if (choices.Value!.Count == 0 && input.Answers!.Count > 0)
+        {
+            return Problem.Detail(StatusCodes.Status409Conflict, "The episodes of this quiz have changed. Open the quiz again.");
         }
 
         var entry = new StoredEntry(choices.Value!, CompetitionPlay.Correct(choices.Value!, questions), questions.Count);

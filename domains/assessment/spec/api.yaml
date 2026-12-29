@@ -1147,7 +1147,7 @@ paths:
       operationId: enterCompetitionEpisode
       summary: Send the one entry
       description: |
-        Sign-in (401), the body (413, 422), 404. An entry already made is answered again, also after the end. Else 403 for a member of an excluded country or one whose profile has no name or no country (they read state excluded with that reason, and /quiz/info says it with can_take_part false), 409 before the start, without questions, from the end on or while entries are closed, 422 for an option that does not exist or a question answered twice. An unanswered question is wrong, an unknown question is ignored. Answers the episode view with the result.
+        Sign-in (401), the body (413, 422), 404. An entry already made is answered again, also after the end. Else 403 for a member of an excluded country or one whose profile has no name or no country (they read state excluded with that reason, and /quiz/info says it with can_take_part false), 409 before the start, without questions, from the end on or while entries are closed, 422 for an option that does not exist or a question answered twice, 409 when answers were sent and none is of this episode (the episodes were renumbered). An unanswered question is wrong, an unknown question is ignored. Answers the episode view with the result.
       security:
         - memberToken: []
       requestBody:

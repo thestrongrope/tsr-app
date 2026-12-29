@@ -443,6 +443,29 @@ public sealed class CompetitionMegaTests
     }
 
     [Test]
+    public async Task A_send_to_a_renumbered_episode_is_refused_and_the_one_entry_is_kept()
+    {
+        var id = await world.CreateMegaAsync(episodes: 5, ready: 2, change: body =>
+        {
+            body["ends_at"] = "2027-01-10T21:00:00+05:30";
+            body["leaves_home_at"] = "2027-01-12T00:00:00+05:30";
+        });
+        await world.AddQuestions(id, 4);
+        await world.AddQuestions(id, 5);
+        Assert.That((await world.SetState(id, "live")).Status, Is.EqualTo(HttpStatusCode.OK));
+        world.To(MegaStart(5));
+        var seen = Answers((await world.QuestionIds(id, 4)).Select(question => (question, 1)));
+        await world.Save(id, body => body["episodes"]!.AsArray().RemoveAt(2));
+
+        var refused = await world.Enter(id, Member, seen, 4);
+
+        Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.Conflict, "The episodes of this quiz have changed. Open the quiz again.")), refused.Body);
+        Assert.That(await MembershipTestKit.CountAsync("assessment.competition_entries"), Is.Zero);
+        await world.Score(id, Member, 3, 3);
+        await world.Score(id, Member, 3, 4);
+    }
+
+    [Test]
     public async Task An_entry_at_the_moment_of_the_close_is_stored_and_counted_or_refused()
     {
         var members = await MembersAsync(8);

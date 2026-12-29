@@ -64,10 +64,15 @@ internal static class DistinctWinners
         return null;
     }
 
-    /// <summary>One augmenting path: give <paramref name="day"/> one more candidate, moving other episodes to their other candidates where needed. Depth is at most the number of episodes.</summary>
+    /// <summary>One augmenting path: give <paramref name="day"/> one more candidate, moving other episodes to their other candidates where needed. An episode is entered once in a search, so depth is at most the number of episodes.</summary>
     private static bool Assign(int day, IReadOnlyDictionary<int, (IReadOnlyList<int> Candidates, int Needed)> byDay, Dictionary<int, int> owner, HashSet<int> visitedTokens, HashSet<int> visitedDays)
     {
-        visitedDays.Add(day);
+        // The frame that entered the episode first goes on with its other candidates.
+        if (!visitedDays.Add(day))
+        {
+            return false;
+        }
+
         foreach (var token in byDay[day].Candidates)
         {
             if (!visitedTokens.Add(token))

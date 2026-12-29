@@ -15,7 +15,7 @@ internal static class CompetitionStanding
     public const string RecentWinner = "recent_winner";
     public const string ByHand = "by_hand";
 
-    private const int MaxTokensPerEpisode = 1000;
+    private const int MaxTokensPerEpisode = 10_000;
 
     /// <summary>The quiz as this caller may see it, or null: the same answer as for one that does not exist.</summary>
     public static async Task<StoredCompetition?> VisibleAsync(DbTx tx, int id, bool quizAdmin, CancellationToken ct)
