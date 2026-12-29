@@ -39,6 +39,16 @@ public sealed class Permissions
         return AccessEngine.Check(state, action, target, targetClass);
     }
 
+    /// <summary>The active classes the caller may do the action on: <see cref="CanAsync"/> for each of them, the classes read once.</summary>
+    public async Task<IReadOnlyList<int>> ClassIdsAsync(Caller caller, string action, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        await RequireKnownAsync(action, ct);
+        var state = await ResolveAsync(caller, ct);
+        var classes = await _classes.ActiveClassesAsync(ct);
+        return [.. classes.Where(c => AccessEngine.Check(state, action, AccessTarget.ForClass(c.Id), c)).Select(c => c.Id)];
+    }
+
     /// <summary>What a list for <paramref name="action"/> may show: all, one gender, and/or a set of class ids (PHP managedReach, searchReach, genderLock and assignedOnlyIds).</summary>
     public async Task<Reach> ReachAsync(Caller caller, string action, CancellationToken ct)
     {

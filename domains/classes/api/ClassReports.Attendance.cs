@@ -5,18 +5,20 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api;
 
-/// <summary>Whose attendance is asked: a class by its code, part of a student's name, or both; and the period as sent (YYYY-MM-DD; none: the student report's).</summary>
-public sealed record AttendanceAsk(string? ClassCode, string? Name, string? From, string? To);
+/// <summary>
+/// Whose attendance is asked: a class by its code, part of a student's name, a member number, or a class with one of the two; and the period as sent (YYYY-MM-DD; none: the student report's). A <paramref name="Number"/> is exact and wins over the name.
+/// </summary>
+public sealed record AttendanceAsk(string? ClassCode, string? Name, int? Number, string? From, string? To);
 
 /// <summary>One student in one class. <paramref name="Percentage"/> is null when no attendance is recorded in the period.</summary>
-public sealed record AttendedStudent(string Name, string Class, int ClassId, int Sessions, int Present, int? Percentage);
+public sealed record AttendedStudent(string Name, int Number, string Class, int ClassId, int Sessions, int Present, int? Percentage);
 
 /// <summary>One mark of a held session, newest first.</summary>
 public sealed record AttendedDay(string Date, bool Present);
 
 /// <summary>
 /// <paramref name="Class"/> and <paramref name="ClassId"/> are those of the class asked for.
-/// With a name, <paramref name="Students"/> are those it matches, or the one of exactly that name; <paramref name="Days"/> is given when that is one student.
+/// With a name or a number, <paramref name="Students"/> are those it matches, or the one of exactly that name; <paramref name="Days"/> is given when that is one student.
 /// </summary>
 public sealed record AttendanceData(string From, string To, string? Class, int? ClassId, IReadOnlyList<AttendedStudent> Students, IReadOnlyList<AttendedDay>? Days);
 
@@ -59,14 +61,15 @@ public sealed partial class ClassReports
         }
 
         int[] ids = coded is null ? reached : [.. coded.Select(c => c.Id)];
-        var rows = await StudentsReport.RosterAsync(_db, ids, range!, ask.Name, ct);
+        var name = ask.Number is null ? ask.Name : null;
+        var rows = await StudentsReport.RosterAsync(_db, ids, range!, name, ct);
         if (rows.Count >= StudentsReport.MaxStudents)
         {
             return new AttendanceResult(null, TooManyStudents);
         }
 
-        var found = Chosen(Candidates(rows, ask.Name));
-        var days = ask.Name is not null && found.Count == 1 ? await DaysAsync(found[0], range!, ct) : null;
+        var found = Chosen(Candidates([.. rows.Where(r => ask.Number is null || r.Token == ask.Number)], name));
+        var days = (name ?? (object?)ask.Number) is not null && found.Count == 1 ? await DaysAsync(found[0], range!, ct) : null;
         if (days?.Count > StudentRows.MaxRows)
         {
             return new AttendanceResult(null, StudentRows.TooMany);
@@ -111,7 +114,7 @@ public sealed partial class ClassReports
             var first = g.First();
             var figures = StudentRules.Of(new StudentRules.Sums(first.Sessions, first.Present, 0, 0, 0, 0));
             var student = new AttendedStudent(
-                StudentRows.NameOf(g.Select(r => r.Name)), first.Class, first.ClassId, first.Sessions, (int)first.Present, first.Sessions == 0 ? null : figures.Attendance);
+                StudentRows.NameOf(g.Select(r => r.Name)), (int)first.Token, first.Class, first.ClassId, first.Sessions, (int)first.Present, first.Sessions == 0 ? null : figures.Attendance);
             return new Candidate(first.Token, student, first.Matches, g.Any(r => string.Equals(r.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase)));
         })];
 

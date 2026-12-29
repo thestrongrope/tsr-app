@@ -150,6 +150,7 @@ public static class ClassesModule
         services.TryAddSingleton<MemberRateLimit>();
         ReportApiKey.AddReportApiKey(services);
         services.AddScoped(provider => new ClassReports(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<Permissions>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddScoped(provider => new ClassLookups(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<Permissions>()));
         return services;
     }
 

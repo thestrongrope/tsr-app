@@ -7,7 +7,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 /// <summary>
-/// The one tool that names students (REP-R108 to R117). Whose attendance, and every rule of it, is classes'; here is the shape of the answer.
+/// The attendance of students (REP-R108 to R117, R128). Whose attendance, and every rule of it, is classes'; here is the shape of the answer.
 /// Nothing is kept of a question, and a student's name goes to no log and no record.
 /// </summary>
 internal static class StudentTools
@@ -18,8 +18,7 @@ internal static class StudentTools
     private const string BadName = "The argument student must be 2 to 100 characters";
     private const string NoClass = "Class not found";
     private const string NoStudent = "No student of that name in the classes you may see";
-    private const string SameName = "Students of that name in that class cannot be told apart here: open the report in TSR";
-    private const string SomeSameName = "Some share a name and a class and cannot be told apart here: open the report in TSR";
+    private const string NoNumber = "No student of that number in the classes you may see";
     private const string NoneRecorded = "no attendance recorded";
     private const int LongestName = 100;
     private const int MostNames = 10;
@@ -32,35 +31,36 @@ internal static class StudentTools
     public static async Task<ToolOutcome> RunAsync(ToolCall call)
     {
         var (code, name) = (call.Arguments.Text("class")?.Trim(), call.Arguments.Text("student")?.Trim());
+        var number = call.Arguments.Whole("number", "The argument number must be a member number", 1);
         var (from, to, offset) = (call.Arguments.Text("from"), call.Arguments.Text("to"), call.Arguments.Offset());
-        if ((call.Arguments.Refusal ?? Unfit(code, name)) is { } bad)
+        if ((call.Arguments.Refusal ?? Unfit(code, name, number)) is { } bad)
         {
             return ToolOutcome.Refused(bad);
         }
 
-        var result = await call.Context.RequestServices.GetRequiredService<ClassReports>().AttendanceAsync(call.Caller, new AttendanceAsk(code, name, from, to), call.Ct);
+        var result = await call.Context.RequestServices.GetRequiredService<ClassReports>().AttendanceAsync(call.Caller, new AttendanceAsk(code, name, number, from, to), call.Ct);
         if (result.Data is not { } data)
         {
             return ToolOutcome.Refused(result.Refusal!);
         }
 
-        if (name is null)
+        if (name is null && number is null)
         {
             return Answered(data, offset, searched: false);
         }
 
         return data.Students.Count switch
         {
-            0 => ToolOutcome.Refused(NoStudent),
+            0 => ToolOutcome.Refused(number is null ? NoStudent : NoNumber),
             1 => Answered(data, offset, searched: true),
             _ => Which(data),
         };
     }
 
     // A control character is no part of a name or a class code, and the database takes no NUL.
-    private static string? Unfit(string? code, string? name)
+    private static string? Unfit(string? code, string? name, int? number)
     {
-        if (code is null && name is null)
+        if (code is null && name is null && number is null)
         {
             return NeitherGiven;
         }
@@ -86,17 +86,11 @@ internal static class StudentTools
             JsonSerializer.Serialize(answer, ReportingJson.Answers.StudentAnswer), false, Searched: searched, Rows: answer.Students.Count, ClassId: data.ClassId ?? one?.ClassId);
     }
 
-    // Names and class codes only, so that the person can say which; no figures.
+    // Names, member numbers and class codes only, so that the person can say which; no figures.
     private static ToolOutcome Which(AttendanceData data)
     {
-        var distinct = data.Students.Select(s => (s.Name.ToUpperInvariant(), s.ClassId)).Distinct().Count();
-        if (distinct == 1)
-        {
-            return ToolOutcome.Refused(SameName);
-        }
-
-        var named = data.Students.Take(MostNames).Select(s => new ToolMatch(s.Name, s.Class)).ToList();
-        var answer = new WhichAnswer("Which one?", named, data.Students.Count - named.Count, distinct < data.Students.Count ? SomeSameName : null);
+        var named = data.Students.Take(MostNames).Select(s => new ToolMatch(s.Name, s.Number, s.Class)).ToList();
+        var answer = new WhichAnswer("Which one?", named, data.Students.Count - named.Count);
         return new ToolOutcome(JsonSerializer.Serialize(answer, ReportingJson.Answers.WhichAnswer), false, Searched: true, Rows: named.Count, ClassId: data.ClassId);
     }
 

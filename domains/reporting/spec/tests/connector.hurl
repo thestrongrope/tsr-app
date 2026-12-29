@@ -99,6 +99,8 @@ body contains "\"name\":\"ask\""
 body contains "latest_questions"
 body contains "save_question"
 body contains "run_saved"
+body contains "find_people"
+body contains "find_classes"
 body contains "\"readOnlyHint\":false"
 
 # 4. TC-REP-R37-01: list, run, ask
@@ -309,6 +311,66 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 body contains "Class not found"
+
+# The lookups (REP-R120 to R131): only what the reader's screens show.
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_people", "arguments": {"class": "R2-G-101", "role": "student"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "total"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {"code": "R2-G-101"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "R2-G-101"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_people", "arguments": {}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "Say who to look for"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "Say which classes"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_people", "arguments": {"email": "nobody@example.invalid"}}}
+HTTP 200
+[Asserts]
+body contains "Nobody found among the people you may see"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {"state": "closed"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "You may not look up closed classes"
 
 DELETE {{base_url}}/connected-apps/{{connection}}
 Authorization: {{auth_r2_super}}

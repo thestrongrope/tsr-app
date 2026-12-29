@@ -64,7 +64,7 @@ internal static class ClassesListSlice
             card["city"] = detail?.City;
             card["country"] = detail?.Country;
             card["tags"] = tags[r.Id].ToList();
-            card["studentCount"] = r.Role == "managing" && detail is not null ? StudentCount(detail) : null;
+            card["studentCount"] = r.Role == "managing" && detail is not null ? ClassCards.StudentCount(detail.Students, detail.ExtraStudents) : null;
             card["schedules"] = slots[r.Id].Select(ClassCards.ToSchedule).ToList();
             card["mcqAdmin"] = r.Role == "attending" && mcqAdminOf.Contains(r.Id);
             card["formDates"] = formDates[r.Id].Select(PendingForms.Day).ToList();
@@ -194,6 +194,4 @@ internal static class ClassesListSlice
     }
 
     // The enrolled rows plus one per line of extra_students (PHP count(explode("\n")); blank lines count, an empty field does not).
-    private static int StudentCount(Listing detail) =>
-        detail.Students + (string.IsNullOrEmpty(detail.ExtraStudents) ? 0 : detail.ExtraStudents.Split('\n').Length);
 }
