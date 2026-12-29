@@ -88,6 +88,7 @@ internal sealed record RecordAnswer(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttendancePart? Attendance,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McqPart? Mcqs,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecitationPart? Recitation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextOffset,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Question = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Key = null,

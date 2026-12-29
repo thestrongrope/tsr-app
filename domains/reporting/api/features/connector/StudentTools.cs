@@ -26,6 +26,7 @@ internal static class StudentTools
     private const string NoMcqPublished = "no MCQ published";
     private const string NoRecitation = "no recitation recorded";
     private const string RecitationLeftOut = "The recitation dates are left out: some of it was given in a class you may not open";
+    private const string NoMarks = "MCQs and recitation are shown only for a period in which attendance was recorded";
     private const string NoOne = "Give a student's name or member number: a record is of one student";
     private const string BadParts = "The argument parts must list attendance, mcqs or recitation";
     private const int LongestName = 100;
@@ -181,17 +182,17 @@ internal static class StudentTools
         var attendancePart = !parts.Contains(StudentQuestion.Attendance) ? null : new AttendancePart(
             attendance.Sessions, attendance.Present, attendance.Percentage, attendance.Sessions == 0 ? NoneRecorded : null,
             [.. attendance.Days.Skip(offset).Take(MostRows).Select(d => new ToolDate(d.Date, d.Present))]);
-        var mcqPart = !parts.Contains(StudentQuestion.Mcqs) ? null : new McqPart(
+        var mcqPart = mcqs is null || !parts.Contains(StudentQuestion.Mcqs) ? null : new McqPart(
             mcqs.Published, mcqs.Answered, mcqs.AnsweredPercentage, mcqs.Correct, mcqs.Questions, mcqs.Score, mcqs.Published == 0 ? NoMcqPublished : null,
             [.. mcqs.Rows.Skip(offset).Take(MostRows).Select(q => new ToolRecordMcq(q.Name, q.Topic, q.PublishedOn, q.Answered, q.Correct, q.Questions))]);
-        var recitationPart = !parts.Contains(StudentQuestion.Recitation) ? null : RecitationOf(recitation, offset);
+        var recitationPart = recitation is null || !parts.Contains(StudentQuestion.Recitation) ? null : RecitationOf(recitation, offset);
         int[] lengths =
         [
-            attendancePart is null ? 0 : attendance.Days.Count, mcqPart is null ? 0 : mcqs.Rows.Count, recitationPart is null ? 0 : recitation.Days?.Count ?? 0,
+            attendancePart is null ? 0 : attendance.Days.Count, mcqPart is null ? 0 : mcqs!.Rows.Count, recitationPart is null ? 0 : recitation!.Days?.Count ?? 0,
         ];
         return new RecordAnswer(
             new StudentPeriod(record.From, record.To), RecordCounts, new RecordStudent(record.Name, record.Number, record.Class, record.Level),
-            attendancePart, mcqPart, recitationPart, (long)offset + MostRows < lengths.Max() ? offset + MostRows : null);
+            attendancePart, mcqPart, recitationPart, mcqs is null && parts.Any(p => p != StudentQuestion.Attendance) ? NoMarks : null, (long)offset + MostRows < lengths.Max() ? offset + MostRows : null);
     }
 
     private static RecitationPart RecitationOf(RecordRecitation recitation, int offset)

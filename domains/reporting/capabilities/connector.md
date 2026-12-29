@@ -45,7 +45,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R135 | IF recitation behind a figure was given in a class the person may not open THEN the system SHALL leave out the recitation dates and say so, as TSR does | No wider reach | Must | Test: DB `TC_REP_R135_01...` |
 | REP-R136 | IF the student of a record is unknown or out of the person's reach THEN the system SHALL give the same answer for both | An answer must not say who is there | Must | Test: DB `TC_REP_R136_01...` |
 | REP-R137 | IF several students match, or the student is in several classes the person may open THEN the system SHALL ask which one, never guess or add classes together | A guess answers about another | Must | Test: DB `TC_REP_R137_01...`, `_02` |
-| REP-R138 | IF there is nothing in the period for a part THEN the system SHALL say there is no record, never show 0% | A missing record is not a failure | Must | Test: DB `TC_REP_R138_01...` |
+| REP-R138 | IF there is nothing in the period for a part THEN the system SHALL say there is no record, never show 0% | A missing record is not a failure | Must | Test: DB `TC_REP_R138_01...`, `_02` |
 | REP-R139 | The system SHALL never give an MCQ's questions, its options, or which answer the student chose | Those stay in TSR | Must | Test: DB `TC_REP_R139_01...` |
 | REP-R140 | WHEN a question about one student is answered THEN the system SHALL keep it among that person's own latest questions, by member number and never by name | A question is asked again without describing it again | Must | Test: DB `TC_REP_R140_01...` to `_04` |
 | REP-R141 | A person SHALL be able to save a question about a student under a short name, and run it again for its period | Asked again by name | Must | Test: DB `TC_REP_R141_01...`, `_02` |
@@ -95,7 +95,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 ### A student's record (`student_record`)
 - **Arguments:** `class`, `student`, `number`, `from`, `to`, `parts` (any of `attendance`, `mcqs`, `recitation`; all when left out), `offset`. None of `student` and `number` is refused: a record is of one student.
 - The student is found as for the attendance, with the same reach, names, period and refusals. Several matches, or one student in several classes, are listed ("Which one?"); classes are never added together.
-- **Figures and rows are the student performance report's page of that student** (`GET /reports/students/{token}/rows`), by one query. A student with no attendance mark, for whom the page answers 404, is answered with "no attendance recorded"; their MCQs are still counted. A list of more than 1000 rows is refused with the page's words.
+- **Figures and rows are the student performance report's page of that student** (`GET /reports/students/{token}/rows`), by one query. A student with no attendance mark, for whom the page answers 404, is answered with "no attendance recorded" and a note that MCQs and recitation are shown only for a period with attendance. A list of more than 1000 rows is refused with the page's words.
 - **Recitation** is the report's total, which counts every class. Its dates are left out, and it is said, when some of it was given in a class the reader may not open.
 - A percentage with nothing to divide by is left out, never 0. Rows come in parts of 200 for each list, with one `offset` for all.
 - An MCQ row is name, topic, date published, answered, correct and number of questions: no quiz id, question, option or chosen answer.

@@ -16,6 +16,7 @@ public sealed partial class ConnectorTests
     private const string Record = "student_record";
     private const string NoNumber = "No student of that number in the classes you may see";
     private const string AskAgain = "Ask this again in your AI app";
+    private const string NoMarks = "MCQs and recitation are shown only for a period in which attendance was recorded";
     private const string LeftOut = "The recitation dates are left out: some of it was given in a class you may not open";
 
     private static readonly string[] RecordParts = ["attendance", "mcqs", "recitation"];
@@ -215,9 +216,24 @@ public sealed partial class ConnectorTests
         var unmarked = await AnswerAsync(Super, Record, ByNumber(Unmarked));
 
         Assert.That(none["attendance"]!.ToJsonString(), Is.EqualTo("""{"sessions":0,"present":0,"note":"no attendance recorded","dates":[]}"""));
-        Assert.That(none["mcqs"]!.ToJsonString(), Is.EqualTo("""{"published":0,"answered":0,"correct":0,"questions":0,"note":"no MCQ published","rows":[]}"""));
-        Assert.That(none["recitation"]!.ToJsonString(), Is.EqualTo("""{"total":0,"note":"no recitation recorded"}"""));
-        Assert.That(unmarked["mcqs"]!["published"]!.GetValue<int>(), Is.EqualTo(2), "MCQs are counted for a student of no mark");
+        Assert.That((none["mcqs"], none["recitation"], none["note"]!.GetValue<string>()), Is.EqualTo(((JsonNode?)null, (JsonNode?)null, NoMarks)), "the student's page shows nothing without a mark");
+        Assert.That((unmarked["mcqs"], unmarked["recitation"], unmarked["note"]!.GetValue<string>()), Is.EqualTo(((JsonNode?)null, (JsonNode?)null, NoMarks)));
+    }
+
+    [Test]
+    public async Task TC_REP_R138_02_nothing_on_attendance_has_a_note_and_no_percentage()
+    {
+        await RecordWorldAsync();
+        await TestDatabase.ExecuteAsync(
+            "insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, arabic_conducted, aqaed_conducted, ahkam_conducted, akhlaq_conducted, created_by) "
+            + $"values (98601, {TeacherAlif}, '2020-01-05', 1, 'Y', 'Y', 'Y', 'Y', {Super}); "
+            + $"insert into classes.class_attendance (session_id, token, present) select id, {Adil}, 1 from classes.class_sessions where class_id = 98601 and conducted_on = '2020-01-05'");
+
+        var marked = await AnswerAsync(Super, Record, $$"""{"number":{{Adil}},"from":"2020-01-01","to":"2020-02-01"}""");
+
+        Assert.That(marked["mcqs"]!.ToJsonString(), Is.EqualTo("""{"published":0,"answered":0,"correct":0,"questions":0,"note":"no MCQ published","rows":[]}"""));
+        Assert.That(marked["recitation"]!.ToJsonString(), Is.EqualTo("""{"total":0,"note":"no recitation recorded"}"""));
+        Assert.That(marked["note"], Is.Null);
     }
 
     [Test]
@@ -293,6 +309,7 @@ public sealed partial class ConnectorTests
         var listed = (await AnswerAsync(Super, "latest_questions"))["questions"]!.AsArray();
         var route = (await kit.SendAsync(Super, HttpMethod.Get, "/report-questions")).Json!["questions"]!.AsArray();
         var opened = await kit.SendAsync(Super, HttpMethod.Get, $"/saved-reports/asked-{number}");
+        var definition = await kit.SendAsync(Super, HttpMethod.Get, $"/saved-reports/asked-{number}/definition");
         var saved = await kit.SendAsync(Super, HttpMethod.Post, $"/report-questions/asked-{number}/save", """{"shortName":"adil"}""");
 
         Assert.That(listed.Select(q => q!["title"]!.GetValue<string>()), Is.EqualTo(Texts($"Student {Badr}, WK-1", $"Student {Adil}, WK-1")).AsCollection);
@@ -300,6 +317,7 @@ public sealed partial class ConnectorTests
         Assert.That(listed.Select(q => q!["canSave"]!.GetValue<bool>()), Is.All.True);
         Assert.That(route.Select(q => q!["canSave"]!.GetValue<bool>()), Is.All.False);
         Assert.That((opened.Status, opened.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, AskAgain)));
+        Assert.That((definition.Status, definition.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, AskAgain)));
         Assert.That((saved.Status, saved.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, AskAgain)));
 
         await TestDatabase.ExecuteAsync("update classes.classes set status = 'I' where id = 98601");

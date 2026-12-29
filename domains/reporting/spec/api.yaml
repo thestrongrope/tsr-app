@@ -498,7 +498,7 @@ paths:
       operationId: savedReportDefinition
       summary: What a change or a copy of a report starts from
       description: |
-        Needs reports:read (403). For the caller's own or a shared report, for the caller's own latest question (asked-{number}), as it was saved (it may name a figure there no longer is), and for the ready-made reports whose canCopy is true (class-summary, mcq-adherence); 404 for any other.
+        Needs reports:read (403). For the caller's own or a shared report, for the caller's own latest question (asked-{number}), as it was saved (it may name a figure there no longer is), and for the ready-made reports whose canCopy is true (class-summary, mcq-adherence); 404 for any other. A question about a student is 422: it is asked again in the AI app.
       security:
         - memberToken: []
       parameters:
@@ -517,6 +517,7 @@ paths:
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /mcp:
     post:
       summary: The Model Context Protocol for a member's connected AI app (stateless); its tools are in capabilities/connector.md
