@@ -152,7 +152,8 @@ internal static class CompetitionEpisodeSlice
             request.Barred is null && leftOut is null,
             Reason(request, leftOut),
             state == CompetitionPlay.Open ? [.. questions.Select(q => new QuestionView(q.Id!.Value, q.Text!, [.. q.Options!.Select(o => o!)]))] : null,
-            entry is null ? null : Result(entry, questions, quiz.Settings.PassingPercent));
+            entry is null ? null : Result(entry, questions, quiz.Settings.PassingPercent),
+            quiz.BannerUrl);
         return Results.Json(view, AssessmentJson.Competitions.EpisodeView);
     }
 

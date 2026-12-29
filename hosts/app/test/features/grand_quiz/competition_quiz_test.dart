@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
@@ -20,10 +21,12 @@ Map<String, dynamic> _episode({
   bool canWin = true,
   String? reason,
   Map<String, dynamic>? result,
+  String? banner,
 }) => {
   'competition_id': 3,
   'episode': 1,
   'title': 'Synthetic quiz',
+  'banner_url': banner,
   'starts_at': '2027-01-02T21:00:00+05:30',
   'ends_at': '2027-01-02T22:30:00+05:30',
   'server_time': '2027-01-02T21:00:00+05:30',
@@ -77,6 +80,7 @@ class _Quiz implements CompetitionQuizRepository {
 
   Map<String, dynamic> view;
   Object? failure;
+  String? rulesBanner;
   int reads = 0;
   final sent = <Map<int, int>>[];
 
@@ -108,6 +112,7 @@ class _Quiz implements CompetitionQuizRepository {
       },
     ],
     'added_text': 'Words of the team.',
+    'banner_url': rulesBanner,
   });
 }
 
@@ -433,5 +438,80 @@ void main() {
     await _tap(tester, 'quiz-banner-action');
 
     expect(opened, ['https://app.example.invalid/quiz/3/1']);
+  });
+
+  group('the banner', () {
+    final banner = find.byKey(const Key('quiz-banner-picture'));
+    String address() =>
+        (find
+                    .descendant(of: banner, matching: find.byType(Image))
+                    .evaluate()
+                    .single
+                    .widget
+                as Image)
+            .image
+            .toString();
+
+    Map<String, dynamic> withBanner(Map<String, dynamic> episode) => {
+      ...episode,
+      'banner_url': '/competitions/3/banner/abc',
+    };
+
+    const screen = CompetitionQuizScreen(id: 3, episode: 1);
+
+    testWidgets('it heads the first screen, the questions and the result', (
+      tester,
+    ) async {
+      final quiz = _Quiz(withBanner(_episode()));
+      await _show(tester, quiz, screen);
+      final url = '${AppConstants.baseUrl}/competitions/3/banner/abc';
+      expect(address(), contains(url));
+      expect(find.text('Synthetic quiz'), findsOneWidget);
+
+      await _tap(tester, 'quiz-start');
+      expect(address(), contains(url));
+
+      // The end is read again while answering: the banner stays.
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(address(), contains(url));
+
+      quiz.view = withBanner(_entered);
+      await _tap(tester, 'quiz-option-11-1');
+      await _tap(tester, 'quiz-option-12-1');
+      quiz.view = withBanner(_entered);
+      await _tap(tester, 'quiz-send');
+      expect(find.byKey(const Key('quiz-score')), findsOneWidget);
+    });
+
+    testWidgets('the result of an entry has it', (tester) async {
+      await _show(tester, _Quiz(withBanner(_entered)), screen);
+
+      expect(banner, findsOneWidget);
+      expect(find.byKey(const Key('quiz-score')), findsOneWidget);
+    });
+
+    testWidgets('without one, or when it cannot be loaded, the title alone '
+        'shows and the quiz goes on', (tester) async {
+      await _show(tester, _Quiz(_episode()), screen);
+      expect(banner, findsNothing);
+
+      // A test has no network: the picture fails to load.
+      await _show(tester, _Quiz(withBanner(_episode())), const Placeholder());
+      await _show(tester, _Quiz(withBanner(_episode())), screen);
+      expect(tester.getSize(banner).height, lessThanOrEqualTo(8));
+      expect(find.text('Synthetic quiz'), findsOneWidget);
+      expect(find.byKey(const Key('quiz-start')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('it heads the rules', (tester) async {
+      final quiz = _Quiz(_episode())
+        ..rulesBanner = '/competitions/3/banner/abc';
+
+      await _show(tester, quiz, const CompetitionRulesScreen(id: 3));
+
+      expect(address(), contains('/competitions/3/banner/abc'));
+    });
   });
 }

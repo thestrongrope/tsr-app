@@ -14,7 +14,7 @@ public static class RequestBodies
 
     public static async Task<(JsonBody? Body, IResult? Refusal)> ReadAsync(HttpRequest request, CancellationToken ct)
     {
-        var bytes = await ReadBytesAsync(request, ct);
+        var bytes = await ReadBytesAsync(request, MaxBytes, ct);
         if (bytes is null)
         {
             return (null, TooLarge());
@@ -28,7 +28,7 @@ public static class RequestBodies
     public static async Task<(T? Body, IResult? Refusal)> ReadAsync<T>(HttpRequest request, JsonTypeInfo<T> type, CancellationToken ct)
         where T : class
     {
-        var bytes = await ReadBytesAsync(request, ct);
+        var bytes = await ReadBytesAsync(request, MaxBytes, ct);
         if (bytes is null)
         {
             return (null, TooLarge());
@@ -51,15 +51,15 @@ public static class RequestBodies
 
     private static IResult TooLarge() => Problem.Detail(StatusCodes.Status413PayloadTooLarge, "Request body too large");
 
-    /// <summary>The whole body, or null when it is over <see cref="MaxBytes"/>.</summary>
-    private static async Task<byte[]?> ReadBytesAsync(HttpRequest request, CancellationToken ct)
+    /// <summary>The whole body, or null when it is over <paramref name="max"/> bytes; no more than that is held.</summary>
+    public static async Task<byte[]?> ReadBytesAsync(HttpRequest request, int max, CancellationToken ct)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
         int read;
         while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
         {
-            if (buffer.Length + read > MaxBytes)
+            if (buffer.Length + read > max)
             {
                 return null;
             }

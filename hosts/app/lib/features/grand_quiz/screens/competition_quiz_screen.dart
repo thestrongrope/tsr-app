@@ -11,6 +11,7 @@ import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../models/competition_quiz.dart';
 import '../repositories/competition_quiz_repository.dart';
+import '../widgets/quiz_banner_picture.dart';
 import '../widgets/quiz_home_button.dart';
 
 /// One episode of a quiz of our own, `/quiz/{id}/{episode}`: a first screen,
@@ -124,6 +125,7 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
           endsAt: read.endsAt,
           reason: read.reason,
           questions: read.questions.isEmpty ? open.questions : read.questions,
+          bannerUrl: read.bannerUrl,
         );
       }
     });
@@ -308,6 +310,12 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (view.bannerUrl case final banner?)
+          Padding(
+            key: const Key('quiz-banner-picture'),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: QuizBannerPicture(path: banner),
+          ),
         Text(view.title, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 8),
         if (view.result case final result?)

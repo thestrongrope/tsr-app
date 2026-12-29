@@ -84,6 +84,8 @@ public struct Sql
 
     public readonly void AppendFormatted(int[] value) => Add(NpgsqlDbType.Array | NpgsqlDbType.Integer, value);
 
+    public readonly void AppendFormatted(byte[] value) => Add(NpgsqlDbType.Bytea, value);
+
     private readonly void Add(NpgsqlDbType type, object? value)
     {
         var name = "p" + _parameters.Count;

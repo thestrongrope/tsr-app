@@ -31,6 +31,7 @@ internal static class CompetitionRulesSlice
         }
 
         var first = quiz.Episodes.Count > 0 ? quiz.Episodes[0] : null;
-        return Results.Json(CompetitionRules.Build(quiz.Settings, first?.StartsAt, first?.QuestionCount ?? 0), AssessmentJson.Competitions.RulesBody);
+        var rules = CompetitionRules.Build(quiz.Settings, first?.StartsAt, first?.QuestionCount ?? 0) with { BannerUrl = quiz.BannerUrl };
+        return Results.Json(rules, AssessmentJson.Competitions.RulesBody);
     }
 }

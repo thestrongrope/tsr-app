@@ -5,6 +5,7 @@ import '../../../core/layout/reading_width.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../models/competition_quiz.dart';
 import '../repositories/competition_quiz_repository.dart';
+import '../widgets/quiz_banner_picture.dart';
 import '../widgets/quiz_home_button.dart';
 
 /// The rules of one quiz of our own. Public: a signed-out visitor reads them.
@@ -30,6 +31,12 @@ class _CompetitionRulesScreenState
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (rules.bannerUrl case final banner?)
+          Padding(
+            key: const Key('quiz-banner-picture'),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: QuizBannerPicture(path: banner),
+          ),
         Text(rules.title, style: text.headlineSmall),
         const SizedBox(height: 8),
         Text(rules.intro),

@@ -60,7 +60,7 @@ public sealed class CompetitionTests
     private static JsonObject Saving(JsonNode quiz, Action<JsonObject>? change = null)
     {
         var body = (JsonObject)quiz.DeepClone();
-        foreach (var field in new[] { "id", "kind", "state", "missing" })
+        foreach (var field in new[] { "id", "kind", "state", "missing", "banner_url" })
         {
             body.Remove(field);
         }
@@ -126,7 +126,7 @@ public sealed class CompetitionTests
         var grand = await Create("grand");
 
         Assert.That((grand["kind"]!.GetValue<string>(), grand["state"]!.GetValue<string>(), Version(grand), grand["passing_percent"]!.GetValue<int>()), Is.EqualTo(("grand", "testing", 1, 100)));
-        Assert.That(((JsonObject)grand).ContainsKey("colors") || ((JsonObject)grand).ContainsKey("banner_url"), Is.False, "one fixed look: neither is a setting");
+        Assert.That(((JsonObject)grand).ContainsKey("colors"), Is.False, "one fixed look: no colour is a setting");
         Assert.That(grand["minimum_episodes"], Is.Null);
         Assert.That(grand["episodes"]!.AsArray().Select(e => e!["number"]!.GetValue<int>()), Is.EqualTo((List<int>)[1]));
         Assert.That(grand["missing"]!.AsArray(), Has.Count.EqualTo(5));
@@ -168,7 +168,25 @@ public sealed class CompetitionTests
             Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "Excluded countries: \"Switzerlnd\" is not in the country list. Check its spelling.")));
             Assert.That(Version(await Read(quiz)), Is.EqualTo(1));
             var saved = await Save(quiz, body => body["excluded_countries"] = JsonNode.Parse("""[" cuba ","SWITZERLAND"]"""));
-            Assert.That(saved["excluded_countries"]!.ToJsonString(), Is.EqualTo("""["cuba","SWITZERLAND"]"""));
+            Assert.That(saved["excluded_countries"]!.ToJsonString(), Is.EqualTo("""["Cuba","Switzerland"]"""));
+        }
+        finally
+        {
+            await TestDatabase.ExecuteAsync("delete from platform.geo_countries");
+        }
+    }
+
+    [Test]
+    public async Task An_excluded_country_typed_without_its_accents_is_saved_as_the_country_list_spells_it()
+    {
+        await TestDatabase.ExecuteAsync("insert into platform.geo_countries (code, name, has_postal_codes) values ('CW', 'Curaçao', false)");
+        try
+        {
+            var quiz = await Create("grand");
+
+            var saved = await Save(quiz, body => body["excluded_countries"] = JsonNode.Parse("""["curacao"]"""));
+
+            Assert.That(saved["excluded_countries"]![0]!.GetValue<string>(), Is.EqualTo("Curaçao"));
         }
         finally
         {

@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/constants/app_constants.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/competition.dart';
 import 'package:the_strong_rope/features/admin/models/competition_form.dart';
@@ -21,6 +25,7 @@ Competition _quiz({
   List<String> missing = const ['Add at least one prize.'],
   String? endsAt,
   String state = 'testing',
+  String? bannerUrl,
 }) => Competition(
   id: 7,
   kind: kind,
@@ -31,6 +36,7 @@ Competition _quiz({
   state: state,
   version: version,
   endsAt: endsAt,
+  bannerUrl: bannerUrl,
   missing: missing,
   episodes: episodes ?? const [CompetitionEpisode(id: 1, number: 1)],
 );
@@ -105,6 +111,22 @@ class _FakeRepository implements CompetitionRepository {
 
   CompetitionRun running = _run();
 
+  Object? failUpload;
+  final uploaded = <Uint8List>[];
+
+  @override
+  Future<String?> uploadBanner(int id, Uint8List bytes) async {
+    if (failUpload != null) throw failUpload!;
+    uploaded.add(bytes);
+    return '/competitions/$id/banner/key${uploaded.length}';
+  }
+
+  @override
+  Future<String?> removeBanner(int id) async {
+    calls.add('remove banner $id');
+    return null;
+  }
+
   @override
   Future<CompetitionRun> run(int id) async => running;
 
@@ -169,6 +191,42 @@ CompetitionRun _run({
     {'token': 900002, 'name': 'Member Two', 'reason': 'recent_winner'},
   ],
 });
+
+/// The file chooser of the platform: answers with [file], or nothing as after Cancel.
+class _Chooser extends FileSelectorPlatform {
+  XFile? file;
+  List<XTypeGroup>? asked;
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async {
+    asked = acceptedTypeGroups;
+    return file;
+  }
+}
+
+_Chooser _chooser([Uint8List? bytes]) {
+  final old = FileSelectorPlatform.instance;
+  addTearDown(() => FileSelectorPlatform.instance = old);
+  final chooser = _Chooser()
+    ..file = bytes == null ? null : XFile.fromData(bytes);
+  return FileSelectorPlatform.instance = chooser;
+}
+
+String _bannerAddress(WidgetTester tester) =>
+    (tester
+                .widget<Image>(
+                  find.descendant(
+                    of: _key('competition-banner-preview'),
+                    matching: find.byType(Image),
+                  ),
+                )
+                .image
+            as NetworkImage)
+        .url;
 
 Future<void> _open(
   WidgetTester tester,
@@ -567,5 +625,91 @@ void main() {
       size: phone,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  group('the banner', () {
+    const editor = CompetitionEditScreen(id: 7);
+
+    testWidgets('a chosen picture is sent and shown, and typing stays', (
+      tester,
+    ) async {
+      final repo = _FakeRepository();
+      final chooser = _chooser(Uint8List.fromList([1, 2, 3]));
+      await _open(tester, repo, editor);
+      expect(
+        find.textContaining('Best shape 4:1 (1600 x 400). JPG or PNG'),
+        findsOneWidget,
+      );
+      expect(_key('competition-banner-preview'), findsNothing);
+      expect(_key('competition-banner-remove'), findsNothing);
+      await _type(tester, 'competition-title', 'Not yet saved');
+
+      await _tap(tester, 'competition-banner-choose');
+
+      expect(repo.uploaded, [
+        [1, 2, 3],
+      ]);
+      expect(
+        _bannerAddress(tester),
+        '${AppConstants.baseUrl}/competitions/7/banner/key1',
+      );
+      expect(find.text('Replace picture'), findsOneWidget);
+      expect(find.text('Not yet saved'), findsOneWidget);
+      expect(chooser.asked!.single.extensions, ['jpg', 'jpeg', 'png']);
+    });
+
+    testWidgets(
+      'the quiz shows its banner when opened, and it can be removed',
+      (tester) async {
+        final repo = _FakeRepository()
+          ..quiz = _quiz(bannerUrl: '/competitions/7/banner/old');
+        await _open(tester, repo, editor);
+        expect(
+          _bannerAddress(tester),
+          '${AppConstants.baseUrl}/competitions/7/banner/old',
+        );
+
+        await _tap(tester, 'competition-banner-remove');
+
+        expect(repo.calls, ['remove banner 7']);
+        expect(_key('competition-banner-preview'), findsNothing);
+        expect(find.text('Choose picture'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a refusal is shown beside it and a cancel changes nothing', (
+      tester,
+    ) async {
+      final repo = _FakeRepository()
+        ..failUpload = const ApiException(
+          'The banner must be a JPG or PNG picture.',
+          422,
+        );
+      final chooser = _chooser(Uint8List.fromList([1]));
+      await _open(tester, repo, editor);
+
+      await _tap(tester, 'competition-banner-choose');
+
+      expect(
+        find.text('The banner must be a JPG or PNG picture.'),
+        findsOneWidget,
+      );
+      expect(_key('competition-banner-preview'), findsNothing);
+      chooser.file = null;
+      repo.failUpload = null;
+      await _tap(tester, 'competition-banner-choose');
+      expect(repo.uploaded, isEmpty);
+    });
+
+    testWidgets('a file over 2 MB is named and not sent', (tester) async {
+      final repo = _FakeRepository();
+      _chooser(Uint8List(2 * 1024 * 1024 + 1));
+      await _open(tester, repo, editor);
+
+      await _tap(tester, 'competition-banner-choose');
+
+      expect(find.text('The banner must be 2 MB or smaller.'), findsOneWidget);
+      expect(repo.uploaded, isEmpty);
+    });
   });
 }

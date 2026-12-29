@@ -44,6 +44,7 @@ internal sealed record AnnounceCriteria(string Type, IReadOnlyList<string> Value
 [JsonSerializable(typeof(CompetitionInput))]
 [JsonSerializable(typeof(QuestionsInput))]
 [JsonSerializable(typeof(CompetitionBody))]
+[JsonSerializable(typeof(BannerBody))]
 [JsonSerializable(typeof(CompetitionPage))]
 [JsonSerializable(typeof(QuestionsBody))]
 [JsonSerializable(typeof(IReadOnlyList<Prize>))]

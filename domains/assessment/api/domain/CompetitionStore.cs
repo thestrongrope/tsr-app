@@ -5,7 +5,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>A quiz as the database holds it.</summary>
-internal sealed record StoredCompetition(int Id, int Version, string State, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes);
+internal sealed record StoredCompetition(int Id, int Version, string State, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes, string? BannerUrl);
 
 /// <summary>
 /// The tables of the quiz competitions (assessment.competitions, competition_episodes, competition_questions). A change locks the quiz row first and is made at the version the admin read,
@@ -34,7 +34,8 @@ internal static class CompetitionStore
             select version as "Version", state::text as "State", kind::text as "Kind", title::text as "Title", series::text as "Series",
                    winners_frame_url::text as "FrameUrl", registration_at as "RegistrationAt", ends_at as "EndsAt", leaves_home_at as "LeavesHomeAt",
                    passing_percent as "PassingPercent", prizes::text as "Prizes", excluded_countries as "Countries", minimum_episodes as "Minimum",
-                   recent_winner_episodes as "Recent", rules_text as "RulesText"
+                   recent_winner_episodes as "Recent", rules_text as "RulesText",
+                   (select key::text from assessment.competition_banners b where b.competition_id = {id}) as "BannerKey"
             from assessment.competitions where id = {id}
             """,
             row => new StoredCompetition(
@@ -55,7 +56,8 @@ internal static class CompetitionStore
                     row.IntOrNull("Minimum"),
                     row.Int("Recent"),
                     row.Text("RulesText")),
-                []),
+                [],
+                CompetitionBannerStore.Address(id, row.TextOrNull("BannerKey"))),
             ct);
         return found.Count == 0 ? null : found[0] with { Episodes = await EpisodesAsync(tx, id, ct) };
     }

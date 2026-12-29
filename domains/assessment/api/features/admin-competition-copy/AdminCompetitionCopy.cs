@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Features.AdminCompetitionCopy;
 
-// Slice: POST /admin/competitions/{id}/copy -> a new quiz of the same kind with the settings and as many episodes, but no date and no question; answered as it reads. Contract: spec/api.yaml.
+// Slice: POST /admin/competitions/{id}/copy -> a new quiz of the same kind with the settings, the banner and as many episodes, but no date and no question; answered as it reads. Contract: spec/api.yaml.
 // Order: quiz:admin (401, 403), the quiz (404). One transaction. Event assessment.competition_changed {competitionId (the new one), action: copied}.
 
 internal static class AdminCompetitionCopySlice
@@ -38,6 +38,7 @@ internal static class AdminCompetitionCopySlice
 
         var settings = from.Settings with { RegistrationAt = null, EndsAt = null, LeavesHomeAt = null };
         var copy = await CompetitionStore.InsertAsync(tx, settings, from.Episodes.Count, caller!.Token, clock, ct);
+        await CompetitionBannerStore.CopyAsync(tx, from.Id, copy, caller.Token, clock, ct);
         await CompetitionStore.EventAsync(tx, copy, "copied", clock, ct);
         var created = await CompetitionStore.FindAsync(tx, copy, ct);
         await tx.CommitAsync(ct);

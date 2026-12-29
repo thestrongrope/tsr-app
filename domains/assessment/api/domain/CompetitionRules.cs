@@ -4,7 +4,7 @@ namespace Tsr.Assessment.Api.Domain;
 
 internal sealed record RulesSection(string Heading, IReadOnlyList<string> Lines);
 
-internal sealed record RulesBody(string Title, string Intro, IReadOnlyList<RulesSection> Sections, string AddedText);
+internal sealed record RulesBody(string Title, string Intro, IReadOnlyList<RulesSection> Sections, string AddedText, string? BannerUrl = null);
 
 /// <summary>
 /// The sentences members read about a quiz of our own, word for word as approved (capabilities/quiz-competition.md), with the quiz's values filled in. A line whose setting is empty is left out;

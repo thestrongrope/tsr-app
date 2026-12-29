@@ -1,9 +1,13 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/layout/reading_width.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../grand_quiz/widgets/quiz_banner_picture.dart';
 import '../models/competition.dart';
 import '../models/competition_form.dart';
 import '../providers/competition_provider.dart';
@@ -11,7 +15,8 @@ import 'competition_questions_screen.dart';
 import 'competition_run_screen.dart';
 
 /// Prepares one quiz of our own: name, winners frame, dates, prizes, passing score and
-/// excluded countries; for a Mega quiz also its episodes, the minimum and the
+/// excluded countries, and the banner (sent at once, apart from Save); for a
+/// Mega quiz also its episodes, the minimum and the
 /// winner announcement. Shows what is still missing. The server checks every
 /// value and names what it refuses.
 class CompetitionEditScreen extends ConsumerStatefulWidget {
@@ -29,6 +34,11 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
   Object? _loadError;
   String? _message;
   bool _saving = false;
+
+  /// The banner's address on the API, and what its last change was refused with.
+  String? _banner;
+  String? _bannerMessage;
+  bool _bannerBusy = false;
 
   /// True while the screen holds something not yet saved.
   bool _dirty = false;
@@ -59,6 +69,7 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
     final old = _form;
     setState(() {
       _form = CompetitionForm(quiz);
+      _banner = quiz.bannerUrl;
       _dirty = false;
     });
     // After the frame: the old fields still hold the old controllers.
@@ -97,6 +108,85 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
     }
     setState(() => _saving = false);
   }
+
+  Future<void> _chooseBanner() async {
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'JPG or PNG',
+          extensions: ['jpg', 'jpeg', 'png'],
+          mimeTypes: ['image/jpeg', 'image/png'],
+          uniformTypeIdentifiers: ['public.jpeg', 'public.png'],
+        ),
+      ],
+    );
+    if (file == null || !mounted) return;
+    await _changeBanner(() async {
+      if (await file.length() > AppConstants.quizBannerMaxBytes) {
+        throw const ApiException('The banner must be 2 MB or smaller.', 413);
+      }
+      return ref
+          .read(competitionRepositoryProvider)
+          .uploadBanner(widget.id, await file.readAsBytes());
+    });
+  }
+
+  /// Runs one change of the banner. What is typed in the fields stays.
+  Future<void> _changeBanner(Future<String?> Function() change) async {
+    setState(() {
+      _bannerBusy = true;
+      _bannerMessage = null;
+    });
+    try {
+      final banner = await change();
+      if (mounted) setState(() => _banner = banner);
+    } catch (e) {
+      if (mounted) setState(() => _bannerMessage = userMessage(e));
+    }
+    if (mounted) setState(() => _bannerBusy = false);
+  }
+
+  List<Widget> _bannerSection() => [
+    _heading('Banner'),
+    if (_banner case final banner?)
+      Padding(
+        key: const Key('competition-banner-preview'),
+        padding: const EdgeInsets.only(bottom: 8),
+        child: QuizBannerPicture(path: banner),
+      ),
+    Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        OutlinedButton(
+          key: const Key('competition-banner-choose'),
+          onPressed: _bannerBusy ? null : _chooseBanner,
+          child: Text(_banner == null ? 'Choose picture' : 'Replace picture'),
+        ),
+        if (_banner != null)
+          TextButton(
+            key: const Key('competition-banner-remove'),
+            onPressed: _bannerBusy
+                ? null
+                : () => _changeBanner(
+                    () => ref
+                        .read(competitionRepositoryProvider)
+                        .removeBanner(widget.id),
+                  ),
+            child: const Text('Remove picture'),
+          ),
+      ],
+    ),
+    const Padding(
+      padding: EdgeInsets.only(top: 4, bottom: 4),
+      child: Text(
+        'Best shape 4:1 (1600 x 400). JPG or PNG, up to 2 MB. '
+        'It is saved as soon as you choose it.',
+      ),
+    ),
+    if (_bannerMessage case final message?)
+      Text(message, key: const Key('competition-banner-message')),
+  ];
 
   Future<void> _removeEpisode(CompetitionForm form, int index) async {
     final episode = form.episodes[index];
@@ -338,6 +428,7 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
         children: [
           _missing(form.quiz),
           ..._look(form),
+          ..._bannerSection(),
           ..._dates(form),
           ..._episodes(form),
           ..._prizes(form),

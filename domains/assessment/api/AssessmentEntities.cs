@@ -387,3 +387,19 @@ internal sealed class CompetitionLeftOutRow
 
     public int ChangedBy { get; set; }
 }
+
+/// <summary>The picture of a quiz of our own, apart from the quiz so that no read of it loads the bytes.</summary>
+internal sealed class CompetitionBannerRow
+{
+    public int CompetitionId { get; set; }
+
+    public required string Key { get; set; }
+
+    public required string ContentType { get; set; }
+
+    public required byte[] Image { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+
+    public int ChangedBy { get; set; }
+}

@@ -24,6 +24,40 @@ namespace Tsr.Assessment.Api.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionBannerRow", b =>
+                {
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("content_type");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("image");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("key");
+
+                    b.HasKey("CompetitionId");
+
+                    b.ToTable("competition_banners", "assessment");
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEntryRow", b =>
                 {
                     b.Property<int>("Id")
@@ -985,6 +1019,15 @@ namespace Tsr.Assessment.Api.Migrations
 
                             t.HasCheckConstraint("ck_standard_mcq_questions_reason_option3_length", "char_length(\"reason_option3\") <= 500");
                         });
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionBannerRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithOne()
+                        .HasForeignKey("Tsr.Assessment.Api.CompetitionBannerRow", "CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEntryRow", b =>

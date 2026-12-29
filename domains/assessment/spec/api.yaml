@@ -820,7 +820,7 @@ paths:
       operationId: createCompetition
       summary: Create a quiz of a kind
       description: |
-        Permission quiz:admin (401, 403), then the body (413, 422). A new quiz is in testing with one episode, a passing score of 100, the winners of 2 past episodes left out and no prize. A quiz of our own has no colours and no banner picture to set. Answers the Competition.
+        Permission quiz:admin (401, 403), then the body (413, 422). A new quiz is in testing with one episode, a passing score of 100, the winners of 2 past episodes left out and no prize. A quiz of our own has no colours to set and starts without a banner. Answers the Competition.
       security:
         - memberToken: []
       requestBody:
@@ -842,7 +842,7 @@ paths:
       operationId: competition
       summary: One quiz, its episodes and what it lacks
       description: |
-        Permission quiz:admin (401, 403), then 404. Answers the Competition: no question and no correct option. Slice: features/admin-competition/AdminCompetition.cs.
+        Permission quiz:admin (401, 403), then 404. Answers the Competition: no question and no correct option; banner_url is the banner's public address, or null. Slice: features/admin-competition/AdminCompetition.cs.
       security:
         - memberToken: []
       responses:
@@ -855,7 +855,7 @@ paths:
       operationId: saveCompetition
       summary: Save the settings and episodes
       description: |
-        Permission quiz:admin (401, 403), the body (413, 422), the quiz (404), the limits (422, naming the field), an excluded country that is not in the country list (422, naming it; no check while the list is empty), the version (409), the episodes (422 for one of another quiz; 409 for one with questions left out without remove_questions). The whole quiz is replaced; kind is fixed. Episodes are numbered from 1 in the order sent. Answers the Competition.
+        Permission quiz:admin (401, 403), the body (413, 422), the quiz (404), the limits (422, naming the field), an excluded country that is not in the country list (422, naming it; no check while the list is empty; one that is, is saved as the list spells it), the version (409), the episodes (422 for one of another quiz; 409 for one with questions left out without remove_questions). The whole quiz is replaced; kind is fixed. Episodes are numbered from 1 in the order sent. Answers the Competition.
       security:
         - memberToken: []
       requestBody:
@@ -879,7 +879,7 @@ paths:
       operationId: copyCompetition
       summary: A new quiz with the settings of an earlier one
       description: |
-        Permission quiz:admin (401, 403), then 404. The new quiz has the same kind, settings and number of episodes; no date and no question. Answers the Competition. Slice: features/admin-competition-copy/AdminCompetitionCopy.cs.
+        Permission quiz:admin (401, 403), then 404. The new quiz has the same kind, settings, banner and number of episodes; no date and no question. Answers the Competition. Slice: features/admin-competition-copy/AdminCompetitionCopy.cs.
       security:
         - memberToken: []
       responses:
@@ -887,6 +887,59 @@ paths:
           description: See the description
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /admin/competitions/{id}/banner:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    put:
+      operationId: saveCompetitionBanner
+      summary: Put or replace a quiz's banner
+      description: |
+        Permission quiz:admin (401, 403), before the body is read; then the body: the picture's bytes, a JPG or PNG told by its content, at most 2 MB (413) and 4000 pixels on each side (422); then the quiz (404). The quiz's version stays. Answers {banner_url}. Slice: features/admin-competition-banner/AdminCompetitionBanner.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary, maxLength: 2097152}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: removeCompetitionBanner
+      summary: Remove a quiz's banner
+      description: |
+        Permission quiz:admin (401, 403), then 404. Answers {banner_url: null}, also when there was none.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /competitions/{id}/banner/{key}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: competitionBanner
+      summary: The banner's picture
+      description: |
+        Public, no sign-in: the key is new and unguessable for each upload. Answers the bytes as image/png or image/jpeg with X-Content-Type-Options nosniff and a year's cache; an old or wrong key is 404. Slice: features/competition-banner/CompetitionBanner.cs.
+      security: []
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
         "404": {$ref: "#/components/responses/Problem"}
   /admin/competitions/{id}/episodes/{number}/questions:
     parameters:
@@ -1039,7 +1092,7 @@ paths:
       operationId: competitionEpisode
       summary: An episode as the signed-in member sees it
       description: |
-        Sign-in (401). A quiz in testing is 404 for anyone but a quiz admin. Answers {competition_id, episode, title, starts_at, ends_at, server_time, state: upcoming|open|entered|closed|excluded, can_win, reason, questions[{id, text, options}] only while open, result{correct, questions, passed, answers[{id, text, options, your_option, correct_option}]} once entered}. Slice: features/competition-episode/CompetitionEpisode.cs.
+        Sign-in (401). A quiz in testing is 404 for anyone but a quiz admin. Answers {competition_id, episode, title, starts_at, ends_at, server_time, state: upcoming|open|entered|closed|excluded, can_win, reason, questions[{id, text, options}] only while open, result{correct, questions, passed, answers[{id, text, options, your_option, correct_option}]} once entered, banner_url (the banner's public address, or null)}. Slice: features/competition-episode/CompetitionEpisode.cs.
       security:
         - memberToken: []
       responses:
@@ -1079,7 +1132,7 @@ paths:
       operationId: competitionRules
       summary: The rules of one quiz
       description: |
-        Public. A quiz in testing is 404 for anyone but a quiz admin. Answers {title, intro, sections[{heading, lines[]}], added_text}. Slice: features/competition-rules/CompetitionRules.cs.
+        Public. A quiz in testing is 404 for anyone but a quiz admin. Answers {title, intro, sections[{heading, lines[]}], added_text, banner_url (the banner's public address, or null)}. Slice: features/competition-rules/CompetitionRules.cs.
       security:
         - {}
         - memberToken: []

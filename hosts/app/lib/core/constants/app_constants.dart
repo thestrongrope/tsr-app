@@ -121,6 +121,13 @@ class AppConstants {
   static String quizEntryEndpoint(int id, int episode) =>
       '/competitions/$id/episodes/$episode/entry';
   static String quizRulesEndpoint(int id) => '/competitions/$id/rules';
+  static String competitionBannerEndpoint(int id) =>
+      '/admin/competitions/$id/banner';
+
+  /// The server's limit on a banner; checked here too, so that a much larger
+  /// file is not sent only to be cut off.
+  static const int quizBannerMaxBytes = 2 * 1024 * 1024;
+
   static String competitionCopyEndpoint(int id) =>
       '/admin/competitions/$id/copy';
   static String competitionQuestionsEndpoint(int id, int episode) =>

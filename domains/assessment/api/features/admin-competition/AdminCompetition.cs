@@ -11,7 +11,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.AdminCompetition;
 
 // Slice: GET /admin/competitions/{id} -> the quiz, its episodes, what it lacks and its version; PUT the same -> save every setting and the episodes. No question and no answer is read here. Contract: spec/api.yaml.
-// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the checks of domain/Competition.cs (422, they need the kind), an excluded country that is not in the country list (422; platform's Geo, no check while the list is empty), the version (409), the episodes (422 one that is not this quiz's, 409 one with entries left out, 409 one with questions left out
+// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the checks of domain/Competition.cs (422, they need the kind), an excluded country that is not in the country list (422; platform's Geo, no check while the list is empty; one that is, is saved as the list spells it), the version (409), the episodes (422 one that is not this quiz's, 409 one with entries left out, 409 one with questions left out
 // without remove_questions). One transaction with the quiz row locked. Event assessment.competition_changed {competitionId, action: saved}.
 
 internal static class AdminCompetitionSlice
@@ -52,7 +52,7 @@ internal static class AdminCompetitionSlice
         }
 
         // Asked before the transaction: the country list is read on its own connection, and a request holds one at a time.
-        var unlisted = await UnlistedCountryAsync(geo, input!.ExcludedCountries, ct);
+        var (unlisted, countries) = await ListedCountriesAsync(geo, input!.ExcludedCountries, ct);
         await using var tx = await source.BeginAsync(ct);
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number) || await CompetitionStore.LockAsync(tx, number, ct) is null)
         {
@@ -82,7 +82,8 @@ internal static class AdminCompetitionSlice
             return refused;
         }
 
-        await CompetitionStore.UpdateAsync(tx, number, save.Settings, caller!.Token, clock, ct);
+        var settings = countries is null ? save.Settings : save.Settings with { ExcludedCountries = countries };
+        await CompetitionStore.UpdateAsync(tx, number, settings, caller!.Token, clock, ct);
         await CompetitionStore.SaveEpisodesAsync(tx, number, save.Episodes, ct);
         await CompetitionStore.EventAsync(tx, number, "saved", clock, ct);
         var saved = await CompetitionStore.FindAsync(tx, number, ct);
@@ -90,24 +91,27 @@ internal static class AdminCompetitionSlice
         return Results.Json(CompetitionBody.From(saved!), AssessmentJson.Competitions.CompetitionBody);
     }
 
-    // The first sent country that no member's profile could hold (membership checks profiles against the same list); none while the list is not loaded.
-    // A list that fails its own checks is left to them.
-    private static async Task<string?> UnlistedCountryAsync(Geo geo, IReadOnlyList<string?>? sent, CancellationToken ct)
+    // The first sent country that no member's profile could hold (membership checks profiles against the same list), or else the sent countries as that list spells them: the draw and the
+    // entry check compare with accents, which the list's own matching ignores. Neither while the list is not loaded. A list that fails its own checks is left to them.
+    private static async Task<(string? Unlisted, IReadOnlyList<string>? Countries)> ListedCountriesAsync(Geo geo, IReadOnlyList<string?>? sent, CancellationToken ct)
     {
         if (sent is null || CompetitionCheck.Countries(sent) is not null || !await geo.HasCountriesAsync(ct))
         {
-            return null;
+            return (null, null);
         }
 
+        List<string> listed = [];
         foreach (var name in sent.Select(c => c!.Trim()).Where(c => c.Length > 0))
         {
-            if (await geo.CountryByNameAsync(name, ct) is null)
+            if (await geo.CountryByNameAsync(name, ct) is not { } country)
             {
-                return name;
+                return (name, null);
             }
+
+            listed.Add(country.Name);
         }
 
-        return null;
+        return (null, listed);
     }
 
     private static async Task<IResult?> EpisodeRefusalAsync(DbTx tx, StoredCompetition stored, CompetitionSave save, CancellationToken ct)

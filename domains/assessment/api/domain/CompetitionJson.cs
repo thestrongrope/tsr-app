@@ -27,7 +27,8 @@ internal sealed record CompetitionBody(
     string State,
     int Version,
     IReadOnlyList<EpisodeBody> Episodes,
-    IReadOnlyList<string> Missing)
+    IReadOnlyList<string> Missing,
+    string? BannerUrl)
 {
     public static CompetitionBody From(StoredCompetition stored)
     {
@@ -50,7 +51,8 @@ internal sealed record CompetitionBody(
             stored.State,
             stored.Version,
             [.. stored.Episodes.Select(e => new EpisodeBody(e.Id!.Value, e.Number, InIndia(e.StartsAt), e.QuestionCount))],
-            CompetitionReadiness.Missing(quiz, stored.Episodes));
+            CompetitionReadiness.Missing(quiz, stored.Episodes),
+            stored.BannerUrl);
     }
 
     public static string? InIndia(DateTimeOffset? time) => time is { } at ? QuizAdmin.Stamp(at.ToOffset(QuizAdmin.WallOffset)) : null;

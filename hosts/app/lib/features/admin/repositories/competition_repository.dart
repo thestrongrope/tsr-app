@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/competition.dart';
@@ -40,6 +44,25 @@ class CompetitionRepository {
   Future<Competition> copy(int id) async => Competition.fromJson(
     await _apiClient.post<dynamic>(AppConstants.competitionCopyEndpoint(id)),
   );
+
+  /// Puts or replaces the quiz's banner and answers its new address. The server
+  /// tells a JPG or PNG by its content.
+  Future<String?> uploadBanner(int id, Uint8List bytes) async => _bannerUrl(
+    await _apiClient.put<dynamic>(
+      AppConstants.competitionBannerEndpoint(id),
+      data: bytes,
+      options: Options(contentType: 'application/octet-stream'),
+    ),
+  );
+
+  Future<String?> removeBanner(int id) async => _bannerUrl(
+    await _apiClient.delete<dynamic>(
+      AppConstants.competitionBannerEndpoint(id),
+    ),
+  );
+
+  static String? _bannerUrl(Object? answer) =>
+      (answer as Map<String, dynamic>)['banner_url'] as String?;
 
   Future<CompetitionQuestions> questions(int id, int episode) async =>
       CompetitionQuestions.fromJson(

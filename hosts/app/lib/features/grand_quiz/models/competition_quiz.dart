@@ -93,6 +93,7 @@ class QuizEpisodeView {
     this.reason,
     this.questions = const [],
     this.result,
+    this.bannerUrl,
   });
 
   final String title;
@@ -105,6 +106,9 @@ class QuizEpisodeView {
   final String? reason;
   final List<QuizQuestionView> questions;
   final QuizResult? result;
+
+  /// The banner's address on the API, or null when the quiz has none.
+  final String? bannerUrl;
 
   factory QuizEpisodeView.fromJson(Object? json) {
     final map = _map(json);
@@ -120,6 +124,7 @@ class QuizEpisodeView {
           QuizQuestionView.fromJson(q),
       ],
       result: map['result'] == null ? null : QuizResult.fromJson(map['result']),
+      bannerUrl: map['banner_url'] as String?,
     );
   }
 }
@@ -137,12 +142,14 @@ class QuizRules {
     required this.intro,
     required this.sections,
     required this.addedText,
+    this.bannerUrl,
   });
 
   final String title;
   final String intro;
   final List<QuizRulesSection> sections;
   final String addedText;
+  final String? bannerUrl;
 
   factory QuizRules.fromJson(Object? json) {
     final map = _map(json);
@@ -157,6 +164,7 @@ class QuizRules {
           ),
       ],
       addedText: map['added_text'] as String,
+      bannerUrl: map['banner_url'] as String?,
     );
   }
 }

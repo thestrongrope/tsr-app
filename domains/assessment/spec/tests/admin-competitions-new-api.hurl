@@ -60,7 +60,7 @@ jsonpath "$.state" == "testing"
 jsonpath "$.version" == 1
 jsonpath "$.passing_percent" == 100
 jsonpath "$.colors" not exists
-jsonpath "$.banner_url" not exists
+jsonpath "$.banner_url" == null
 jsonpath "$.episodes" count == 1
 jsonpath "$.missing" count == 5
 
@@ -117,6 +117,54 @@ HTTP 200
 jsonpath "$.missing" count == 0
 jsonpath "$.episodes[0].question_count" == 1
 body not contains "correct_option"
+
+# 5a. The banner: quiz:admin only; a picture told by its content; served to anyone at an address that goes with the picture
+PUT {{base_url}}/admin/competitions/{{grand}}/banner
+Authorization: {{auth_sheets_plain}}
+base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAIAAAB2XpiaAAAADUlEQVR4nGNYZ+QERwAfMQSJrHH31AAAAABJRU5ErkJggg==;
+HTTP 403
+
+DELETE {{base_url}}/admin/competitions/{{grand}}/banner
+HTTP 401
+
+PUT {{base_url}}/admin/competitions/{{grand}}/banner
+Authorization: {{auth_sheets_quiz}}
+Content-Type: application/octet-stream
+base64,bm8gcGljdHVyZQ==;
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "The banner must be a JPG or PNG picture."
+
+PUT {{base_url}}/admin/competitions/{{grand}}/banner
+Authorization: {{auth_sheets_quiz}}
+Content-Type: application/octet-stream
+base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAIAAAB2XpiaAAAADUlEQVR4nGNYZ+QERwAfMQSJrHH31AAAAABJRU5ErkJggg==;
+HTTP 200
+[Captures]
+banner: jsonpath "$.banner_url"
+
+GET {{base_url}}{{banner}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "image/png"
+header "X-Content-Type-Options" == "nosniff"
+header "Cache-Control" == "public, max-age=31536000, immutable"
+bytes count == 70
+
+GET {{base_url}}/competitions/{{grand}}/rules
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.banner_url" == "{{banner}}"
+
+DELETE {{base_url}}/admin/competitions/{{grand}}/banner
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.banner_url" == null
+
+GET {{base_url}}{{banner}}
+HTTP 404
 
 # 6. A Mega quiz takes several episodes; a copy has the settings and no dates
 POST {{base_url}}/admin/competitions

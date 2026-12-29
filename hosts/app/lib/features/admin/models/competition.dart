@@ -127,6 +127,7 @@ class Competition {
     this.minimumEpisodes,
     this.missing = const [],
     this.rulesText = '',
+    this.bannerUrl,
   });
 
   final int id;
@@ -150,6 +151,9 @@ class Competition {
   final int version;
   final List<CompetitionEpisode> episodes;
   final List<String> missing;
+
+  /// The banner's address on the API, or null when the quiz has none.
+  final String? bannerUrl;
 
   bool get isMega => kind == megaKind;
 
@@ -183,6 +187,7 @@ class Competition {
           CompetitionEpisode.fromJson(episode),
       ],
       missing: _list(map['missing']).cast<String>(),
+      bannerUrl: map['banner_url'] as String?,
     );
   }
 }

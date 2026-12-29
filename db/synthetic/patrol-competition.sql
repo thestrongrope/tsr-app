@@ -42,7 +42,8 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
        :'journey' = 'persona_super_admin_competition_draw_test.dart' AS draw,
        :'journey' = 'persona_member_competition_answer_change_test.dart' AS changed,
        :'journey' = 'persona_member_competition_cannot_win_test.dart' AS cannot,
-       :'journey' = 'persona_member_competition_closed_and_resend_test.dart' AS resend
+       :'journey' = 'persona_member_competition_closed_and_resend_test.dart' AS resend,
+       :'journey' = 'persona_super_admin_competition_banner_test.dart' AS banner
 \gset
 
 \if :whole
@@ -84,4 +85,9 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
 \if :resend
   SELECT pg_temp.quiz(9008, 'Patrol closing quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 0);
   SELECT pg_temp.quiz(9009, 'Patrol resend quiz', 'live', '-1 hour', '2 days', '[{"label":"First","winners":1}]', '{}', 0);
+\endif
+
+\if :banner
+  -- Open and without a banner: the admin gives it one, the member takes it.
+  SELECT pg_temp.quiz(9011, 'Patrol banner quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 2);
 \endif

@@ -28,7 +28,11 @@ internal sealed record EpisodeView(
     bool CanWin,
     string? Reason,
     IReadOnlyList<QuestionView>? Questions,
-    ResultView? Result);
+    ResultView? Result,
+    string? BannerUrl);
+
+/// <summary>The answer of an upload or a removal: the banner's address now, or null.</summary>
+internal sealed record BannerBody(string? BannerUrl);
 
 internal sealed record RunWinner(int Place, int Token, string Name, string City, bool Passes);
 
