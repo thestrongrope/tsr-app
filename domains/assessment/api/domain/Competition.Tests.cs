@@ -64,6 +64,25 @@ public sealed class CompetitionCheckTests
     }
 
     [Test]
+    public void Texts_and_countries_stay_inside_their_limits()
+    {
+        string Address(int length) => "https://example.invalid/".PadRight(length, 'a');
+        Assert.That(Refused(Sent() with { Title = new('a', 200), Series = new('a', 100), BannerUrl = Address(2000), WinnersFrameUrl = Address(2000) }), Is.Null);
+        Assert.That(Refused(Sent() with { Title = new('a', 201) }), Is.EqualTo("The title can be at most 200 characters."));
+        Assert.That(Refused(Sent() with { Series = new('a', 101) }), Is.EqualTo("The series can be at most 100 characters."));
+        Assert.That(Refused(Sent() with { BannerUrl = Address(2001) }), Is.EqualTo("The banner picture can be at most 2000 characters."));
+        Assert.That(Refused(Sent() with { WinnersFrameUrl = Address(2001) }), Is.EqualTo("The winners frame picture can be at most 2000 characters."));
+        Assert.That(Refused(Sent() with { ExcludedCountries = [.. Enumerable.Repeat(new string('a', 100), 250)] }), Is.Null);
+        Assert.That(Refused(Sent() with { ExcludedCountries = [new('a', 101)] }), Is.EqualTo("An excluded country can be at most 100 characters."));
+        Assert.That(Refused(Sent() with { ExcludedCountries = [.. Enumerable.Repeat("a", 251)] }), Is.EqualTo("There can be at most 250 excluded countries."));
+    }
+
+    [TestCase("0001-01-01T00:00:00+00:00")]
+    [TestCase("9999-12-31T20:00:00+00:00")]
+    public void A_date_that_cannot_be_read_back_in_India_time_is_refused(string time) =>
+        Assert.That(Refused(Sent() with { LeavesHomeAt = time }), Is.EqualTo("Dates must be between the years 2000 and 2100."));
+
+    [Test]
     public void A_grand_quiz_has_exactly_one_episode()
     {
         Assert.That(Refused(Sent(2), Competition.Grand), Does.Contain("episodes"));

@@ -35,7 +35,7 @@ A quiz admin prepares a Grand or Mega quiz in our own app, without Google. A qui
 | QCOMP-Q2 | Reliability | The second of two saves made on the same version is refused and the first stays | Two admins at once | Must | Test: `The_second_of_two_saves_at_the_same_version_is_409_and_the_first_stays` |
 
 ## 5. Rules and permissions
-`quiz:admin` (the super admin role and named grants). No scope. Limits: questions up to 50 an episode, text up to 1,000 characters, option up to 300; prizes up to 10, label 1 to 60, 1 to 1,000 winners; passing score 1 to 100 percent (100 when new); pictures are `https` addresses; colours are `#rrggbb`; a request body is at most 1 MB.
+`quiz:admin` (the super admin role and named grants). No scope. Limits: questions up to 50 an episode, text up to 1,000 characters, option up to 300; prizes up to 10, label 1 to 60, 1 to 1,000 winners; title up to 200 characters, series 100, a picture address 2,000; up to 250 excluded countries of 100 characters; dates between the years 2000 and 2100; passing score 1 to 100 percent (100 when new); pictures are `https` addresses; colours are `#rrggbb`; a request body is at most 1 MB.
 
 ## 6. Interfaces
 - **Screens:** Quiz admin, section "Quizzes on our own platform" (`hosts/app/lib/features/admin/widgets/competition_list.dart`); the quiz editor and an episode's questions (`screens/competition_*.dart`). Dates are typed and shown in India time. Made for web and desktop; usable on a phone. A refused save names the field as the screen does, in a plain sentence. Journeys: `integration_test/personas/persona_super_admin_prepares_a_quiz_test.dart`, `persona_super_admin_quiz_preparing_cases_test.dart`, `persona_gents_admin_no_quiz_admin_test.dart`.

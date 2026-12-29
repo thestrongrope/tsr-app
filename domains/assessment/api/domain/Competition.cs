@@ -76,6 +76,13 @@ internal sealed record QuestionsInput(int? Version, IReadOnlyList<CompetitionQue
 /// </summary>
 internal static partial class CompetitionCheck
 {
+    private const int MaxTitle = 200;
+    private const int MaxSeries = 100;
+    private const int MaxAddress = 2000;
+    private const int MaxCountries = 250;
+    private const int MaxCountry = 100;
+    private const int FirstYear = 2000;
+    private const int LastYear = 2100;
     private const int MaxPrizes = 10;
     private const int MaxPrizeLabel = 60;
     private const int MaxWinners = 1000;
@@ -164,14 +171,21 @@ internal static partial class CompetitionCheck
     private static string? Filled(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     // The database refuses a NUL, so it is refused here with the field's name.
-    private static string? NoNul(string? text, string name) =>
-        text is not null && text.Contains('\0', StringComparison.Ordinal) ? $"{name} holds a character that cannot be saved." : null;
+    private static string? Optional(string? text, int max, string name)
+    {
+        if (text?.Length > max)
+        {
+            return $"{name} can be at most {max} characters.";
+        }
+
+        return text is not null && text.Contains('\0', StringComparison.Ordinal) ? $"{name} holds a character that cannot be saved." : null;
+    }
 
     private static string? Picture(string? address, string name) =>
-        NoNul(address, name) ?? (Filled(address) is null || QuizOverview.HttpsAddress(address) is not null ? null : $"{name} must be an https address.");
+        Optional(address, MaxAddress, name) ?? (Filled(address) is null || QuizOverview.HttpsAddress(address) is not null ? null : $"{name} must be an https address.");
 
     private static string? Texts(CompetitionInput input) =>
-        NoNul(input.Title, "The title") ?? NoNul(input.Series, "The series")
+        Optional(input.Title, MaxTitle, "The title") ?? Optional(input.Series, MaxSeries, "The series")
         ?? Picture(input.BannerUrl, "The banner picture") ?? Picture(input.WinnersFrameUrl, "The winners frame picture");
 
     private static (DateTimeOffset? Value, string? Error) Time(string? text, string field)
@@ -181,9 +195,13 @@ internal static partial class CompetitionCheck
             return (null, null);
         }
 
-        return DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
-            ? (time, null)
-            : (null, $"{field} must be a date and time with its offset, as 2027-01-05T19:00:00+05:30");
+        if (!DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            return (null, $"{field} must be a date and time with its offset, as 2027-01-05T19:00:00+05:30");
+        }
+
+        // A time at either end of the calendar cannot be moved to India time when it is read back.
+        return time.Year is >= FirstYear and <= LastYear ? (time, null) : (null, $"Dates must be between the years {FirstYear} and {LastYear}.");
     }
 
     private static string? Colours(CompetitionColors? colors)
@@ -240,7 +258,8 @@ internal static partial class CompetitionCheck
     private static string? Countries(IReadOnlyList<string?>? countries) =>
         countries is null ? null
         : countries.Any(c => c is null) ? "excluded_countries must be a list of country names"
-        : countries.Select(c => NoNul(c, "An excluded country")).FirstOrDefault(e => e is not null);
+        : countries.Count > MaxCountries ? $"There can be at most {MaxCountries} excluded countries."
+        : countries.Select(c => Optional(c, MaxCountry, "An excluded country")).FirstOrDefault(e => e is not null);
 
     private static Result<IReadOnlyList<CompetitionEpisode>> Episodes(string kind, IReadOnlyList<EpisodeInput?>? sent, DateTimeOffset? ends)
     {

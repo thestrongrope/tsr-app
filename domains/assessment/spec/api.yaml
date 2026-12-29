@@ -971,17 +971,17 @@ components:
       type: object
       required: [colors, passing_percent]
       properties:
-        title: {type: string}
-        series: {type: string}
-        banner_url: {type: [string, "null"], description: an https address}
-        winners_frame_url: {type: [string, "null"], description: an https address}
+        title: {type: string, maxLength: 200}
+        series: {type: string, maxLength: 100}
+        banner_url: {type: [string, "null"], maxLength: 2000, description: an https address}
+        winners_frame_url: {type: [string, "null"], maxLength: 2000, description: an https address}
         colors: {$ref: "#/components/schemas/CompetitionColors"}
-        registration_at: {type: [string, "null"], description: "date and time with its offset; answered in India time (+05:30)"}
+        registration_at: {type: [string, "null"], description: "date and time with its offset, as every date here between the years 2000 and 2100; answered in India time (+05:30)"}
         ends_at: {type: [string, "null"], description: "a Grand quiz's end; a Mega quiz's winner announcement"}
         leaves_home_at: {type: [string, "null"]}
         passing_percent: {type: integer, minimum: 1, maximum: 100}
         prizes: {type: array, maxItems: 10, items: {$ref: "#/components/schemas/CompetitionPrize"}}
-        excluded_countries: {type: array, items: {type: string}}
+        excluded_countries: {type: array, maxItems: 250, items: {type: string, maxLength: 100}}
         minimum_episodes: {type: [integer, "null"], description: "Mega only, 1 to the number of episodes; null means all"}
     CompetitionSave:
       allOf:
