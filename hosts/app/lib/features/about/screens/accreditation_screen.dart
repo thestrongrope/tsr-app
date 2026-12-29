@@ -80,8 +80,6 @@ class AccreditationScreen extends StatelessWidget {
                   'https://thestrongrope.com/uploads/maulana-zeeshan-haider-zaidi-1.jpg',
               name:
                   'Hujjatul Islam wal Muslimeen Aali Janab Maulana Sayed Zeeshan Haider Zaidi Sahab',
-              role:
-                  'Vakil (Representative) of Grand Ayatullah Shaikh Basheer Husain Najafi (d.z.a.)',
             ),
             const SizedBox(height: AppTheme.spacingMD),
             const _EndorsementCard(
@@ -116,12 +114,12 @@ class _EndorsementCard extends StatelessWidget {
   const _EndorsementCard({
     required this.imageUrl,
     required this.name,
-    required this.role,
+    this.role,
   });
 
   final String imageUrl;
   final String name;
-  final String role;
+  final String? role;
 
   @override
   Widget build(BuildContext context) {
@@ -171,8 +169,10 @@ class _EndorsementCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: AppTheme.spacingXS),
-                      Text(role, style: theme.textTheme.bodySmall),
+                      if (role case final role?) ...[
+                        const SizedBox(height: AppTheme.spacingXS),
+                        Text(role, style: theme.textTheme.bodySmall),
+                      ],
                     ],
                   ),
                 ),
