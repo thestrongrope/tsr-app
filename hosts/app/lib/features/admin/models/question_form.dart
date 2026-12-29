@@ -11,7 +11,11 @@ class QuestionForm {
         for (final option in question?.options ?? const ['', ''])
           TextEditingController(text: option),
       ],
-      correct = question?.correctOption;
+      correct = question?.correctOption,
+      id = question?.id;
+
+  /// Null for a question that is not saved yet.
+  int? id;
 
   static const minOptions = 2;
   static const maxOptions = 6;
@@ -47,7 +51,11 @@ class QuestionForm {
 class QuestionListForm {
   QuestionListForm(CompetitionQuestions read)
     : version = read.version,
+      entries = read.entries,
       questions = [for (final q in read.questions) QuestionForm(q)];
+
+  /// How many members have answered these questions.
+  int entries;
 
   /// The quiz's version the next save is made on.
   int version;
@@ -78,6 +86,7 @@ class QuestionListForm {
       throw FormatException('Question $number: mark the correct option.');
     }
     return CompetitionQuestion(
+      id: question.id,
       text: text,
       options: options,
       correctOption: question.correct,

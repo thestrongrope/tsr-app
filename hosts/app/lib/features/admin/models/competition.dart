@@ -14,18 +14,34 @@ const String megaKind = 'mega';
 
 String competitionKindName(String kind) => kind == megaKind ? 'Mega' : 'Grand';
 
+const String liveState = 'live';
+const String testingState = 'testing';
+
+/// The one look of the winners reveal for a quiz of our own.
+const Map<String, String> ownQuizColors = {
+  'heading': '#ae3242',
+  'sub_heading': '#510d25',
+  'heading_text': '#ffffff',
+  'odd': '#ffd89b',
+  'even': '#ffedd2',
+  'background': '#ffffff',
+  'text': '#000000',
+};
+
 /// One quiz in the list.
 class CompetitionSummary {
   const CompetitionSummary({
     required this.id,
     required this.kind,
     required this.title,
+    this.state = testingState,
     this.endsAt,
   });
 
   final int id;
   final String kind;
   final String title;
+  final String state;
   final String? endsAt;
 
   factory CompetitionSummary.fromJson(Object? json) {
@@ -34,6 +50,7 @@ class CompetitionSummary {
       id: map['id'] as int,
       kind: map['kind'] as String,
       title: _text(map['title']),
+      state: map['state'] as String,
       endsAt: map['ends_at'] as String?,
     );
   }
@@ -96,11 +113,11 @@ class Competition {
     required this.kind,
     required this.title,
     required this.series,
-    required this.colors,
     required this.passingPercent,
+    required this.recentWinnerEpisodes,
+    required this.state,
     required this.version,
     required this.episodes,
-    this.bannerUrl,
     this.winnersFrameUrl,
     this.registrationAt,
     this.endsAt,
@@ -109,17 +126,18 @@ class Competition {
     this.excludedCountries = const [],
     this.minimumEpisodes,
     this.missing = const [],
+    this.rulesText = '',
   });
 
   final int id;
   final String kind;
   final String title;
   final String series;
-  final String? bannerUrl;
   final String? winnersFrameUrl;
 
-  /// The seven colours by their wire name, each `#rrggbb`.
-  final Map<String, String> colors;
+  final String state;
+  final int recentWinnerEpisodes;
+  final String rulesText;
   final String? registrationAt;
   final String? endsAt;
   final String? leavesHomeAt;
@@ -142,11 +160,10 @@ class Competition {
       kind: map['kind'] as String,
       title: _text(map['title']),
       series: _text(map['series']),
-      bannerUrl: map['banner_url'] as String?,
       winnersFrameUrl: map['winners_frame_url'] as String?,
-      colors: _map(
-        map['colors'],
-      ).map((name, value) => MapEntry(name, _text(value))),
+      state: map['state'] as String,
+      recentWinnerEpisodes: map['recent_winner_episodes'] as int,
+      rulesText: _text(map['rules_text']),
       registrationAt: map['registration_at'] as String?,
       endsAt: map['ends_at'] as String?,
       leavesHomeAt: map['leaves_home_at'] as String?,
@@ -171,13 +188,16 @@ class Competition {
 }
 
 /// A question as typed. [correctOption] counts from 1; null until marked.
+/// [id] is null until it is saved.
 class CompetitionQuestion {
   const CompetitionQuestion({
     required this.text,
     required this.options,
     this.correctOption,
+    this.id,
   });
 
+  final int? id;
   final String text;
   final List<String> options;
   final int? correctOption;
@@ -185,6 +205,7 @@ class CompetitionQuestion {
   factory CompetitionQuestion.fromJson(Object? json) {
     final map = _map(json);
     return CompetitionQuestion(
+      id: map['id'] as int,
       text: _text(map['text']),
       options: _list(map['options']).cast<String>(),
       correctOption: map['correct_option'] as int,
@@ -192,23 +213,31 @@ class CompetitionQuestion {
   }
 
   Map<String, dynamic> toJson() => {
+    'id': ?id,
     'text': text,
     'options': options,
     'correct_option': correctOption,
   };
 }
 
-/// One episode's questions, and the version of the quiz they were read at.
+/// One episode's questions, the version of the quiz they were read at and how
+/// many members have entered.
 class CompetitionQuestions {
-  const CompetitionQuestions({required this.version, required this.questions});
+  const CompetitionQuestions({
+    required this.version,
+    required this.questions,
+    this.entries = 0,
+  });
 
   final int version;
+  final int entries;
   final List<CompetitionQuestion> questions;
 
   factory CompetitionQuestions.fromJson(Object? json) {
     final map = _map(json);
     return CompetitionQuestions(
       version: map['version'] as int,
+      entries: map['entries'] as int,
       questions: [
         for (final question in _list(map['questions']))
           CompetitionQuestion.fromJson(question),

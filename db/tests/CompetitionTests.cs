@@ -86,9 +86,7 @@ public sealed class CompetitionTests
     {
         body["title"] = "Synthetic quiz";
         body["series"] = "Series 1";
-        body["banner_url"] = "https://example.invalid/banner.png";
         body["winners_frame_url"] = "https://example.invalid/frame.png";
-        body["colors"]!["heading"] = "#112233";
         body["registration_at"] = "2027-01-01T09:00:00+05:30";
         body["ends_at"] = "2027-01-20T22:00:00+05:30";
         body["leaves_home_at"] = "2027-01-25T00:00:00+05:30";
@@ -123,12 +121,12 @@ public sealed class CompetitionTests
     // ---------------------------------------------------------------- TC-R1-01, TC-R3-01, TC-G2
 
     [Test]
-    public async Task A_new_quiz_has_one_episode_the_default_colours_a_passing_score_of_100_and_names_what_it_lacks()
+    public async Task A_new_quiz_has_one_episode_no_look_of_its_own_a_passing_score_of_100_and_names_what_it_lacks()
     {
         var grand = await Create("grand");
 
         Assert.That((grand["kind"]!.GetValue<string>(), grand["state"]!.GetValue<string>(), Version(grand), grand["passing_percent"]!.GetValue<int>()), Is.EqualTo(("grand", "testing", 1, 100)));
-        Assert.That(grand["colors"]!["heading"]!.GetValue<string>(), Is.EqualTo("#ae3242"));
+        Assert.That(((JsonObject)grand).ContainsKey("colors") || ((JsonObject)grand).ContainsKey("banner_url"), Is.False, "one fixed look: neither is a setting");
         Assert.That(grand["minimum_episodes"], Is.Null);
         Assert.That(grand["episodes"]!.AsArray().Select(e => e!["number"]!.GetValue<int>()), Is.EqualTo((List<int>)[1]));
         Assert.That(grand["missing"]!.AsArray(), Has.Count.EqualTo(5));
@@ -150,13 +148,11 @@ public sealed class CompetitionTests
 
         Assert.That(read.ToJsonString(), Is.EqualTo(saved.ToJsonString()));
         Assert.That(Version(read), Is.EqualTo(2));
-        foreach (var field in new[] { "title", "series", "banner_url", "winners_frame_url", "registration_at", "ends_at", "leaves_home_at", "passing_percent", "prizes", "excluded_countries" })
+        foreach (var field in new[] { "title", "series", "winners_frame_url", "registration_at", "ends_at", "leaves_home_at", "passing_percent", "prizes", "excluded_countries" })
         {
             var sent = Saving(quiz, Fill);
             Assert.That(Text(read, field).Replace("\\u002B", "+", StringComparison.Ordinal), Is.EqualTo(Text(sent, field).Replace("\\u002B", "+", StringComparison.Ordinal)), field);
         }
-
-        Assert.That(read["colors"]!["heading"]!.GetValue<string>(), Is.EqualTo("#112233"));
     }
 
     [Test]
@@ -224,7 +220,7 @@ public sealed class CompetitionTests
         var copy = await Ok(HttpMethod.Post, $"{Route}/{Id(quiz)}/copy");
 
         Assert.That(Id(copy), Is.Not.EqualTo(Id(quiz)));
-        foreach (var field in new[] { "kind", "title", "series", "banner_url", "winners_frame_url", "colors", "passing_percent", "prizes", "excluded_countries", "minimum_episodes" })
+        foreach (var field in new[] { "kind", "title", "series", "winners_frame_url", "passing_percent", "prizes", "excluded_countries", "minimum_episodes" })
         {
             Assert.That(Text(copy, field), Is.EqualTo(Text(saved, field)), field);
         }

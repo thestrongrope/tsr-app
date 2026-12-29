@@ -41,6 +41,12 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<CompetitionQuestionRow> CompetitionQuestions => Set<CompetitionQuestionRow>();
 
+    public DbSet<CompetitionEntryRow> CompetitionEntries => Set<CompetitionEntryRow>();
+
+    public DbSet<CompetitionWinnerRow> CompetitionWinners => Set<CompetitionWinnerRow>();
+
+    public DbSet<CompetitionLeftOutRow> CompetitionLeftOut => Set<CompetitionLeftOutRow>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureCompetitions(modelBuilder);
@@ -79,8 +85,9 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
         modelBuilder.Entity<CompetitionRow>(competition =>
         {
             competition.ToTable("competitions");
-            competition.Property(c => c.Colors).HasColumnType("jsonb");
             competition.Property(c => c.Prizes).HasColumnType("jsonb");
+            competition.Property(c => c.RecentWinnerEpisodes).HasDefaultValue(2);
+            competition.Property(c => c.RulesText).HasDefaultValue(string.Empty);
         });
 
         modelBuilder.Entity<CompetitionEpisodeRow>(episode =>
@@ -96,6 +103,27 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             question.Property(q => q.Options).HasColumnType("jsonb");
             question.HasOne<CompetitionEpisodeRow>().WithMany().HasForeignKey(q => q.EpisodeId).OnDelete(DeleteBehavior.Cascade);
             question.HasIndex(q => new { q.EpisodeId, q.Position }).IsUnique().HasDatabaseName("competition_questions_position");
+        });
+
+        modelBuilder.Entity<CompetitionEntryRow>(entry =>
+        {
+            entry.ToTable("competition_entries");
+            entry.Property(e => e.Answers).HasColumnType("jsonb");
+            entry.HasOne<CompetitionEpisodeRow>().WithMany().HasForeignKey(e => e.EpisodeId).OnDelete(DeleteBehavior.Cascade);
+            entry.HasIndex(e => new { e.EpisodeId, e.Token }).IsUnique().HasDatabaseName("competition_entries_member");
+        });
+
+        modelBuilder.Entity<CompetitionWinnerRow>(winner =>
+        {
+            winner.ToTable("competition_winners");
+            winner.HasOne<CompetitionRow>().WithMany().HasForeignKey(w => w.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompetitionLeftOutRow>(member =>
+        {
+            member.ToTable("competition_left_out");
+            member.HasKey(m => new { m.CompetitionId, m.Token });
+            member.HasOne<CompetitionRow>().WithMany().HasForeignKey(m => m.CompetitionId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

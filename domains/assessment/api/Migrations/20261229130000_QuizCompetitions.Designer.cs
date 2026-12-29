@@ -106,15 +106,6 @@ namespace Tsr.Assessment.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("BannerUrl")
-                        .HasColumnType("citext")
-                        .HasColumnName("banner_url");
-
-                    b.Property<string>("Colors")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("colors");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

@@ -9,9 +9,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Features.AdminCompetitionQuestions;
 
-// Slice: GET /admin/competitions/{id}/episodes/{number}/questions -> the episode's questions with their correct options; PUT {version, questions} -> replace them all. Contract: spec/api.yaml.
-// THE ANSWER KEY: only this slice sends it, after quiz:admin; it is in no log, event or error text.
-// Order: quiz:admin (401, 403), body (413, 422), the checks of domain/Competition.cs (422), the quiz and the episode (404), the version (409). One transaction with the quiz row locked.
+// Slice: GET /admin/competitions/{id}/episodes/{number}/questions -> the episode's questions with their ids, their correct options and the number of entries; PUT {version, confirm_entries, questions} -> save them: one sent with its id
+// is kept, one without is new, one left out goes. Contract: spec/api.yaml.
+// THE ANSWER KEY: this slice and a member's own result are the only places that send it; it is in no log, event or error text.
+// Order: quiz:admin (401, 403), body (413, 422), the checks of domain/Competition.cs (422), the quiz and the episode (404), the version (409), the ids (422), and with entries: a question added, an option removed or an option moved to another place (409),
+// a change without confirm_entries (409). A removed question or another correct option scores every entry again; winners already drawn stay. One transaction with the quiz row locked, so no entry is made meanwhile.
 // Event assessment.competition_changed {competitionId, action: questions_saved}.
 
 internal static class AdminCompetitionQuestionsSlice
@@ -41,7 +43,8 @@ internal static class AdminCompetitionQuestionsSlice
         }
 
         var questions = await CompetitionStore.QuestionsAsync(tx, episode!.Id!.Value, ct);
-        return Results.Json(new QuestionsBody(episode.Number, quiz!.Version, questions), AssessmentJson.Competitions.QuestionsBody);
+        var entries = await CompetitionEntryStore.CountAsync(tx, episode.Id.Value, ct);
+        return Results.Json(new QuestionsBody(episode.Number, quiz!.Version, questions, entries), AssessmentJson.Competitions.QuestionsBody);
     }
 
     private static async Task<IResult> SaveAsync(
@@ -65,11 +68,11 @@ internal static class AdminCompetitionQuestionsSlice
             return Problem.Detail(StatusCodes.Status422UnprocessableEntity, questions.Error ?? "version is required");
         }
 
-        return await ReplaceAsync(source, clock, (id, number), input.Version.Value, questions.Value!, caller!.Token, ct);
+        return await ReplaceAsync(source, clock, (id, number), input, questions.Value!, caller!.Token, ct);
     }
 
     private static async Task<IResult> ReplaceAsync(
-        NpgsqlDataSource source, TimeProvider clock, (string Id, string Number) at, int version, IReadOnlyList<CompetitionQuestion> questions, int token, CancellationToken ct)
+        NpgsqlDataSource source, TimeProvider clock, (string Id, string Number) at, QuestionsInput input, IReadOnlyList<CompetitionQuestion> questions, int token, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
         if (int.TryParse(at.Id, CultureInfo.InvariantCulture, out var id))
@@ -83,16 +86,79 @@ internal static class AdminCompetitionQuestionsSlice
             return missing;
         }
 
-        if (quiz!.Version != version)
+        if (quiz!.Version != input.Version)
         {
             return CompetitionStore.Changed();
         }
 
-        await CompetitionStore.ReplaceQuestionsAsync(tx, episode!.Id!.Value, questions, ct);
+        var episodeId = episode!.Id!.Value;
+        var before = await CompetitionStore.QuestionsAsync(tx, episodeId, ct);
+        var entries = await CompetitionEntryStore.CountAsync(tx, episodeId, ct);
+        if (Refusal(before, questions, entries, input.ConfirmEntries) is { } refused)
+        {
+            return refused;
+        }
+
+        await CompetitionStore.SaveQuestionsAsync(tx, episodeId, questions, ct);
+        if (entries > 0 && ScoresChange(before, questions))
+        {
+            await CompetitionEntryStore.RescoreAsync(tx, episodeId, ct);
+        }
+
         await CompetitionStore.TouchAsync(tx, quiz.Id, token, clock, ct);
         await CompetitionStore.EventAsync(tx, quiz.Id, "questions_saved", clock, ct);
+        var saved = await CompetitionStore.QuestionsAsync(tx, episodeId, ct);
         await tx.CommitAsync(ct);
-        return Results.Json(new QuestionsBody(episode.Number, version + 1, questions), AssessmentJson.Competitions.QuestionsBody);
+        return Results.Json(new QuestionsBody(episode.Number, quiz.Version + 1, saved, entries), AssessmentJson.Competitions.QuestionsBody);
+    }
+
+    private static IResult? Refusal(IReadOnlyList<CompetitionQuestion> before, IReadOnlyList<CompetitionQuestion> sent, int entries, bool confirmed)
+    {
+        var stored = before.ToDictionary(q => q.Id!.Value);
+        int[] kept = [.. sent.Select(q => q.Id).OfType<int>()];
+        if (kept.Distinct().Count() != kept.Length || kept.Any(id => !stored.ContainsKey(id)))
+        {
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, "questions: one of them is not a question of this episode, or is listed twice");
+        }
+
+        if (entries == 0 || Same(before, sent))
+        {
+            return null;
+        }
+
+        if (kept.Length < sent.Count)
+        {
+            return Conflict("Members have already answered, so a question cannot be added.");
+        }
+
+        if (sent.Any(q => q.Options!.Count < stored[q.Id!.Value].Options!.Count))
+        {
+            return Conflict("Members have already answered, so an option cannot be removed. You can add one at the end.");
+        }
+
+        if (sent.Any(q => Moved(stored[q.Id!.Value].Options!, q.Options!)))
+        {
+            return Conflict("Members have already answered, so an option cannot be moved. Correct its text where it stands, or add one at the end.");
+        }
+
+        var many = entries == 1 ? "1 entry" : string.Create(CultureInfo.InvariantCulture, $"{entries} entries");
+        return confirmed ? null : Conflict($"This quiz has {many}. Confirm that you want to change its questions.");
+    }
+
+    // Entries store an answer as the option's place, so a text that was there before must not turn up at another one.
+    private static bool Moved(IReadOnlyList<string> before, IReadOnlyList<string> sent) =>
+        before.Where((text, place) => sent[place] != text && sent.Contains(text)).Any();
+
+    private static IResult Conflict(string detail) => Problem.Detail(StatusCodes.Status409Conflict, detail);
+
+    private static bool Same(IReadOnlyList<CompetitionQuestion> before, IReadOnlyList<CompetitionQuestion> sent) =>
+        before.Count == sent.Count
+        && before.Zip(sent).All(p => p.First.Id == p.Second.Id && p.First.Text == p.Second.Text && p.First.CorrectOption == p.Second.CorrectOption && p.First.Options!.SequenceEqual(p.Second.Options!));
+
+    private static bool ScoresChange(IReadOnlyList<CompetitionQuestion> before, IReadOnlyList<CompetitionQuestion> sent)
+    {
+        var correct = sent.Where(q => q.Id is not null).ToDictionary(q => q.Id!.Value, q => q.CorrectOption);
+        return before.Any(q => !correct.TryGetValue(q.Id!.Value, out var now) || now != q.CorrectOption);
     }
 
     private static async Task<(StoredCompetition? Quiz, CompetitionEpisode? Episode, IResult? Missing)> FindAsync(DbTx tx, string id, string number, CancellationToken ct)

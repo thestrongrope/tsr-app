@@ -4,44 +4,40 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Domain;
 
-/// <summary>The seven colours of a quiz, each <c>#rrggbb</c>.</summary>
-internal sealed record CompetitionColors(string? Heading, string? SubHeading, string? Odd, string? Even, string? Background, string? Text, string? HeadingText)
-{
-    /// <summary>The Home banner's four, and the light rows and white heading text of the winners reveal.</summary>
-    public static CompetitionColors Default { get; } = new("#ae3242", "#510d25", "#f2f2f2", "#ffffff", "#ffffff", "#000000", "#ffffff");
-}
-
 /// <summary>A prize: its label and how many win it (null until the admin sets it).</summary>
 internal sealed record Prize(string? Label, int? Winners);
 
-/// <summary>A quiz's settings as stored. <paramref name="MinimumEpisodes"/> null means all of them.</summary>
+/// <summary>A quiz's settings as stored. <paramref name="MinimumEpisodes"/> null means all of them; <paramref name="RecentWinnerEpisodes"/> is how many past episodes' winners are left out of the draw.</summary>
 internal sealed record Competition(
     string Kind,
     string Title,
     string Series,
-    string? BannerUrl,
     string? WinnersFrameUrl,
-    CompetitionColors Colors,
     DateTimeOffset? RegistrationAt,
     DateTimeOffset? EndsAt,
     DateTimeOffset? LeavesHomeAt,
     int PassingPercent,
     IReadOnlyList<Prize> Prizes,
     IReadOnlyList<string> ExcludedCountries,
-    int? MinimumEpisodes)
+    int? MinimumEpisodes,
+    int RecentWinnerEpisodes = Competition.DefaultRecentWinnerEpisodes,
+    string RulesText = "")
 {
+    public const int DefaultRecentWinnerEpisodes = 2;
+    public const string Testing = "testing";
+    public const string Live = "live";
     public const string Grand = "grand";
     public const string Mega = "mega";
 
     public static Competition New(string kind) =>
-        new(kind, string.Empty, string.Empty, null, null, CompetitionColors.Default, null, null, null, 100, [], [], null);
+        new(kind, string.Empty, string.Empty, null, null, null, null, 100, [], [], null);
 }
 
 /// <summary>An episode of a quiz. <paramref name="Id"/> is null for one that is not saved yet.</summary>
 internal sealed record CompetitionEpisode(int? Id, int Number, DateTimeOffset? StartsAt, int QuestionCount);
 
-/// <summary>A question with its options; <paramref name="CorrectOption"/> counts from 1.</summary>
-internal sealed record CompetitionQuestion(string? Text, IReadOnlyList<string?>? Options, int? CorrectOption);
+/// <summary>A question with its options; <paramref name="CorrectOption"/> counts from 1. <paramref name="Id"/> is null for one that is not saved yet.</summary>
+internal sealed record CompetitionQuestion(string? Text, IReadOnlyList<string?>? Options, int? CorrectOption, int? Id = null);
 
 /// <summary>An episode as a save sends it: the saved one's id, or none for a new one.</summary>
 internal sealed record EpisodeInput(int? Id, string? StartsAt);
@@ -51,9 +47,7 @@ internal sealed record CompetitionInput(
     int? Version,
     string? Title,
     string? Series,
-    string? BannerUrl,
     string? WinnersFrameUrl,
-    CompetitionColors? Colors,
     string? RegistrationAt,
     string? EndsAt,
     string? LeavesHomeAt,
@@ -62,19 +56,21 @@ internal sealed record CompetitionInput(
     IReadOnlyList<string?>? ExcludedCountries,
     int? MinimumEpisodes,
     IReadOnlyList<EpisodeInput?>? Episodes,
-    bool RemoveQuestions);
+    bool RemoveQuestions,
+    int? RecentWinnerEpisodes,
+    string? RulesText);
 
 /// <summary>A checked save: the settings and the episodes, numbered from 1 in the order sent.</summary>
 internal sealed record CompetitionSave(int Version, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes, bool RemoveQuestions);
 
-/// <summary>The body of a save of one episode's questions.</summary>
-internal sealed record QuestionsInput(int? Version, IReadOnlyList<CompetitionQuestion?>? Questions);
+/// <summary>The body of a save of one episode's questions; <paramref name="ConfirmEntries"/> agrees to change them although members have answered.</summary>
+internal sealed record QuestionsInput(int? Version, IReadOnlyList<CompetitionQuestion?>? Questions, bool ConfirmEntries);
 
 /// <summary>
 /// The checks of a sent quiz (pure). A refusal a quiz admin can reach from the screens is a sentence that names the thing as the screen does, and never
 /// holds a question's or an option's text; one only a wrong client can cause names the field.
 /// </summary>
-internal static partial class CompetitionCheck
+internal static class CompetitionCheck
 {
     private const int MaxTitle = 200;
     private const int MaxSeries = 100;
@@ -91,9 +87,8 @@ internal static partial class CompetitionCheck
     private const int MaxOptionText = 300;
     private const int MinOptions = 2;
     private const int MaxOptions = 6;
-
-    [GeneratedRegex("^#[0-9a-fA-F]{6}\\z")]
-    private static partial Regex Colour();
+    private const int MaxRecentWinnerEpisodes = 30;
+    private const int MaxRulesText = 5000;
 
     public static Result<CompetitionSave> Settings(string kind, CompetitionInput input)
     {
@@ -103,7 +98,7 @@ internal static partial class CompetitionCheck
         var episodes = Episodes(kind, input.Episodes, ends.Value);
         var error = (input.Version is null ? "version is required" : null)
             ?? registration.Error ?? ends.Error ?? leaves.Error ?? episodes.Error
-            ?? Texts(input) ?? Colours(input.Colors) ?? Scoring(input) ?? Prizes(input.Prizes) ?? Countries(input.ExcludedCountries);
+            ?? Texts(input) ?? Scoring(input) ?? Prizes(input.Prizes) ?? Countries(input.ExcludedCountries) ?? Recent(input);
         if (error is not null)
         {
             return Result.Fail<CompetitionSave>(error);
@@ -113,16 +108,16 @@ internal static partial class CompetitionCheck
             kind,
             input.Title?.Trim() ?? string.Empty,
             input.Series?.Trim() ?? string.Empty,
-            Filled(input.BannerUrl),
             Filled(input.WinnersFrameUrl),
-            input.Colors!,
             registration.Value,
             ends.Value,
             leaves.Value,
             input.PassingPercent!.Value,
             [.. (input.Prizes ?? []).Select(p => new Prize(p!.Label!.Trim(), p.Winners))],
             [.. (input.ExcludedCountries ?? []).Select(c => c!.Trim()).Where(c => c.Length > 0)],
-            kind == Competition.Mega ? input.MinimumEpisodes : null);
+            kind == Competition.Mega ? input.MinimumEpisodes : null,
+            input.RecentWinnerEpisodes!.Value,
+            input.RulesText?.Trim() ?? string.Empty);
         return Result.Ok(new CompetitionSave(input.Version!.Value, settings, episodes.Value!, input.RemoveQuestions));
     }
 
@@ -186,7 +181,12 @@ internal static partial class CompetitionCheck
 
     private static string? Texts(CompetitionInput input) =>
         Optional(input.Title, MaxTitle, "The title") ?? Optional(input.Series, MaxSeries, "The series")
-        ?? Picture(input.BannerUrl, "The banner picture") ?? Picture(input.WinnersFrameUrl, "The winners frame picture");
+        ?? Picture(input.WinnersFrameUrl, "The winners frame picture");
+
+    private static string? Recent(CompetitionInput input) =>
+        input.RecentWinnerEpisodes is not (>= 0 and <= MaxRecentWinnerEpisodes)
+            ? $"Past episodes whose winners are left out: give a number from 0 to {MaxRecentWinnerEpisodes}."
+            : Optional(input.RulesText, MaxRulesText, "The added rules text");
 
     private static (DateTimeOffset? Value, string? Error) Time(string? text, string field)
     {
@@ -202,22 +202,6 @@ internal static partial class CompetitionCheck
 
         // A time at either end of the calendar cannot be moved to India time when it is read back.
         return time.Year is >= FirstYear and <= LastYear ? (time, null) : (null, $"Dates must be between the years {FirstYear} and {LastYear}.");
-    }
-
-    private static string? Colours(CompetitionColors? colors)
-    {
-        if (colors is null)
-        {
-            return "colors is required";
-        }
-
-        (string Name, string? Value)[] all =
-        [
-            ("heading", colors.Heading), ("sub_heading", colors.SubHeading), ("odd", colors.Odd), ("even", colors.Even),
-            ("background", colors.Background), ("text", colors.Text), ("heading_text", colors.HeadingText),
-        ];
-        var wrong = all.FirstOrDefault(c => c.Value is null || !Colour().IsMatch(c.Value)).Name;
-        return wrong is null ? null : $"Colour {wrong.Replace('_', ' ')} must look like #a1b2c3.";
     }
 
     private static string? Scoring(CompetitionInput input)

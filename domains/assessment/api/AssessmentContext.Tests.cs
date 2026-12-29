@@ -23,6 +23,9 @@ public sealed class AssessmentContextTests
         "competitions",
         "competition_episodes",
         "competition_questions",
+        "competition_entries",
+        "competition_winners",
+        "competition_left_out",
     ];
 
     [Test]

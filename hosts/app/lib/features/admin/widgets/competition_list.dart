@@ -10,7 +10,7 @@ import '../screens/competition_edit_screen.dart';
 
 /// The quizzes on our own platform on the Quiz admin screen: the list, a new
 /// Grand or Mega quiz, and a copy of an earlier one. In testing, only quiz
-/// admins see them.
+/// admins see them; a live one is on every member's Home.
 class CompetitionList extends ConsumerStatefulWidget {
   const CompetitionList({super.key});
 
@@ -59,7 +59,7 @@ class _CompetitionListState extends ConsumerState<CompetitionList> {
       subtitle: Text(
         [
           competitionKindName(quiz.kind),
-          'In testing',
+          quiz.state == liveState ? 'Live' : 'In testing',
           if (ends.isNotEmpty) 'Ends $ends India time',
         ].join(', '),
       ),

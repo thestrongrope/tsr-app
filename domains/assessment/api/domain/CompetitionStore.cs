@@ -22,14 +22,19 @@ internal static class CompetitionStore
     public static Task<int?> LockAsync(DbTx tx, int id, CancellationToken ct) =>
         tx.ScalarAsync<int>($"select version from assessment.competitions where id = {id} for update", ct);
 
+    /// <summary>Keeps a change of the quiz out until the transaction ends; several entries share it. Null when there is no quiz.</summary>
+    public static Task<int?> ShareAsync(DbTx tx, int id, CancellationToken ct) =>
+        tx.ScalarAsync<int>($"select version from assessment.competitions where id = {id} for share", ct);
+
     public static async Task<StoredCompetition?> FindAsync(DbTx tx, int id, CancellationToken ct)
     {
         // The version first: a save between the two reads then leaves the reader with an old version, which the next save refuses.
         var found = await tx.ListAsync(
             $"""
-            select version as "Version", state::text as "State", kind::text as "Kind", title::text as "Title", series::text as "Series", banner_url::text as "BannerUrl",
-                   winners_frame_url::text as "FrameUrl", colors::text as "Colors", registration_at as "RegistrationAt", ends_at as "EndsAt", leaves_home_at as "LeavesHomeAt",
-                   passing_percent as "PassingPercent", prizes::text as "Prizes", excluded_countries as "Countries", minimum_episodes as "Minimum"
+            select version as "Version", state::text as "State", kind::text as "Kind", title::text as "Title", series::text as "Series",
+                   winners_frame_url::text as "FrameUrl", registration_at as "RegistrationAt", ends_at as "EndsAt", leaves_home_at as "LeavesHomeAt",
+                   passing_percent as "PassingPercent", prizes::text as "Prizes", excluded_countries as "Countries", minimum_episodes as "Minimum",
+                   recent_winner_episodes as "Recent", rules_text as "RulesText"
             from assessment.competitions where id = {id}
             """,
             row => new StoredCompetition(
@@ -40,16 +45,16 @@ internal static class CompetitionStore
                     row.Text("Kind"),
                     row.Text("Title"),
                     row.Text("Series"),
-                    row.TextOrNull("BannerUrl"),
                     row.TextOrNull("FrameUrl"),
-                    JsonSerializer.Deserialize(row.Text("Colors"), AssessmentJson.Competitions.CompetitionColors)!,
                     row.InstantOrNull("RegistrationAt"),
                     row.InstantOrNull("EndsAt"),
                     row.InstantOrNull("LeavesHomeAt"),
                     row.Int("PassingPercent"),
                     JsonSerializer.Deserialize(row.Text("Prizes"), AssessmentJson.Competitions.IReadOnlyListPrize)!,
                     row.TextArray("Countries"),
-                    row.IntOrNull("Minimum")),
+                    row.IntOrNull("Minimum"),
+                    row.Int("Recent"),
+                    row.Text("RulesText")),
                 []),
             ct);
         return found.Count == 0 ? null : found[0] with { Episodes = await EpisodesAsync(tx, id, ct) };
@@ -62,10 +67,11 @@ internal static class CompetitionStore
         var id = (await tx.ScalarAsync<int>(
             $"""
             insert into assessment.competitions
-                (kind, title, series, banner_url, winners_frame_url, colors, registration_at, ends_at, leaves_home_at, passing_percent, prizes, excluded_countries,
-                 minimum_episodes, state, version, created_at, created_by, updated_at, updated_by)
-            values ({quiz.Kind}, {quiz.Title}, {quiz.Series}, {quiz.BannerUrl}, {quiz.WinnersFrameUrl}, {Json(quiz.Colors)}::jsonb, {quiz.RegistrationAt}, {quiz.EndsAt},
-                    {quiz.LeavesHomeAt}, {quiz.PassingPercent}, {Json(quiz.Prizes)}::jsonb, {quiz.ExcludedCountries.ToArray()}, {quiz.MinimumEpisodes}, 'testing', 1,
+                (kind, title, series, winners_frame_url, registration_at, ends_at, leaves_home_at, passing_percent, prizes, excluded_countries,
+                 minimum_episodes, recent_winner_episodes, rules_text, state, version, created_at, created_by, updated_at, updated_by)
+            values ({quiz.Kind}, {quiz.Title}, {quiz.Series}, {quiz.WinnersFrameUrl}, {quiz.RegistrationAt}, {quiz.EndsAt},
+                    {quiz.LeavesHomeAt}, {quiz.PassingPercent}, {Json(quiz.Prizes)}::jsonb, {quiz.ExcludedCountries.ToArray()}, {quiz.MinimumEpisodes}, {quiz.RecentWinnerEpisodes}, {quiz.RulesText},
+                    'testing', 1,
                     {now}, {token}, {now}, {token})
             returning id
             """,
@@ -79,10 +85,10 @@ internal static class CompetitionStore
         tx.ExecuteAsync(
             $"""
             update assessment.competitions
-            set title = {quiz.Title}, series = {quiz.Series}, banner_url = {quiz.BannerUrl}, winners_frame_url = {quiz.WinnersFrameUrl}, colors = {Json(quiz.Colors)}::jsonb,
+            set title = {quiz.Title}, series = {quiz.Series}, winners_frame_url = {quiz.WinnersFrameUrl},
                 registration_at = {quiz.RegistrationAt}, ends_at = {quiz.EndsAt}, leaves_home_at = {quiz.LeavesHomeAt}, passing_percent = {quiz.PassingPercent},
                 prizes = {Json(quiz.Prizes)}::jsonb, excluded_countries = {quiz.ExcludedCountries.ToArray()}, minimum_episodes = {quiz.MinimumEpisodes},
-                version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token}
+                recent_winner_episodes = {quiz.RecentWinnerEpisodes}, rules_text = {quiz.RulesText}, version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token}
             where id = {id}
             """,
             ct);
@@ -111,26 +117,46 @@ internal static class CompetitionStore
     public static Task<List<CompetitionQuestion>> QuestionsAsync(DbTx tx, int episodeId, CancellationToken ct) =>
         tx.ListAsync(
             $"""
-            select text::text as "Text", options::text as "Options", correct_option as "Correct"
+            select id as "Id", text::text as "Text", options::text as "Options", correct_option as "Correct"
             from assessment.competition_questions where episode_id = {episodeId} order by position limit {MaxRows}
             """,
-            row => new CompetitionQuestion(row.Text("Text"), JsonSerializer.Deserialize(row.Text("Options"), AssessmentJson.Competitions.TextList)!, row.Int("Correct")),
+            row => new CompetitionQuestion(
+                row.Text("Text"), JsonSerializer.Deserialize(row.Text("Options"), AssessmentJson.Competitions.TextList)!, row.Int("Correct"), row.Int("Id")),
             ct);
 
-    public static async Task ReplaceQuestionsAsync(DbTx tx, int episodeId, IReadOnlyList<CompetitionQuestion> questions, CancellationToken ct)
+    /// <summary>Makes the episode's questions those of <paramref name="questions"/>, in that order: a kept one keeps its id, a left out one goes.</summary>
+    public static async Task SaveQuestionsAsync(DbTx tx, int episodeId, IReadOnlyList<CompetitionQuestion> questions, CancellationToken ct)
     {
-        await tx.ExecuteAsync($"delete from assessment.competition_questions where episode_id = {episodeId}", ct);
+        int[] kept = [.. questions.Select(q => q.Id).OfType<int>()];
+        await tx.ExecuteAsync($"delete from assessment.competition_questions where episode_id = {episodeId} and id <> all({kept})", ct);
+        // Out of the way first: two questions may swap places, and a position is used once.
+        await tx.ExecuteAsync($"update assessment.competition_questions set position = -position where episode_id = {episodeId}", ct);
         foreach (var (question, index) in questions.Select((q, i) => (q, i)))
         {
             var options = JsonSerializer.Serialize([.. question.Options!.Select(o => o!)], AssessmentJson.Competitions.TextList);
             await tx.ExecuteAsync(
-                $"""
-                insert into assessment.competition_questions (episode_id, position, text, options, correct_option)
-                values ({episodeId}, {index + 1}, {question.Text}, {options}::jsonb, {question.CorrectOption})
-                """,
+                question.Id is { } existing
+                    ? (Sql)$"""
+                        update assessment.competition_questions set position = {index + 1}, text = {question.Text}, options = {options}::jsonb, correct_option = {question.CorrectOption}
+                        where id = {existing} and episode_id = {episodeId}
+                        """
+                    : (Sql)$"""
+                        insert into assessment.competition_questions (episode_id, position, text, options, correct_option)
+                        values ({episodeId}, {index + 1}, {question.Text}, {options}::jsonb, {question.CorrectOption})
+                        """,
                 ct);
         }
     }
+
+    public static async Task SetStateAsync(DbTx tx, int id, string state, int token, TimeProvider clock, CancellationToken ct) =>
+        await tx.ExecuteAsync(
+            $"update assessment.competitions set state = {state}, version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token} where id = {id}", ct);
+
+    public static async Task<bool> WasAnnouncedAsync(DbTx tx, int id, CancellationToken ct) =>
+        (await tx.ScalarAsync<bool>($"select announced_at is not null from assessment.competitions where id = {id}", ct))!.Value;
+
+    public static async Task SetAnnouncedAsync(DbTx tx, int id, DateTimeOffset at, CancellationToken ct) =>
+        await tx.ExecuteAsync($"update assessment.competitions set announced_at = {at} where id = {id}", ct);
 
     public static async Task<CompetitionPage> ListAsync(DbTx tx, Paging paging, CancellationToken ct)
     {
@@ -159,8 +185,6 @@ internal static class CompetitionStore
             """,
             row => new CompetitionEpisode(row.Int("Id"), row.Int("Number"), row.InstantOrNull("StartsAt"), row.Int("Questions")),
             ct);
-
-    private static string Json(CompetitionColors colors) => JsonSerializer.Serialize(colors, AssessmentJson.Competitions.CompetitionColors);
 
     private static string Json(IReadOnlyList<Prize> prizes) => JsonSerializer.Serialize(prizes, AssessmentJson.Competitions.IReadOnlyListPrize);
 }

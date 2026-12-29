@@ -59,7 +59,8 @@ episode: jsonpath "$.episodes[0].id"
 jsonpath "$.state" == "testing"
 jsonpath "$.version" == 1
 jsonpath "$.passing_percent" == 100
-jsonpath "$.colors.sub_heading" == "#510d25"
+jsonpath "$.colors" not exists
+jsonpath "$.banner_url" not exists
 jsonpath "$.episodes" count == 1
 jsonpath "$.missing" count == 5
 
@@ -67,10 +68,9 @@ jsonpath "$.missing" count == 5
 PUT {{base_url}}/admin/competitions/{{grand}}
 Authorization: {{auth_sheets_quiz}}
 {
-  "version": 1, "title": "Synthetic Grand", "series": "S1", "banner_url": "https://example.invalid/b.png", "winners_frame_url": null,
-  "colors": {"heading": "#112233", "sub_heading": "#445566", "odd": "#f2f2f2", "even": "#ffffff", "background": "#ffffff", "text": "#000000", "heading_text": "#ffffff"},
+  "version": 1, "title": "Synthetic Grand", "series": "S1", "winners_frame_url": null,
   "registration_at": "2027-01-01T09:00:00+05:30", "ends_at": "2027-01-02T22:00:00+05:30", "leaves_home_at": "2027-01-05T00:00:00+05:30",
-  "passing_percent": 80, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": ["Atlantis"], "minimum_episodes": null,
+  "passing_percent": 80, "recent_winner_episodes": 2, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": ["Atlantis"], "minimum_episodes": null,
   "episodes": [{"id": {{episode}}, "starts_at": "2027-01-02T21:00:00+05:30"}]
 }
 HTTP 200
@@ -85,7 +85,7 @@ jsonpath "$.missing[0]" == "Add at least one question."
 # 4. A save at an old version
 PUT {{base_url}}/admin/competitions/{{grand}}
 Authorization: {{auth_sheets_quiz}}
-{"version": 1, "colors": {"heading": "#112233", "sub_heading": "#445566", "odd": "#f2f2f2", "even": "#ffffff", "background": "#ffffff", "text": "#000000", "heading_text": "#ffffff"}, "passing_percent": 80, "episodes": [{"id": {{episode}}}]}
+{"version": 1, "passing_percent": 80, "recent_winner_episodes": 2, "episodes": [{"id": {{episode}}}]}
 HTTP 409
 
 # 5. Questions: the correct option is named, and only this route sends it
@@ -130,8 +130,7 @@ PUT {{base_url}}/admin/competitions/{{mega}}
 Authorization: {{auth_sheets_quiz}}
 {
   "version": 1, "title": "Synthetic Mega",
-  "colors": {"heading": "#112233", "sub_heading": "#445566", "odd": "#f2f2f2", "even": "#ffffff", "background": "#ffffff", "text": "#000000", "heading_text": "#ffffff"},
-  "passing_percent": 60, "ends_at": "2027-02-10T21:00:00+05:30", "minimum_episodes": 2,
+  "passing_percent": 60, "recent_winner_episodes": 2, "ends_at": "2027-02-10T21:00:00+05:30", "minimum_episodes": 2,
   "episodes": [{"starts_at": "2027-02-01T21:00:00+05:30"}, {"starts_at": "2027-02-02T21:00:00+05:30"}]
 }
 HTTP 200

@@ -10,7 +10,7 @@ import '../models/question_form.dart';
 import '../providers/competition_provider.dart';
 
 /// One episode's questions: 2 to 6 options each, one marked correct. A save
-/// replaces them all.
+/// replaces them all; once members have entered it asks first.
 class CompetitionQuestionsScreen extends ConsumerStatefulWidget {
   const CompetitionQuestionsScreen({
     super.key,
@@ -72,6 +72,9 @@ class _CompetitionQuestionsScreenState
       setState(() => _message = e.message);
       return;
     }
+    final confirmEntries = form.entries > 0;
+    if (confirmEntries && !await _agreesToChange(form.entries)) return;
+    if (!mounted) return;
     setState(() {
       _saving = true;
       _message = null;
@@ -85,11 +88,18 @@ class _CompetitionQuestionsScreenState
             widget.episode,
             version: form.version,
             questions: questions,
+            confirmEntries: confirmEntries,
           );
+      // The new questions now have ids, which the next save sends back.
+      for (final (index, question) in saved.questions.indexed) {
+        form.questions[index].id = question.id;
+      }
       form.version = saved.version;
+      form.entries = saved.entries;
       message = 'Saved.';
     } catch (e) {
       message = userMessage(e);
+      await _readEntries(form);
     }
     if (!mounted) return;
     setState(() {
@@ -97,6 +107,44 @@ class _CompetitionQuestionsScreenState
       _message = message;
     });
   }
+
+  /// Members may have entered since the screen was opened: read how many, so
+  /// that the next save asks.
+  Future<void> _readEntries(QuestionListForm form) async {
+    try {
+      final read = await ref
+          .read(competitionRepositoryProvider)
+          .questions(widget.id, widget.episode);
+      form.entries = read.entries;
+    } catch (e) {
+      debugPrint('Entries not read again: ${userMessage(e)}');
+    }
+  }
+
+  Future<bool> _agreesToChange(int entries) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Change these questions?'),
+          content: Text(
+            '${entries == 1 ? '1 member has' : '$entries members have'} entered. '
+            'Scores are worked out again when a correct option changes or a '
+            'question is removed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('question-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Widget _option(QuestionForm question, int q, int o) => Row(
     key: ObjectKey(question.options[o]),

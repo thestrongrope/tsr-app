@@ -14,9 +14,7 @@ internal sealed record CompetitionBody(
     string Kind,
     string Title,
     string Series,
-    string? BannerUrl,
     string? WinnersFrameUrl,
-    CompetitionColors Colors,
     string? RegistrationAt,
     string? EndsAt,
     string? LeavesHomeAt,
@@ -24,6 +22,8 @@ internal sealed record CompetitionBody(
     IReadOnlyList<Prize> Prizes,
     IReadOnlyList<string> ExcludedCountries,
     int? MinimumEpisodes,
+    int RecentWinnerEpisodes,
+    string RulesText,
     string State,
     int Version,
     IReadOnlyList<EpisodeBody> Episodes,
@@ -37,9 +37,7 @@ internal sealed record CompetitionBody(
             quiz.Kind,
             quiz.Title,
             quiz.Series,
-            quiz.BannerUrl,
             quiz.WinnersFrameUrl,
-            quiz.Colors,
             InIndia(quiz.RegistrationAt),
             InIndia(quiz.EndsAt),
             InIndia(quiz.LeavesHomeAt),
@@ -47,6 +45,8 @@ internal sealed record CompetitionBody(
             quiz.Prizes,
             quiz.ExcludedCountries,
             quiz.MinimumEpisodes,
+            quiz.RecentWinnerEpisodes,
+            quiz.RulesText,
             stored.State,
             stored.Version,
             [.. stored.Episodes.Select(e => new EpisodeBody(e.Id!.Value, e.Number, InIndia(e.StartsAt), e.QuestionCount))],
@@ -68,4 +68,4 @@ internal sealed record CompetitionPage(
     IReadOnlyList<CompetitionItem> Items);
 
 /// <summary>One episode's questions with their correct options: only for a quiz admin.</summary>
-internal sealed record QuestionsBody(int Number, int Version, IReadOnlyList<CompetitionQuestion> Questions);
+internal sealed record QuestionsBody(int Number, int Version, IReadOnlyList<CompetitionQuestion> Questions, int Entries);

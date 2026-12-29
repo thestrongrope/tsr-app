@@ -4,22 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/competition.dart';
 import 'package:the_strong_rope/features/admin/models/competition_form.dart';
+import 'package:the_strong_rope/features/admin/models/competition_run.dart';
 import 'package:the_strong_rope/features/admin/models/india_time.dart';
 import 'package:the_strong_rope/features/admin/providers/competition_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/competition_repository.dart';
 import 'package:the_strong_rope/features/admin/screens/competition_edit_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/competition_questions_screen.dart';
+import 'package:the_strong_rope/features/admin/screens/competition_run_screen.dart';
+import 'package:the_strong_rope/features/admin/screens/quiz_winners_reveal_screen.dart';
 import 'package:the_strong_rope/features/admin/widgets/competition_list.dart';
-
-const _colors = {
-  'heading': '#ae3242',
-  'sub_heading': '#510d25',
-  'odd': '#f2f2f2',
-  'even': '#ffffff',
-  'background': '#ffffff',
-  'text': '#000000',
-  'heading_text': '#ffffff',
-};
 
 Competition _quiz({
   String kind = grandKind,
@@ -27,13 +20,15 @@ Competition _quiz({
   List<CompetitionEpisode>? episodes,
   List<String> missing = const ['Add at least one prize.'],
   String? endsAt,
+  String state = 'testing',
 }) => Competition(
   id: 7,
   kind: kind,
   title: 'Synthetic quiz',
   series: 'S1',
-  colors: _colors,
   passingPercent: 100,
+  recentWinnerEpisodes: 2,
+  state: state,
   version: version,
   endsAt: endsAt,
   missing: missing,
@@ -51,6 +46,7 @@ class _FakeRepository implements CompetitionRepository {
   final calls = <String>[];
   Map<String, dynamic>? saved;
   List<CompetitionQuestion>? savedQuestions;
+  bool? confirmed;
 
   @override
   Future<CompetitionPage> list(int page) async {
@@ -99,11 +95,80 @@ class _FakeRepository implements CompetitionRepository {
     int episode, {
     required int version,
     required List<CompetitionQuestion> questions,
+    bool confirmEntries = false,
   }) async {
+    if (failSave != null) throw failSave!;
     savedQuestions = questions;
+    confirmed = confirmEntries;
     return CompetitionQuestions(version: version + 1, questions: questions);
   }
+
+  CompetitionRun running = _run();
+
+  @override
+  Future<CompetitionRun> run(int id) async => running;
+
+  @override
+  Future<CompetitionRun> setState(int id, String state, int version) async {
+    calls.add('state $state $version');
+    return running = _run(state: state);
+  }
+
+  @override
+  Future<CompetitionRun> clearTestEntries(int id) async {
+    calls.add('clear');
+    return running;
+  }
+
+  @override
+  Future<CompetitionRun> draw(int id, {required bool again}) async {
+    calls.add('draw $again');
+    return running = _run(ended: true, winners: true, message: 'Drawn.');
+  }
+
+  @override
+  Future<CompetitionRun> leftOut(int id, int token, {required bool out}) async {
+    calls.add('left out $token $out');
+    return running;
+  }
 }
+
+CompetitionRun _run({
+  String state = 'testing',
+  bool ended = false,
+  bool winners = false,
+  String? message,
+}) => CompetitionRun.fromJson({
+  'state': state,
+  'version': 4,
+  'entries': 5,
+  'passed': 3,
+  'can_win': 2,
+  'draw_offered': ended,
+  'can_reset': state == 'testing',
+  'no_longer_pass': 0,
+  'message': message,
+  'prizes': [
+    {
+      'prize': 1,
+      'label': 'First',
+      'count': 2,
+      'winners': [
+        if (winners)
+          {
+            'place': 1,
+            'token': 900001,
+            'name': 'Member One',
+            'city': 'Mumbai, India',
+            'passes': true,
+          },
+      ],
+    },
+  ],
+  'left_out': [
+    {'token': 900002, 'name': 'Member Two', 'reason': 'recent_winner'},
+  ],
+});
 
 Future<void> _open(
   WidgetTester tester,
@@ -204,7 +269,10 @@ void main() {
     expect(body['episodes'], [
       {'id': 1, 'starts_at': '2027-01-02T21:00:00+05:30'},
     ]);
-    expect(body['colors'], _colors);
+    expect(body['recent_winner_episodes'], 2);
+    expect(body['rules_text'], '');
+    expect(body.keys, isNot(contains('colors')));
+    expect(body.keys, isNot(contains('banner_url')));
     expect(find.textContaining('Nothing is missing'), findsOneWidget);
   });
 
@@ -382,6 +450,95 @@ void main() {
       'correct_option': 1,
     });
     expect(find.text('Saved.'), findsOneWidget);
+  });
+
+  Widget runScreen() => CompetitionRunScreen(quiz: _quiz(missing: const []));
+
+  testWidgets('make live asks first and says members get a notification', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    await _open(tester, repo, runScreen());
+    expect(find.text('This quiz is in testing.'), findsOneWidget);
+    expect(find.text('Entries: 5, passed: 3, can win: 2'), findsOneWidget);
+    expect(
+      find.text('Winners can be drawn once the quiz has ended.'),
+      findsOneWidget,
+    );
+
+    await _tap(tester, 'run-make-live');
+    expect(
+      find.textContaining('all members get a notification'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, isEmpty);
+
+    await _tap(tester, 'run-make-live');
+    await _tap(tester, 'run-confirm');
+    expect(repo.calls, ['state live 4']);
+    expect(find.text('This quiz is live.'), findsOneWidget);
+    expect(_key('run-back'), findsOneWidget);
+    expect(_key('run-clear'), findsNothing);
+  });
+
+  testWidgets('the draw, a second draw, the left out list and the winners', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()..running = _run(ended: true);
+    await _open(tester, repo, runScreen());
+    expect(find.text('Member Two (900002): won recently'), findsOneWidget);
+
+    await _tap(tester, 'run-draw');
+    expect(find.text('Member One, Mumbai, India (900001)'), findsOneWidget);
+    expect(find.text('First: 1 of 2 drawn'), findsOneWidget);
+    expect(find.text('Drawn.'), findsOneWidget);
+    await _tap(tester, 'run-draw-again');
+    await _tap(tester, 'run-confirm');
+    await _tap(tester, 'run-allow-900002');
+    await _type(tester, 'run-leave-number', '900003');
+    await _tap(tester, 'run-leave-add');
+    expect(repo.calls, [
+      'draw false',
+      'draw true',
+      'left out 900002 false',
+      'left out 900003 true',
+    ]);
+
+    await _tap(tester, 'run-show');
+    expect(find.byType(QuizWinnersRevealScreen), findsOneWidget);
+  });
+
+  testWidgets('questions of a quiz with entries are saved only on a yes', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()
+      ..stored = const CompetitionQuestions(
+        version: 1,
+        entries: 2,
+        questions: [
+          CompetitionQuestion(
+            id: 11,
+            text: 'One?',
+            options: ['A', 'B'],
+            correctOption: 1,
+          ),
+        ],
+      );
+    await _open(
+      tester,
+      repo,
+      const CompetitionQuestionsScreen(id: 7, episode: 1),
+    );
+
+    await _tap(tester, 'question-0-correct-1');
+    await _tap(tester, 'question-save');
+    expect(find.textContaining('2 members have entered'), findsOneWidget);
+    await _tap(tester, 'question-confirm');
+
+    expect(repo.confirmed, isTrue);
+    expect(repo.savedQuestions!.single.toJson()['id'], 11);
   });
 
   testWidgets('both screens stay usable on a phone', (tester) async {

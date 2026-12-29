@@ -254,7 +254,7 @@ internal sealed class QuizResponse
     public int? Score { get; set; }
 }
 
-/// <summary>A quiz competition of our own (not on Google). <c>Kind</c> is <c>grand</c> or <c>mega</c>; <c>Colors</c> and <c>Prizes</c> are JSON; <c>State</c> is <c>testing</c>; <c>Version</c> counts the saves.</summary>
+/// <summary>A quiz competition of our own (not on Google). <c>Kind</c> is <c>grand</c> or <c>mega</c>; <c>Prizes</c> is JSON; <c>State</c> is <c>testing</c> or <c>live</c>; <c>AnnouncedAt</c> is when members were told of it; <c>Version</c> counts the saves.</summary>
 internal sealed class CompetitionRow
 {
     public int Id { get; set; }
@@ -265,11 +265,7 @@ internal sealed class CompetitionRow
 
     public string Series { get; set; } = string.Empty;
 
-    public string? BannerUrl { get; set; }
-
     public string? WinnersFrameUrl { get; set; }
-
-    public string Colors { get; set; } = "{}";
 
     public DateTimeOffset? RegistrationAt { get; set; }
 
@@ -284,6 +280,12 @@ internal sealed class CompetitionRow
     public string[] ExcludedCountries { get; set; } = [];
 
     public int? MinimumEpisodes { get; set; }
+
+    public int RecentWinnerEpisodes { get; set; }
+
+    public string RulesText { get; set; } = string.Empty;
+
+    public DateTimeOffset? AnnouncedAt { get; set; }
 
     public string State { get; set; } = "testing";
 
@@ -324,4 +326,64 @@ internal sealed class CompetitionQuestionRow
     public string Options { get; set; } = "[]";
 
     public int CorrectOption { get; set; }
+}
+
+/// <summary>A member's one entry of an episode: the option chosen for each question id (JSON), and the score.</summary>
+internal sealed class CompetitionEntryRow
+{
+    public int Id { get; set; }
+
+    public int EpisodeId { get; set; }
+
+    public int Token { get; set; }
+
+    public string Answers { get; set; } = "{}";
+
+    public int Correct { get; set; }
+
+    public int Questions { get; set; }
+
+    public DateTimeOffset EnteredAt { get; set; }
+}
+
+/// <summary>A winner drawn; a replaced one stays, with when and by whom.</summary>
+internal sealed class CompetitionWinnerRow
+{
+    public int Id { get; set; }
+
+    public int CompetitionId { get; set; }
+
+    public int? EpisodeId { get; set; }
+
+    public int Prize { get; set; }
+
+    public int Place { get; set; }
+
+    public int Token { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string City { get; set; } = string.Empty;
+
+    public DateTimeOffset DrawnAt { get; set; }
+
+    public int DrawnBy { get; set; }
+
+    public DateTimeOffset? ReplacedAt { get; set; }
+
+    public int? ReplacedBy { get; set; }
+}
+
+/// <summary>A member a quiz admin added to a quiz's left out list, or took off it (<c>LeftOut</c> false).</summary>
+internal sealed class CompetitionLeftOutRow
+{
+    public int CompetitionId { get; set; }
+
+    public int Token { get; set; }
+
+    public bool LeftOut { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+
+    public int ChangedBy { get; set; }
 }

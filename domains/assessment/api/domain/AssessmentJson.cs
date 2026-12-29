@@ -12,6 +12,9 @@ internal sealed record QuizStateChanged(string Action);
 /// <summary>The payload of <c>assessment.competition_changed</c>: the quiz and what was done, never a question or an answer.</summary>
 internal sealed record CompetitionChanged(int CompetitionId, string Action);
 
+/// <summary>The payload of <c>assessment.competition_entered</c>: who entered what, never an answer or a score.</summary>
+internal sealed record CompetitionEntered(int CompetitionId, int Episode, int Token);
+
 /// <summary>The wire shape of a refused submission: <c>{"detail":{"missing":[...],"extra":[...]}}</c> (question ids).</summary>
 internal sealed record AnswerMismatch(AnswerMismatch.Ids Detail)
 {
@@ -28,13 +31,21 @@ internal sealed record AnnounceCriteria(string Type, IReadOnlyList<string> Value
 [JsonSerializable(typeof(QuizStateChanged))]
 [JsonSerializable(typeof(AnnounceCriteria))]
 [JsonSerializable(typeof(CompetitionChanged))]
+[JsonSerializable(typeof(CompetitionEntered))]
+[JsonSerializable(typeof(EntryInput))]
+[JsonSerializable(typeof(StateInput))]
+[JsonSerializable(typeof(DrawInput))]
+[JsonSerializable(typeof(LeftOutInput))]
+[JsonSerializable(typeof(EpisodeView))]
+[JsonSerializable(typeof(RulesBody))]
+[JsonSerializable(typeof(RunBody))]
+[JsonSerializable(typeof(Dictionary<int, int>), TypeInfoPropertyName = "EntryAnswers")]
 [JsonSerializable(typeof(NewCompetitionInput))]
 [JsonSerializable(typeof(CompetitionInput))]
 [JsonSerializable(typeof(QuestionsInput))]
 [JsonSerializable(typeof(CompetitionBody))]
 [JsonSerializable(typeof(CompetitionPage))]
 [JsonSerializable(typeof(QuestionsBody))]
-[JsonSerializable(typeof(CompetitionColors))]
 [JsonSerializable(typeof(IReadOnlyList<Prize>))]
 [JsonSerializable(typeof(Features.ManageDeactivate.ManageDeactivateSlice.QuizDeactivated))]
 [JsonSerializable(typeof(Features.ManageCreate.ManageCreateSlice.QuizCreated), TypeInfoPropertyName = "QuizCreatedNew")]

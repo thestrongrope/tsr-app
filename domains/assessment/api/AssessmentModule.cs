@@ -46,6 +46,11 @@ using Tsr.Assessment.Api.Features.QuizQuestions;
 using Tsr.Assessment.Api.Features.QuizSubmit;
 using Tsr.Assessment.Api.Features.StandardMcqSources;
 using Tsr.Assessment.Api.Features.StandardMcqUpdate;
+using Tsr.Assessment.Api.Features.AdminCompetitionDraw;
+using Tsr.Assessment.Api.Features.AdminCompetitionRun;
+using Tsr.Assessment.Api.Features.AdminCompetitionState;
+using Tsr.Assessment.Api.Features.CompetitionEpisodes;
+using Tsr.Assessment.Api.Features.CompetitionRulesPage;
 using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api;
@@ -111,6 +116,11 @@ public static class AssessmentModule
         routes.MapAdminCompetition();
         routes.MapAdminCompetitionCopy();
         routes.MapAdminCompetitionQuestions();
+        routes.MapAdminCompetitionState();
+        routes.MapAdminCompetitionRun();
+        routes.MapAdminCompetitionDraw();
+        routes.MapCompetitionEpisode();
+        routes.MapCompetitionRules();
         routes.MapAdminQuiz();
         routes.MapAdminQuizDownload();
         routes.MapAdminQuizPublish();

@@ -31,9 +31,9 @@ class CompetitionForm {
   CompetitionForm(this.quiz)
     : title = _filled(quiz.title),
       series = _filled(quiz.series),
-      banner = _filled(quiz.bannerUrl),
       frame = _filled(quiz.winnersFrameUrl),
-      colors = quiz.colors.map((name, value) => MapEntry(name, _filled(value))),
+      recent = _filled('${quiz.recentWinnerEpisodes}'),
+      rules = _filled(quiz.rulesText),
       registration = _filled(indiaText(quiz.registrationAt)),
       ends = _filled(indiaText(quiz.endsAt)),
       leaves = _filled(indiaText(quiz.leavesHomeAt)),
@@ -57,9 +57,9 @@ class CompetitionForm {
   final Competition quiz;
   final TextEditingController title;
   final TextEditingController series;
-  final TextEditingController banner;
   final TextEditingController frame;
-  final Map<String, TextEditingController> colors;
+  final TextEditingController recent;
+  final TextEditingController rules;
   final TextEditingController registration;
   final TextEditingController ends;
   final TextEditingController leaves;
@@ -122,9 +122,7 @@ class CompetitionForm {
     'version': quiz.version,
     'title': title.text,
     'series': series.text,
-    'banner_url': _textOrNull(banner),
     'winners_frame_url': _textOrNull(frame),
-    'colors': colors.map((name, field) => MapEntry(name, field.text.trim())),
     'registration_at': _time(registration, 'Registration opens'),
     'ends_at': _time(
       ends,
@@ -145,6 +143,11 @@ class CompetitionForm {
           ),
         },
     ],
+    'recent_winner_episodes': _number(
+      recent,
+      'Past episodes whose winners are left out: type a whole number.',
+    ),
+    'rules_text': rules.text,
     'excluded_countries': [
       for (final line in countries.text.split('\n'))
         if (line.trim().isNotEmpty) line.trim(),
@@ -170,9 +173,9 @@ class CompetitionForm {
     for (final field in [
       title,
       series,
-      banner,
       frame,
-      ...colors.values,
+      recent,
+      rules,
       registration,
       ends,
       leaves,

@@ -8,8 +8,9 @@ import '../models/competition.dart';
 import '../models/competition_form.dart';
 import '../providers/competition_provider.dart';
 import 'competition_questions_screen.dart';
+import 'competition_run_screen.dart';
 
-/// Prepares one quiz of our own: name, look, dates, prizes, passing score and
+/// Prepares one quiz of our own: name, winners frame, dates, prizes, passing score and
 /// excluded countries; for a Mega quiz also its episodes, the minimum and the
 /// winner announcement. Shows what is still missing. The server checks every
 /// value and names what it refuses.
@@ -139,6 +140,13 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
     if (mounted) await _load();
   }
 
+  Future<void> _openRun(Competition quiz) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => CompetitionRunScreen(quiz: quiz)),
+    );
+    if (mounted) await _load();
+  }
+
   Widget _field(
     String key,
     TextEditingController controller,
@@ -169,26 +177,27 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (quiz.missing.isEmpty)
-        const Text('Nothing is missing. This quiz is in testing.')
+        Text(
+          quiz.state == liveState
+              ? 'Nothing is missing. This quiz is live.'
+              : 'Nothing is missing. This quiz is in testing.',
+        )
       else ...[
-        const Text('In testing. Still missing:'),
+        Text(
+          quiz.state == liveState
+              ? 'Live. Still missing:'
+              : 'In testing. Still missing:',
+        ),
         for (final line in quiz.missing) Text(line),
       ],
     ],
   );
 
   List<Widget> _look(CompetitionForm form) => [
-    _heading('Name and look'),
+    _heading('Name'),
     _field('competition-title', form.title, 'Title'),
     _field('competition-series', form.series, 'Series'),
-    _field('competition-banner', form.banner, 'Banner picture (https)'),
     _field('competition-frame', form.frame, 'Winners frame picture (https)'),
-    for (final color in form.colors.entries)
-      _field(
-        'competition-color-${color.key}',
-        color.value,
-        'Colour: ${color.key.replaceAll('_', ' ')} (#rrggbb)',
-      ),
   ];
 
   List<Widget> _dates(CompetitionForm form) => [
@@ -307,6 +316,17 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
       'Excluded countries, one on each line',
       lines: 3,
     ),
+    _field(
+      'competition-recent',
+      form.recent,
+      'Past episodes whose winners are left out',
+    ),
+    _field(
+      'competition-rules-text',
+      form.rules,
+      'Text added to the rules',
+      lines: 3,
+    ),
   ];
 
   Widget _body(CompetitionForm form) => SingleChildScrollView(
@@ -332,6 +352,14 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
             onPressed: _saving ? null : _save,
             child: const Text('Save'),
           ),
+          if (!form.quiz.isMega) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              key: const Key('competition-run'),
+              onPressed: _dirty ? null : () => _openRun(form.quiz),
+              child: const Text('Run this quiz'),
+            ),
+          ],
         ],
       ),
     ),

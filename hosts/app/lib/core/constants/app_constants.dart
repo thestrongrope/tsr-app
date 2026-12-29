@@ -107,6 +107,20 @@ class AppConstants {
   // Quizzes on our own platform: preparing a Grand or Mega quiz.
   static const String competitionsEndpoint = '/admin/competitions';
   static String competitionEndpoint(int id) => '/admin/competitions/$id';
+  static String competitionRunEndpoint(int id) => '/admin/competitions/$id/run';
+  static String competitionStateEndpoint(int id) =>
+      '/admin/competitions/$id/state';
+  static String competitionClearEndpoint(int id) =>
+      '/admin/competitions/$id/test-entries/clear';
+  static String competitionDrawEndpoint(int id) =>
+      '/admin/competitions/$id/draw';
+  static String competitionLeftOutEndpoint(int id, int token) =>
+      '/admin/competitions/$id/left-out/$token';
+  static String quizEpisodeEndpoint(int id, int episode) =>
+      '/competitions/$id/episodes/$episode';
+  static String quizEntryEndpoint(int id, int episode) =>
+      '/competitions/$id/episodes/$episode/entry';
+  static String quizRulesEndpoint(int id) => '/competitions/$id/rules';
   static String competitionCopyEndpoint(int id) =>
       '/admin/competitions/$id/copy';
   static String competitionQuestionsEndpoint(int id, int episode) =>

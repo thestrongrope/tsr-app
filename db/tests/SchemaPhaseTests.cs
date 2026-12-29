@@ -25,13 +25,16 @@ public sealed class SchemaPhaseTests
         "content.latest_videos", "platform.report_runs", "platform.report_messages", "platform.made_reports", "platform.made_report_versions", "platform.report_questions",
         "identity.app_connections", "identity.app_connection_keys", "classes.syllabus_copy_requests",
         "assessment.competitions", "assessment.competition_episodes", "assessment.competition_questions",
+        "assessment.competition_entries", "assessment.competition_winners", "assessment.competition_left_out",
     ];
 
     private const string History = "__ef_migrations_history";
 
     private static readonly string[] ExpectedDeleteActions =
     [
-        "FK_competition_episodes_competitions_competition_id c", "FK_competition_questions_competition_episodes_episode_id c",
+        "FK_competition_entries_competition_episodes_episode_id c", "FK_competition_episodes_competitions_competition_id c",
+        "FK_competition_left_out_competitions_competition_id c", "FK_competition_questions_competition_episodes_episode_id c",
+        "FK_competition_winners_competitions_competition_id c",
         "fk_notifier_sent_run c", "fk_syllabus_level r", "fk_user_notifications_notification c",
     ];
 
@@ -74,7 +77,7 @@ public sealed class SchemaPhaseTests
     public async Task Foreign_keys_inside_the_new_schemas_delete_as_PHP_declares_them()
     {
         // PHP names ON DELETE CASCADE for two keys and nothing for the syllabus one, which is RESTRICT: a level in use cannot be removed.
-        // The two competition keys are ours: a removed episode takes its questions with it.
+        // The competition keys are ours: a removed quiz or episode takes its questions, entries and lists with it.
         var keys = await ColumnAsync(
             "select c.conname || ' ' || c.confdeltype::text from pg_constraint c join pg_namespace n on n.oid = c.connamespace "
             + "where c.contype = 'f' and n.nspname in ('classes', 'assessment', 'notifications')");

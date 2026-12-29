@@ -1,0 +1,437 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:the_strong_rope/core/models/user.dart';
+import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/core/router/route_config.dart';
+import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
+import 'package:the_strong_rope/features/grand_quiz/models/competition_quiz.dart';
+import 'package:the_strong_rope/features/grand_quiz/models/quiz_info.dart';
+import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
+import 'package:the_strong_rope/features/grand_quiz/repositories/competition_quiz_repository.dart';
+import 'package:the_strong_rope/features/grand_quiz/repositories/grand_quiz_repository.dart';
+import 'package:the_strong_rope/features/grand_quiz/screens/competition_quiz_screen.dart';
+import 'package:the_strong_rope/features/grand_quiz/screens/competition_rules_screen.dart';
+import 'package:the_strong_rope/features/grand_quiz/widgets/grand_quiz_banner.dart';
+
+Map<String, dynamic> _episode({
+  String state = 'open',
+  bool canWin = true,
+  String? reason,
+  Map<String, dynamic>? result,
+}) => {
+  'competition_id': 3,
+  'episode': 1,
+  'title': 'Synthetic quiz',
+  'starts_at': '2027-01-02T21:00:00+05:30',
+  'ends_at': '2027-01-02T22:30:00+05:30',
+  'server_time': '2027-01-02T21:00:00+05:30',
+  'state': state,
+  'can_win': canWin,
+  'reason': reason,
+  'questions': state == 'open'
+      ? [
+          {
+            'id': 11,
+            'text': 'One?',
+            'options': ['Yes', 'No'],
+          },
+          {
+            'id': 12,
+            'text': 'Two?',
+            'options': ['Up', 'Down'],
+          },
+        ]
+      : null,
+  'result': result,
+};
+
+final _entered = _episode(
+  state: 'entered',
+  result: {
+    'correct': 1,
+    'questions': 2,
+    'passed': false,
+    'answers': [
+      {
+        'id': 11,
+        'text': 'One?',
+        'options': ['Yes', 'No'],
+        'your_option': 2,
+        'correct_option': 1,
+      },
+      {
+        'id': 12,
+        'text': 'Two?',
+        'options': ['Up', 'Down'],
+        'your_option': null,
+        'correct_option': 2,
+      },
+    ],
+  },
+);
+
+class _Quiz implements CompetitionQuizRepository {
+  _Quiz(this.view);
+
+  Map<String, dynamic> view;
+  Object? failure;
+  int reads = 0;
+  final sent = <Map<int, int>>[];
+
+  @override
+  Future<QuizEpisodeView> episode(int id, int number) async {
+    reads++;
+    return QuizEpisodeView.fromJson(view);
+  }
+
+  @override
+  Future<QuizEpisodeView> enter(
+    int id,
+    int number,
+    Map<int, int> answers,
+  ) async {
+    sent.add(Map.of(answers));
+    if (failure case final failed?) throw failed;
+    return QuizEpisodeView.fromJson(view = _entered);
+  }
+
+  @override
+  Future<QuizRules> rules(int id) async => QuizRules.fromJson({
+    'title': 'Rules of Synthetic quiz',
+    'intro': 'This quiz is for learning.',
+    'sections': [
+      {
+        'heading': 'Taking part',
+        'lines': ['Sign in with your TSR account.'],
+      },
+    ],
+    'added_text': 'Words of the team.',
+  });
+}
+
+Future<void> _show(WidgetTester tester, _Quiz quiz, Widget screen) async {
+  tester.view.physicalSize = const Size(800, 3000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [competitionQuizRepositoryProvider.overrideWithValue(quiz)],
+      child: MaterialApp(home: screen),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(Key(key)));
+  await tester.pumpAndSettle();
+}
+
+/// What `GET /quiz/info` answers a member while our quiz is live.
+final _home = {
+  'type': 'grand',
+  'name': 'Synthetic quiz',
+  'status': 'live',
+  'message': 'Quiz is now live! Click the link to participate.',
+  'auth': {'method': 'firebase', 'can_register': true},
+  'episodes': {
+    'total': 1,
+    'current_day': 1,
+    'current_episode': 1,
+    'list': [
+      {
+        'id': 1,
+        'number': 1,
+        'status': 'live',
+        'form_id': '3',
+        'participation': {
+          'form_id': '3',
+          'form_base_url': 'https://app.example.invalid/quiz/3/1',
+        },
+      },
+    ],
+  },
+  'competition_id': 3,
+  'rules_url': 'https://app.example.invalid/quiz/3/rules',
+};
+
+class _Home extends GrandQuizRepository {
+  _Home([Map<String, dynamic>? answer]) : answer = answer ?? _home;
+
+  final Map<String, dynamic> answer;
+
+  @override
+  Future<QuizInfoResponse> getQuizInfo({
+    User? currentUser,
+    bool forceRefresh = false,
+  }) async => QuizInfoResponse(success: true, data: QuizInfo.fromJson(answer));
+}
+
+const _screen = CompetitionQuizScreen(id: 3, episode: 1);
+
+void main() {
+  // Every phone still open at the end of a live quiz: a read a second each
+  // would be a thousand calls a second.
+  testWidgets('after the end the episode is read once, then every 30 seconds', (
+    tester,
+  ) async {
+    final quiz = _Quiz(
+      _episode()..['server_time'] = '2027-01-02T22:29:58+05:30',
+    );
+    await _show(tester, quiz, _screen);
+    await _tap(tester, 'quiz-start');
+    quiz.view = _episode()..['server_time'] = '2027-01-02T22:30:00+05:30';
+    quiz.reads = 0;
+
+    for (var second = 0; second < 62; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    // At the end (2 s), then 30 and 60 seconds after it.
+    expect(quiz.reads, 3);
+  });
+
+  testWidgets('a member starts, answers, sends and sees the result', (
+    tester,
+  ) async {
+    final quiz = _Quiz(_episode());
+    await _show(tester, quiz, _screen);
+
+    expect(find.text('Synthetic quiz'), findsWidgets);
+    expect(
+      find.text('Closes on 2 January 2027 at 10:30 PM (India time).'),
+      findsOneWidget,
+    );
+    expect(find.text('One?'), findsNothing);
+    await _tap(tester, 'quiz-start');
+    expect(find.text('Time left: 1 h 30 min'), findsOneWidget);
+    await _tap(tester, 'quiz-option-11-2');
+    await _tap(tester, 'quiz-send');
+    expect(
+      find.text('1 question has no answer. It counts as wrong.'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'quiz-send-confirm');
+
+    expect(quiz.sent, [
+      {11: 2},
+    ]);
+    expect(find.text('Your entry was received.'), findsOneWidget);
+    expect(find.text('You scored 1 out of 2.'), findsOneWidget);
+    expect(find.text('Your answer: No'), findsOneWidget);
+    expect(find.text('Correct answer: Yes'), findsOneWidget);
+    expect(find.text('Your answer: none'), findsOneWidget);
+  });
+
+  testWidgets('a failed send keeps the answers and offers to send again', (
+    tester,
+  ) async {
+    final quiz = _Quiz(_episode())..failure = const ApiException('offline', 0);
+    await _show(tester, quiz, _screen);
+    await _tap(tester, 'quiz-start');
+    await _tap(tester, 'quiz-option-11-1');
+    await _tap(tester, 'quiz-option-12-2');
+    await _tap(tester, 'quiz-send');
+
+    expect(find.text('Send again'), findsOneWidget);
+    quiz.failure = const ApiException('This quiz has closed.', 409);
+    await _tap(tester, 'quiz-send');
+    expect(find.text('This quiz has closed.'), findsOneWidget);
+    quiz.failure = null;
+    await _tap(tester, 'quiz-send');
+
+    expect(quiz.sent, hasLength(3));
+    expect(quiz.sent.last, {11: 1, 12: 2});
+    expect(find.text('Your entry was received.'), findsOneWidget);
+  });
+
+  testWidgets('a refusal is dropped once the end is moved', (tester) async {
+    final quiz = _Quiz(_episode())
+      ..failure = const ApiException('This quiz has closed.', 409);
+    await _show(tester, quiz, _screen);
+    await _tap(tester, 'quiz-start');
+    await _tap(tester, 'quiz-option-11-1');
+    await _tap(tester, 'quiz-option-12-2');
+    await _tap(tester, 'quiz-send');
+    expect(find.byKey(const Key('quiz-message')), findsOneWidget);
+
+    quiz.view = {..._episode(), 'ends_at': '2027-01-03T22:30:00+05:30'};
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('quiz-message')), findsNothing);
+  });
+
+  testWidgets('who cannot win is told why before starting', (tester) async {
+    await _show(
+      tester,
+      _Quiz(_episode(canWin: false, reason: 'You won recently.')),
+      _screen,
+    );
+
+    expect(find.text('You won recently.'), findsOneWidget);
+    expect(find.byKey(const Key('quiz-start')), findsOneWidget);
+  });
+
+  for (final (state, sentence) in [
+    ('excluded', 'You cannot enter from here.'),
+    ('upcoming', 'This quiz has not opened yet.'),
+    ('closed', 'This quiz has closed.'),
+  ]) {
+    testWidgets('a $state quiz offers no start', (tester) async {
+      await _show(
+        tester,
+        _Quiz(
+          _episode(state: state, reason: state == 'excluded' ? sentence : null),
+        ),
+        _screen,
+      );
+
+      expect(find.text(sentence), findsOneWidget);
+      expect(find.byKey(const Key('quiz-start')), findsNothing);
+    });
+  }
+
+  testWidgets('the rules page shows the sentences and the added text', (
+    tester,
+  ) async {
+    await _show(tester, _Quiz(_episode()), const CompetitionRulesScreen(id: 3));
+
+    expect(find.text('Rules of Synthetic quiz'), findsOneWidget);
+    expect(find.text('Taking part'), findsOneWidget);
+    expect(find.text('Sign in with your TSR account.'), findsOneWidget);
+    expect(find.text('Words of the team.'), findsOneWidget);
+  });
+
+  test('the quiz links are app links and only the rules are public', () {
+    expect(AppRoutes.isAppLink('/quiz/3/1'), isTrue);
+    expect(AppRoutes.isAppLink('/quiz/3/rules'), isTrue);
+    expect(AppRoutes.isAppLink('/quizzes/3'), isFalse);
+    expect(AppRoutes.isPublicRoute('/quiz/3/rules'), isTrue);
+    expect(AppRoutes.isPublicRoute('/quiz/3/1'), isFalse);
+  });
+
+  for (final path in ['/quiz/3/1', '/quiz/3/rules']) {
+    // A link that sends a guest to sign-in comes back with nothing under it.
+    testWidgets('$path opened as the only screen offers Home', (tester) async {
+      final router = GoRouter(
+        initialLocation: path,
+        routes: [
+          GoRoute(
+            path: AppRoutes.home,
+            builder: (context, state) => const Text('Home screen'),
+          ),
+          GoRoute(
+            path: '/quiz/:id/rules',
+            builder: (context, state) => const CompetitionRulesScreen(id: 3),
+          ),
+          GoRoute(
+            path: '/quiz/:id/:episode',
+            builder: (context, state) =>
+                const CompetitionQuizScreen(id: 3, episode: 1),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            competitionQuizRepositoryProvider.overrideWithValue(
+              _Quiz(_episode()),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Home'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Home screen'), findsOneWidget);
+    });
+  }
+
+  testWidgets('the banner of our live quiz opens it in the app', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(
+            body: SingleChildScrollView(child: GrandQuizBanner()),
+          ),
+        ),
+        GoRoute(
+          path: '/quiz/:id/:episode',
+          builder: (_, state) {
+            opened.add(state.uri.path);
+            return const Scaffold();
+          },
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(
+            const User(
+              id: 1,
+              token: 900001,
+              email: 'a@demo.invalid',
+              name: 'Member',
+              roleId: 0,
+            ),
+          ),
+          grandQuizRepositoryProvider.overrideWithValue(_Home()),
+        ],
+        child: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _tap(tester, 'quiz-banner-action');
+    expect(opened, ['/quiz/3/1']);
+  });
+
+  // TC-R15-01: an installed build knows no competition_id. It opens the
+  // address the answer's participation names, as it opens a Google form.
+  testWidgets('the fields an installed build reads lead to the quiz', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(null),
+          grandQuizRepositoryProvider.overrideWithValue(
+            _Home(Map.of(_home)..remove('competition_id')),
+          ),
+        ],
+        child: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: GrandQuizBanner(open: (url) async => opened.add(url)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _tap(tester, 'quiz-banner-action');
+
+    expect(opened, ['https://app.example.invalid/quiz/3/1']);
+  });
+}

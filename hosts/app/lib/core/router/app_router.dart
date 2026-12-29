@@ -14,6 +14,8 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/auth/models/auth_state.dart';
+import '../../features/grand_quiz/screens/competition_quiz_screen.dart';
+import '../../features/grand_quiz/screens/competition_rules_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/providers/recent_actions_provider.dart';
 import '../../features/home/services/recent_actions_observer.dart';
@@ -624,7 +626,9 @@ String? _handleRedirect(
       // The app was opened by a join or article link: show it, which needs
       // no account to look at.
       if (pending != null &&
-          (AppRoutes.isJoinLink(pending) || AppRoutes.isArticleLink(pending))) {
+          (AppRoutes.isJoinLink(pending) ||
+              AppRoutes.isArticleLink(pending) ||
+              AppRoutes.isQuizRulesLink(pending))) {
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
@@ -633,6 +637,7 @@ String? _handleRedirect(
       if (pending != null &&
           (AppRoutes.isClassesLink(Uri.parse(pending).path) ||
               AppRoutes.isMcqLink(pending) ||
+              AppRoutes.isQuizLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
               AppRoutes.isGuideLink(pending) ||
@@ -843,6 +848,22 @@ List<RouteBase> buildRoutes(
       name: RouteNames.mcqLink,
       builder: (context, state) =>
           McqLinkScreen(code: state.pathParameters['code']!),
+    ),
+
+    // A quiz of our own: its rules (public), then the quiz. The rules come
+    // first, or "rules" would be read as an episode.
+    GoRoute(
+      path: AppRoutes.competitionRules,
+      builder: (context, state) => CompetitionRulesScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.competitionQuiz,
+      builder: (context, state) => CompetitionQuizScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+        episode: int.tryParse(state.pathParameters['episode']!) ?? 0,
+      ),
     ),
 
     // A join link (#815-#817): shows the class the link names.
