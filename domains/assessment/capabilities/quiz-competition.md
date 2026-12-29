@@ -38,7 +38,7 @@ A quiz admin prepares a Grand or Mega quiz in our own app, without Google. A qui
 `quiz:admin` (the super admin role and named grants). No scope. Limits: questions up to 50 an episode, text up to 1,000 characters, option up to 300; prizes up to 10, label 1 to 60, 1 to 1,000 winners; passing score 1 to 100 percent (100 when new); pictures are `https` addresses; colours are `#rrggbb`; a request body is at most 1 MB.
 
 ## 6. Interfaces
-- **Screens:** Quiz admin, section "Quizzes on our own platform" (`hosts/app/lib/features/admin/widgets/competition_list.dart`); the quiz editor and an episode's questions (`screens/competition_*.dart`). Dates are typed and shown in India time. Made for web and desktop; usable on a phone. Journey: `integration_test/personas/persona_super_admin_prepares_a_quiz_test.dart`.
+- **Screens:** Quiz admin, section "Quizzes on our own platform" (`hosts/app/lib/features/admin/widgets/competition_list.dart`); the quiz editor and an episode's questions (`screens/competition_*.dart`). Dates are typed and shown in India time. Made for web and desktop; usable on a phone. A refused save names the field as the screen does, in a plain sentence. Journeys: `integration_test/personas/persona_super_admin_prepares_a_quiz_test.dart`, `persona_super_admin_quiz_preparing_cases_test.dart`, `persona_gents_admin_no_quiz_admin_test.dart`.
 - **API:** `/admin/competitions`, `/admin/competitions/{id}`, `.../copy`, `.../episodes/{number}/questions` (contract: `spec/tests/admin-competitions-new-api.hurl`, run by `tools/contract-sheets.sh`).
 - **Events:** publishes `assessment.competition_changed`.
 

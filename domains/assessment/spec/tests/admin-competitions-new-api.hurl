@@ -94,7 +94,7 @@ Authorization: {{auth_sheets_quiz}}
 {"version": 2, "questions": [{"text": "Which?", "options": ["This", "That"]}]}
 HTTP 422
 [Asserts]
-jsonpath "$.detail" == "questions[0].correct_option must be the number of one of its options"
+jsonpath "$.detail" == "Question 1: mark the correct option."
 
 PUT {{base_url}}/admin/competitions/{{grand}}/episodes/1/questions
 Authorization: {{auth_sheets_quiz}}

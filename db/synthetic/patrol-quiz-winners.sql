@@ -25,3 +25,6 @@ VALUES
 ON CONFLICT (name) DO UPDATE SET document = excluded.document, updated_at = now();
 
 DELETE FROM assessment.quiz_state WHERE name IN ('winners', 'winners_replaced');
+
+-- Quizzes of our own (#199) also survive a reset; a journey finds its quiz by title, so each starts with none. Their episodes and questions go too.
+DELETE FROM assessment.competitions;

@@ -166,7 +166,7 @@ public sealed class CompetitionTests
 
         var reply = await Put(quiz, body => body["passing_percent"] = 101);
 
-        Assert.That((reply.Status, reply.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "passing_percent must be between 1 and 100")));
+        Assert.That((reply.Status, reply.Detail), Is.EqualTo((HttpStatusCode.UnprocessableEntity, "The passing score must be between 1 and 100.")));
         Assert.That(Version(await Read(quiz)), Is.EqualTo(1));
         Assert.That((await Put(quiz, body => body.Remove("version"))).Detail, Is.EqualTo("version is required"));
     }

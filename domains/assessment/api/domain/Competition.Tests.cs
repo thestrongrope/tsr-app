@@ -26,10 +26,11 @@ public sealed class CompetitionCheckTests
         Assert.That(save.Settings.MinimumEpisodes, Is.Null, "none set: all of them");
     }
 
-    [TestCase(0, "passing_percent")]
-    [TestCase(101, "passing_percent")]
-    public void A_passing_score_outside_1_to_100_is_refused(int percent, string field) =>
-        Assert.That(Refused(Sent() with { PassingPercent = percent }), Does.Contain(field));
+    [TestCase(0)]
+    [TestCase(101)]
+    [TestCase(null)]
+    public void A_passing_score_outside_1_to_100_is_refused(int? percent) =>
+        Assert.That(Refused(Sent() with { PassingPercent = percent }), Is.EqualTo("The passing score must be between 1 and 100."));
 
     [TestCase(1)]
     [TestCase(100)]
@@ -39,11 +40,11 @@ public sealed class CompetitionCheckTests
     [Test]
     public void Prizes_are_at_most_10_with_a_label_of_60_and_1_to_1000_winners()
     {
-        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize("P", 1), 11)] }), Does.Contain("prizes"));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize(new string('p', 61), 1)] }), Does.Contain("prizes[0].label"));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize(" ", 1)] }), Does.Contain("prizes[0].label"));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 0)] }), Does.Contain("prizes[0].winners"));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 1001)] }), Does.Contain("prizes[0].winners"));
+        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize("P", 1), 11)] }), Is.EqualTo("There can be at most 10 prizes."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize(new string('p', 61), 1)] }), Is.EqualTo("Prize 1: type the prize, up to 60 characters."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize(" ", 1)] }), Is.EqualTo("Prize 1: type the prize, up to 60 characters."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 0)] }), Is.EqualTo("Prize 1: the number of winners must be between 1 and 1000."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 1), new Prize("Q", 1001)] }), Is.EqualTo("Prize 2: the number of winners must be between 1 and 1000."));
         Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize(new string('p', 60), 1000), 10)] }), Is.Null);
         Assert.That(Refused(Sent() with { Prizes = [new Prize("P", null)] }), Is.Null, "saved as a draft; readiness names it");
     }
@@ -51,12 +52,15 @@ public sealed class CompetitionCheckTests
     [Test]
     public void A_colour_that_is_not_rrggbb_a_picture_that_is_not_https_and_a_time_without_its_offset_are_refused()
     {
-        Assert.That(Refused(Sent() with { Colors = CompetitionColors.Default with { Odd = "#fff" } }), Does.Contain("colors.odd"));
+        Assert.That(Refused(Sent() with { Colors = CompetitionColors.Default with { Odd = "#fff" } }), Is.EqualTo("Colour odd must look like #a1b2c3."));
+        Assert.That(Refused(Sent() with { Colors = CompetitionColors.Default with { SubHeading = "" } }), Is.EqualTo("Colour sub heading must look like #a1b2c3."));
         Assert.That(Refused(Sent() with { Colors = null }), Does.Contain("colors"));
-        Assert.That(Refused(Sent() with { BannerUrl = "http://example.invalid/b.png" }), Does.Contain("banner_url"));
-        Assert.That(Refused(Sent() with { WinnersFrameUrl = "https://example.invalid/a b.png" }), Does.Contain("winners_frame_url"));
+        Assert.That(Refused(Sent() with { BannerUrl = "http://example.invalid/b.png" }), Is.EqualTo("The banner picture must be an https address."));
+        Assert.That(Refused(Sent() with { WinnersFrameUrl = "https://example.invalid/a b.png" }), Is.EqualTo("The winners frame picture must be an https address."));
         Assert.That(Refused(Sent() with { EndsAt = "2027-01-20T22:00:00" }), Does.Contain("ends_at"));
-        Assert.That(Refused(Sent() with { Title = "a\0b" }), Does.Contain("title"));
+        Assert.That(Refused(Sent() with { Title = "a\0b" }), Is.EqualTo("The title holds a character that cannot be saved."));
+        Assert.That(Refused(Sent() with { Series = "a\0b" }), Is.EqualTo("The series holds a character that cannot be saved."));
+        Assert.That(Refused(Sent() with { ExcludedCountries = ["a\0b"] }), Is.EqualTo("An excluded country holds a character that cannot be saved."));
     }
 
     [Test]
@@ -72,16 +76,17 @@ public sealed class CompetitionCheckTests
     {
         Assert.That(Refused(Sent(0)), Does.Contain("episodes"));
         var thirtyOne = Sent() with { Episodes = [.. Enumerable.Repeat(new EpisodeInput(null, null), 31)] };
-        Assert.That(Refused(thirtyOne), Does.Contain("episodes"));
+        Assert.That(Refused(thirtyOne), Is.EqualTo("A Mega quiz can have at most 30 episodes."));
         Assert.That(Refused(thirtyOne with { Episodes = [.. Enumerable.Repeat(new EpisodeInput(null, null), 30)] }), Is.Null);
-        Assert.That(Refused(Sent(2) with { EndsAt = "2027-01-03T21:00:00+05:30" }), Does.Contain("episodes[1].starts_at"));
+        Assert.That(Refused(Sent(2) with { EndsAt = "2027-01-03T21:00:00+05:30" }), Is.EqualTo("Episode 2 must start before the winner announcement."));
+        Assert.That(Refused(Sent() with { EndsAt = "2027-01-02T21:00:00+05:30" }, Competition.Grand), Is.EqualTo("The quiz must start before it ends."));
     }
 
     [Test]
     public void The_minimum_is_1_to_the_number_of_episodes()
     {
-        Assert.That(Refused(Sent(10) with { MinimumEpisodes = 0 }), Does.Contain("minimum_episodes"));
-        Assert.That(Refused(Sent(10) with { MinimumEpisodes = 11 }), Does.Contain("minimum_episodes"));
+        Assert.That(Refused(Sent(10) with { MinimumEpisodes = 0 }), Is.EqualTo("Episodes to pass for the overall prizes must be between 1 and 10."));
+        Assert.That(Refused(Sent(10) with { MinimumEpisodes = 11 }), Is.EqualTo("Episodes to pass for the overall prizes must be between 1 and 10."));
         Assert.That(CompetitionCheck.Settings(Competition.Mega, Sent(10) with { MinimumEpisodes = 1 }).Value!.Settings.MinimumEpisodes, Is.EqualTo(1));
         Assert.That(CompetitionCheck.Settings(Competition.Mega, Sent(10) with { MinimumEpisodes = 10 }).Value!.Settings.MinimumEpisodes, Is.EqualTo(10));
     }
@@ -96,24 +101,26 @@ public sealed class CompetitionCheckTests
         Assert.That(CompetitionCheck.Questions([Question(2, 2), Question(6, 6)]).Value, Has.Count.EqualTo(2));
 
     [Test]
-    public void A_question_without_a_correct_option_among_its_options_is_refused_by_name()
+    public void A_question_without_a_correct_option_among_its_options_is_refused_by_its_number()
     {
-        Assert.That(RefusedQuestions(Question(), Question(null)), Does.Contain("questions[1].correct_option"));
-        Assert.That(RefusedQuestions(Question(0)), Does.Contain("questions[0].correct_option"));
-        Assert.That(RefusedQuestions(Question(3, 2)), Does.Contain("questions[0].correct_option"));
+        Assert.That(RefusedQuestions(Question(), Question(null)), Is.EqualTo("Question 2: mark the correct option."));
+        Assert.That(RefusedQuestions(Question(0)), Is.EqualTo("Question 1: mark the correct option."));
+        Assert.That(RefusedQuestions(Question(3, 2)), Is.EqualTo("Question 1: mark the correct option."));
     }
 
     [Test]
     public void Questions_stay_inside_their_limits()
     {
-        Assert.That(RefusedQuestions([.. Enumerable.Repeat(Question(), 51)]), Does.Contain("questions"));
-        Assert.That(RefusedQuestions(Question(1, 1)), Does.Contain("questions[0].options"));
-        Assert.That(RefusedQuestions(Question(1, 7)), Does.Contain("questions[0].options"));
-        Assert.That(RefusedQuestions(Question() with { Text = new string('q', 1001) }), Does.Contain("questions[0].text"));
-        Assert.That(RefusedQuestions(Question() with { Text = " " }), Does.Contain("questions[0].text"));
-        Assert.That(RefusedQuestions(Question() with { Options = ["a", new string('o', 301)] }), Does.Contain("questions[0].options[1]"));
-        Assert.That(RefusedQuestions(Question() with { Options = ["a", null] }), Does.Contain("questions[0].options[1]"));
+        const string text = "Question 1: type the question, up to 1000 characters.";
+        const string option = "Question 1: fill in option 2, up to 300 characters.";
+        Assert.That(RefusedQuestions([.. Enumerable.Repeat(Question(), 51)]), Is.EqualTo("An episode can have at most 50 questions."));
+        Assert.That(RefusedQuestions(Question(1, 1)), Is.EqualTo("Question 1: give 2 to 6 options."));
+        Assert.That(RefusedQuestions(Question(1, 7)), Is.EqualTo("Question 1: give 2 to 6 options."));
+        Assert.That(RefusedQuestions(Question() with { Text = new string('q', 1001) }), Is.EqualTo(text));
+        Assert.That(RefusedQuestions(Question() with { Text = " " }), Is.EqualTo(text));
+        Assert.That(RefusedQuestions(Question() with { Options = ["a", new string('o', 301)] }), Is.EqualTo(option));
+        Assert.That(RefusedQuestions(Question() with { Options = ["a", null] }), Is.EqualTo(option));
         Assert.That(RefusedQuestions([.. Enumerable.Repeat(Question() with { Text = new string('q', 1000) }, 50)]), Is.Null);
-        Assert.That(CompetitionCheck.Questions(null).Error, Does.Contain("questions"));
+        Assert.That(CompetitionCheck.Questions(null).Error, Is.EqualTo("questions is required"));
     }
 }

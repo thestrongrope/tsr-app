@@ -94,15 +94,20 @@ class CompetitionForm {
     try {
       return indiaIso(field.text);
     } on FormatException {
-      throw FormatException('$name: Type a date and time as 2027-01-05 19:00.');
+      throw FormatException('$name: type a date and time as 2027-01-05 19:00.');
     }
   }
 
-  static int? _number(TextEditingController field, String name) {
+  /// The most the server reads as a number.
+  static const _maxNumber = 2147483647;
+
+  static int? _number(TextEditingController field, String refusal) {
     final text = field.text.trim();
     if (text.isEmpty) return null;
     final number = int.tryParse(text);
-    if (number == null) throw FormatException('$name: type a whole number.');
+    if (number == null || number.abs() > _maxNumber) {
+      throw FormatException(refusal);
+    }
     return number;
   }
 
@@ -121,26 +126,41 @@ class CompetitionForm {
     'winners_frame_url': _textOrNull(frame),
     'colors': colors.map((name, field) => MapEntry(name, field.text.trim())),
     'registration_at': _time(registration, 'Registration opens'),
-    'ends_at': _time(ends, 'End'),
+    'ends_at': _time(
+      ends,
+      quiz.isMega ? 'Winner announcement episode starts' : 'Quiz ends',
+    ),
     'leaves_home_at': _time(leaves, 'Leaves the Home screen'),
-    'passing_percent': _number(passing, 'Passing score'),
+    'passing_percent': _number(
+      passing,
+      'Passing score (percent): type a whole number.',
+    ),
     'prizes': [
-      for (final prize in prizes)
+      for (final (index, prize) in prizes.indexed)
         {
           'label': prize.label.text,
-          'winners': _number(prize.winners, 'Winners'),
+          'winners': _number(
+            prize.winners,
+            'Prize ${index + 1}: the number of winners must be a whole number.',
+          ),
         },
     ],
     'excluded_countries': [
       for (final line in countries.text.split('\n'))
         if (line.trim().isNotEmpty) line.trim(),
     ],
-    'minimum_episodes': _number(minimum, 'Episodes to pass'),
+    'minimum_episodes': _number(
+      minimum,
+      'Episodes to pass for the overall prizes: type a whole number.',
+    ),
     'episodes': [
       for (final (index, episode) in episodes.indexed)
         {
           'id': episode.id,
-          'starts_at': _time(episode.start, 'Episode ${index + 1} start'),
+          'starts_at': _time(
+            episode.start,
+            quiz.isMega ? 'Episode ${index + 1} starts' : 'Quiz starts',
+          ),
         },
     ],
     'remove_questions': _removeQuestions,

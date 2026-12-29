@@ -70,7 +70,10 @@ internal sealed record CompetitionSave(int Version, Competition Settings, IReadO
 /// <summary>The body of a save of one episode's questions.</summary>
 internal sealed record QuestionsInput(int? Version, IReadOnlyList<CompetitionQuestion?>? Questions);
 
-/// <summary>The checks of a sent quiz (pure). A refusal names the field.</summary>
+/// <summary>
+/// The checks of a sent quiz (pure). A refusal a quiz admin can reach from the screens is a sentence that names the thing as the screen does, and never
+/// holds a question's or an option's text; one only a wrong client can cause names the field.
+/// </summary>
 internal static partial class CompetitionCheck
 {
     private const int MaxPrizes = 10;
@@ -120,51 +123,56 @@ internal static partial class CompetitionCheck
     {
         if (sent is null || sent.Count > MaxQuestions)
         {
-            return Result.Fail<IReadOnlyList<CompetitionQuestion>>($"questions must be a list of at most {MaxQuestions}");
+            return Result.Fail<IReadOnlyList<CompetitionQuestion>>(sent is null ? "questions is required" : $"An episode can have at most {MaxQuestions} questions.");
         }
 
-        var error = sent.Select((question, i) => Question(question, $"questions[{i}]")).FirstOrDefault(e => e is not null);
+        var error = sent.Select((question, i) => Question(question, i + 1)).FirstOrDefault(e => e is not null);
         return error is null
             ? Result.Ok<IReadOnlyList<CompetitionQuestion>>([.. sent.Select(q => q!)])
             : Result.Fail<IReadOnlyList<CompetitionQuestion>>(error);
     }
 
-    private static string? Question(CompetitionQuestion? question, string field)
+    private static string? Question(CompetitionQuestion? question, int number)
     {
         if (question is null)
         {
-            return $"{field} is empty";
+            return $"questions[{number - 1}] is empty";
         }
 
         if (question.Options is not { Count: >= MinOptions and <= MaxOptions } options)
         {
-            return $"{field}.options must be {MinOptions} to {MaxOptions} options";
+            return $"Question {number}: give {MinOptions} to {MaxOptions} options.";
         }
 
-        var optionError = options.Select((option, i) => Required(option, MaxOptionText, $"{field}.options[{i}]")).FirstOrDefault(e => e is not null);
-        return Required(question.Text, MaxQuestionText, $"{field}.text")
-            ?? optionError
-            ?? (question.CorrectOption is { } correct && correct >= 1 && correct <= options.Count ? null : $"{field}.correct_option must be the number of one of its options");
+        if (!Fits(question.Text, MaxQuestionText))
+        {
+            return $"Question {number}: type the question, up to {MaxQuestionText} characters.";
+        }
+
+        var wrong = options.Select((option, i) => (option, i)).Where(o => !Fits(o.option, MaxOptionText)).Select(o => (int?)o.i + 1).FirstOrDefault();
+        if (wrong is not null)
+        {
+            return $"Question {number}: fill in option {wrong}, up to {MaxOptionText} characters.";
+        }
+
+        return question.CorrectOption is { } correct && correct >= 1 && correct <= options.Count ? null : $"Question {number}: mark the correct option.";
     }
 
-    private static string? Required(string? text, int max, string field) =>
-        string.IsNullOrWhiteSpace(text) || text.Length > max || text.Contains('\0', StringComparison.Ordinal)
-            ? $"{field} must be 1 to {max} characters"
-            : null;
+    private static bool Fits(string? text, int max) =>
+        !string.IsNullOrWhiteSpace(text) && text.Length <= max && !text.Contains('\0', StringComparison.Ordinal);
 
     private static string? Filled(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     // The database refuses a NUL, so it is refused here with the field's name.
-    private static string? NoNul(string? text, string field) =>
-        text is not null && text.Contains('\0', StringComparison.Ordinal) ? $"{field} holds a character that cannot be saved" : null;
+    private static string? NoNul(string? text, string name) =>
+        text is not null && text.Contains('\0', StringComparison.Ordinal) ? $"{name} holds a character that cannot be saved." : null;
 
-    private static string? Picture(string? address, string field) =>
-        Filled(address) is null || QuizOverview.HttpsAddress(address) is not null ? null : $"{field} must be an https address";
+    private static string? Picture(string? address, string name) =>
+        NoNul(address, name) ?? (Filled(address) is null || QuizOverview.HttpsAddress(address) is not null ? null : $"{name} must be an https address.");
 
     private static string? Texts(CompetitionInput input) =>
-        NoNul(input.Title, "title") ?? NoNul(input.Series, "series")
-        ?? NoNul(input.BannerUrl, "banner_url") ?? Picture(input.BannerUrl, "banner_url")
-        ?? NoNul(input.WinnersFrameUrl, "winners_frame_url") ?? Picture(input.WinnersFrameUrl, "winners_frame_url");
+        NoNul(input.Title, "The title") ?? NoNul(input.Series, "The series")
+        ?? Picture(input.BannerUrl, "The banner picture") ?? Picture(input.WinnersFrameUrl, "The winners frame picture");
 
     private static (DateTimeOffset? Value, string? Error) Time(string? text, string field)
     {
@@ -191,19 +199,19 @@ internal static partial class CompetitionCheck
             ("background", colors.Background), ("text", colors.Text), ("heading_text", colors.HeadingText),
         ];
         var wrong = all.FirstOrDefault(c => c.Value is null || !Colour().IsMatch(c.Value)).Name;
-        return wrong is null ? null : $"colors.{wrong} must be #rrggbb";
+        return wrong is null ? null : $"Colour {wrong.Replace('_', ' ')} must look like #a1b2c3.";
     }
 
     private static string? Scoring(CompetitionInput input)
     {
         if (input.PassingPercent is not (>= 1 and <= 100))
         {
-            return "passing_percent must be between 1 and 100";
+            return "The passing score must be between 1 and 100.";
         }
 
         var episodes = input.Episodes?.Count ?? 0;
         return input.MinimumEpisodes is { } minimum && (minimum < 1 || minimum > episodes)
-            ? $"minimum_episodes must be between 1 and the number of episodes ({episodes})"
+            ? $"Episodes to pass for the overall prizes must be between 1 and {episodes}."
             : null;
     }
 
@@ -215,22 +223,33 @@ internal static partial class CompetitionCheck
         }
 
         return prizes.Count > MaxPrizes
-            ? $"prizes must be at most {MaxPrizes}"
-            : prizes.Select((prize, i) => OnePrize(prize, $"prizes[{i}]")).FirstOrDefault(e => e is not null);
+            ? $"There can be at most {MaxPrizes} prizes."
+            : prizes.Select((prize, i) => OnePrize(prize, i + 1)).FirstOrDefault(e => e is not null);
     }
 
-    private static string? OnePrize(Prize? prize, string field) =>
-        Required(prize?.Label, MaxPrizeLabel, $"{field}.label")
-        ?? (prize!.Winners is null or (>= 1 and <= MaxWinners) ? null : $"{field}.winners must be between 1 and {MaxWinners}");
+    private static string? OnePrize(Prize? prize, int number)
+    {
+        if (!Fits(prize?.Label, MaxPrizeLabel))
+        {
+            return $"Prize {number}: type the prize, up to {MaxPrizeLabel} characters.";
+        }
+
+        return prize!.Winners is null or (>= 1 and <= MaxWinners) ? null : $"Prize {number}: the number of winners must be between 1 and {MaxWinners}.";
+    }
 
     private static string? Countries(IReadOnlyList<string?>? countries) =>
-        countries is null || countries.All(c => c is not null && !c.Contains('\0', StringComparison.Ordinal))
-            ? null
-            : "excluded_countries must be a list of country names";
+        countries is null ? null
+        : countries.Any(c => c is null) ? "excluded_countries must be a list of country names"
+        : countries.Select(c => NoNul(c, "An excluded country")).FirstOrDefault(e => e is not null);
 
     private static Result<IReadOnlyList<CompetitionEpisode>> Episodes(string kind, IReadOnlyList<EpisodeInput?>? sent, DateTimeOffset? ends)
     {
         var most = kind == Competition.Grand ? 1 : QuizSettings.MaxEpisodes;
+        if (kind == Competition.Mega && sent?.Count > most)
+        {
+            return Result.Fail<IReadOnlyList<CompetitionEpisode>>($"A Mega quiz can have at most {most} episodes.");
+        }
+
         if (sent is null || sent.Count < 1 || sent.Count > most || sent.Any(e => e is null))
         {
             return Result.Fail<IReadOnlyList<CompetitionEpisode>>(
@@ -240,9 +259,9 @@ internal static partial class CompetitionCheck
         var episodes = new List<CompetitionEpisode>();
         foreach (var (input, index) in sent.Select((e, i) => (e!, i)))
         {
-            var field = $"episodes[{index}].starts_at";
-            var start = Time(input.StartsAt, field);
-            var error = start.Error ?? (start.Value >= ends ? $"{field} must be before the end" : null);
+            var start = Time(input.StartsAt, $"episodes[{index}].starts_at");
+            var late = kind == Competition.Grand ? "The quiz must start before it ends." : $"Episode {index + 1} must start before the winner announcement.";
+            var error = start.Error ?? (start.Value >= ends ? late : null);
             if (error is not null)
             {
                 return Result.Fail<IReadOnlyList<CompetitionEpisode>>(error);

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/features/admin/models/competition.dart';
+import 'package:the_strong_rope/features/admin/models/competition_form.dart';
 import 'package:the_strong_rope/features/admin/models/india_time.dart';
 import 'package:the_strong_rope/features/admin/providers/competition_provider.dart';
 import 'package:the_strong_rope/features/admin/repositories/competition_repository.dart';
@@ -218,8 +219,56 @@ void main() {
 
     expect(repo.saved, isNull);
     expect(
-      find.textContaining('Type a date and time as 2027-01-05 19:00'),
+      find.text('Quiz ends: type a date and time as 2027-01-05 19:00.'),
       findsOneWidget,
+    );
+  });
+
+  test('what cannot be read is named as the screen names it', () {
+    String refusal(String kind, void Function(CompetitionForm) type) {
+      final form = CompetitionForm(_quiz(kind: kind));
+      addTearDown(form.dispose);
+      type(form);
+      try {
+        form.body();
+      } on FormatException catch (e) {
+        return e.message;
+      }
+      return '';
+    }
+
+    const time = 'type a date and time as 2027-01-05 19:00.';
+    expect(
+      refusal(grandKind, (f) => f.episodes.first.start.text = 'x'),
+      'Quiz starts: $time',
+    );
+    expect(
+      refusal(megaKind, (f) => f.episodes.first.start.text = 'x'),
+      'Episode 1 starts: $time',
+    );
+    expect(
+      refusal(megaKind, (f) => f.ends.text = 'x'),
+      'Winner announcement episode starts: $time',
+    );
+    expect(
+      refusal(grandKind, (f) => f.registration.text = 'x'),
+      'Registration opens: $time',
+    );
+    expect(
+      refusal(grandKind, (f) {
+        f.addPrize();
+        f.prizes.first.winners.text = 'two';
+      }),
+      'Prize 1: the number of winners must be a whole number.',
+    );
+    // Too big for the server to read, which would answer in technical words.
+    expect(
+      refusal(grandKind, (f) => f.passing.text = '3000000000'),
+      'Passing score (percent): type a whole number.',
+    );
+    expect(
+      refusal(megaKind, (f) => f.minimum.text = 'x'),
+      'Episodes to pass for the overall prizes: type a whole number.',
     );
   });
 
@@ -261,6 +310,29 @@ void main() {
       {'id': 1, 'starts_at': null},
       {'id': null, 'starts_at': null},
     ]);
+  });
+
+  testWidgets('an episode with one question is asked about in the singular', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()
+      ..quiz = _quiz(
+        kind: megaKind,
+        episodes: const [
+          CompetitionEpisode(id: 1, number: 1),
+          CompetitionEpisode(id: 2, number: 2, questionCount: 1),
+        ],
+      );
+    await _open(tester, repo, const CompetitionEditScreen(id: 7));
+
+    await _tap(tester, 'competition-remove-episode-1');
+
+    expect(
+      find.text(
+        'Episode 2 has 1 question. It is removed with it when you save.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('questions are reached only with nothing unsaved', (

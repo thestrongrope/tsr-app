@@ -105,8 +105,11 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Remove this episode?'),
           content: Text(
-            'Episode ${index + 1} has ${episode.questionCount} questions. '
-            'They are removed with it when you save.',
+            episode.questionCount == 1
+                ? 'Episode ${index + 1} has 1 question. '
+                      'It is removed with it when you save.'
+                : 'Episode ${index + 1} has ${episode.questionCount} questions. '
+                      'They are removed with it when you save.',
           ),
           actions: [
             TextButton(
