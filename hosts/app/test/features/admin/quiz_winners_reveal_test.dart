@@ -99,6 +99,27 @@ void main() {
     expect(find.text('Nowhere'), findsOneWidget);
   });
 
+  testWidgets('a long list is uncovered at the pace of a short one', (
+    tester,
+  ) async {
+    await _open(tester, [
+      for (var rank = 1; rank <= 5; rank++)
+        _winner(2, rank, 'Short $rank', label: 'Second'),
+      for (var rank = 1; rank <= 15; rank++) _winner(1, rank, 'Long $rank'),
+    ]);
+
+    await tester.tap(find.byKey(const Key('reveal-button-2')));
+    await tester.tap(find.byKey(const Key('reveal-button-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 3100));
+    expect(find.text('Short 5'), findsOneWidget);
+    expect(find.text('Long 4'), findsOneWidget);
+    expect(find.text('Long 7'), findsNothing, reason: 'the same pace');
+
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Long 15'), findsOneWidget);
+  });
+
   testWidgets('prizes are uncovered one at a time, highest prize first', (
     tester,
   ) async {

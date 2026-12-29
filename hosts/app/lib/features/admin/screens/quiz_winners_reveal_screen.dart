@@ -324,7 +324,8 @@ class _RevealButtonState extends State<_RevealButton> {
 }
 
 /// One prize: its heading, a Reveal button, and the winners' rows, blank until
-/// revealed and then scrambled into place over three seconds.
+/// revealed and then scrambled into place, at the same pace however many there
+/// are.
 class _PrizeSection extends StatefulWidget {
   const _PrizeSection({
     super.key,
@@ -344,13 +345,22 @@ class _PrizeSection extends StatefulWidget {
 class _PrizeSectionState extends State<_PrizeSection>
     with SingleTickerProviderStateMixin {
   static const _scrambleChars = 'zpxVpasdfh86136░█▒▓>';
+  static const _perWinner = Duration(milliseconds: 600);
+
+  /// A prize with a few winners is not over at once.
+  static const _shortest = Duration(seconds: 3);
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 3),
+    duration: _duration(widget.winners.length),
   );
   final _random = Random();
   bool _started = false;
+
+  static Duration _duration(int winners) {
+    final paced = _perWinner * winners;
+    return paced > _shortest ? paced : _shortest;
+  }
 
   @override
   void dispose() {
