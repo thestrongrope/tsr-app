@@ -74,8 +74,6 @@ order: 1
 
 **Hujjatul Islam wal Muslimeen Aali Janab Maulana Sayed Zeeshan Haider Zaidi Sahab**
 
-Vakil (Representative) of Grand Ayatullah Shaikh Basheer Husain Najafi (d.z.a.)
-
 for his continuous support and guidance.
 
 </div>

@@ -170,7 +170,7 @@ public sealed partial class HomePageTests
             Assert.That(cards, Does.Contain("alt=\"Maulana Zeeshan Haider Zaidi\""));
             Assert.That(cards, Does.Contain("alt=\"Shaikh Mohammad Kazim\""));
             Assert.That(cards, Does.Contain("Naba Cultural Organization, I.R. Iran"));
-            Assert.That(cards, Does.Contain("Vakil of Grand Ayatullah Shaikh Basheer Najafi (d.z.a.)"));
+            Assert.That(cards, Does.Not.Contain("Vakil"));
             Assert.That(cards, Does.Contain("Principal, Hawzah Ilmiyyah Isna Ashariyyah, Kargil"));
             Assert.That(Regex.Count(cards, "Endorsed by"), Is.EqualTo(2));
         });

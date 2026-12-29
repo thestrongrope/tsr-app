@@ -58,6 +58,7 @@ public sealed partial class FixedPageTests
         {
             Assert.That(html, Does.Contain("<style>"));
             Assert.That(html, Does.Contain("id=\"maulana-zeeshan\""));
+            Assert.That(html, Does.Not.Contain("Vakil"));
             Assert.That(html, Does.Contain("id=\"naba-cultural\""));
             Assert.That(html, Does.Contain("id=\"shaikh-kazim\""));
             Assert.That(html, Does.Not.Contain("&lt;div"));
