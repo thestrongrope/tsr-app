@@ -101,6 +101,7 @@ body contains "save_question"
 body contains "run_saved"
 body contains "find_people"
 body contains "find_classes"
+body contains "find_mcqs"
 body contains "\"readOnlyHint\":false"
 
 # 4. TC-REP-R37-01: list, run, ask
@@ -371,6 +372,43 @@ HTTP 200
 [Asserts]
 body contains "\"isError\":true"
 body contains "You may not look up closed classes"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_mcqs", "arguments": {}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "Say which MCQs"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_super}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_mcqs", "arguments": {"publishedFrom": "2026-01-01"}}}
+HTTP 200
+[Asserts]
+body contains "Publishing dates go with a class"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_mcqs", "arguments": {"class": "R2-NO-SUCH"}}}
+HTTP 200
+[Asserts]
+body contains "Class not found"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_mcqs", "arguments": {"name": "no such mcq anywhere"}}}
+HTTP 200
+[Asserts]
+body contains "No MCQ found among those you may see"
 
 DELETE {{base_url}}/connected-apps/{{connection}}
 Authorization: {{auth_r2_super}}
