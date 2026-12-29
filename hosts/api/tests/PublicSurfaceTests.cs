@@ -28,10 +28,10 @@ public sealed class PublicSurfaceTests
         // membership: the module; MemberNames (read interface); IClassEnrolments, the one port classes will supply; MembershipCommands (published commands).
         ["membership"] = ["MembershipModule", "MemberNames", "IClassEnrolments", "MembershipCommands"],
         ["content"] = ["ContentModule"],
-        // classes: the module; ClassReports (the class data reporting runs its saved reports over, already limited to the reader) with its source, what is asked of it and the records it returns.
+        // classes: the module; ClassReports (the class data reporting runs its saved reports over, already limited to the reader) with its source, what is asked of it and the records it returns; ClassLookups (the people and class lookups of a connected AI app) with the same.
         ["classes"] =
         [
-            "ClassesModule", "ClassReports", "AttendanceAsk", "AttendanceData", "AttendanceResult", "AttendedStudent", "AttendedDay", "ClassReportSource", "ClassReportAsk", "ClassReportData", "ClassReportResult", "ReportClass", "ListedClass", "ReportItem", "McqItem", "ClassCounts", "HeldCounts", "McqCounts", "TeacherMessage", "TeacherMessageResult",
+            "ClassesModule", "ClassReports", "ClassLookups", "PeopleAsk", "PersonClass", "FoundPerson", "PeopleResult", "ClassAsk", "ClosedHow", "FoundClass", "ClassesResult", "AttendanceAsk", "AttendanceData", "AttendanceResult", "AttendedStudent", "AttendedDay", "ClassReportSource", "ClassReportAsk", "ClassReportData", "ClassReportResult", "ReportClass", "ListedClass", "ReportItem", "McqItem", "ClassCounts", "HeldCounts", "McqCounts", "TeacherMessage", "TeacherMessageResult",
         ],
         ["reporting"] = ["ReportingModule"],
         // assessment: the module; AssessmentCommands (published commands: moving a member's quiz records).

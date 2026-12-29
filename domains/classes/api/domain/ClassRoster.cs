@@ -15,6 +15,9 @@ internal static class ClassRoster
 {
     private const int MaxRows = 5000;
 
+    /// <summary>The removal reasons of a move to another class. Such a student is not among the manage screen's removed students.</summary>
+    public static readonly string[] MoveReasons = ["Transfer to class #%", "Promotion to class #%", "Demotion to class #%"];
+
     internal sealed record Student(int Token, string? Name, string? Email, string? Mobile, DateOnly? JoinedOn, string? Notes, bool McqAdmin, bool ExtraStudent, int? BirthYear);
 
     internal sealed record Removed(int Token, string? Name, string? Email, string? Mobile, DateTimeOffset? RemovedAt, string? RemovedReason, string? RemovedByName);
@@ -111,9 +114,7 @@ internal static class ClassRoster
             join membership.v_members m on m.token = cs.token_no
             where cs.removed_at is not null and cs.class_id = {classId} and cs.token_no = {token}
               and cs.id = (select max(l.id) from classes.class_students l where l.class_id = cs.class_id and l.token_no = cs.token_no)
-              and coalesce(cs.removed_reason, '') not like 'Transfer to class #%'
-              and coalesce(cs.removed_reason, '') not like 'Promotion to class #%'
-              and coalesce(cs.removed_reason, '') not like 'Demotion to class #%'
+              and not (coalesce(cs.removed_reason, '') like any({MoveReasons}))
             limit 1
             """,
             ct);
@@ -129,9 +130,7 @@ internal static class ClassRoster
             left join membership.v_members r on r.token = cs.removed_by
             where cs.removed_at is not null and cs.class_id = {classId}
               and cs.id = (select max(l.id) from classes.class_students l where l.class_id = cs.class_id and l.token_no = cs.token_no)
-              and coalesce(cs.removed_reason, '') not like 'Transfer to class #%'
-              and coalesce(cs.removed_reason, '') not like 'Promotion to class #%'
-              and coalesce(cs.removed_reason, '') not like 'Demotion to class #%'
+              and not (coalesce(cs.removed_reason, '') like any({MoveReasons}))
             order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
             limit {MaxRows}
             """,

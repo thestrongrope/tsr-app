@@ -12,11 +12,10 @@ namespace Tsr.Classes.Api.Features.AdminDeactivatedClasses;
 // first, at most 500). deactivated-classes:manage (403 "You do not have permission to do that"), no audit row. Contract: spec/api.yaml.
 // PHP: routes/deactivated_classes.php route_admin_deactivated_classes (:31), ClassesModel::deactivatedClasses / deactivationLog (the shaping is domain/DeactivationView.cs, unit tested). Quirks: the latest audit row per
 // class (time, then id) supplies type, date and reason; a class closed before the audit log shows its own columns, comment and deleter; reason is "text?" (empty is null); performedAt is the stored UTC time with a Z.
-// Order: COALESCE(audit time, deleted_at) newest first, none last (as MariaDB), then id. Bound: 5000 closed classes.
+// Order: COALESCE(audit time, deleted_at) newest first, none last (as MariaDB), then id. Bound: 5000 closed classes (domain/ClosedClasses.cs).
 
 internal static class AdminDeactivatedClassesSlice
 {
-    private const int MaxClasses = 5000;
     private const int LogLimit = 500;
 
     internal sealed record Closed(int Id, string Code, string Level, int Gender, string Teacher, string Type, string EffectiveDate, string? Reason, string PerformedBy, string? PerformedAt);
@@ -46,42 +45,7 @@ internal static class AdminDeactivatedClassesSlice
         }
 
         // As PHP: the permission is the only gate; a caller limited to assigned classes still sees every closed class and the whole log (owner's decision, 14 Nov 2026).
-        var closed = await source.ListAsync(
-            $"""
-                select c.id as "Id", c.code as "Code", cl.name as "Level", c.gender as "Gender", t.name as "Teacher", a.details::text as "Details",
-                       c.completed_on::text as "CompletedOn", c.shutdown_on::text as "ShutdownOn", c.comments::text as "Comments", c.deleted_by as "DeletedBy",
-                       c.deleted_at as "DeletedAt", pu.name as "PerformedByName", du.name as "DeletedByName", a.performed_at as "PerformedAt"
-                from classes.classes c
-                join classes.class_levels cl on cl.id = c.class_level_id
-                left join membership.v_members t on t.token = c.teacher
-                left join membership.v_members du on du.token = c.deleted_by
-                left join lateral (
-                    select al.details, al.performed_by, al.performed_at
-                    from classes.class_audit_log al
-                    where al.class_id = c.id and al.action = 'deactivated'
-                    order by al.performed_at desc, al.id desc
-                    limit 1) a on true
-                left join membership.v_members pu on pu.token = a.performed_by
-                where c.status = 'I'
-                order by coalesce(a.performed_at, c.deleted_at) desc nulls last, c.id desc
-                limit {MaxClasses}
-                """,
-            row => new DeactivationView.ClosedClass(
-                row.Int("Id"),
-                row.TextOrNull("Code"),
-                row.TextOrNull("Level"),
-                row.IntOrNull("Gender"),
-                row.TextOrNull("Teacher"),
-                row.TextOrNull("Details"),
-                ClassesRows.DateOrNull(row.TextOrNull("CompletedOn")),
-                ClassesRows.DateOrNull(row.TextOrNull("ShutdownOn")),
-                row.TextOrNull("Comments"),
-                row.IntOrNull("DeletedBy"),
-                row.InstantOrNull("DeletedAt")?.UtcDateTime,
-                row.TextOrNull("PerformedByName"),
-                row.TextOrNull("DeletedByName"),
-                row.InstantOrNull("PerformedAt")?.UtcDateTime),
-            ct);
+        var closed = await ClosedClasses.LoadAsync(source, ct);
         var log = await source.ListAsync(
             $"""
                 select a.id as "Id", a.class_id as "ClassId", c.code as "Code", c.gender as "Gender", cl.name as "Level", a.details::text as "Details",

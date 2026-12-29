@@ -150,12 +150,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               TextSpan(
                 text:
                     ' wants to connect to TSR as you. It can read the reports '
-                    'you may open, with class codes, teachers\' names, and '
-                    'students\' names and attendance, children too. What it '
-                    'reads goes to the company behind $app. It can also save '
+                    'you may open, and look up people and classes you may see: '
+                    'names, contact details and attendance, children too. What '
+                    'it reads goes to the company behind $app. It can also save '
                     'queries for you, which only you see; TSR keeps what was '
-                    'asked, not the answers. It cannot see phone numbers or '
-                    'emails, and cannot send messages.',
+                    'asked, not the answers. It cannot send messages.',
               ),
             ],
           ),

@@ -249,7 +249,7 @@ public sealed partial class ConnectorTests
         var two = await AnswerAsync(Super, Tool, StudentArgs(null, "yusuf", "," + Range));
 
         Assert.That(two["question"]!.GetValue<string>(), Is.EqualTo("Which one?"));
-        Assert.That(two["matches"]!.ToJsonString(), Is.EqualTo("""[{"name":"Yusuf Adil","class":"WK-1"},{"name":"Yusuf Badr","class":"WK-1"}]"""));
+        Assert.That(two["matches"]!.ToJsonString(), Is.EqualTo($$"""[{"name":"Yusuf Adil","number":{{Adil}},"class":"WK-1"},{"name":"Yusuf Badr","number":{{Badr}},"class":"WK-1"}]"""));
         Assert.That(two["more"]!.GetValue<int>(), Is.Zero);
         Assert.That(two.ToJsonString(), Does.Not.Contain("sessions").And.Not.Contain("percentage"));
     }
@@ -270,16 +270,6 @@ public sealed partial class ConnectorTests
 
         Assert.That((many["matches"]!.AsArray().Count, many["more"]!.GetValue<int>()), Is.EqualTo((10, 2)));
         Assert.That(Names(exact["students"]), Is.EqualTo(JustYusuf));
-    }
-
-    [Test]
-    public async Task TC_REP_R112_03_two_of_one_name_in_one_class_cannot_be_told_apart()
-    {
-        await StudentWorldAsync();
-
-        Assert.That(
-            await RefusalAsync(Super, Tool, StudentArgs("WK-1", "Twin Name")),
-            Is.EqualTo("Students of that name in that class cannot be told apart here: open the report in TSR"));
     }
 
     [Test]

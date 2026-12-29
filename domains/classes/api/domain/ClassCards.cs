@@ -68,6 +68,10 @@ internal static class ClassCards
         return linkBase + "/join/" + link;
     }
 
+    /// <summary>A class's students as the classes list counts them: the live enrolment rows and the lines of the legacy extra students.</summary>
+    public static int StudentCount(int enrolled, string? extraStudents) =>
+        enrolled + (string.IsNullOrEmpty(extraStudents) ? 0 : extraStudents.Split('\n').Length);
+
     /// <summary>api_schedule_spec per slot.</summary>
     public static Dictionary<string, object?> ToSchedule(Slot s) => new()
     {

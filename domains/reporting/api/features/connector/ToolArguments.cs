@@ -13,6 +13,9 @@ internal sealed class ToolArguments(IDictionary<string, JsonElement>? sent)
 
     public string? Refusal { get; private set; }
 
+    /// <summary>A tool's own refusal of an argument; the first one is kept.</summary>
+    public void Refuse(string refusal) => Refusal ??= refusal;
+
     /// <summary>A name the caller sent, cut short, so that a refusal can name it.</summary>
     public static string Short(string name) => name.Length <= LongestName ? name : name[..LongestName];
 
