@@ -133,6 +133,16 @@ public sealed partial class ConnectorTests
         Assert.That(active["students"]!.GetValue<int>(), Is.EqualTo(listed["studentCount"]!.GetValue<int>()), "as the classes list counts");
     }
 
+    [Test]
+    public async Task TC_REP_R120_05_a_closed_class_whose_teachers_number_two_accounts_hold_is_found_once()
+    {
+        await LookupWorldAsync();
+        var teacher = await TestDatabase.ScalarAsync<int>("select teacher from classes.classes where code = 'WK-9'", TestDatabase.OwnerConnection);
+        await TestDatabase.ExecuteAsync($"insert into identity.users (token, email, firebase_uid) values ({teacher}, 'second-{teacher}@example.invalid', 'uid-second-{teacher}')");
+
+        Assert.That(await ClassCodesAsync(Super, ("state", "closed")), Is.EqualTo(Texts("WK-9")));
+    }
+
     // Each reader against the screens: the student card, the manage screen (roster), the teacher page, the card of a member in no class and the member lookup.
     [TestCase(Super)]
     [TestCase(GentsAdmin)]
