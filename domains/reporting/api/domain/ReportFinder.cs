@@ -38,6 +38,11 @@ internal static class ReportFinder
 
         if (await QuestionAsync(db, caller, key, ct) is { } question)
         {
+            if (StudentQuestion.Parse(question.Definition) is not null)
+            {
+                return (null, null, Problem.Detail(StatusCodes.Status422UnprocessableEntity, StudentQuestion.AskAgain));
+            }
+
             var asked = Parse(question.Definition);
             return asked.IsSuccess
                 ? (DefinitionOf(key, 1, SavedQuestions.TitleOf(asked.Value!), SavedQuestions.DescriptionOf(asked.Value!), asked.Value!), null, null)

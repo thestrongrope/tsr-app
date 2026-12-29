@@ -410,13 +410,10 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
-    public async Task TC_REP_R117_01_a_question_about_students_is_not_kept_and_the_other_tools_know_no_student()
+    public async Task TC_REP_R117_01_the_other_tools_know_no_student()
     {
         await StudentWorldAsync();
 
-        await AnswerAsync(Super, Tool, StudentArgs(null, "Yusuf Adil"));
-
-        Assert.That((await AnswerAsync(Super, "latest_questions"))["questions"]!.AsArray(), Is.Empty);
         foreach (var (tool, arguments) in new[]
         {
             ("ask", """{"columns":["class"],"student":"Yusuf"}"""), ("save_question", """{"shortName":"yusuf","student":"Yusuf"}"""), ("run_saved", """{"name":"x","student":"Yusuf"}"""),

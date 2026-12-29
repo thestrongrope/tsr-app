@@ -101,7 +101,7 @@ internal static class ConnectorTools
         new("latest_questions", "questions", false, "The questions this person asked before, newest first, each with the number run_saved and save_question take." + Data,
             [("count", """{"type":"integer","minimum":1,"maximum":200,"description":"How many; 20 when not given"}""")], [], SavedTools.LatestAsync),
         new("save_question", "save", true,
-            "Saves a question under a short name, private to this person: give the number of one they asked, or what to ask as for ask. A saved question holds a period in days, never dates or a search." + Data,
+            "Saves a question under a short name, private to this person: give the number of one they asked, or what to ask as for ask. A saved question holds a period in days, never dates or a search; one about a student takes no title and keeps its own period unless days is given." + Data,
             [
                 ("shortName", """{"type":"string","description":"2 to 40 letters, digits or dashes"}"""), ("title", """{"type":"string","description":"3 to 80 characters; no person's name"}"""),
                 ("question", """{"type":"integer","description":"The number of a question from ask or latest_questions"}"""), .. Question, Gender, .. Narrowing,
@@ -130,6 +130,18 @@ internal static class ConnectorTools
                 ("from", """{"type":"string","description":"YYYY-MM-DD"}"""), ("to", """{"type":"string","description":"YYYY-MM-DD"}"""), Offset,
             ],
             [], StudentTools.RunAsync),
+        new(StudentTools.Record, "record", false,
+            "One student's record in one class over a period (the last 30 days when not given): attendance, MCQs and recitation, or only the parts asked for, as the student performance report's page shows them. "
+            + "Give part of the student's name or the member number (from find_people), and the class code when the student is in several. When several match, ask which one; never guess, and never add classes together. "
+            + "A part with nothing recorded has a note and no percentage: do not show it as 0. The question is kept by member number, and its number is given as question: run_saved runs it again, save_question names it."
+            + PeopleData,
+            [
+                ("class", """{"type":"string","description":"The class code"}"""), ("student", """{"type":"string","minLength":2,"maxLength":100,"description":"Part of the student's name"}"""),
+                ("number", """{"type":"integer","minimum":1,"description":"The member number; exact, and used in place of student"}"""),
+                ("from", """{"type":"string","description":"YYYY-MM-DD"}"""), ("to", """{"type":"string","description":"YYYY-MM-DD"}"""),
+                ("parts", """{"type":"array","items":{"type":"string","enum":["attendance","mcqs","recitation"]},"description":"All when not given"}"""), Offset,
+            ],
+            [], StudentTools.RunRecordAsync),
     ];
 
     /// <summary>The tools there are, as an AI app is told of them.</summary>

@@ -42,7 +42,7 @@ internal static class ReportQuestionsSlice
             return Invalid(SavedQuestions.BadCount);
         }
 
-        var questions = await SavedQuestions.LatestAsync(db, caller, count, numbered: false, ct);
+        var questions = await SavedQuestions.LatestAsync(db, reports, caller, count, numbered: false, ct);
         return Results.Json(new QuestionsAnswer(questions), ReportingJson.Answers.QuestionsAnswer);
     }
 
@@ -57,6 +57,11 @@ internal static class ReportQuestionsSlice
         if (await ReportFinder.QuestionAsync(db, caller, key, ct) is not { } question)
         {
             return NotFound();
+        }
+
+        if (StudentQuestion.Parse(question.Definition) is not null)
+        {
+            return Invalid(StudentQuestion.AskAgain);
         }
 
         var (body, badBody) = await RequestBodies.ReadAsync(context.Request, ct);

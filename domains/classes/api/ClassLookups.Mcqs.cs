@@ -32,7 +32,7 @@ public sealed partial class ClassLookups
         int[] ids = [.. managed.Union(reported)];
         if (ask.ClassCode is null)
         {
-            var standard = await LookupRows.StandardMcqsAsync(_db, ids, ct);
+            var standard = await LookupRows.StandardMcqsAsync(_db, ids, [.. reported], ct);
             return new McqsResult([.. standard.Where(m => Fits(m, ask))], null);
         }
 
@@ -49,7 +49,7 @@ public sealed partial class ClassLookups
     // The class's standard MCQs with what each screen says of them, then, for who manages its MCQs, its quizzes that are none of those.
     private async Task<List<FoundMcq>> OfClassAsync(int classId, bool manages, bool reports, CancellationToken ct)
     {
-        var standard = await LookupRows.StandardMcqsAsync(_db, [classId], ct);
+        var standard = await LookupRows.StandardMcqsAsync(_db, [classId], reports ? [classId] : [], ct);
         var quizzes = await LookupRows.QuizzesAsync(_db, classId, ct);
         var copies = quizzes.Where(q => q.McqCode is not null).ToLookup(q => q.McqCode!, StringComparer.OrdinalIgnoreCase);
         List<FoundMcq> found = [.. standard.Select(m => Told(m, [.. copies[m.Code!]], manages, reports))];

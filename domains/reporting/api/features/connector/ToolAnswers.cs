@@ -3,7 +3,7 @@ using Tsr.Reporting.Api.Domain;
 
 namespace Tsr.Reporting.Api.Features.Connector;
 
-// What the tools answer: only what is named here is written. Never who opened a message or a teacher's token. A member's name, number and contact details are only in the answers of the lookups and, without contact details, of student_attendance.
+// What the tools answer: only what is named here is written. Never who opened a message or a teacher's token. A member's name, number and contact details are only in the answers of the lookups and, without contact details, of student_attendance and student_record.
 
 internal sealed record ToolColumn(string Key, string Label, string Kind, string Meaning, bool Opens)
 {
@@ -59,6 +59,40 @@ internal sealed record ToolMatch(string Name, int Number, string Class);
 
 /// <summary>A name or number that several enrolments match.</summary>
 internal sealed record WhichAnswer(string Question, IReadOnlyList<ToolMatch> Matches, int More);
+
+/// <summary>The student of a record.</summary>
+internal sealed record RecordStudent(string Name, int Number, string Class, string Level);
+
+/// <summary><paramref name="Percentage"/> is left out, never 0, when no attendance is recorded.</summary>
+internal sealed record AttendancePart(
+    int Sessions, int Present, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Percentage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note, IReadOnlyList<ToolDate> Dates);
+
+/// <summary>A standard MCQ and whether the student answered it; never a question, an option or the answer chosen.</summary>
+internal sealed record ToolRecordMcq(string Name, string Topic, string PublishedOn, bool Answered, int Correct, int Questions);
+
+internal sealed record McqPart(
+    int Published, int Answered, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AnsweredPercentage, int Correct, int Questions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Score, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note,
+    IReadOnlyList<ToolRecordMcq> Rows);
+
+internal sealed record ToolRecited(string Date, string Class, int Recitation);
+
+internal sealed record RecitationPart(
+    int Total, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ToolRecited>? Dates);
+
+/// <summary>One student's record. <paramref name="Question"/> is the number it was kept under; <paramref name="Key"/> and <paramref name="Saved"/> are of a saved one run again.</summary>
+internal sealed record RecordAnswer(
+    StudentPeriod Period, string Counts, RecordStudent Student,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttendancePart? Attendance,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McqPart? Mcqs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecitationPart? Recitation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextOffset,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Question = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Key = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Saved = null);
 
 /// <summary>What the people lookup was asked, with the spellings a city or country matched.</summary>
 internal sealed record PeopleMatched(

@@ -772,6 +772,10 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("app");
 
+                    b.Property<int?>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
                     b.Property<string>("Definition")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -793,6 +797,11 @@ namespace Tsr.Platform.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("search");
 
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(40)
+                        .HasColumnType("citext")
+                        .HasColumnName("short_name");
+
                     b.Property<int>("Times")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -812,9 +821,15 @@ namespace Tsr.Platform.Api.Migrations
                     b.HasIndex("UserId", "LastAskedAt")
                         .HasDatabaseName("idx_report_questions_user");
 
+                    b.HasIndex("UserId", "ShortName")
+                        .IsUnique()
+                        .HasDatabaseName("uq_report_questions_user_short_name");
+
                     b.ToTable("report_questions", "platform", t =>
                         {
                             t.HasCheckConstraint("ck_report_questions_app_length", "char_length(\"app\") <= 50");
+
+                            t.HasCheckConstraint("ck_report_questions_short_name_length", "char_length(\"short_name\") <= 40");
                         });
                 });
 

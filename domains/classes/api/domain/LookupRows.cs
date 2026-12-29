@@ -101,7 +101,7 @@ internal static class LookupRows
     /// <summary>
     /// The standard MCQs of the levels and languages of these classes, one for each code of a level and language. Where several rows share a code, the first of the sheet (the lowest sort order, which is the order of the ids ManageStandard goes by).
     /// </summary>
-    public static Task<List<FoundMcq>> StandardMcqsAsync(NpgsqlDataSource db, int[] classIds, CancellationToken ct) =>
+    public static Task<List<FoundMcq>> StandardMcqsAsync(NpgsqlDataSource db, int[] classIds, int[] reported, CancellationToken ct) =>
         db.ListAsync(
             $"""
             select distinct on (l.sort_order, m.level_id, m.language_id, m.code)
@@ -110,7 +110,7 @@ internal static class LookupRows
             join classes.class_levels l on l.id = c.class_level_id
             join assessment.v_standard_mcqs m on m.level_id = c.class_level_id and m.language_id = coalesce(c.language_id, 1)
             left join platform.v_languages g on g.id = m.language_id
-            where c.id = any({classIds})
+            where c.id = any({classIds}) and (m.question_count > 0 or c.id = any({reported}))
             order by l.sort_order, m.level_id, m.language_id, m.code, m.sort_order nulls first
             limit {MaxMcqs}
             """,

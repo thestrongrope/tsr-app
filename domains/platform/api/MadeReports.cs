@@ -25,6 +25,7 @@ public static partial class MadeReports
     private const int MaxRows = 20000;
     private const string OwnNameIndex = "uq_made_reports_user_short_name";
     private const string SharedNameIndex = "uq_made_reports_shared_short_name";
+    private const string QuestionNameIndex = "uq_report_questions_user_short_name";
 
     /// <summary>
     /// Saves a new private report; <see cref="MadeReportSaving.TooMany"/> when the maker has <paramref name="most"/> already, <see cref="MadeReportSaving.NameTaken"/> when the maker has the short name already,
@@ -44,6 +45,11 @@ public static partial class MadeReports
             if (await tx.ScalarAsync<long>($"select count(*) from platform.made_reports where user_id = {userId}", ct) >= most)
             {
                 return (MadeReportSaving.TooMany, 0);
+            }
+
+            if (shortName is not null && await NamesAQuestionAsync(tx, userId, shortName, ct))
+            {
+                return (MadeReportSaving.NameTaken, 0);
             }
 
             var ids = await tx.ListAsync(
@@ -76,6 +82,11 @@ public static partial class MadeReports
         var (result, _) = await NamedAsync(async () =>
         {
             await using var tx = await source.BeginAsync(ct);
+            if (shortName is not null && !await FreeForAReportAsync(tx, userId, shortName, ct))
+            {
+                return (MadeReportSaving.NameTaken, 0);
+            }
+
             var versions = await tx.ListAsync(
                 $"""
                 update platform.made_reports set version = version + 1, updated_at = now(), short_name = case when {renamed} then {shortName}::citext else short_name end
@@ -101,7 +112,14 @@ public static partial class MadeReports
         ArgumentNullException.ThrowIfNull(source);
         var (result, _) = await NamedAsync(async () =>
         {
-            var changed = await source.ExecuteAsync($"update platform.made_reports set short_name = {shortName}, updated_at = now() where id = {id} and user_id = {userId} and ({evenShared} or not shared)", ct);
+            await using var tx = await source.BeginAsync(ct);
+            if (shortName is not null && !await FreeForAReportAsync(tx, userId, shortName, ct))
+            {
+                return (MadeReportSaving.NameTaken, 0);
+            }
+
+            var changed = await tx.ExecuteAsync($"update platform.made_reports set short_name = {shortName}, updated_at = now() where id = {id} and user_id = {userId} and ({evenShared} or not shared)", ct);
+            await tx.CommitAsync(ct);
             return (changed > 0 ? MadeReportSaving.Saved : MadeReportSaving.NotSaved, id);
         });
         return result;
@@ -137,8 +155,8 @@ public static partial class MadeReports
     /// <summary>The reader's own reports and every shared one, by title.</summary>
     public static Task<List<MadeReportSaved>> ListAsync(NpgsqlDataSource source, int userId, CancellationToken ct) => ReadAsync(source, null, userId, ct);
 
-    /// <summary>Account deletion: the member's questions and private reports are deleted; the shared ones stay and name nobody. Run inside the caller's transaction; the locks last until it ends.</summary>
-    public static async Task EraseAsync(DbTx tx, IReadOnlyCollection<int> userIds, CancellationToken ct)
+    /// <summary>Account deletion: the member's questions and private reports, and everyone's questions about the member as a student (<paramref name="token"/>), are deleted; the shared reports stay and name nobody. Run inside the caller's transaction; the locks last until it ends.</summary>
+    public static async Task EraseAsync(DbTx tx, IReadOnlyCollection<int> userIds, int token, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
         ArgumentNullException.ThrowIfNull(userIds);
@@ -148,7 +166,7 @@ public static partial class MadeReports
             await LockAsync(tx, id, ct);
         }
 
-        await tx.ExecuteAsync($"delete from platform.report_questions where user_id = any({ids})", ct);
+        await tx.ExecuteAsync($"delete from platform.report_questions where user_id = any({ids}) or definition @> jsonb_build_object('student', {token}::int)", ct);
         await tx.ExecuteAsync($"delete from platform.made_reports where user_id = any({ids}) and not shared", ct);
         await tx.ExecuteAsync($"update platform.made_reports set user_id = null where user_id = any({ids})", ct);
         await tx.ExecuteAsync($"update platform.made_report_versions set changed_by = null where changed_by = any({ids})", ct);
@@ -177,15 +195,26 @@ public static partial class MadeReports
         {
             return await write();
         }
-        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && e.ConstraintName is OwnNameIndex or SharedNameIndex)
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && e.ConstraintName is OwnNameIndex or SharedNameIndex or QuestionNameIndex)
         {
-            return (e.ConstraintName == OwnNameIndex ? MadeReportSaving.NameTaken : MadeReportSaving.SharedNameTaken, 0);
+            return (e.ConstraintName == SharedNameIndex ? MadeReportSaving.SharedNameTaken : MadeReportSaving.NameTaken, 0);
         }
     }
 
     private static Task<int> AddVersionAsync(DbTx tx, int id, int version, int userId, string title, string definition, CancellationToken ct) =>
         tx.ExecuteAsync(
             $"insert into platform.made_report_versions (made_report_id, version, title, definition, changed_by) values ({id}, {version}, {title}, {definition}::jsonb, {userId})", ct);
+
+    // One person's short names are unique across reports and questions: each side looks at the other under the maker lock, and each table's own index keeps its own.
+    private static async Task<bool> FreeForAReportAsync(DbTx tx, int userId, string shortName, CancellationToken ct)
+    {
+        await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
+        await LockAsync(tx, userId, ct);
+        return !await NamesAQuestionAsync(tx, userId, shortName, ct);
+    }
+
+    private static async Task<bool> NamesAQuestionAsync(DbTx tx, int userId, string shortName, CancellationToken ct) =>
+        await tx.ScalarAsync<long>($"select count(*) from platform.report_questions where user_id = {userId} and short_name = {shortName}::citext", ct) > 0;
 
     private static Task<int> LockAsync(DbTx tx, int userId, CancellationToken ct) => tx.ExecuteAsync($"select pg_advisory_xact_lock({MakerLock}, {userId})", ct);
 }
