@@ -37,6 +37,7 @@ public sealed partial class ConnectorTests
         await TestDatabase.ExecuteAsync(
             $"insert into classes.class_students (class_id, token_no, status) values (98603, {TwoClasses}, 'A'); "
             + $"insert into classes.class_students (class_id, token_no, status, removed_at) values (98602, {Moved}, 'A', now()), (98603, {Moved}, 'A', now()); "
+            + $"update classes.class_students set removed_reason = case class_id when 98603 then 'Transfer to class #98601' else 'Stopped coming' end where token_no = {Moved} and removed_at is not null; "
             + $"update membership.member_profiles p set mobile = '+91 98000-11111', city = 'Soloville', country = 'Testland' from identity.users u where p.user_id = u.id and u.token = {Adil}; "
             + $"update membership.member_profiles p set mobile = '98000 22222', city = 'Elsetown', country = 'Testland' from identity.users u where p.user_id = u.id and u.token = {Else}; "
             + $"update membership.member_profiles p set city = 'Nocity', country = 'Testland' from identity.users u where p.user_id = u.id and u.token = {NoClassMember}; "
@@ -67,8 +68,12 @@ public sealed partial class ConnectorTests
         return called.Text.StartsWith("No ", StringComparison.Ordinal) ? [] : Codes(called.Json["classes"]);
     }
 
-    private static Task GiveReportsAsync(int token) =>
-        TestDatabase.ExecuteAsync($"insert into access.user_permissions (user_id, permission) select id, 'reports:read:all' from identity.users where token = {token}");
+    private static Task GiveReportsAsync(int token) => GiveAsync(token, "reports:read:all");
+
+    private static Task GiveAsync(int token, params string[] permissions) =>
+        TestDatabase.ExecuteAsync(
+            "insert into access.user_permissions (user_id, permission) "
+            + $"select id, p from identity.users, unnest(array[{string.Join(',', permissions.Select(MembershipTestKit.Quote))}]) p where token = {token}");
 
     [Test]
     public async Task TC_REP_R120_01_a_person_is_found_by_each_detail_alone_and_by_two_together()
@@ -159,35 +164,30 @@ public sealed partial class ConnectorTests
             var person = byNumber[token];
             var cardCodes = card.Status == HttpStatusCode.OK ? card.Json!["classes"]!.AsArray().Select(c => c!["code"]!.GetValue<string>()).Distinct().Order(StringComparer.Ordinal).ToList() : [];
             Assert.That(Codes(person["classes"], "student"), Is.EqualTo(cardCodes), $"{reader} classes of {token}");
-            await CompareContactsAsync(reader, token, person, card, page, subscriber);
+            await CompareContactsAsync(reader, token, person, card, page);
         }
     }
 
-    private async Task CompareContactsAsync(
-        int reader, int token, JsonNode person, MembershipTestKit.Reply card, MembershipTestKit.Reply? page, MembershipTestKit.Reply subscriber)
+    // Email and phone are on the roster, the teacher page and the member lookup; city and country on the last two only.
+    private async Task CompareContactsAsync(int reader, int token, JsonNode person, MembershipTestKit.Reply card, MembershipTestKit.Reply? page)
     {
-        JsonNode? shown = page?.Status == HttpStatusCode.OK ? page.Json : null;
+        var teacher = page?.Status == HttpStatusCode.OK ? page.Json : null;
+        var member = await kit.SendAsync(reader, HttpMethod.Get, $"/admin/members/{token}");
+        var profile = teacher ?? (member.Status == HttpStatusCode.OK ? member.Json : null);
+        var contacts = profile;
         foreach (var classId in card.Status == HttpStatusCode.OK ? card.Json!["classes"]!.AsArray().Select(c => c!["id"]!.GetValue<int>()).ToList() : [])
         {
             var manage = await kit.SendAsync(reader, HttpMethod.Get, $"/classes/{classId}/manage");
             if (manage.Status == HttpStatusCode.OK)
             {
-                shown ??= manage.Json!["students"]!.AsArray().Single(s => s!["token"]!.GetValue<int>() == token);
+                contacts ??= manage.Json!["students"]!.AsArray().Single(s => s!["token"]!.GetValue<int>() == token);
             }
         }
 
-        if (shown is null && subscriber.Status == HttpStatusCode.OK)
+        foreach (var (mine, theirs, screen) in new[] { ("email", "email", contacts), ("phone", "mobile", contacts), ("city", "city", profile), ("country", "country", profile) })
         {
-            var member = await kit.SendAsync(reader, HttpMethod.Get, $"/admin/members/{token}");
-            shown = member.Status == HttpStatusCode.OK ? member.Json : null;
-        }
-
-        Assert.That(person["email"]?.GetValue<string>(), Is.EqualTo(shown?["email"]?.GetValue<string>()), $"{reader} email of {token}");
-        Assert.That(person["phone"]?.GetValue<string>(), Is.EqualTo(shown?["mobile"]?.GetValue<string>()), $"{reader} phone of {token}");
-        Assert.That(person.AsObject().ContainsKey("email"), Is.EqualTo(shown is not null), $"{reader} email key of {token}");
-        if (shown is null)
-        {
-            Assert.That(person.AsObject().Select(p => p.Key), Has.No.Member("city").And.No.Member("country").And.No.Member("phone"), $"{reader} {token}");
+            Assert.That(person[mine]?.GetValue<string>(), Is.EqualTo(screen?[theirs]?.GetValue<string>()), $"{reader} {mine} of {token}");
+            Assert.That(person.AsObject().ContainsKey(mine), Is.EqualTo(screen?[theirs] is not null), $"{reader} {mine} key of {token}");
         }
     }
 
@@ -231,22 +231,111 @@ public sealed partial class ConnectorTests
         Assert.That(Codes(moved["classesBefore"]), Is.EqualTo(Texts("WK-2")));
         Assert.That(moved.ToJsonString(), Does.Not.Contain("WK-3"));
         Assert.That(Codes(all["classesBefore"]), Is.EqualTo(Texts("WK-2", "WK-3")));
-        Assert.That(Codes(gadmin["classesBefore"]), Is.EqualTo(Texts("WK-2", "WK-3")));
+        Assert.That(Codes(gadmin["classesBefore"]), Is.EqualTo(Texts("WK-2")), "a transfer is not among the manage screen's removed students");
+        var manage = (await kit.SendAsync(GentsAdmin, HttpMethod.Get, "/classes/98603/manage")).Json!;
+        Assert.That(manage["removedStudents"]!.AsArray().Select(r => r!["token"]!.GetValue<int>()), Has.No.Member(Moved));
         Assert.That(await FoundAsync(Coordinator, ("class", "WK-3")), Is.Empty, "a class out of reach finds nobody, also one who is in another in reach");
         Assert.That(Numbers(await FoundAsync(Coordinator, ("class", "WK-2"))), Is.EqualTo(Ids(TeacherBa)), "a class filter is of classes now: who was removed is not in it");
     }
 
     [Test]
-    public async Task TC_REP_R121_04_a_closed_class_before_is_named_only_to_whoever_manages_closed_classes()
+    public async Task TC_REP_R121_04_a_closed_class_before_is_named_as_the_member_lookup_and_the_teacher_page_show_it()
     {
         await LookupWorldAsync();
+        await GiveAsync(Plain, "reports:read:all", "classes:read:all", "classes:update:all", "deactivated-classes:manage:all");
 
         var boss = (await FoundAsync(Super, ("name", "Karim"))).Single();
-        var admin = await FoundAsync(GentsAdmin, ("name", "Karim"));
+        var manager = (await FoundAsync(Plain, ("name", "Karim"))).Single();
+        var lookedUp = (await kit.SendAsync(Super, HttpMethod.Get, $"/admin/members/{Closed}")).Json!["classesLeft"]!.AsArray();
+        var alif = (await FoundAsync(GentsAdmin, ("number", TeacherAlif))).Single();
+        var page = (await kit.SendAsync(GentsAdmin, HttpMethod.Get, $"/teachers/{TeacherAlif}")).Json!;
 
-        Assert.That(Codes(boss["classesBefore"]), Is.EqualTo(Texts("WK-9")));
-        Assert.That(admin, Is.Empty, "in no class: only a reader of every class has that card");
-        Assert.That(Codes((await FoundAsync(GentsAdmin, ("number", TeacherAlif))).Single()["classesBefore"]), Is.Empty);
+        Assert.That(Codes(boss["classesBefore"]), Is.EqualTo(lookedUp.Select(c => c!["code"]!.GetValue<string>())).And.EqualTo(Texts("WK-9")));
+        Assert.That(manager["classesBefore"]!.AsArray(), Is.Empty, "without the member lookup no closed class of a student");
+        Assert.That(Codes(alif["classesBefore"]), Is.EqualTo(page["conducted"]!.AsArray().Select(c => c!["code"]!.GetValue<string>())).And.EqualTo(Texts("WK-9")));
+        Assert.That(alif["classesBefore"]![0]!["level"]!.GetValue<string>(), Is.EqualTo("MIQDAD"));
+    }
+
+    [Test]
+    public async Task TC_REP_R121_06_a_students_city_and_country_are_not_on_the_roster()
+    {
+        await LookupWorldAsync();
+        await GiveAsync(Plain, "reports:read:all", "classes:read:all", "classes:update:all");
+
+        var adil = (await FoundAsync(Plain, ("name", "Yusuf Adil"))).Single();
+
+        Assert.That(adil.AsObject().Select(p => p.Key), Has.Member("email").And.Member("phone").And.No.Member("city").And.No.Member("country"));
+        Assert.That(Numbers(await FoundAsync(Plain, ("phone", "98000-11111"))), Is.EqualTo(Ids(Adil)));
+        foreach (var (name, value) in new (string, object)[] { ("city", "Soloville"), ("country", "Testland") })
+        {
+            Assert.That(await RefusalAsync(Plain, People, Json((name, value))), Is.EqualTo("You cannot search by " + name));
+            Assert.That(await FoundAsync(Coordinator, (name, value)), Is.Empty, "the coordinator has the teacher page, but no page of this student");
+        }
+    }
+
+    [Test]
+    public async Task TC_REP_R121_07_a_class_known_only_by_the_mcq_flag_has_no_teacher_and_is_no_class_found()
+    {
+        await LookupWorldAsync();
+        await GiveAsync(Plain, "reports:read:all", "class-students:update:all");
+
+        var hamid = (await FoundAsync(Plain, ("name", "Hamid"))).Single();
+        var classes = await CallAsync(Plain, Classes, Json(("code", "WK-3")));
+
+        Assert.That(hamid["classes"]!.ToJsonString(), Is.EqualTo("""[{"code":"WK-3","level":"SALMAN","as":"student"}]"""));
+        Assert.That(await FoundAsync(Plain, ("teacher", "Teacher Alif")), Is.Empty);
+        Assert.That((classes.IsError, classes.Text), Is.EqualTo((false, NoActiveClass)));
+        Assert.That((await kit.SendAsync(Plain, HttpMethod.Get, "/classes/98603")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task TC_REP_R121_08_a_class_attended_is_found_as_its_page_opens_it_without_the_number_of_students()
+    {
+        await LookupWorldAsync();
+        await GiveReportsAsync(TeacherAlif);
+        await TestDatabase.ExecuteAsync($"insert into classes.class_students (class_id, token_no, status) values (98602, {TeacherAlif}, 'A'), (98608, {TeacherAlif}, 'A')");
+
+        var attended = (await AnswerAsync(TeacherAlif, Classes, Json(("code", "WK-2"))))["classes"]![0]!;
+        var taught = (await AnswerAsync(TeacherAlif, Classes, Json(("code", "WK-1"))))["classes"]![0]!;
+
+        Assert.That((await kit.SendAsync(TeacherAlif, HttpMethod.Get, "/classes/98602")).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(attended.AsObject().Select(p => p.Key), Has.No.Member("students"));
+        Assert.That(taught["students"]!.GetValue<int>(), Is.GreaterThan(0));
+        Assert.That((await kit.SendAsync(TeacherAlif, HttpMethod.Get, "/classes/98608")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await ClassCodesAsync(TeacherAlif, ("code", "WK-L-8")), Is.Empty);
+    }
+
+    [Test]
+    public async Task TC_REP_R121_09_a_teacher_in_no_class_whom_the_reader_is_not_shown_as_teacher_is_just_in_no_class()
+    {
+        await LookupWorldAsync();
+        await GiveAsync(Plain, "reports:read:all", "classes:read:all");
+
+        var ba = (await FoundAsync(Plain, ("name", "Teacher Ba"))).Single();
+
+        Assert.That(ba["roles"]!.ToJsonString(), Is.EqualTo("""["none"]"""));
+        Assert.That(ba["classes"]!.AsArray(), Is.Empty);
+        Assert.That(ba["classesBefore"]!.AsArray(), Is.Empty);
+        Assert.That(Numbers(await FoundAsync(Plain, ("role", "none"), ("name", "Teacher Ba"))), Is.EqualTo(Ids(TeacherBa)));
+        Assert.That(await FoundAsync(Plain, ("role", "teacher")), Is.Empty);
+    }
+
+    [Test]
+    public async Task TC_REP_R121_10_a_closed_classs_city_is_only_for_whoever_the_transfer_list_shows_it()
+    {
+        await LookupWorldAsync();
+        await GiveAsync(Plain, "reports:read:all", "deactivated-classes:manage:all");
+
+        var closed = (await AnswerAsync(Plain, Classes, Json(("state", "closed"))))["classes"]![0]!;
+        var boss = (await AnswerAsync(Super, Classes, Json(("state", "closed"), ("city", "solo"))))["classes"]![0]!;
+
+        Assert.That((await kit.SendAsync(Plain, HttpMethod.Get, "/admin/transfers/classes")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(closed.AsObject().Select(p => p.Key), Has.No.Member("city").And.No.Member("country"));
+        Assert.That(boss["city"]!.GetValue<string>(), Is.EqualTo("Solo"));
+        foreach (var (name, value, state) in new[] { ("city", "solo", "closed"), ("country", "india", "all") })
+        {
+            Assert.That(await RefusalAsync(Plain, Classes, Json((name, value), ("state", state))), Is.EqualTo("You cannot search closed classes by " + name));
+        }
     }
 
     // The manage screen opens no class without a teacher, so its roster's contacts are shown nowhere.
@@ -316,10 +405,10 @@ public sealed partial class ConnectorTests
     {
         await LookupWorldAsync();
 
-        var answer = await AnswerAsync(Coordinator, People, Json(("country", "Testland")));
+        var answer = await AnswerAsync(Coordinator, People, Json(("country", "India")));
 
-        Assert.That((answer["total"]!.GetValue<int>(), answer["people"]!.AsArray().Count), Is.EqualTo((1, 1)));
-        Assert.That(answer["matched"]!.ToJsonString(), Is.EqualTo("""{"country":"Testland","countries":["Testland"]}"""));
+        Assert.That((answer["total"]!.GetValue<int>(), answer["people"]!.AsArray().Count), Is.EqualTo((2, 2)), "the two gents teachers, not the ladies' one");
+        Assert.That(answer["matched"]!.ToJsonString(), Is.EqualTo("""{"country":"India","countries":["India"]}"""));
     }
 
     [Test]

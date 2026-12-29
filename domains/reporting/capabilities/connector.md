@@ -41,7 +41,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R116 | The system SHALL record who asked, which app, which class, when and how many students; never a student's name | To see what names left | Must | Test: DB `TC_REP_R116_01...`, `_02` |
 | REP-R117 | A question about students SHALL NOT be kept among the latest questions, saved or made common | Names are not kept | Must | Test: DB `TC_REP_R117_01...` |
 | REP-R120 | The system SHALL find people by name, member number, email, phone, class, level, teacher, city, country, gender or role, and classes by code, level, teacher, gender, city, country, part of the address, weekday, state or closing dates, any together | A question starts with finding who or what | Must | Test: DB `TC_REP_R120_01...` to `_04` |
-| REP-R121 | A lookup SHALL answer only with what that person may see in TSR, detail by detail; no setting, permission or consent of its own | It asks with that person's own access | Must | Test: DB `TC_REP_R121_01...` to `_05` |
+| REP-R121 | A lookup SHALL answer only with what that person may see in TSR, detail by detail; no setting, permission or consent of its own | It asks with that person's own access | Must | Test: DB `TC_REP_R121_01...` to `_10` |
 | REP-R122 | IF a detail asked for is one that person is shown of nobody THEN the system SHALL say that it cannot search by it, never that nobody was found | A wrong "nobody" misleads | Must | Test: DB `TC_REP_R122_01...` |
 | REP-R123 | IF nothing is found, or what matches is out of that person's reach THEN the system SHALL give the same answer for both, and count neither | An answer must not say who is there | Must | Test: DB `TC_REP_R123_01...`, `_02` |
 | REP-R124 | IF several match THEN the system SHALL list them with enough to tell them apart and how many there are, never guess | A guess answers about another person | Must | Test: DB `TC_REP_R124_01...`, `_02` |
@@ -88,17 +88,20 @@ The rules are classes' (`ClassLookups`), read from the database: the search inde
 | A student (in an active class) | whoever the student card opens them to: a `classes:read` reach over one of their classes, or a class where they may set the MCQ flag (its teacher) |
 | A teacher (teaches a class or has a training record) | whoever the teacher page opens them to (`teachers:lookup` and the teacher's gender) |
 | A member in no class | only a `classes:read` reach of every class (the card of a member in no class) |
-| A student's email, phone, city and country | whoever may update a class on whose roster they are now (the manage screen; a class with no teacher or level has none) |
-| A teacher's email, phone, city and country | with the teacher page |
-| Those of a member in no class | `members:enrol-by-token` |
-| Classes now of a person | the classes of the student card's reach, as student and as teacher |
-| Classes before | classes the person may update; a closed one only with `deactivated-classes:manage` too |
-| Active classes (`find_classes`) | the student card's reach |
+| A student's email and phone | whoever may update a class on whose roster they are now (the manage screen; a class with no teacher or level has none), and who is shown their city and country |
+| City and country of anyone, and a teacher's email and phone | with the teacher page, or to `members:enrol-by-token` (the member lookup) |
+| Classes now of a person | as student: the classes of the student card's reach; as teacher: only when the person is shown as a teacher |
+| Teacher of a class of a person | where the class page opens (`GET /classes/{id}`); a class known only by the MCQ flag has class and level only |
+| Classes before, as student | `members:enrol-by-token`: every class the member lookup lists as left. Otherwise an active class where the manage screen lists them as removed (not moved) |
+| Classes before, as teacher | the teacher page's closed classes |
+| Active classes (`find_classes`) | where the class page opens (`GET /classes/{id}`); the number of students only of a class taught or reached, not one only attended |
 | Closed classes, with when, how and why | `deactivated-classes:manage`; without it asking for them is refused |
+| City and country of a closed class | only as the transfer class list shows them (`students:transfer`) |
 
-- One person is one row, with the roles this reader sees. A detail not shown has no key.
-- A filter on email, phone, city or country matches only where that detail is shown, and rows left out are not counted. A reader shown it of nobody is told "You cannot search by ...".
-- `class`, `level` and `teacher` match the classes now that are shown; `teacher` those the person attends. A class before is not searched by.
+- One person is one row, with the roles this reader sees, never none at all: `none` is in no class, and not shown as a teacher. A detail not shown has no key.
+- A filter on email, phone, city or country matches only where that detail is shown, and rows left out are not counted. A reader shown it of nobody is told "You cannot search by ..."; who asks for closed classes by a city or country they are shown of none, "You cannot search closed classes by ...".
+- `class`, `level` and `teacher` match the classes now that are shown; `teacher` those the person attends and whose teacher is shown. A class before is not searched by.
+- The level and teacher of a closed class before, of a student, are for `deactivated-classes:manage`; without it the class code only.
 - A member number held by two accounts is one person: the first account, as the cards read it.
 - Nothing found and nothing in reach answer the same words. Rows are by name then number, classes by code then id, in parts of 200. The demo class shows where each screen shows it.
 - **Kept:** nothing of what was typed or found, in any log or record; no answer leaves when its run-log row cannot be written.

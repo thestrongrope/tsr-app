@@ -76,7 +76,7 @@ internal sealed record PeopleMatched(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Cities,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Countries);
 
-internal sealed record ToolPersonClass(string Code, string Level, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Teacher, string As);
+internal sealed record ToolPersonClass(string Code, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Level, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Teacher, string As);
 
 /// <summary>A person found. A detail the member is not shown has no key.</summary>
 internal sealed record ToolPerson(

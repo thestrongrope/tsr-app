@@ -8,8 +8,8 @@ namespace Tsr.Classes.Api;
 public sealed record PeopleAsk(
     string? Name, int? Number, string? Email, string? Phone, string? ClassCode, string? Level, string? Teacher, string? City, string? Country, int? Gender, string? Role);
 
-/// <summary>A class of a person, as <paramref name="As"/> "student" or "teacher".</summary>
-public sealed record PersonClass(string Code, string Level, string? Teacher, string As);
+/// <summary>A class of a person, as <paramref name="As"/> "student" or "teacher". A level or teacher the caller is not shown is null.</summary>
+public sealed record PersonClass(string Code, string? Level, string? Teacher, string As);
 
 /// <summary>One person, once. A city, country, email or phone the caller is not shown is null.</summary>
 public sealed record FoundPerson(
@@ -64,7 +64,7 @@ public sealed partial class ClassLookups
     private static int[]? AskedClasses(PeopleAsk ask, LookupReach sees, IReadOnlyList<LookupRows.Class> classes) =>
         ask is { ClassCode: null, Level: null, Teacher: null }
             ? null
-            : [.. classes.Where(c => c.Active && sees.Names(c) && Same(c.Code, ask.ClassCode) && Holds(c.Level, ask.Level) && Holds(c.Teacher, ask.Teacher)).Select(c => c.Id)];
+            : [.. classes.Where(c => c.Active && sees.Names(c) && Same(c.Code, ask.ClassCode) && Holds(c.Level, ask.Level) && Holds(TeacherOf(c, sees), ask.Teacher)).Select(c => c.Id)];
 
     // The person as the caller sees them; null when no screen shows them to the caller.
     private static FoundPerson? Seen(LookupRows.Person person, IReadOnlyList<LookupRows.Link> links, LookupReach sees, EveryClass classes)
@@ -78,18 +78,24 @@ public sealed partial class ClassLookups
             return null;
         }
 
-        var details = teacher || (noClass && sees.ByToken) || attended.Any(l => l.OnRoster && classes.ById[l.ClassId].Opens && sees.Manages(l.ClassId));
-        var taught = classes.ByTeacher[person.Token].ToList();
-        var now = student.Select(l => Entry(classes.ById[l.ClassId], AsStudent))
-            .Concat(taught.Where(c => c.Active && sees.Names(c)).Select(c => Entry(c, AsTeacher)));
+        var place = teacher || sees.ByToken;
+        var contacts = place || attended.Any(l => l.OnRoster && classes.ById[l.ClassId].Opens && sees.Manages(l.ClassId));
+        var taught = teacher ? classes.ByTeacher[person.Token].ToList() : [];
+        var now = student.Select(l => Entry(classes.ById[l.ClassId], AsStudent, sees))
+            .Concat(taught.Where(c => c.Active && sees.Names(c)).Select(c => Entry(c, AsTeacher, sees)));
         var current = attended.Select(l => l.ClassId).ToHashSet();
-        var before = links.Where(l => !current.Contains(l.ClassId) && classes.ById.TryGetValue(l.ClassId, out var c) && sees.ShowsBefore(c)).Select(l => Entry(classes.ById[l.ClassId], AsStudent))
-            .Concat(taught.Where(c => !c.Active && sees.ShowsBefore(c)).Select(c => Entry(c, AsTeacher)));
+        var before = links.Where(l => !current.Contains(l.ClassId) && classes.ById.TryGetValue(l.ClassId, out var c) && WasIn(l, c, sees))
+            .Select(l => Entry(classes.ById[l.ClassId], AsStudent, sees))
+            .Concat(taught.Where(c => !c.Active && c.Level.Length > 0).Select(c => Entry(c, AsTeacher, sees)));
         return new FoundPerson(
-            person.Name, person.Token, Roles(student.Count > 0, teacher, noClass && !person.Teaches),
-            details ? person.City : null, details ? person.Country : null, details ? person.Email : null, details ? person.Phone : null,
+            person.Name, person.Token, Roles(student.Count > 0, teacher, noClass && !teacher),
+            place ? person.City : null, place ? person.Country : null, contacts ? person.Email : null, contacts ? person.Phone : null,
             Ordered(now), Ordered(before));
     }
+
+    // A class a student left: the member lookup shows all of them; the manage screen, those removed (not moved) from an active class the caller may update.
+    private static bool WasIn(LookupRows.Link link, LookupRows.Class c, LookupReach sees) =>
+        sees.ByToken || (c.Active && link.Removed && c.Opens && sees.Manages(c.Id));
 
     private static List<string> Roles(bool student, bool teacher, bool none)
     {
@@ -112,7 +118,15 @@ public sealed partial class ClassLookups
         return roles;
     }
 
-    private static PersonClass Entry(LookupRows.Class c, string role) => new(c.Code, c.Level, c.Teacher, role);
+    // A teacher's class is on their page. A student's has its level as the student card names it (closed: the closed classes screen).
+    private static PersonClass Entry(LookupRows.Class c, string role, LookupReach sees)
+    {
+        var named = role == AsTeacher || (c.Active ? sees.Names(c) : sees.ClosedClasses);
+        return new PersonClass(c.Code, named ? c.Level : null, role == AsTeacher ? c.Teacher : TeacherOf(c, sees), role);
+    }
+
+    // The teacher of a class only where its page opens: the MCQ flag alone names the class and level.
+    private static string? TeacherOf(LookupRows.Class c, LookupReach sees) => (c.Active ? sees.Reads(c) : sees.ClosedClasses) ? c.Teacher : null;
 
     private static List<PersonClass> Ordered(IEnumerable<PersonClass> entries) =>
         [.. entries.Distinct().OrderBy(e => e.Code, StringComparer.Ordinal).ThenBy(e => e.As, StringComparer.Ordinal)];

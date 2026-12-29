@@ -7,7 +7,7 @@ namespace Tsr.Classes.Api;
 
 /// <summary>
 /// The people and class lookups of a member's connected AI app (REP-R120 to R129). Each row and each detail is what a screen shows that caller: the student card, the manage screen's roster, the teacher page, the card of a member in no class,
-/// the member lookup and the closed classes. A filter on a hidden detail matches nothing, so no answer says who is there. Read straight from the database: the search index holds no contact details, places or closed classes.
+/// the member lookup, the closed classes and the transfer class list. A filter on a hidden detail matches nothing, so no answer says who is there. Read straight from the database: the search index holds no contact details, places or closed classes.
 /// </summary>
 public sealed partial class ClassLookups
 {

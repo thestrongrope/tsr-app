@@ -14,7 +14,7 @@ public sealed record ClassAsk(
 /// <summary>When (YYYY-MM-DD), how and why a class closed, as the closed classes screen says.</summary>
 public sealed record ClosedHow(string On, string How, string Why);
 
-/// <summary><paramref name="Students"/> is null and <paramref name="Closed"/> given for a closed class.</summary>
+/// <summary><paramref name="Students"/> is null for a closed class and for one the caller only attends; <paramref name="Closed"/> is given for a closed class. A city or country the caller is not shown is null.</summary>
 public sealed record FoundClass(string Code, string Level, string? Teacher, string? City, string? Country, IReadOnlyList<string> Times, int? Students, ClosedHow? Closed);
 
 /// <summary>Those found, by code, or why the lookup is refused.</summary>
@@ -36,15 +36,22 @@ public sealed partial class ClassLookups
             return new ClassesResult([], NoClosedClasses);
         }
 
+        if (ask.State != Active && !sees.Transfers && (ask.City ?? ask.Country) is not null)
+        {
+            return new ClassesResult([], "You cannot search closed classes by " + (ask.City is null ? "country" : "city"));
+        }
+
         var classes = await LookupRows.ClassesAsync(_db, ct);
         var closed = ask.State == Active ? [] : await ClosedAsync(ct);
-        var pool = classes.Where(c => c.Active ? ask.State != ClosedState && sees.Names(c) : closed.ContainsKey(c.Id)).ToList();
+        var pool = classes.Where(c => c.Active ? ask.State != ClosedState && sees.Reads(c) : closed.ContainsKey(c.Id))
+            .Select(c => sees.Places(c) ? c : c with { City = null, Country = null })
+            .ToList();
         var slots = await ClassCards.SlotsAsync(_db, [.. pool.Select(c => c.Id)], ct);
         var found = pool
             .Where(c => Fits(c, ask) && (ask.Weekday is null || slots[c.Id].Any(s => s.Day == ask.Weekday)) && ClosedWithin(closed.GetValueOrDefault(c.Id), ask))
             .Select(c => new FoundClass(
                 c.Code, c.Level, c.Teacher, c.City, c.Country, [.. slots[c.Id].Where(s => s.Day is >= 1 and <= 7).Select(Time)],
-                c.Active ? ClassCards.StudentCount(c.Students, c.ExtraStudents) : null, closed.GetValueOrDefault(c.Id)))
+                c.Active && sees.Counts(c) ? ClassCards.StudentCount(c.Students, c.ExtraStudents) : null, closed.GetValueOrDefault(c.Id)))
             .ToList();
         return new ClassesResult(found, null);
     }

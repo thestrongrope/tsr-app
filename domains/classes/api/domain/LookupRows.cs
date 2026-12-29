@@ -19,8 +19,8 @@ internal static class LookupRows
     /// <summary>One member number: the profile of its first account, as the cards read it. <paramref name="Gender"/> is PHP's (int) cast, which the teacher page goes by.</summary>
     internal sealed record Person(int Token, string Name, string? Email, string? Phone, string? City, string? Country, int Gender, bool Teaches);
 
-    /// <summary>A member's enrolment in one class: whether a row of it is live, and whether it is on the class's roster.</summary>
-    internal sealed record Link(int Token, int ClassId, bool Current, bool OnRoster);
+    /// <summary>A member's enrolment in one class: whether a row of it is live, whether it is on the class's roster, and whether it is among the manage screen's removed students.</summary>
+    internal sealed record Link(int Token, int ClassId, bool Current, bool OnRoster, bool Removed);
 
     /// <summary>Every class, active and closed, by code and id. <c>Opens</c>: the class screens open it (it has a level, a gender and a teacher, as ClassGuards asks).</summary>
     public static Task<List<Class>> ClassesAsync(NpgsqlDataSource db, CancellationToken ct) =>
@@ -84,13 +84,14 @@ internal static class LookupRows
     public static Task<List<Link>> LinksAsync(NpgsqlDataSource db, int[] tokens, CancellationToken ct) =>
         db.ListAsync(
             $"""
-            select cs.token_no as "Token", cs.class_id as "ClassId", bool_or(cs.removed_at is null) as "Current", coalesce(bool_or(cs.removed_at is null and cs.status = 'A'), false) as "OnRoster"
+            select cs.token_no as "Token", cs.class_id as "ClassId", bool_or(cs.removed_at is null) as "Current", coalesce(bool_or(cs.removed_at is null and cs.status = 'A'), false) as "OnRoster",
+                   (array_agg(cs.removed_at is not null and not (coalesce(cs.removed_reason, '') like any({ClassRoster.MoveReasons})) order by cs.id desc))[1] as "Removed"
             from classes.class_students cs
             where cs.token_no = any({tokens})
             group by cs.token_no, cs.class_id
             limit {MaxLinks}
             """,
-            row => new Link(row.Int("Token"), row.Int("ClassId"), row.Bool("Current"), row.Bool("OnRoster")),
+            row => new Link(row.Int("Token"), row.Int("ClassId"), row.Bool("Current"), row.Bool("OnRoster"), row.Bool("Removed")),
             ct);
 
     private static string? Filled(string? value) => string.IsNullOrEmpty(value) ? null : value;
