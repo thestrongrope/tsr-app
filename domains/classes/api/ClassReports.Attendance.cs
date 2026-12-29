@@ -36,28 +36,54 @@ public sealed partial class ClassReports
 
     private sealed record Candidate(long Token, AttendedStudent Student, bool Matches, bool Exact);
 
+    private sealed record Search(DateRange? Range, Coded? Class, List<Candidate> Found, List<(int Gender, int[] Ids)> Reach, string? Refusal)
+    {
+        public static Search Refused(string refusal) => new(null, null, [], [], refusal);
+    }
+
     public async Task<AttendanceResult> AttendanceAsync(Caller caller, AttendanceAsk ask, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(ask);
+        var search = await SearchAsync(caller, ask, classId: null, ct);
+        if (search.Refusal is not null)
+        {
+            return new AttendanceResult(null, search.Refusal);
+        }
+
+        var (range, coded, found) = (search.Range!, search.Class, search.Found);
+        var days = (ask.Number ?? (object?)ask.Name) is not null && found.Count == 1 ? await DaysAsync(found[0], range, ct) : null;
+        if (days?.Count > StudentRows.MaxRows)
+        {
+            return new AttendanceResult(null, StudentRows.TooMany);
+        }
+
+        var data = new AttendanceData(range.From, range.To, coded?.Code, coded?.Id, [.. found.Select(c => c.Student)], days);
+        return new AttendanceResult(data, null);
+    }
+
+    // The period, the class of the code and the students the ask matches, within the caller's reach: what the attendance and the record share. A class id narrows the reach to that class.
+    private async Task<Search> SearchAsync(Caller caller, AttendanceAsk ask, int? classId, CancellationToken ct)
+    {
         var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
         var (range, invalid) = StudentsReport.PeriodOf(ask.From, ask.To, today);
         if (invalid is not null)
         {
-            return new AttendanceResult(null, invalid);
+            return Search.Refused(invalid);
         }
 
-        var reached = await ReachedAsync(_db, _permissions, caller, ct);
+        var reach = await ReachedByGenderAsync(_db, _permissions, caller, ct);
+        int[] reached = [.. reach.SelectMany(r => r.Ids).Where(id => classId is null || id == classId)];
         var coded = ask.ClassCode is null ? null : await CodedAsync(_db, reached, ask.ClassCode, ct);
         if (coded is { Count: 0 })
         {
-            return new AttendanceResult(null, NoClass);
+            return Search.Refused(NoClass);
         }
 
         // No rule of the database keeps two classes from one code, and an answer is of one class.
         if (coded is { Count: > 1 })
         {
-            return new AttendanceResult(null, SharedCode);
+            return Search.Refused(SharedCode);
         }
 
         int[] ids = coded is null ? reached : [.. coded.Select(c => c.Id)];
@@ -65,38 +91,34 @@ public sealed partial class ClassReports
         var rows = await StudentsReport.RosterAsync(_db, ids, range!, name, ct);
         if (rows.Count >= StudentsReport.MaxStudents)
         {
-            return new AttendanceResult(null, TooManyStudents);
+            return Search.Refused(TooManyStudents);
         }
 
         var found = Chosen(Candidates([.. rows.Where(r => ask.Number is null || r.Token == ask.Number)], name));
-        var days = (name ?? (object?)ask.Number) is not null && found.Count == 1 ? await DaysAsync(found[0], range!, ct) : null;
-        if (days?.Count > StudentRows.MaxRows)
-        {
-            return new AttendanceResult(null, StudentRows.TooMany);
-        }
-
-        var data = new AttendanceData(range!.From, range.To, coded?[0].Code, coded?[0].Id, [.. found.Select(c => c.Student)], days);
-        return new AttendanceResult(data, null);
+        return new Search(range, coded?[0], found, reach, null);
     }
 
     // The marks behind one student's figures, as the report's rows of that student; one more than the most, so that a longer list is known.
     private async Task<List<AttendedDay>> DaysAsync(Candidate one, DateRange range, CancellationToken ct) =>
         [.. (await StudentsReport.MarksAsync(_db, one.Student.ClassId, (int)one.Token, range, ct)).Select(m => new AttendedDay(StudentRows.Day(m.Day), m.Present == 1))];
 
+    internal static async Task<int[]> ReachedAsync(NpgsqlDataSource db, Permissions permissions, Caller caller, CancellationToken ct) =>
+        [.. (await ReachedByGenderAsync(db, permissions, caller, ct)).SelectMany(r => r.Ids)];
+
     // The student report's classes, for each gender the caller may ask it for.
-    internal static async Task<int[]> ReachedAsync(NpgsqlDataSource db, Permissions permissions, Caller caller, CancellationToken ct)
+    private static async Task<List<(int Gender, int[] Ids)>> ReachedByGenderAsync(NpgsqlDataSource db, Permissions permissions, Caller caller, CancellationToken ct)
     {
-        List<int> ids = [];
+        List<(int Gender, int[] Ids)> reached = [];
         foreach (var gender in (int[])[1, 2])
         {
             var (scope, _) = await ReportScope.OpenAsync(gender == 2 ? "2" : null, permissions, caller, ct);
             if (scope?.Gender == gender)
             {
-                ids.AddRange(await scope.ClassIdsAsync(db, 0, ct));
+                reached.Add((gender, await scope.ClassIdsAsync(db, 0, ct)));
             }
         }
 
-        return [.. ids];
+        return reached;
     }
 
     /// <summary>The classes of <paramref name="reached"/> that carry the code.</summary>

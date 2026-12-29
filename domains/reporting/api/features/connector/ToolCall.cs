@@ -4,8 +4,8 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Reporting.Api.Features.Connector;
 
-/// <summary>What a tool answers, and what its row in the run log says. <paramref name="Gender"/> 0 and no <paramref name="Key"/>: no report was run. <paramref name="ClassId"/>: the one class a question about students was of.</summary>
-internal sealed record ToolOutcome(string Text, bool IsError, string Key = "", int Version = 0, int Gender = 0, string? Level = null, bool Searched = false, int Rows = 0, int? ClassId = null)
+/// <summary>What a tool answers, and what its row in the run log says. <paramref name="Gender"/> 0 and no <paramref name="Key"/>: no report was run. <paramref name="ClassId"/>: the one class a question about students was of. <paramref name="Named"/>: it names a student, so it is answered only when its row is written.</summary>
+internal sealed record ToolOutcome(string Text, bool IsError, string Key = "", int Version = 0, int Gender = 0, string? Level = null, bool Searched = false, int Rows = 0, int? ClassId = null, bool Named = false)
 {
     public static ToolOutcome Refused(string detail, string key = "", int version = 0) => new(detail, true, key, version);
 }

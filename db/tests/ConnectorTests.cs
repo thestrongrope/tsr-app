@@ -39,7 +39,7 @@ public sealed partial class ConnectorTests
         "class-sessions", "subjects-taught", "active-teachers",
     ];
 
-    private static readonly string[] Tools = ["list_reports", "run_report", "open_figure", "list_figures", "ask", "latest_questions", "save_question", "run_saved", "student_attendance", "find_people", "find_classes", "find_mcqs"];
+    private static readonly string[] Tools = ["list_reports", "run_report", "open_figure", "list_figures", "ask", "latest_questions", "save_question", "run_saved", "student_attendance", "student_record", "find_people", "find_classes", "find_mcqs"];
 
     private static readonly string[] Charted = ["run_report", "ask", "run_saved"];
 

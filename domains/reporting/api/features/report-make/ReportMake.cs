@@ -171,6 +171,11 @@ internal static class ReportMakeSlice
 
         if (await ReportFinder.QuestionAsync(db, opened.Caller, key, ct) is { } question)
         {
+            if (StudentQuestion.Parse(question.Definition) is not null)
+            {
+                return Problem.Detail(StatusCodes.Status422UnprocessableEntity, StudentQuestion.AskAgain);
+            }
+
             var asked = ReportFinder.Parse(question.Definition);
             return Definition(asked.IsSuccess ? SavedQuestions.TitleOf(asked.Value!) : "Question", question.Definition);
         }
