@@ -14,10 +14,11 @@ One folder per route under `api/features/`; each slice's header comment names it
 | Standard MCQs from Google Sheets | 2: `standard-mcq-sources`, `standard-mcq-update` |
 | Quiz competition admin | 9: `admin-quiz*` (the last two, `admin-quiz-stats` and `admin-quiz-stats-members`, are the participation statistics by city; `capabilities/quiz-city-stats.md`) |
 | Quiz competition status for the app's home banner | 1: `quiz-info` (public, optional bearer) |
+| Preparing a quiz of our own, not on Google (`quiz:admin`; `capabilities/quiz-competition.md`) | 4: `admin-competitions` (list, create), `admin-competition` (read, save), `admin-competition-copy`, `admin-competition-questions` (the one place that sends correct options) |
 
 Not verified against a real service: the Google client. The sheet routes are proven up to the Google boundary (Hurl on PHP and the new API, database tests with a fake Sheets client; `docs/specs/initial-build/test-sheets-notes.md`).
 
-Tables (10): `spot_quizzes`, `spot_quiz_questions`, `spot_quiz_submissions`, `spot_quiz_responses`, `standard_mcqs`, `standard_mcq_questions`, `quiz_campaigns` (migration `Initial`), `quiz_state` (migration `QuizState`), `quiz_registrations` and `quiz_responses` (migration `QuizCompetitionHistory`: PHP's old quiz competition, not `spot_quiz_responses`). Nothing here writes the last two: the extra-student link reads them as blockers (by identity user id, `userid`), and the data move copies them. Names, keys and indexes follow PHP's. A class, level, language, topic or member is a plain integer (another domain's row); PHP declared no foreign key between these tables. `spot_quiz_questions.is_arabic` (a `bit(1)`) is `boolean`; the tinyint flags are `smallint`.
+Tables (13): `competitions`, `competition_episodes`, `competition_questions` (quizzes of our own; migration `QuizCompetitions`), `spot_quizzes`, `spot_quiz_questions`, `spot_quiz_submissions`, `spot_quiz_responses`, `standard_mcqs`, `standard_mcq_questions`, `quiz_campaigns` (migration `Initial`), `quiz_state` (migration `QuizState`), `quiz_registrations` and `quiz_responses` (migration `QuizCompetitionHistory`: PHP's old quiz competition, not `spot_quiz_responses`). Nothing here writes the last two: the extra-student link reads them as blockers (by identity user id, `userid`), and the data move copies them. Names, keys and indexes follow PHP's. A class, level, language, topic or member is a plain integer (another domain's row); PHP declared no foreign key between these tables. `spot_quiz_questions.is_arabic` (a `bit(1)`) is `boolean`; the tinyint flags are `smallint`.
 
 ## Dependencies
 
@@ -59,7 +60,7 @@ All optional: the API starts without them, and without the first two a sheet rou
 | Need | File |
 |---|---|
 | The HTTP contract | `spec/api.yaml`; behaviour in `spec/tests/<slice>.hurl` (`*-new-api.hurl` run on the new API only, `*-php-only.hurl` on PHP only) |
-| Rules shared by slices (each file's header says what it holds and its PHP source) | `api/domain/`: taking a quiz `QuizRules`, `QuizAccess`, `AnswerBody`, `QuizResult`, `ScoreRows`, `Paging`, `Refusals`; managing `ManageAccess`, `QuizEdit`, `QuizLock`, `QuizCode`, `NewQuiz`, `OptionOrder`, `ClassStudents`, `OfflineBatch`, `QuizSheet`, `DuplicateAnswer`; the competition `QuizSettings`, `QuizEligibility`, `QuizDraw` (the `IQuizRandom` seam), `QuizDrawFlow`, `QuizOverview`, `QuizAdmin`, `QuizStateStore`, `QuizSettingsRefresh`, `QuizInfoBody`, `QuizStats` (the city statistics, pure), `QuizStatsQuery` |
+| Rules shared by slices (each file's header says what it holds and its PHP source) | `api/domain/`: taking a quiz `QuizRules`, `QuizAccess`, `AnswerBody`, `QuizResult`, `ScoreRows`, `Paging`, `Refusals`; managing `ManageAccess`, `QuizEdit`, `QuizLock`, `QuizCode`, `NewQuiz`, `OptionOrder`, `ClassStudents`, `OfflineBatch`, `QuizSheet`, `DuplicateAnswer`; the competition `QuizSettings`, `QuizEligibility`, `QuizDraw` (the `IQuizRandom` seam), `QuizDrawFlow`, `QuizOverview`, `QuizAdmin`, `QuizStateStore`, `QuizSettingsRefresh`, `QuizInfoBody`, `QuizStats` (the city statistics, pure), `QuizStatsQuery`; quizzes of our own `Competition` (records and the checks of a save), `CompetitionReadiness`, `CompetitionStore`, `CompetitionJson` (wire shapes, snake_case) |
 | Fixtures (the same rows for PHP under the same name in `tools/parity-php/`) | `db/synthetic/assessment-a1-fixtures.sql` (member routes), `assessment-a2-fixtures.sql` (manage and copy) |
 | Database tests | `db/tests/AssessmentA1Tests.cs`, `AssessmentA2Tests.cs`, `TestQuizwritesTests.cs`, `TestSheets*Tests.cs` |
 | PHP facts, quirks, what each route exposes | `docs/specs/initial-build/assessment-a1-notes.md`, `assessment-a2-notes.md`, `lane-quiz-writes-notes.md`, `test-quizwrites-notes.md`, `lane-sheets-notes.md`, `test-sheets-notes.md` |
@@ -68,7 +69,7 @@ All optional: the API starts without them, and without the first two a sheet rou
 ## Checks
 
 ```
-dotnet test domains/assessment/api/tests   # the model: the 8 tables in schema "assessment"
+dotnet test domains/assessment/api/tests   # rules and the model: the tables of schema "assessment"
 dotnet test db/tests                       # the migrated database and the routes
 tools/assessment-contract.sh test          # Hurl on the test stack (parity: the same files on PHP)
 tools/contract-quizwrites.sh test          # create, copy, scores, offline, sheet, publish (also parity)
@@ -86,6 +87,7 @@ tools/contract-sheets.sh test              # standard MCQs and the quiz admin (a
 | `assessment.offline_answers_recorded` | quizId, classId, token, count (students saved; no names, answers or scores) | POST /mcq/manage/{quiz_id}/offline (none for a refusal or a rolled back batch) |
 | `assessment.quiz_published` | quizId, classId, token | POST /mcq/manage/{quiz_id}/publish |
 | `assessment.standard_mcqs_updated` | languageId, levelId, quizzes | POST /standard-mcqs/update (one per updated pair) |
+| `assessment.competition_changed` | competitionId, action: created, saved, copied or questions_saved (never a question or an answer) | the quiz of our own writes |
 | `assessment.quiz_state_changed` | action: settings_refresh, download, generate, regenerate, publish or reset | the quiz admin writes |
 
 Consumed: none.

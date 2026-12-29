@@ -1,0 +1,342 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/features/admin/models/competition.dart';
+import 'package:the_strong_rope/features/admin/models/india_time.dart';
+import 'package:the_strong_rope/features/admin/providers/competition_provider.dart';
+import 'package:the_strong_rope/features/admin/repositories/competition_repository.dart';
+import 'package:the_strong_rope/features/admin/screens/competition_edit_screen.dart';
+import 'package:the_strong_rope/features/admin/screens/competition_questions_screen.dart';
+import 'package:the_strong_rope/features/admin/widgets/competition_list.dart';
+
+const _colors = {
+  'heading': '#ae3242',
+  'sub_heading': '#510d25',
+  'odd': '#f2f2f2',
+  'even': '#ffffff',
+  'background': '#ffffff',
+  'text': '#000000',
+  'heading_text': '#ffffff',
+};
+
+Competition _quiz({
+  String kind = grandKind,
+  int version = 1,
+  List<CompetitionEpisode>? episodes,
+  List<String> missing = const ['Add at least one prize.'],
+  String? endsAt,
+}) => Competition(
+  id: 7,
+  kind: kind,
+  title: 'Synthetic quiz',
+  series: 'S1',
+  colors: _colors,
+  passingPercent: 100,
+  version: version,
+  endsAt: endsAt,
+  missing: missing,
+  episodes: episodes ?? const [CompetitionEpisode(id: 1, number: 1)],
+);
+
+/// The server as the screens see it: nothing reaches the network.
+class _FakeRepository implements CompetitionRepository {
+  Competition quiz = _quiz();
+  CompetitionQuestions stored = const CompetitionQuestions(
+    version: 1,
+    questions: [],
+  );
+  Object? failSave;
+  final calls = <String>[];
+  Map<String, dynamic>? saved;
+  List<CompetitionQuestion>? savedQuestions;
+
+  @override
+  Future<CompetitionPage> list(int page) async {
+    calls.add('list $page');
+    return CompetitionPage(
+      items: [
+        CompetitionSummary(
+          id: 7,
+          kind: grandKind,
+          title: 'Synthetic quiz',
+          endsAt: '2027-01-02T16:30:00+00:00',
+        ),
+      ],
+      hasNext: page == 1,
+    );
+  }
+
+  @override
+  Future<Competition> create(String kind) async {
+    calls.add('create $kind');
+    return quiz = _quiz(kind: kind);
+  }
+
+  @override
+  Future<Competition> get(int id) async => quiz;
+
+  @override
+  Future<Competition> save(int id, Map<String, dynamic> body) async {
+    if (failSave != null) throw failSave!;
+    saved = body;
+    return quiz = _quiz(kind: quiz.kind, version: 2, missing: const []);
+  }
+
+  @override
+  Future<Competition> copy(int id) async {
+    calls.add('copy $id');
+    return quiz;
+  }
+
+  @override
+  Future<CompetitionQuestions> questions(int id, int episode) async => stored;
+
+  @override
+  Future<CompetitionQuestions> saveQuestions(
+    int id,
+    int episode, {
+    required int version,
+    required List<CompetitionQuestion> questions,
+  }) async {
+    savedQuestions = questions;
+    return CompetitionQuestions(version: version + 1, questions: questions);
+  }
+}
+
+Future<void> _open(
+  WidgetTester tester,
+  _FakeRepository repo,
+  Widget home, {
+  Size size = const Size(900, 2400),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [competitionRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(home: home),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _key(String key) => find.byKey(Key(key));
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  await tester.ensureVisible(_key(key));
+  await tester.tap(_key(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _type(WidgetTester tester, String key, String text) async {
+  await tester.ensureVisible(_key(key));
+  await tester.enterText(_key(key), text);
+  await tester.pump();
+}
+
+void main() {
+  test('times are typed and shown in India time', () {
+    expect(indiaText('2027-01-02T16:30:00+00:00'), '2027-01-02 22:00');
+    expect(indiaIso('2027-01-02 22:00'), '2027-01-02T22:00:00+05:30');
+    expect(indiaIso('  '), isNull);
+    expect(() => indiaIso('2027-13-02 22:00'), throwsFormatException);
+    expect(() => indiaIso('tomorrow'), throwsFormatException);
+  });
+
+  testWidgets(
+    'the list shows the quizzes, older ones and a new or copied one',
+    (tester) async {
+      final repo = _FakeRepository();
+      await _open(
+        tester,
+        repo,
+        const Scaffold(body: SingleChildScrollView(child: CompetitionList())),
+      );
+
+      expect(find.text('Quizzes on our own platform'), findsOneWidget);
+      expect(
+        find.textContaining('Ends 2027-01-02 22:00 India time'),
+        findsOneWidget,
+      );
+      await _tap(tester, 'competition-more');
+      expect(repo.calls, contains('list 2'));
+      await _tap(tester, 'competition-new-mega');
+      expect(repo.calls, contains('create mega'));
+      expect(find.text('Mega quiz'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Copy').first);
+      await tester.pumpAndSettle();
+      expect(repo.calls, contains('copy 7'));
+    },
+  );
+
+  testWidgets('a save sends the whole quiz with times in India time', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    await _open(tester, repo, const CompetitionEditScreen(id: 7));
+    expect(find.text('Add at least one prize.'), findsOneWidget);
+
+    await _type(tester, 'competition-registration', '2027-01-01 09:00');
+    await _type(tester, 'competition-start-0', '2027-01-02 21:00');
+    await _type(tester, 'competition-ends', '2027-01-02 22:00');
+    await _tap(tester, 'competition-add-prize');
+    await _type(tester, 'competition-prize-label-0', 'First');
+    await _type(tester, 'competition-prize-winners-0', '3');
+    await _type(tester, 'competition-countries', 'Atlantis\nLemuria\n');
+    await _tap(tester, 'competition-save');
+
+    final body = repo.saved!;
+    expect(body['version'], 1);
+    expect(body['registration_at'], '2027-01-01T09:00:00+05:30');
+    expect(body['ends_at'], '2027-01-02T22:00:00+05:30');
+    expect(body['leaves_home_at'], isNull);
+    expect(body['passing_percent'], 100);
+    expect(body['minimum_episodes'], isNull);
+    expect(body['prizes'], [
+      {'label': 'First', 'winners': 3},
+    ]);
+    expect(body['excluded_countries'], ['Atlantis', 'Lemuria']);
+    expect(body['episodes'], [
+      {'id': 1, 'starts_at': '2027-01-02T21:00:00+05:30'},
+    ]);
+    expect(body['colors'], _colors);
+    expect(find.textContaining('Nothing is missing'), findsOneWidget);
+  });
+
+  testWidgets('a date that cannot be read is named and nothing is sent', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    await _open(tester, repo, const CompetitionEditScreen(id: 7));
+
+    await _type(tester, 'competition-ends', 'tomorrow');
+    await _tap(tester, 'competition-save');
+
+    expect(repo.saved, isNull);
+    expect(
+      find.textContaining('Type a date and time as 2027-01-05 19:00'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a refused save shows why and keeps what was typed', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()
+      ..failSave = const ApiException('Someone else saved this quiz.', 409);
+    await _open(tester, repo, const CompetitionEditScreen(id: 7));
+
+    await _type(tester, 'competition-title', 'Mine');
+    await _tap(tester, 'competition-save');
+
+    expect(find.text('Someone else saved this quiz.'), findsOneWidget);
+    expect(find.text('Mine'), findsOneWidget);
+  });
+
+  testWidgets('removing an episode with questions asks first and says so', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()
+      ..quiz = _quiz(
+        kind: megaKind,
+        episodes: const [
+          CompetitionEpisode(id: 1, number: 1),
+          CompetitionEpisode(id: 2, number: 2, questionCount: 3),
+        ],
+      );
+    await _open(tester, repo, const CompetitionEditScreen(id: 7));
+
+    await _tap(tester, 'competition-remove-episode-1');
+    expect(find.textContaining('has 3 questions'), findsOneWidget);
+    await _tap(tester, 'competition-confirm');
+    await _tap(tester, 'competition-add-episode');
+    await _tap(tester, 'competition-save');
+
+    expect(repo.saved!['remove_questions'], isTrue);
+    expect(repo.saved!['episodes'], [
+      {'id': 1, 'starts_at': null},
+      {'id': null, 'starts_at': null},
+    ]);
+  });
+
+  testWidgets('questions are reached only with nothing unsaved', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    await _open(tester, repo, const CompetitionEditScreen(id: 7));
+    bool enabled() =>
+        tester
+            .widget<OutlinedButton>(_key('competition-questions-0'))
+            .onPressed !=
+        null;
+    expect(enabled(), isTrue);
+
+    await _type(tester, 'competition-title', 'Changed');
+
+    expect(enabled(), isFalse);
+  });
+
+  testWidgets('a question is saved with the option marked correct', (
+    tester,
+  ) async {
+    final repo = _FakeRepository();
+    await _open(
+      tester,
+      repo,
+      const CompetitionQuestionsScreen(id: 7, episode: 1),
+    );
+
+    await _tap(tester, 'question-add');
+    await _type(tester, 'question-0-text', 'Which one?');
+    await _type(tester, 'question-0-option-0', 'This');
+    await _type(tester, 'question-0-option-1', 'That');
+    await _tap(tester, 'question-save');
+    expect(repo.savedQuestions, isNull);
+    expect(find.text('Question 1: mark the correct option.'), findsOneWidget);
+
+    await _tap(tester, 'question-0-correct-1');
+    await _tap(tester, 'question-0-add-option');
+    await _type(tester, 'question-0-option-2', 'Other');
+    await _tap(tester, 'question-0-remove-option-0');
+    await _tap(tester, 'question-save');
+
+    expect(repo.savedQuestions!.single.toJson(), {
+      'text': 'Which one?',
+      'options': ['That', 'Other'],
+      'correct_option': 1,
+    });
+    expect(find.text('Saved.'), findsOneWidget);
+  });
+
+  testWidgets('both screens stay usable on a phone', (tester) async {
+    final repo = _FakeRepository()
+      ..quiz = _quiz(kind: megaKind)
+      ..stored = CompetitionQuestions(
+        version: 1,
+        questions: [
+          CompetitionQuestion(
+            text: 'Long ' * 40,
+            options: ['A' * 300, 'B'],
+            correctOption: 1,
+          ),
+        ],
+      );
+    const phone = Size(360, 700);
+
+    await _open(tester, repo, const CompetitionEditScreen(id: 7), size: phone);
+    await _tap(tester, 'competition-add-prize');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await _open(
+      tester,
+      repo,
+      const CompetitionQuestionsScreen(id: 7, episode: 1),
+      size: phone,
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

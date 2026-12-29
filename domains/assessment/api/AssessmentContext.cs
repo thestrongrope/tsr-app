@@ -35,8 +35,15 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<QuizResponse> QuizResponses => Set<QuizResponse>();
 
+    public DbSet<CompetitionRow> Competitions => Set<CompetitionRow>();
+
+    public DbSet<CompetitionEpisodeRow> CompetitionEpisodes => Set<CompetitionEpisodeRow>();
+
+    public DbSet<CompetitionQuestionRow> CompetitionQuestions => Set<CompetitionQuestionRow>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
+        ConfigureCompetitions(modelBuilder);
         ConfigureSpotQuizzes(modelBuilder);
         ConfigureStandardMcqs(modelBuilder);
 
@@ -64,6 +71,31 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             response.Property(r => r.QuizId).HasColumnName("quizid");
             response.Property(r => r.UserId).HasColumnName("userid");
             response.Property(r => r.QuestionId).HasColumnName("questionid");
+        });
+    }
+
+    private static void ConfigureCompetitions(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CompetitionRow>(competition =>
+        {
+            competition.ToTable("competitions");
+            competition.Property(c => c.Colors).HasColumnType("jsonb");
+            competition.Property(c => c.Prizes).HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<CompetitionEpisodeRow>(episode =>
+        {
+            episode.ToTable("competition_episodes");
+            episode.HasOne<CompetitionRow>().WithMany().HasForeignKey(e => e.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+            episode.HasIndex(e => new { e.CompetitionId, e.Number }).IsUnique().HasDatabaseName("competition_episodes_number");
+        });
+
+        modelBuilder.Entity<CompetitionQuestionRow>(question =>
+        {
+            question.ToTable("competition_questions");
+            question.Property(q => q.Options).HasColumnType("jsonb");
+            question.HasOne<CompetitionEpisodeRow>().WithMany().HasForeignKey(q => q.EpisodeId).OnDelete(DeleteBehavior.Cascade);
+            question.HasIndex(q => new { q.EpisodeId, q.Position }).IsUnique().HasDatabaseName("competition_questions_position");
         });
     }
 

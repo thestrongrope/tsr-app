@@ -253,3 +253,75 @@ internal sealed class QuizResponse
 
     public int? Score { get; set; }
 }
+
+/// <summary>A quiz competition of our own (not on Google). <c>Kind</c> is <c>grand</c> or <c>mega</c>; <c>Colors</c> and <c>Prizes</c> are JSON; <c>State</c> is <c>testing</c>; <c>Version</c> counts the saves.</summary>
+internal sealed class CompetitionRow
+{
+    public int Id { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Series { get; set; } = string.Empty;
+
+    public string? BannerUrl { get; set; }
+
+    public string? WinnersFrameUrl { get; set; }
+
+    public string Colors { get; set; } = "{}";
+
+    public DateTimeOffset? RegistrationAt { get; set; }
+
+    public DateTimeOffset? EndsAt { get; set; }
+
+    public DateTimeOffset? LeavesHomeAt { get; set; }
+
+    public int PassingPercent { get; set; }
+
+    public string Prizes { get; set; } = "[]";
+
+    public string[] ExcludedCountries { get; set; } = [];
+
+    public int? MinimumEpisodes { get; set; }
+
+    public string State { get; set; } = "testing";
+
+    public int Version { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int CreatedBy { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public int UpdatedBy { get; set; }
+}
+
+/// <summary>An episode of a quiz competition, numbered from 1.</summary>
+internal sealed class CompetitionEpisodeRow
+{
+    public int Id { get; set; }
+
+    public int CompetitionId { get; set; }
+
+    public int Number { get; set; }
+
+    public DateTimeOffset? StartsAt { get; set; }
+}
+
+/// <summary>A question of an episode. <c>Options</c> is a JSON list; <c>CorrectOption</c> counts from 1.</summary>
+internal sealed class CompetitionQuestionRow
+{
+    public int Id { get; set; }
+
+    public int EpisodeId { get; set; }
+
+    public int Position { get; set; }
+
+    public string Text { get; set; } = string.Empty;
+
+    public string Options { get; set; } = "[]";
+
+    public int CorrectOption { get; set; }
+}

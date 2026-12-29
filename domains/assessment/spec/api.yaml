@@ -800,6 +800,132 @@ paths:
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
+  /admin/competitions:
+    get:
+      operationId: adminCompetitions
+      summary: The quizzes of our own, newest first
+      description: |
+        Permission quiz:admin (401, 403). Answers {total, page, pageSize, hasNext, items[{id, kind, title, series, state, ends_at}]}. pageSize 20, at most 100. Slice: features/admin-competitions/AdminCompetitions.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: page, in: query, schema: {type: string}}
+        - {name: pageSize, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: createCompetition
+      summary: Create a quiz of a kind
+      description: |
+        Permission quiz:admin (401, 403), then the body (413, 422). A new quiz is in testing with one episode, the default colours, a passing score of 100 and no prize. Answers the Competition.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewCompetition"}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /admin/competitions/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: competition
+      summary: One quiz, its episodes and what it lacks
+      description: |
+        Permission quiz:admin (401, 403), then 404. Answers the Competition: no question and no correct option. Slice: features/admin-competition/AdminCompetition.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+    put:
+      operationId: saveCompetition
+      summary: Save the settings and episodes
+      description: |
+        Permission quiz:admin (401, 403), the body (413, 422), the quiz (404), the limits (422, naming the field), the version (409), the episodes (422 for one of another quiz; 409 for one with questions left out without remove_questions). The whole quiz is replaced; kind is fixed. Episodes are numbered from 1 in the order sent. Answers the Competition.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CompetitionSave"}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /admin/competitions/{id}/copy:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      operationId: copyCompetition
+      summary: A new quiz with the settings of an earlier one
+      description: |
+        Permission quiz:admin (401, 403), then 404. The new quiz has the same kind, settings and number of episodes; no date and no question. Answers the Competition. Slice: features/admin-competition-copy/AdminCompetitionCopy.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /admin/competitions/{id}/episodes/{number}/questions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: number, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: competitionQuestions
+      summary: An episode's questions with their correct options
+      description: |
+        Permission quiz:admin (401, 403), then 404. Answers {number, version, questions[CompetitionQuestion]}. The only route that sends correct options. Slice: features/admin-competition-questions/AdminCompetitionQuestions.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+    put:
+      operationId: saveCompetitionQuestions
+      summary: Replace an episode's questions
+      description: |
+        Permission quiz:admin (401, 403), the body (413, 422), the quiz and episode (404), the version (409; it is the quiz's one version). Answers {number, version, questions}.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CompetitionQuestionsSave"}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
 components:
   securitySchemes:
     memberToken:
@@ -819,6 +945,96 @@ components:
               detail:
                 type: string
   schemas:
+    NewCompetition:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [grand, mega]}
+    CompetitionColors:
+      type: object
+      required: [heading, sub_heading, odd, even, background, text, heading_text]
+      properties:
+        heading: {type: string, description: "#rrggbb, as the others"}
+        sub_heading: {type: string}
+        odd: {type: string}
+        even: {type: string}
+        background: {type: string}
+        text: {type: string}
+        heading_text: {type: string}
+    CompetitionPrize:
+      type: object
+      required: [label]
+      properties:
+        label: {type: string, minLength: 1, maxLength: 60}
+        winners: {type: [integer, "null"], minimum: 1, maximum: 1000}
+    CompetitionSettings:
+      type: object
+      required: [colors, passing_percent]
+      properties:
+        title: {type: string}
+        series: {type: string}
+        banner_url: {type: [string, "null"], description: an https address}
+        winners_frame_url: {type: [string, "null"], description: an https address}
+        colors: {$ref: "#/components/schemas/CompetitionColors"}
+        registration_at: {type: [string, "null"], description: "date and time with its offset; answered in India time (+05:30)"}
+        ends_at: {type: [string, "null"], description: "a Grand quiz's end; a Mega quiz's winner announcement"}
+        leaves_home_at: {type: [string, "null"]}
+        passing_percent: {type: integer, minimum: 1, maximum: 100}
+        prizes: {type: array, maxItems: 10, items: {$ref: "#/components/schemas/CompetitionPrize"}}
+        excluded_countries: {type: array, items: {type: string}}
+        minimum_episodes: {type: [integer, "null"], description: "Mega only, 1 to the number of episodes; null means all"}
+    CompetitionSave:
+      allOf:
+        - {$ref: "#/components/schemas/CompetitionSettings"}
+        - type: object
+          required: [version, episodes]
+          properties:
+            version: {type: integer}
+            remove_questions: {type: boolean}
+            episodes:
+              type: array
+              minItems: 1
+              maxItems: 30
+              description: "Grand: exactly 1. id is that of a saved episode, absent for a new one; each starts before ends_at"
+              items:
+                type: object
+                properties:
+                  id: {type: [integer, "null"]}
+                  starts_at: {type: [string, "null"]}
+    Competition:
+      allOf:
+        - {$ref: "#/components/schemas/CompetitionSettings"}
+        - type: object
+          required: [id, kind, state, version, episodes, missing]
+          properties:
+            id: {type: integer}
+            kind: {type: string, enum: [grand, mega]}
+            state: {type: string, enum: [testing]}
+            version: {type: integer}
+            episodes:
+              type: array
+              items:
+                type: object
+                required: [id, number, question_count]
+                properties:
+                  id: {type: integer}
+                  number: {type: integer}
+                  starts_at: {type: [string, "null"]}
+                  question_count: {type: integer}
+            missing: {type: array, items: {type: string}, description: what is still needed before the quiz could go live}
+    CompetitionQuestion:
+      type: object
+      required: [text, options, correct_option]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 1000}
+        options: {type: array, minItems: 2, maxItems: 6, items: {type: string, minLength: 1, maxLength: 300}}
+        correct_option: {type: integer, minimum: 1, description: the number of the correct option, from 1}
+    CompetitionQuestionsSave:
+      type: object
+      required: [version, questions]
+      properties:
+        version: {type: integer}
+        questions: {type: array, maxItems: 50, items: {$ref: "#/components/schemas/CompetitionQuestion"}}
     QuizDetail:
       type: object
       required: [id, code, name, classId, questionCount, attempted]

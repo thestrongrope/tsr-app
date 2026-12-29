@@ -83,8 +83,8 @@ internal static class QuizOverview
         };
     }
 
-    /// <summary>The winners reveal's frame picture: only an absolute https address with no spaces reaches the app, anything else is null.</summary>
-    private static string? HttpsAddress(string? text)
+    /// <summary>A picture's address (the winners reveal's frame, a quiz's banner): an absolute https address with no spaces, anything else is null.</summary>
+    internal static string? HttpsAddress(string? text)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Any(char.IsWhiteSpace))
         {

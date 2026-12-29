@@ -9,6 +9,9 @@ namespace Tsr.Assessment.Api.Domain;
 /// <summary>The payload of <c>assessment.quiz_state_changed</c>: <c>{"action":"..."}</c>.</summary>
 internal sealed record QuizStateChanged(string Action);
 
+/// <summary>The payload of <c>assessment.competition_changed</c>: the quiz and what was done, never a question or an answer.</summary>
+internal sealed record CompetitionChanged(int CompetitionId, string Action);
+
 /// <summary>The wire shape of a refused submission: <c>{"detail":{"missing":[...],"extra":[...]}}</c> (question ids).</summary>
 internal sealed record AnswerMismatch(AnswerMismatch.Ids Detail)
 {
@@ -24,6 +27,15 @@ internal sealed record AnnounceCriteria(string Type, IReadOnlyList<string> Value
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(QuizStateChanged))]
 [JsonSerializable(typeof(AnnounceCriteria))]
+[JsonSerializable(typeof(CompetitionChanged))]
+[JsonSerializable(typeof(NewCompetitionInput))]
+[JsonSerializable(typeof(CompetitionInput))]
+[JsonSerializable(typeof(QuestionsInput))]
+[JsonSerializable(typeof(CompetitionBody))]
+[JsonSerializable(typeof(CompetitionPage))]
+[JsonSerializable(typeof(QuestionsBody))]
+[JsonSerializable(typeof(CompetitionColors))]
+[JsonSerializable(typeof(IReadOnlyList<Prize>))]
 [JsonSerializable(typeof(Features.ManageDeactivate.ManageDeactivateSlice.QuizDeactivated))]
 [JsonSerializable(typeof(Features.ManageCreate.ManageCreateSlice.QuizCreated), TypeInfoPropertyName = "QuizCreatedNew")]
 [JsonSerializable(typeof(Features.ManageStandardCopy.ManageStandardCopySlice.QuizCreated), TypeInfoPropertyName = "QuizCreatedStandard")]
@@ -89,4 +101,11 @@ internal sealed partial class AssessmentJson : JsonSerializerContext
     /// <see cref="Default"/> (the default encoder) is for the events. <see cref="QuizResult.Body"/> holds its percent as <c>object</c>, so the two runtime types behind it (<see cref="PhpFloat"/> and <c>int</c>) are listed above.
     /// </summary>
     public static AssessmentJson Answers { get; } = new(new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+    /// <summary>The quiz competitions' requests, answers and jsonb columns: as <see cref="Answers"/>, with snake_case names.</summary>
+    public static AssessmentJson Competitions { get; } = new(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
 }

@@ -1,0 +1,119 @@
+using NUnit.Framework;
+using Tsr.Assessment.Api.Domain;
+
+namespace Tsr.Assessment.Api.Tests;
+
+/// <summary>The checks of a sent quiz: TC-R2-02, TC-R3-01, TC-G1-01, TC-M1-01, TC-M2-01.</summary>
+public sealed class CompetitionCheckTests
+{
+    private static CompetitionInput Sent(int episodes = 1) => new(
+        1, "Synthetic quiz", "S1", "https://example.invalid/banner.png", null, CompetitionColors.Default,
+        "2027-01-01T09:00:00+05:30", "2027-01-20T22:00:00+05:30", null, 80,
+        [new Prize("First", 1)], [" Atlantis ", "  "], null,
+        [.. Enumerable.Range(1, episodes).Select(n => new EpisodeInput(null, $"2027-01-{n + 1:00}T21:00:00+05:30"))], false);
+
+    private static string? Refused(CompetitionInput input, string kind = Competition.Mega) => CompetitionCheck.Settings(kind, input).Error;
+
+    [Test]
+    public void A_full_quiz_is_taken_with_its_episodes_numbered_from_one_and_its_countries_trimmed()
+    {
+        var save = CompetitionCheck.Settings(Competition.Mega, Sent(3)).Value!;
+
+        Assert.That(save.Episodes.Select(e => e.Number), Is.EqualTo((List<int>)[1, 2, 3]));
+        Assert.That(save.Settings.ExcludedCountries, Is.EqualTo((List<string>)["Atlantis"]));
+        Assert.That(save.Settings.RegistrationAt, Is.EqualTo(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.FromMinutes(330))));
+        Assert.That(save.Settings.LeavesHomeAt, Is.Null);
+        Assert.That(save.Settings.MinimumEpisodes, Is.Null, "none set: all of them");
+    }
+
+    [TestCase(0, "passing_percent")]
+    [TestCase(101, "passing_percent")]
+    public void A_passing_score_outside_1_to_100_is_refused(int percent, string field) =>
+        Assert.That(Refused(Sent() with { PassingPercent = percent }), Does.Contain(field));
+
+    [TestCase(1)]
+    [TestCase(100)]
+    public void A_passing_score_of_1_and_100_is_taken(int percent) =>
+        Assert.That(Refused(Sent() with { PassingPercent = percent }), Is.Null);
+
+    [Test]
+    public void Prizes_are_at_most_10_with_a_label_of_60_and_1_to_1000_winners()
+    {
+        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize("P", 1), 11)] }), Does.Contain("prizes"));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize(new string('p', 61), 1)] }), Does.Contain("prizes[0].label"));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize(" ", 1)] }), Does.Contain("prizes[0].label"));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 0)] }), Does.Contain("prizes[0].winners"));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 1001)] }), Does.Contain("prizes[0].winners"));
+        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize(new string('p', 60), 1000), 10)] }), Is.Null);
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", null)] }), Is.Null, "saved as a draft; readiness names it");
+    }
+
+    [Test]
+    public void A_colour_that_is_not_rrggbb_a_picture_that_is_not_https_and_a_time_without_its_offset_are_refused()
+    {
+        Assert.That(Refused(Sent() with { Colors = CompetitionColors.Default with { Odd = "#fff" } }), Does.Contain("colors.odd"));
+        Assert.That(Refused(Sent() with { Colors = null }), Does.Contain("colors"));
+        Assert.That(Refused(Sent() with { BannerUrl = "http://example.invalid/b.png" }), Does.Contain("banner_url"));
+        Assert.That(Refused(Sent() with { WinnersFrameUrl = "https://example.invalid/a b.png" }), Does.Contain("winners_frame_url"));
+        Assert.That(Refused(Sent() with { EndsAt = "2027-01-20T22:00:00" }), Does.Contain("ends_at"));
+        Assert.That(Refused(Sent() with { Title = "a\0b" }), Does.Contain("title"));
+    }
+
+    [Test]
+    public void A_grand_quiz_has_exactly_one_episode()
+    {
+        Assert.That(Refused(Sent(2), Competition.Grand), Does.Contain("episodes"));
+        Assert.That(Refused(Sent(0), Competition.Grand), Does.Contain("episodes"));
+        Assert.That(Refused(Sent(1), Competition.Grand), Is.Null);
+    }
+
+    [Test]
+    public void A_mega_quiz_has_1_to_30_episodes_each_before_the_end()
+    {
+        Assert.That(Refused(Sent(0)), Does.Contain("episodes"));
+        var thirtyOne = Sent() with { Episodes = [.. Enumerable.Repeat(new EpisodeInput(null, null), 31)] };
+        Assert.That(Refused(thirtyOne), Does.Contain("episodes"));
+        Assert.That(Refused(thirtyOne with { Episodes = [.. Enumerable.Repeat(new EpisodeInput(null, null), 30)] }), Is.Null);
+        Assert.That(Refused(Sent(2) with { EndsAt = "2027-01-03T21:00:00+05:30" }), Does.Contain("episodes[1].starts_at"));
+    }
+
+    [Test]
+    public void The_minimum_is_1_to_the_number_of_episodes()
+    {
+        Assert.That(Refused(Sent(10) with { MinimumEpisodes = 0 }), Does.Contain("minimum_episodes"));
+        Assert.That(Refused(Sent(10) with { MinimumEpisodes = 11 }), Does.Contain("minimum_episodes"));
+        Assert.That(CompetitionCheck.Settings(Competition.Mega, Sent(10) with { MinimumEpisodes = 1 }).Value!.Settings.MinimumEpisodes, Is.EqualTo(1));
+        Assert.That(CompetitionCheck.Settings(Competition.Mega, Sent(10) with { MinimumEpisodes = 10 }).Value!.Settings.MinimumEpisodes, Is.EqualTo(10));
+    }
+
+    private static CompetitionQuestion Question(int? correct = 1, int options = 2) =>
+        new("What?", [.. Enumerable.Range(1, options).Select(n => (string?)$"Option {n}")], correct);
+
+    private static string? RefusedQuestions(params CompetitionQuestion[] questions) => CompetitionCheck.Questions(questions).Error;
+
+    [Test]
+    public void Questions_with_2_and_6_options_are_taken() =>
+        Assert.That(CompetitionCheck.Questions([Question(2, 2), Question(6, 6)]).Value, Has.Count.EqualTo(2));
+
+    [Test]
+    public void A_question_without_a_correct_option_among_its_options_is_refused_by_name()
+    {
+        Assert.That(RefusedQuestions(Question(), Question(null)), Does.Contain("questions[1].correct_option"));
+        Assert.That(RefusedQuestions(Question(0)), Does.Contain("questions[0].correct_option"));
+        Assert.That(RefusedQuestions(Question(3, 2)), Does.Contain("questions[0].correct_option"));
+    }
+
+    [Test]
+    public void Questions_stay_inside_their_limits()
+    {
+        Assert.That(RefusedQuestions([.. Enumerable.Repeat(Question(), 51)]), Does.Contain("questions"));
+        Assert.That(RefusedQuestions(Question(1, 1)), Does.Contain("questions[0].options"));
+        Assert.That(RefusedQuestions(Question(1, 7)), Does.Contain("questions[0].options"));
+        Assert.That(RefusedQuestions(Question() with { Text = new string('q', 1001) }), Does.Contain("questions[0].text"));
+        Assert.That(RefusedQuestions(Question() with { Text = " " }), Does.Contain("questions[0].text"));
+        Assert.That(RefusedQuestions(Question() with { Options = ["a", new string('o', 301)] }), Does.Contain("questions[0].options[1]"));
+        Assert.That(RefusedQuestions(Question() with { Options = ["a", null] }), Does.Contain("questions[0].options[1]"));
+        Assert.That(RefusedQuestions([.. Enumerable.Repeat(Question() with { Text = new string('q', 1000) }, 50)]), Is.Null);
+        Assert.That(CompetitionCheck.Questions(null).Error, Does.Contain("questions"));
+    }
+}

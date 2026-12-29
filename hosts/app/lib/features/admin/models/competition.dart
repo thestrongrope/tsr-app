@@ -1,0 +1,218 @@
+// A quiz of our own as `/admin/competitions` sends it. Strict about the parts a
+// save sends back: a missing id, version or episode throws, so nothing is saved
+// over with a guess.
+
+Map<String, dynamic> _map(Object? value) => value as Map<String, dynamic>;
+
+List<Object?> _list(Object? value) => value as List<Object?>;
+
+String _text(Object? value) => value is String ? value : '';
+
+/// The kind of a quiz, fixed once it is created.
+const String grandKind = 'grand';
+const String megaKind = 'mega';
+
+String competitionKindName(String kind) => kind == megaKind ? 'Mega' : 'Grand';
+
+/// One quiz in the list.
+class CompetitionSummary {
+  const CompetitionSummary({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.endsAt,
+  });
+
+  final int id;
+  final String kind;
+  final String title;
+  final String? endsAt;
+
+  factory CompetitionSummary.fromJson(Object? json) {
+    final map = _map(json);
+    return CompetitionSummary(
+      id: map['id'] as int,
+      kind: map['kind'] as String,
+      title: _text(map['title']),
+      endsAt: map['ends_at'] as String?,
+    );
+  }
+}
+
+/// A page of the list, newest first.
+class CompetitionPage {
+  const CompetitionPage({required this.items, required this.hasNext});
+
+  final List<CompetitionSummary> items;
+  final bool hasNext;
+
+  factory CompetitionPage.fromJson(Object? json) {
+    final map = _map(json);
+    return CompetitionPage(
+      items: [
+        for (final item in _list(map['items']))
+          CompetitionSummary.fromJson(item),
+      ],
+      hasNext: map['hasNext'] == true,
+    );
+  }
+}
+
+class CompetitionEpisode {
+  const CompetitionEpisode({
+    required this.id,
+    required this.number,
+    this.startsAt,
+    this.questionCount = 0,
+  });
+
+  final int id;
+  final int number;
+  final String? startsAt;
+  final int questionCount;
+
+  factory CompetitionEpisode.fromJson(Object? json) {
+    final map = _map(json);
+    return CompetitionEpisode(
+      id: map['id'] as int,
+      number: map['number'] as int,
+      startsAt: map['starts_at'] as String?,
+      questionCount: map['question_count'] as int,
+    );
+  }
+}
+
+class CompetitionPrize {
+  const CompetitionPrize({required this.label, this.winners});
+
+  final String label;
+  final int? winners;
+}
+
+/// A quiz's settings, its episodes and what it still lacks.
+class Competition {
+  const Competition({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.series,
+    required this.colors,
+    required this.passingPercent,
+    required this.version,
+    required this.episodes,
+    this.bannerUrl,
+    this.winnersFrameUrl,
+    this.registrationAt,
+    this.endsAt,
+    this.leavesHomeAt,
+    this.prizes = const [],
+    this.excludedCountries = const [],
+    this.minimumEpisodes,
+    this.missing = const [],
+  });
+
+  final int id;
+  final String kind;
+  final String title;
+  final String series;
+  final String? bannerUrl;
+  final String? winnersFrameUrl;
+
+  /// The seven colours by their wire name, each `#rrggbb`.
+  final Map<String, String> colors;
+  final String? registrationAt;
+  final String? endsAt;
+  final String? leavesHomeAt;
+  final int passingPercent;
+  final List<CompetitionPrize> prizes;
+  final List<String> excludedCountries;
+
+  /// Null means all of them.
+  final int? minimumEpisodes;
+  final int version;
+  final List<CompetitionEpisode> episodes;
+  final List<String> missing;
+
+  bool get isMega => kind == megaKind;
+
+  factory Competition.fromJson(Object? json) {
+    final map = _map(json);
+    return Competition(
+      id: map['id'] as int,
+      kind: map['kind'] as String,
+      title: _text(map['title']),
+      series: _text(map['series']),
+      bannerUrl: map['banner_url'] as String?,
+      winnersFrameUrl: map['winners_frame_url'] as String?,
+      colors: _map(
+        map['colors'],
+      ).map((name, value) => MapEntry(name, _text(value))),
+      registrationAt: map['registration_at'] as String?,
+      endsAt: map['ends_at'] as String?,
+      leavesHomeAt: map['leaves_home_at'] as String?,
+      passingPercent: map['passing_percent'] as int,
+      prizes: [
+        for (final prize in _list(map['prizes']).map(_map))
+          CompetitionPrize(
+            label: _text(prize['label']),
+            winners: prize['winners'] as int?,
+          ),
+      ],
+      excludedCountries: _list(map['excluded_countries']).cast<String>(),
+      minimumEpisodes: map['minimum_episodes'] as int?,
+      version: map['version'] as int,
+      episodes: [
+        for (final episode in _list(map['episodes']))
+          CompetitionEpisode.fromJson(episode),
+      ],
+      missing: _list(map['missing']).cast<String>(),
+    );
+  }
+}
+
+/// A question as typed. [correctOption] counts from 1; null until marked.
+class CompetitionQuestion {
+  const CompetitionQuestion({
+    required this.text,
+    required this.options,
+    this.correctOption,
+  });
+
+  final String text;
+  final List<String> options;
+  final int? correctOption;
+
+  factory CompetitionQuestion.fromJson(Object? json) {
+    final map = _map(json);
+    return CompetitionQuestion(
+      text: _text(map['text']),
+      options: _list(map['options']).cast<String>(),
+      correctOption: map['correct_option'] as int,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'text': text,
+    'options': options,
+    'correct_option': correctOption,
+  };
+}
+
+/// One episode's questions, and the version of the quiz they were read at.
+class CompetitionQuestions {
+  const CompetitionQuestions({required this.version, required this.questions});
+
+  final int version;
+  final List<CompetitionQuestion> questions;
+
+  factory CompetitionQuestions.fromJson(Object? json) {
+    final map = _map(json);
+    return CompetitionQuestions(
+      version: map['version'] as int,
+      questions: [
+        for (final question in _list(map['questions']))
+          CompetitionQuestion.fromJson(question),
+      ],
+    );
+  }
+}

@@ -104,6 +104,13 @@ class AppConstants {
   static const String quizAdminStatsEndpoint = '/admin/quiz/stats';
   static const String quizAdminStatsMembersEndpoint =
       '/admin/quiz/stats/members';
+  // Quizzes on our own platform: preparing a Grand or Mega quiz.
+  static const String competitionsEndpoint = '/admin/competitions';
+  static String competitionEndpoint(int id) => '/admin/competitions/$id';
+  static String competitionCopyEndpoint(int id) =>
+      '/admin/competitions/$id/copy';
+  static String competitionQuestionsEndpoint(int id, int episode) =>
+      '/admin/competitions/$id/episodes/$episode/questions';
   static const String adminDonorsDownloadEndpoint = '/admin/donors/download';
   static const String mcqEndpoint = '/mcq';
   static const String reportsConductionEndpoint = '/reports/conduction';

@@ -24,6 +24,173 @@ namespace Tsr.Assessment.Api.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEpisodeRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset?>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitionId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("competition_episodes_number");
+
+                    b.ToTable("competition_episodes", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionQuestionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CorrectOption")
+                        .HasColumnType("integer")
+                        .HasColumnName("correct_option");
+
+                    b.Property<int>("EpisodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("episode_id");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("options");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EpisodeId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("competition_questions_position");
+
+                    b.ToTable("competition_questions", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BannerUrl")
+                        .HasColumnType("citext")
+                        .HasColumnName("banner_url");
+
+                    b.Property<string>("Colors")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("colors");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.PrimitiveCollection<string[]>("ExcludedCountries")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("excluded_countries");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("LeavesHomeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("leaves_home_at");
+
+                    b.Property<int?>("MinimumEpisodes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minimum_episodes");
+
+                    b.Property<int>("PassingPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("passing_percent");
+
+                    b.Property<string>("Prizes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("prizes");
+
+                    b.Property<DateTimeOffset?>("RegistrationAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_at");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("series");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UpdatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<string>("WinnersFrameUrl")
+                        .HasColumnType("citext")
+                        .HasColumnName("winners_frame_url");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("competitions", "assessment");
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.QuizCampaign", b =>
                 {
                     b.Property<int>("Id")
@@ -678,6 +845,24 @@ namespace Tsr.Assessment.Api.Migrations
 
                             t.HasCheckConstraint("ck_standard_mcq_questions_reason_option3_length", "char_length(\"reason_option3\") <= 500");
                         });
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEpisodeRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionQuestionRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionEpisodeRow", null)
+                        .WithMany()
+                        .HasForeignKey("EpisodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

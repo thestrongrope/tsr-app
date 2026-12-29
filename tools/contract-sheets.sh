@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the lane-sheets Hurl contract files (the standard MCQ update and the quiz competition admin: standard-mcq-*.hurl and admin-quiz*.hurl in domains/assessment/spec/tests) against one side.
+# Run the lane-sheets Hurl contract files (the standard MCQ update and the quiz competition admin: standard-mcq-*.hurl, admin-quiz*.hurl and admin-competitions*.hurl in domains/assessment/spec/tests) against one side.
 # Usage: tools/contract-sheets.sh test|parity [--prepare] [extra hurl args]
 #   test    the new API on the synthetic TEST stack (TSR_STACK=n picks lane n; tools/test-stack.sh up); never the dev stack (real data)
 #   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; the quiz_reset migration is read from the tsr-account checkout, TSR_ACCOUNT_DIR)
@@ -29,7 +29,7 @@ if [ "${1:-}" = "--prepare" ]; then
   shift
 fi
 
-FILES=(domains/assessment/spec/tests/standard-mcq-*.hurl domains/assessment/spec/tests/admin-quiz*.hurl)
+FILES=(domains/assessment/spec/tests/standard-mcq-*.hurl domains/assessment/spec/tests/admin-quiz*.hurl domains/assessment/spec/tests/admin-competitions*.hurl)
 
 MEMBERS=(
   "plain=sh.923001@example.invalid"
