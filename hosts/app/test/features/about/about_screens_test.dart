@@ -104,6 +104,7 @@ void main() {
       expect(find.text('Our Accreditation'), findsOneWidget);
       expect(find.text('Endorsements'), findsOneWidget);
       expect(find.textContaining('Zeeshan Haider Zaidi'), findsOneWidget);
+      expect(find.textContaining('Vakil'), findsNothing);
       await tester.scrollUntilVisible(find.text('Authority letters'), 300);
       expect(find.text('Authority letters'), findsOneWidget);
       await tester.scrollUntilVisible(
