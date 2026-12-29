@@ -42,6 +42,9 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
   bool _sending = false;
   bool _failed = false;
 
+  /// True while a quiz admin has closed all entries of the quiz being answered.
+  bool _closed = false;
+
   /// The chosen option (from 1) by question id. Kept when a send fails.
   final _answers = <int, int>{};
 
@@ -116,6 +119,7 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
       // A refusal to send is stale once the end has been moved.
       if (read.endsAt != open.endsAt) _message = null;
       _show(read);
+      _closed = read.state == 'closed' && _left > Duration.zero;
       if (read.state != 'entered') {
         _view = QuizEpisodeView(
           title: read.title,
@@ -126,6 +130,7 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
           reason: read.reason,
           questions: read.questions.isEmpty ? open.questions : read.questions,
           bannerUrl: read.bannerUrl,
+          kind: read.kind,
         );
       }
     });
@@ -220,6 +225,8 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
     if (view.state == 'upcoming' && view.startsAt != null)
       Text('It starts on ${_when(view.startsAt)} (India time).'),
     if (view.state == 'closed') const Text('This quiz has closed.'),
+    if (view.state == 'not_ready')
+      const Text('The questions of this episode are not ready yet.'),
     const SizedBox(height: 12),
     if (view.state == 'open')
       FilledButton(
@@ -254,7 +261,7 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
 
   List<Widget> _form(QuizEpisodeView view) => [
     Text(
-      _left > Duration.zero
+      _left > Duration.zero && !_closed
           ? 'Time left: ${_duration(_left)}'
           : 'This quiz has closed.',
       key: const Key('quiz-time-left'),
@@ -317,6 +324,11 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
             child: QuizBannerPicture(path: banner),
           ),
         Text(view.title, style: Theme.of(context).textTheme.headlineSmall),
+        if (view.kind == 'mega')
+          Text(
+            'Episode ${widget.episode}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         const SizedBox(height: 8),
         if (view.result case final result?)
           ..._result(view, result)
@@ -324,6 +336,14 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
           ..._form(view)
         else
           ..._intro(view),
+        if (view.kind == 'mega' && (view.state != 'open' || !_started))
+          TextButton(
+            key: const Key('quiz-episodes'),
+            onPressed: () => context.canPop()
+                ? context.pop()
+                : context.go('/quiz/${widget.id}'),
+            child: const Text('Back to the episodes'),
+          ),
       ],
     ),
   );

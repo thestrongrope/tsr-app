@@ -21,7 +21,7 @@ internal static class CompetitionStanding
     public static async Task<StoredCompetition?> VisibleAsync(DbTx tx, int id, bool quizAdmin, CancellationToken ct)
     {
         var stored = await CompetitionStore.FindAsync(tx, id, ct);
-        return stored is { Settings.Kind: Competition.Grand } && (stored.State == Competition.Live || quizAdmin) ? stored : null;
+        return stored is not null && (stored.State == Competition.Live || quizAdmin) ? stored : null;
     }
 
     public static async Task<bool> IsQuizAdminAsync(Permissions permissions, Caller? caller, CancellationToken ct) =>
@@ -33,6 +33,7 @@ internal static class CompetitionStanding
         var before = quiz.Episodes.Count > 0 ? quiz.Episodes[0].StartsAt ?? clock.GetUtcNow() : clock.GetUtcNow();
         var held = new List<HeldEpisode>();
         held.AddRange(await OursAsync(tx, quiz.Id, before, quiz.Settings.RecentWinnerEpisodes, ct));
+        held.AddRange(await OurAnnouncementsAsync(tx, quiz.Id, before, quiz.Settings.RecentWinnerEpisodes, ct));
         held.AddRange(await GoogleAsync(tx, ct));
         var recent = RecentWinners.Of(held, before, quiz.Settings.RecentWinnerEpisodes);
         var resolved = await LinkedTokens.ResolveAsync(tx, recent, ct);
@@ -58,8 +59,21 @@ internal static class CompetitionStanding
             select p.starts_at as "At",
                    array(select w.token from assessment.competition_winners w where w.episode_id = p.id and w.replaced_at is null limit {MaxTokensPerEpisode}) as "Winners"
             from assessment.competition_episodes p join assessment.competitions c on c.id = p.competition_id
-            where c.state = 'live' and c.kind = 'grand' and c.id <> {competitionId} and p.starts_at < {before}
+            where c.state = 'live' and c.id <> {competitionId} and p.starts_at < {before}
             order by p.starts_at desc limit {episodes}
+            """,
+            row => new HeldEpisode(row.Instant("At"), row.IntArray("Winners")),
+            ct);
+
+    /// <summary>A Mega quiz's winner announcement counts as one more episode, at its end, with the overall winners.</summary>
+    private static Task<List<HeldEpisode>> OurAnnouncementsAsync(DbTx tx, int competitionId, DateTimeOffset before, int quizzes, CancellationToken ct) =>
+        tx.ListAsync(
+            $"""
+            select c.ends_at as "At",
+                   array(select w.token from assessment.competition_winners w where w.competition_id = c.id and w.episode_id is null and w.replaced_at is null limit {MaxTokensPerEpisode}) as "Winners"
+            from assessment.competitions c
+            where c.state = 'live' and c.kind = 'mega' and c.id <> {competitionId} and c.ends_at < {before}
+            order by c.ends_at desc limit {quizzes}
             """,
             row => new HeldEpisode(row.Instant("At"), row.IntArray("Winners")),
             ct);

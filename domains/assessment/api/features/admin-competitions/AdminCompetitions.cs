@@ -20,7 +20,7 @@ internal static class AdminCompetitionsSlice
         return routes;
     }
 
-    private static async Task<IResult> ListAsync(HttpContext context, NpgsqlDataSource source, Permissions permissions, CancellationToken ct)
+    private static async Task<IResult> ListAsync(HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
     {
         var (_, refusal) = await QuizAdmin.GuardAsync(context, permissions, ct);
         if (refusal is not null)
@@ -29,7 +29,7 @@ internal static class AdminCompetitionsSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
-        return Results.Json(await CompetitionStore.ListAsync(tx, Paging.From(context), ct), AssessmentJson.Competitions.CompetitionPage);
+        return Results.Json(await CompetitionStore.ListAsync(tx, Paging.From(context), clock, ct), AssessmentJson.Competitions.CompetitionPage);
     }
 
     private static async Task<IResult> CreateAsync(HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)

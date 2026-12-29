@@ -29,6 +29,9 @@ internal sealed record Competition(
     public const string Grand = "grand";
     public const string Mega = "mega";
 
+    /// <summary>The label of a Mega quiz's one prize, set by the server.</summary>
+    public const string DailyPrize = "Daily";
+
     public static Competition New(string kind) =>
         new(kind, string.Empty, string.Empty, null, null, null, null, 100, [], [], null);
 }
@@ -98,7 +101,7 @@ internal static class CompetitionCheck
         var episodes = Episodes(kind, input.Episodes, ends.Value);
         var error = (input.Version is null ? "version is required" : null)
             ?? registration.Error ?? ends.Error ?? leaves.Error ?? episodes.Error
-            ?? Texts(input) ?? Scoring(input) ?? Prizes(input.Prizes) ?? Countries(input.ExcludedCountries) ?? Recent(input);
+            ?? Texts(input) ?? Scoring(input) ?? Prizes(kind, input.Prizes) ?? Countries(input.ExcludedCountries) ?? Recent(input);
         if (error is not null)
         {
             return Result.Fail<CompetitionSave>(error);
@@ -113,7 +116,7 @@ internal static class CompetitionCheck
             ends.Value,
             leaves.Value,
             input.PassingPercent!.Value,
-            [.. (input.Prizes ?? []).Select(p => new Prize(p!.Label!.Trim(), p.Winners))],
+            [.. (input.Prizes ?? []).Select(p => new Prize(kind == Competition.Mega ? Competition.DailyPrize : p!.Label!.Trim(), p!.Winners))],
             [.. (input.ExcludedCountries ?? []).Select(c => c!.Trim()).Where(c => c.Length > 0)],
             kind == Competition.Mega ? input.MinimumEpisodes : null,
             input.RecentWinnerEpisodes!.Value,
@@ -217,16 +220,31 @@ internal static class CompetitionCheck
             : null;
     }
 
-    private static string? Prizes(IReadOnlyList<Prize?>? prizes)
+    private static string? Prizes(string kind, IReadOnlyList<Prize?>? prizes)
     {
         if (prizes is null)
         {
             return null;
         }
 
+        if (kind == Competition.Mega)
+        {
+            return DailyWinners(prizes);
+        }
+
         return prizes.Count > MaxPrizes
             ? $"There can be at most {MaxPrizes} prizes."
             : prizes.Select((prize, i) => OnePrize(prize, i + 1)).FirstOrDefault(e => e is not null);
+    }
+
+    private static string? DailyWinners(IReadOnlyList<Prize?> prizes)
+    {
+        if (prizes.Count > 1 || (prizes.Count == 1 && prizes[0] is null))
+        {
+            return "A Mega quiz has one list of daily winners.";
+        }
+
+        return prizes.Count == 0 || prizes[0]!.Winners is null or (>= 1 and <= MaxWinners) ? null : $"The number of daily winners must be between 1 and {MaxWinners}.";
     }
 
     private static string? OnePrize(Prize? prize, int number)

@@ -5,7 +5,8 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>A quiz as the database holds it.</summary>
-internal sealed record StoredCompetition(int Id, int Version, string State, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes, string? BannerUrl);
+internal sealed record StoredCompetition(
+    int Id, int Version, string State, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes, string? BannerUrl, bool EntriesClosed);
 
 /// <summary>
 /// The tables of the quiz competitions (assessment.competitions, competition_episodes, competition_questions). A change locks the quiz row first and is made at the version the admin read,
@@ -34,7 +35,7 @@ internal static class CompetitionStore
             select version as "Version", state::text as "State", kind::text as "Kind", title::text as "Title", series::text as "Series",
                    winners_frame_url::text as "FrameUrl", registration_at as "RegistrationAt", ends_at as "EndsAt", leaves_home_at as "LeavesHomeAt",
                    passing_percent as "PassingPercent", prizes::text as "Prizes", excluded_countries as "Countries", minimum_episodes as "Minimum",
-                   recent_winner_episodes as "Recent", rules_text as "RulesText",
+                   recent_winner_episodes as "Recent", rules_text as "RulesText", entries_closed_at is not null as "EntriesClosed",
                    (select key::text from assessment.competition_banners b where b.competition_id = {id}) as "BannerKey"
             from assessment.competitions where id = {id}
             """,
@@ -57,7 +58,8 @@ internal static class CompetitionStore
                     row.Int("Recent"),
                     row.Text("RulesText")),
                 [],
-                CompetitionBannerStore.Address(id, row.TextOrNull("BannerKey"))),
+                CompetitionBannerStore.Address(id, row.TextOrNull("BannerKey")),
+                row.Bool("EntriesClosed")),
             ct);
         return found.Count == 0 ? null : found[0] with { Episodes = await EpisodesAsync(tx, id, ct) };
     }
@@ -154,13 +156,22 @@ internal static class CompetitionStore
         await tx.ExecuteAsync(
             $"update assessment.competitions set state = {state}, version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token} where id = {id}", ct);
 
+    /// <summary>Closes all entries, or opens them again, as the next version. The dates stay.</summary>
+    public static async Task SetEntriesClosedAsync(DbTx tx, int id, bool closed, int token, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        DateTimeOffset? closedAt = closed ? now : null;
+        await tx.ExecuteAsync(
+            $"update assessment.competitions set entries_closed_at = {closedAt}, version = version + 1, updated_at = {now}, updated_by = {token} where id = {id}", ct);
+    }
+
     public static async Task<bool> WasAnnouncedAsync(DbTx tx, int id, CancellationToken ct) =>
         (await tx.ScalarAsync<bool>($"select announced_at is not null from assessment.competitions where id = {id}", ct))!.Value;
 
     public static async Task SetAnnouncedAsync(DbTx tx, int id, DateTimeOffset at, CancellationToken ct) =>
         await tx.ExecuteAsync($"update assessment.competitions set announced_at = {at} where id = {id}", ct);
 
-    public static async Task<CompetitionPage> ListAsync(DbTx tx, Paging paging, CancellationToken ct)
+    public static async Task<CompetitionPage> ListAsync(DbTx tx, Paging paging, TimeProvider clock, CancellationToken ct)
     {
         var total = (await tx.ScalarAsync<int>($"select count(*)::int from assessment.competitions", ct))!.Value;
         var items = await tx.ListAsync(
@@ -171,6 +182,8 @@ internal static class CompetitionStore
             row => new CompetitionItem(
                 row.Int("Id"), row.Text("Kind"), row.Text("Title"), row.Text("Series"), row.Text("State"), CompetitionBody.InIndia(row.InstantOrNull("EndsAt"))),
             ct);
+        var warnings = await CompetitionWarnings.OfAsync(tx, [.. items.Select(i => i.Id)], clock, ct);
+        items = [.. items.Select(i => warnings.TryGetValue(i.Id, out var sentences) ? i with { Warning = string.Join(' ', sentences) } : i)];
         var hasNext = (decimal)(paging.Page - 1) * paging.PageSize + items.Count < total;
         return new CompetitionPage(total, paging.Page, paging.PageSize, hasNext, items);
     }

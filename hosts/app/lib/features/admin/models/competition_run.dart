@@ -36,6 +36,36 @@ class CompetitionRunPrize {
   final List<CompetitionWinner> winners;
 }
 
+/// One episode of a Mega quiz: its numbers and its daily winners.
+class CompetitionRunEpisode {
+  const CompetitionRunEpisode({
+    required this.number,
+    required this.questions,
+    required this.entries,
+    required this.passed,
+    required this.winners,
+    this.startsAt,
+  });
+
+  final int number;
+  final String? startsAt;
+  final int questions;
+  final int entries;
+  final int passed;
+  final List<CompetitionWinner> winners;
+}
+
+CompetitionWinner _winner(Object? json) {
+  final winner = _map(json);
+  return CompetitionWinner(
+    place: winner['place'] as int,
+    token: winner['token'] as int,
+    name: winner['name'] as String,
+    city: winner['city'] as String,
+    passes: winner['passes'] as bool,
+  );
+}
+
 /// A member left out of the draw, by the recent winners rule or by hand.
 class CompetitionLeftOut {
   const CompetitionLeftOut({
@@ -62,6 +92,14 @@ class CompetitionRun {
     required this.prizes,
     required this.leftOut,
     this.message,
+    this.entriesClosed = false,
+    this.warnings = const [],
+    this.episodes = const [],
+    this.mega,
+    this.megaStudent,
+    this.shortage,
+    this.againEpisode,
+    this.overallOffered = false,
   });
 
   final String state;
@@ -76,7 +114,26 @@ class CompetitionRun {
   final List<CompetitionLeftOut> leftOut;
   final String? message;
 
-  bool get hasWinners => prizes.any((p) => p.winners.isNotEmpty);
+  final bool entriesClosed;
+
+  /// Episodes of a live quiz that have no questions.
+  final List<String> warnings;
+
+  // A Mega quiz: its episodes with their daily winners, the two overall
+  // winners, the episodes short of different members, the latest episode with
+  // winners, and whether every episode has winners.
+  final List<CompetitionRunEpisode> episodes;
+  final CompetitionWinner? mega;
+  final CompetitionWinner? megaStudent;
+  final String? shortage;
+  final int? againEpisode;
+  final bool overallOffered;
+
+  bool get hasWinners =>
+      prizes.any((p) => p.winners.isNotEmpty) ||
+      episodes.any((e) => e.winners.isNotEmpty) ||
+      mega != null ||
+      megaStudent != null;
 
   factory CompetitionRun.fromJson(Object? json) {
     final map = _map(json);
@@ -90,6 +147,28 @@ class CompetitionRun {
       canReset: map['can_reset'] as bool,
       noLongerPass: map['no_longer_pass'] as int,
       message: map['message'] as String?,
+      entriesClosed: map['entries_closed'] as bool,
+      warnings: _list(map['warnings']).cast<String>(),
+      episodes: [
+        for (final episode in _list(map['episodes']).map(_map))
+          CompetitionRunEpisode(
+            number: episode['number'] as int,
+            startsAt: episode['starts_at'] as String?,
+            questions: episode['questions'] as int,
+            entries: episode['entries'] as int,
+            passed: episode['passed'] as int,
+            winners: [
+              for (final winner in _list(episode['winners'])) _winner(winner),
+            ],
+          ),
+      ],
+      mega: map['mega'] == null ? null : _winner(map['mega']),
+      megaStudent: map['mega_student'] == null
+          ? null
+          : _winner(map['mega_student']),
+      shortage: map['shortage'] as String?,
+      againEpisode: map['again_episode'] as int?,
+      overallOffered: map['overall_offered'] as bool,
       prizes: [
         for (final prize in _list(map['prizes']).map(_map))
           CompetitionRunPrize(
@@ -97,14 +176,7 @@ class CompetitionRun {
             label: prize['label'] as String,
             count: prize['count'] as int,
             winners: [
-              for (final winner in _list(prize['winners']).map(_map))
-                CompetitionWinner(
-                  place: winner['place'] as int,
-                  token: winner['token'] as int,
-                  name: winner['name'] as String,
-                  city: winner['city'] as String,
-                  passes: winner['passes'] as bool,
-                ),
+              for (final winner in _list(prize['winners'])) _winner(winner),
             ],
           ),
       ],

@@ -9,10 +9,10 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Features.CompetitionEpisodes;
 
-// Slice: GET /competitions/{id}/episodes/{number} -> the episode as the signed-in member sees it (state upcoming|open|entered|closed|excluded, whether they can win, the questions only while open, their result once entered);
+// Slice: GET /competitions/{id} -> the quiz's episodes as the signed-in member sees them; GET /competitions/{id}/episodes/{number} -> the episode as they see it (state upcoming|not_ready|open|entered|closed|excluded, whether they can win, the questions only while open, their result once entered);
 // POST .../entry {answers:[{question_id, option}]} -> their one entry, scored, with the same view. Contract: spec/api.yaml.
 // A correct option is sent only to a member who has entered (domain/CompetitionPlay.cs). A quiz in testing is seen by quiz admins only; anyone else gets the 404 of an unknown quiz.
-// Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country or a profile without a name or country (403), not opened or closed (409), the answers (422). The quiz row is shared-locked, so no admin save
+// Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country or a profile without a name or country (403), not opened, without questions or closed (by its end or by a quiz admin, 409), the answers (422). The quiz row is shared-locked, so no admin save
 // falls between the checks and the insert. Event assessment.competition_entered {competitionId, episode, token}, never an answer or a score.
 
 internal static class CompetitionEpisodeSlice
@@ -36,9 +36,54 @@ internal static class CompetitionEpisodeSlice
 
     public static IEndpointRouteBuilder MapCompetitionEpisode(this IEndpointRouteBuilder routes)
     {
+        routes.MapGet("/competitions/{id}", OverviewAsync).RequireMember(createsMember: true);
         routes.MapGet("/competitions/{id}/episodes/{number}", ReadAsync).RequireMember(createsMember: true);
         routes.MapPost("/competitions/{id}/episodes/{number}/entry", EnterAsync).RequireMember(createsMember: true);
         return routes;
+    }
+
+    private static async Task<IResult> OverviewAsync(
+        string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
+    {
+        var caller = context.GetCaller()!;
+        var admin = await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct);
+        await using var tx = await source.BeginAsync(ct);
+        var quiz = int.TryParse(id, CultureInfo.InvariantCulture, out var number) ? await CompetitionStanding.VisibleAsync(tx, number, admin, ct) : null;
+        if (quiz is null || quiz.Episodes.Count == 0)
+        {
+            return Refusals.QuizNotFound();
+        }
+
+        var member = await RequestAsync(tx, quiz, quiz.Episodes[0], caller.Token, ct);
+        var now = clock.GetUtcNow();
+        var leftOut = (await CompetitionStanding.LeftOutAsync(tx, quiz, clock, ct)).GetValueOrDefault(caller.Token);
+        var episodes = new List<OverviewEpisode>();
+        foreach (var episode in quiz.Episodes)
+        {
+            var entry = await CompetitionEntryStore.FindAsync(tx, episode.Id!.Value, caller.Token, ct);
+            episodes.Add(new OverviewEpisode(
+                episode.Number,
+                CompetitionBody.InIndia(episode.StartsAt),
+                State(entry, member with { Episode = episode }, now),
+                entry?.Correct,
+                entry?.Questions,
+                entry is null ? null : CompetitionPlay.Passes(entry.Correct, entry.Questions, quiz.Settings.PassingPercent)));
+        }
+
+        var view = new OverviewView(
+            quiz.Id,
+            quiz.Settings.Kind,
+            quiz.Settings.Title,
+            CompetitionBody.InIndia(quiz.Settings.EndsAt),
+            CompetitionBody.InIndia(now)!,
+            member.Barred is null && leftOut is null,
+            Reason(member, leftOut),
+            quiz.BannerUrl,
+            episodes.Count(e => e.Passed == true),
+            quiz.Settings.Kind == Competition.Mega ? CompetitionMegaReport.Minimum(quiz) : null,
+            episodes.Count(e => e.State is CompetitionPlay.Upcoming or CompetitionPlay.NotReady or CompetitionPlay.Open),
+            episodes);
+        return Results.Json(view, AssessmentJson.Competitions.OverviewView);
     }
 
     private static async Task<IResult> ReadAsync(
@@ -90,10 +135,10 @@ internal static class CompetitionEpisodeSlice
         }
 
         var now = clock.GetUtcNow();
-        var phase = CompetitionPlay.Phase(request.Episode.StartsAt, request.Quiz.Settings.EndsAt, request.Episode.QuestionCount, now);
+        var phase = Phase(request, now);
         if (phase != CompetitionPlay.Open)
         {
-            return Problem.Detail(StatusCodes.Status409Conflict, phase == CompetitionPlay.Closed ? "This quiz has closed." : "This quiz has not opened yet.");
+            return Problem.Detail(StatusCodes.Status409Conflict, NotOpen(phase));
         }
 
         var episodeId = request.Episode.Id!.Value;
@@ -127,9 +172,24 @@ internal static class CompetitionEpisodeSlice
             return null;
         }
 
-        var profiles = await CompetitionEntryStore.ProfilesAsync(tx, [token], ct);
-        return new Request(quiz!, episode, token, profiles.GetValueOrDefault(token) ?? new Profile(string.Empty, string.Empty, string.Empty));
+        return await RequestAsync(tx, quiz!, episode, token, ct);
     }
+
+    private static async Task<Request> RequestAsync(DbTx tx, StoredCompetition quiz, CompetitionEpisode episode, int token, CancellationToken ct)
+    {
+        var profiles = await CompetitionEntryStore.ProfilesAsync(tx, [token], ct);
+        return new Request(quiz, episode, token, profiles.GetValueOrDefault(token) ?? new Profile(string.Empty, string.Empty, string.Empty));
+    }
+
+    private static string Phase(Request request, DateTimeOffset now) =>
+        CompetitionPlay.Phase(request.Episode.StartsAt, request.Quiz.Settings.EndsAt, request.Episode.QuestionCount, now, request.Quiz.EntriesClosed);
+
+    private static string NotOpen(string phase) => phase switch
+    {
+        CompetitionPlay.Closed => "This quiz has closed.",
+        CompetitionPlay.NotReady => "The questions of this episode are not ready yet.",
+        _ => "This quiz has not opened yet.",
+    };
 
     private static async Task<IResult> ViewAsync(DbTx tx, Request request, TimeProvider clock, CancellationToken ct)
     {
@@ -153,7 +213,8 @@ internal static class CompetitionEpisodeSlice
             Reason(request, leftOut),
             state == CompetitionPlay.Open ? [.. questions.Select(q => new QuestionView(q.Id!.Value, q.Text!, [.. q.Options!.Select(o => o!)]))] : null,
             entry is null ? null : Result(entry, questions, quiz.Settings.PassingPercent),
-            quiz.BannerUrl);
+            quiz.BannerUrl,
+            quiz.Settings.Kind);
         return Results.Json(view, AssessmentJson.Competitions.EpisodeView);
     }
 
@@ -164,9 +225,7 @@ internal static class CompetitionEpisodeSlice
             return CompetitionPlay.Entered;
         }
 
-        return request.Barred is not null
-            ? CompetitionPlay.Excluded
-            : CompetitionPlay.Phase(request.Episode.StartsAt, request.Quiz.Settings.EndsAt, request.Episode.QuestionCount, now);
+        return request.Barred is not null ? CompetitionPlay.Excluded : Phase(request, now);
     }
 
     private static string? Reason(Request request, string? leftOut)

@@ -230,6 +230,8 @@ POST,/admin/competitions/{id}/state,assessment,create,built
 POST,/admin/competitions/{id}/draw,assessment,create,built
 POST,/admin/competitions/{id}/test-entries/clear,assessment,create,built
 PUT,/admin/competitions/{id}/left-out/{token},assessment,create,built
+POST,/admin/competitions/{id}/entries,assessment,create,built
+GET,/competitions/{id},assessment,create,built
 GET,/competitions/{id}/episodes/{number},assessment,create,built
 POST,/competitions/{id}/episodes/{number}/entry,assessment,create,built
 GET,/competitions/{id}/rules,assessment,member,built

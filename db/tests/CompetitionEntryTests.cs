@@ -50,18 +50,6 @@ public sealed class CompetitionEntryTests
     }
 
     [Test]
-    public async Task A_mega_quiz_cannot_be_made_live_yet_and_a_member_route_does_not_know_it()
-    {
-        var id = (await world.Ok(HttpMethod.Post, Admins, new JsonObject { ["kind"] = "mega" }))["id"]!.GetValue<int>();
-
-        var refused = await world.SetState(id, "live");
-
-        Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.Conflict, "A Mega quiz cannot be made live yet.")));
-        Assert.That((await world.Send(HttpMethod.Get, Episode(id))).Status, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await world.Send(HttpMethod.Get, $"/competitions/{id}/rules")).Status, Is.EqualTo(HttpStatusCode.NotFound));
-    }
-
-    [Test]
     public async Task A_live_quiz_with_an_entry_cannot_go_back_and_one_without_can()
     {
         var id = await world.CreateLiveAsync();

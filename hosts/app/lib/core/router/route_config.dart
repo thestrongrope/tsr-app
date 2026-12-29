@@ -37,6 +37,7 @@ abstract class AppRoutes {
   static const me = '/me';
 
   // A quiz of our own. The rules are public; taking part needs a sign-in.
+  static const competitionOverview = '/quiz/:id';
   static const competitionRules = '/quiz/:id/rules';
   static const competitionQuiz = '/quiz/:id/:episode';
 
@@ -229,6 +230,7 @@ abstract class AppRoutes {
         ? null
         : {'change': ?change, 'copy': ?copy},
   ).toString();
+
   ///
   /// A latest query (535) keeps a search and fixed days beside its key; they go
   /// in the address, so a reload in the browser keeps them.

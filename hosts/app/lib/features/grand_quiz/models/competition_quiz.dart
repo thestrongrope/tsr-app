@@ -81,8 +81,83 @@ class QuizResult {
   }
 }
 
-/// One episode as the signed-in member sees it. [state] is `upcoming`, `open`,
-/// `entered`, `closed` or `excluded`.
+/// One episode on the list of a quiz's episodes; the score once entered.
+class QuizOverviewEpisode {
+  const QuizOverviewEpisode({
+    required this.number,
+    required this.state,
+    this.startsAt,
+    this.correct,
+    this.questions,
+    this.passed,
+  });
+
+  final int number;
+  final String state;
+  final String? startsAt;
+  final int? correct;
+  final int? questions;
+  final bool? passed;
+}
+
+/// A quiz's episodes as the signed-in member sees them.
+class QuizOverview {
+  const QuizOverview({
+    required this.kind,
+    required this.title,
+    required this.passed,
+    required this.canAnswer,
+    required this.episodes,
+    this.endsAt,
+    this.minimum,
+    this.reason,
+    this.bannerUrl,
+  });
+
+  final String kind;
+  final String title;
+
+  /// When the winners are announced.
+  final String? endsAt;
+  final int passed;
+
+  /// The episodes to pass for the overall prizes; null for a Grand quiz.
+  final int? minimum;
+  final int canAnswer;
+
+  /// Why the member cannot win, or cannot enter.
+  final String? reason;
+  final String? bannerUrl;
+  final List<QuizOverviewEpisode> episodes;
+
+  factory QuizOverview.fromJson(Object? json) {
+    final map = _map(json);
+    return QuizOverview(
+      kind: map['kind'] as String,
+      title: map['title'] as String,
+      endsAt: map['ends_at'] as String?,
+      passed: map['passed'] as int,
+      minimum: map['minimum'] as int?,
+      canAnswer: map['can_answer'] as int,
+      reason: map['reason'] as String?,
+      bannerUrl: map['banner_url'] as String?,
+      episodes: [
+        for (final episode in _list(map['episodes']).map(_map))
+          QuizOverviewEpisode(
+            number: episode['number'] as int,
+            state: episode['state'] as String,
+            startsAt: episode['starts_at'] as String?,
+            correct: episode['correct'] as int?,
+            questions: episode['questions'] as int?,
+            passed: episode['passed'] as bool?,
+          ),
+      ],
+    );
+  }
+}
+
+/// One episode as the signed-in member sees it. [state] is `upcoming`,
+/// `not_ready`, `open`, `entered`, `closed` or `excluded`.
 class QuizEpisodeView {
   const QuizEpisodeView({
     required this.title,
@@ -94,8 +169,11 @@ class QuizEpisodeView {
     this.questions = const [],
     this.result,
     this.bannerUrl,
+    this.kind = 'grand',
   });
 
+  /// `grand` or `mega`.
+  final String kind;
   final String title;
   final String state;
   final String serverTime;
@@ -125,6 +203,7 @@ class QuizEpisodeView {
       ],
       result: map['result'] == null ? null : QuizResult.fromJson(map['result']),
       bannerUrl: map['banner_url'] as String?,
+      kind: map['kind'] as String? ?? 'grand',
     );
   }
 }

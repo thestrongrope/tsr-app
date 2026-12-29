@@ -32,7 +32,7 @@ void main() {
     await tapKey($, 'competition-add-episode');
     await typeInto($, 'competition-start-0', '2027-02-02 21:00');
     await typeInto($, 'competition-start-1', '2027-02-03 21:00');
-    await addPrize($);
+    await typeInto($, 'competition-daily-winners', '2');
     await tapKey($, 'competition-save');
     await _addQuestion($);
     await _expectComplete($);

@@ -10,9 +10,10 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.AdminCompetitionRun;
 
 // Slice: what a quiz admin does while a quiz runs. GET /admin/competitions/{id}/run -> the report (domain/CompetitionRun.cs); PUT .../left-out/{token} {left_out} -> leave a member out of the draw or take them off the list (the choice by hand wins);
-// POST .../test-entries/clear -> delete the entries and winners of a quiz in testing. Each answers the report. Contract: spec/api.yaml.
+// POST .../test-entries/clear -> delete the entries and winners of a quiz in testing; POST .../entries {open, version} -> close all entries, or open them again (live or in testing; the dates stay). Each answers the report. Contract: spec/api.yaml.
 // Order: quiz:admin (401, 403), for clearing also quiz:reset (403), body (413, 422), the quiz (404), then 404 for a number no member has, 409 for clearing a quiz that is live. A number since linked to a member is read as the member's.
-// Events assessment.competition_changed {competitionId, action: left_out_changed|test_entries_cleared}, never a number or a name.
+// A close takes the quiz row's exclusive lock, which an entry shares: no entry is stored after the admin has seen the quiz closed. It is made at the version read (409).
+// Events assessment.competition_changed {competitionId, action: left_out_changed|test_entries_cleared|entries_closed|entries_opened}, never a number or a name.
 
 internal static class AdminCompetitionRunSlice
 {
@@ -21,6 +22,7 @@ internal static class AdminCompetitionRunSlice
         routes.MapGet("/admin/competitions/{id}/run", ReadAsync).RequireMember(createsMember: true);
         routes.MapPut("/admin/competitions/{id}/left-out/{token}", LeaveOutAsync).RequireMember(createsMember: true);
         routes.MapPost("/admin/competitions/{id}/test-entries/clear", ClearAsync).RequireMember(createsMember: true);
+        routes.MapPost("/admin/competitions/{id}/entries", SetEntriesAsync).RequireMember(createsMember: true);
         return routes;
     }
 
@@ -75,6 +77,45 @@ internal static class AdminCompetitionRunSlice
 
         await CompetitionEntryStore.SetHandChoiceAsync(tx, number, new HandChoice(member, leftOut), caller!.Token, clock.GetUtcNow(), ct);
         await CompetitionStore.EventAsync(tx, number, "left_out_changed", clock, ct);
+        var report = await CompetitionRun.ReportAsync(tx, (await CompetitionStore.FindAsync(tx, number, ct))!, canReset, clock, false, ct);
+        await tx.CommitAsync(ct);
+        return Results.Json(report, AssessmentJson.Competitions.RunBody);
+    }
+
+    private static async Task<IResult> SetEntriesAsync(
+        string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
+    {
+        var (caller, refusal) = await QuizAdmin.GuardAsync(context, permissions, ct);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var (input, bodyRefusal) = await RequestBodies.ReadAsync(context.Request, AssessmentJson.Competitions.EntriesInput, ct);
+        if (bodyRefusal is not null)
+        {
+            return bodyRefusal;
+        }
+
+        if (input!.Open is not { } open || input.Version is null)
+        {
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, "open: true or false, with the version of the quiz");
+        }
+
+        var canReset = await permissions.CanAsync(caller!, "quiz:reset", AccessTarget.None, ct);
+        await using var tx = await source.BeginAsync(ct);
+        if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number) || await CompetitionStore.LockAsync(tx, number, ct) is not { } version)
+        {
+            return Refusals.QuizNotFound();
+        }
+
+        if (version != input.Version)
+        {
+            return CompetitionStore.Changed();
+        }
+
+        await CompetitionStore.SetEntriesClosedAsync(tx, number, !open, caller!.Token, clock, ct);
+        await CompetitionStore.EventAsync(tx, number, open ? "entries_opened" : "entries_closed", clock, ct);
         var report = await CompetitionRun.ReportAsync(tx, (await CompetitionStore.FindAsync(tx, number, ct))!, canReset, clock, false, ct);
         await tx.CommitAsync(ct);
         return Results.Json(report, AssessmentJson.Competitions.RunBody);

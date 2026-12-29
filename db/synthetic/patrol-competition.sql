@@ -18,6 +18,31 @@ BEGIN
   SELECT episode, n, 'Synthetic question ' || n || '?', jsonb_build_array('Answer A', 'Answer B', 'Answer C'), n FROM generate_series(1, 3) AS n;
 END $$;
 
+-- A Mega quiz of one episode for each start; the first "asked" episodes have three questions, the others none.
+CREATE FUNCTION pg_temp.mega(quiz int, title text, state text, starts interval[], asked int, minimum int) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE episode int;
+BEGIN
+  INSERT INTO assessment.competitions (id, kind, title, series, registration_at, ends_at, leaves_home_at, passing_percent, prizes, excluded_countries,
+      minimum_episodes, recent_winner_episodes, rules_text, state, version, created_at, created_by, updated_at, updated_by, announced_at)
+  OVERRIDING SYSTEM VALUE
+  VALUES (quiz, 'mega', title, 'Patrol', now() - interval '3 days', now() + interval '2 days', now() + interval '4 days', 60,
+      '[{"label":"Daily","winners":1}]', '{}', minimum, 0, '', state, 1, now(), 900000, now(), 900000, now());
+  FOR number IN 1..cardinality(starts) LOOP
+    INSERT INTO assessment.competition_episodes (competition_id, number, starts_at) VALUES (quiz, number, now() + starts[number]) RETURNING id INTO episode;
+    INSERT INTO assessment.competition_questions (episode_id, position, text, options, correct_option)
+    SELECT episode, n, 'Synthetic question ' || n || '?', jsonb_build_array('Answer A', 'Answer B', 'Answer C'), n
+    FROM generate_series(1, 3) AS n WHERE number <= asked;
+  END LOOP;
+END $$;
+
+-- An entry of one member to one episode, all three answers right.
+CREATE FUNCTION pg_temp.passed(quiz int, episode int, member int) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO assessment.competition_entries (episode_id, token, answers, correct, questions, entered_at)
+  SELECT p.id, member, jsonb_object_agg(q.id, q.correct_option), 3, 3, now()
+  FROM assessment.competition_episodes p JOIN assessment.competition_questions q ON q.episode_id = p.id
+  WHERE p.competition_id = quiz AND p.number = episode GROUP BY p.id
+$$;
+
 -- An entry of one member with the first "correct" questions right and the rest wrong.
 CREATE FUNCTION pg_temp.entry(quiz int, member int, correct int) RETURNS void LANGUAGE sql AS $$
   INSERT INTO assessment.competition_entries (episode_id, token, answers, correct, questions, entered_at)
@@ -33,6 +58,15 @@ WHERE NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.token = 931000 + n);
 INSERT INTO membership.member_profiles (user_id, name, gender, mobile, city, country)
 SELECT u.id, 'Entrant ' || (u.token - 931000), '1', '+91' || u.token, 'Pune', 'India' FROM identity.users u WHERE u.token BETWEEN 931001 AND 931030
 ON CONFLICT (user_id) DO NOTHING;
+-- Entrants 1 to 5 are TSR students: enrolled in an invented class.
+DELETE FROM classes.class_students WHERE class_id IN (SELECT id FROM classes.classes WHERE code = 'PQZ1');
+DELETE FROM classes.classes WHERE code = 'PQZ1';
+INSERT INTO classes.classes (id, code, language_id, name, class_level_id, started_on, teacher, gender, format, city, country, location, status)
+SELECT (SELECT max(id) + 1 FROM classes.classes), 'PQZ1', 1, 'QUIZ DEMO', 4, current_date - 90, 900000, 1, 'Online', 'Pune', 'India', 'Demo Hall', 'A';
+INSERT INTO classes.class_students (class_id, token_no, joined_on, status)
+SELECT c.id, 931000 + n, current_date - 30, 'A' FROM classes.classes c, generate_series(1, 5) AS n WHERE c.code = 'PQZ1';
+SELECT setval(pg_get_serial_sequence('classes.classes', 'id'), (SELECT max(id) FROM classes.classes));
+DROP TRIGGER IF EXISTS patrol_mega_entrants ON assessment.competitions;
 CREATE TEMP VIEW others AS
   SELECT u.token, u.token - 931000 AS n FROM identity.users u WHERE u.token BETWEEN 931001 AND 931030;
 
@@ -43,7 +77,11 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
        :'journey' = 'persona_member_competition_answer_change_test.dart' AS changed,
        :'journey' = 'persona_member_competition_cannot_win_test.dart' AS cannot,
        :'journey' = 'persona_member_competition_closed_and_resend_test.dart' AS resend,
-       :'journey' = 'persona_super_admin_competition_banner_test.dart' AS banner
+       :'journey' = 'persona_super_admin_competition_banner_test.dart' AS banner,
+       :'journey' = 'persona_super_admin_competition_mega_quiz_test.dart' AS mega,
+       :'journey' = 'persona_super_admin_competition_mega_draw_test.dart' AS megadraw,
+       :'journey' = 'persona_member_competition_mega_catch_up_test.dart' AS catchup,
+       :'journey' = 'persona_super_admin_competition_close_entries_test.dart' AS closing
 \gset
 
 \if :whole
@@ -90,4 +128,38 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
 \if :banner
   -- Open and without a banner: the admin gives it one, the member takes it.
   SELECT pg_temp.quiz(9011, 'Patrol banner quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 2);
+\endif
+
+\if :mega
+  -- Ready and in testing: the admin tries it, clears the test entry, sets the later starts and makes it live. No other
+  -- member can enter for the journey, so five invented students have passed every episode the moment it goes live.
+  SELECT pg_temp.mega(9020, 'Patrol Mega quiz', 'testing', ARRAY['-1 hour', '1 day', '1 day 1 hour']::interval[], 3, 2);
+  UPDATE assessment.competitions SET announced_at = NULL WHERE id = 9020;
+  CREATE OR REPLACE FUNCTION public.patrol_mega_entrants() RETURNS trigger LANGUAGE plpgsql AS $f$
+  BEGIN
+    INSERT INTO assessment.competition_entries (episode_id, token, answers, correct, questions, entered_at)
+    SELECT p.id, 931000 + n, jsonb_object_agg(q.id, q.correct_option), 3, 3, now()
+    FROM assessment.competition_episodes p JOIN assessment.competition_questions q ON q.episode_id = p.id, generate_series(1, 5) AS n
+    WHERE p.competition_id = NEW.id GROUP BY p.id, n;
+    RETURN NEW;
+  END $f$;
+  CREATE TRIGGER patrol_mega_entrants AFTER UPDATE OF state ON assessment.competitions FOR EACH ROW
+    WHEN (NEW.id = 9020 AND NEW.state = 'live' AND OLD.state <> 'live') EXECUTE FUNCTION public.patrol_mega_entrants();
+\endif
+
+\if :megadraw
+  -- Three started episodes with entries and no winner: enough different students for every prize.
+  SELECT pg_temp.mega(9023, 'Patrol Mega draw quiz', 'live', ARRAY['-3 days', '-2 days', '-1 day']::interval[], 3, 2);
+  SELECT pg_temp.passed(9023, episode, token) FROM others, generate_series(1, 3) AS episode WHERE n <= 8;
+\endif
+
+\if :catchup
+  -- The member passed episode 1, missed episode 2, and episode 3 has no questions.
+  SELECT pg_temp.mega(9022, 'Patrol Mega catch-up quiz', 'live', ARRAY['-3 days', '-2 days', '-1 hour']::interval[], 2, 2);
+  SELECT pg_temp.passed(9022, 1, token) FROM member;
+\endif
+
+\if :closing
+  SELECT pg_temp.quiz(9024, 'Patrol closing entries quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 0);
+  SELECT pg_temp.entry(9024, token, 3) FROM others WHERE n <= 3;
 \endif

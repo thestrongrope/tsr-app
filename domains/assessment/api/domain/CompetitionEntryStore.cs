@@ -6,11 +6,11 @@ namespace Tsr.Assessment.Api.Domain;
 /// <summary>A member's entry of one episode: the option chosen for each question id, and the score.</summary>
 internal sealed record StoredEntry(Dictionary<int, int> Answers, int Correct, int Questions);
 
-/// <summary>The score of one member's entry.</summary>
-internal sealed record EntryScore(int Token, int Correct, int Questions);
+/// <summary>The score of one member's entry of one episode.</summary>
+internal sealed record EntryScore(int Token, int Correct, int Questions, int EpisodeId);
 
-/// <summary>A winner that stands (not replaced).</summary>
-internal sealed record StoredWinner(int Prize, int Place, int Token, string Name, string City);
+/// <summary>A winner that stands (not replaced). A Mega quiz's overall winners have no episode: prize 1 is the Mega winner, prize 2 the TSR student.</summary>
+internal sealed record StoredWinner(int Prize, int Place, int Token, string Name, string City, int? EpisodeId);
 
 /// <summary>A member as their profile has them.</summary>
 internal sealed record Profile(string Name, string City, string Country);
@@ -73,17 +73,17 @@ internal static class CompetitionEntryStore
     public static Task<List<StoredWinner>> WinnersAsync(DbTx tx, int competitionId, CancellationToken ct) =>
         tx.ListAsync(
             $"""
-            select prize as "Prize", place as "Place", token as "Token", name::text as "Name", city::text as "City"
+            select prize as "Prize", place as "Place", token as "Token", name::text as "Name", city::text as "City", episode_id as "EpisodeId"
             from assessment.competition_winners where competition_id = {competitionId} and replaced_at is null order by prize, place limit {MaxWinnerRows}
             """,
-            row => new StoredWinner(row.Int("Prize"), row.Int("Place"), row.Int("Token"), row.Text("Name"), row.Text("City")),
+            row => new StoredWinner(row.Int("Prize"), row.Int("Place"), row.Int("Token"), row.Text("Name"), row.Text("City"), row.IntOrNull("EpisodeId")),
             ct);
 
-    public static async Task InsertWinnerAsync(DbTx tx, int competitionId, int episodeId, StoredWinner winner, int by, DateTimeOffset at, CancellationToken ct) =>
+    public static async Task InsertWinnerAsync(DbTx tx, int competitionId, StoredWinner winner, int by, DateTimeOffset at, CancellationToken ct) =>
         await tx.ExecuteAsync(
             $"""
             insert into assessment.competition_winners (competition_id, episode_id, prize, place, token, name, city, drawn_at, drawn_by)
-            values ({competitionId}, {episodeId}, {winner.Prize}, {winner.Place}, {winner.Token}, {winner.Name}, {winner.City}, {at}, {by})
+            values ({competitionId}, {winner.EpisodeId}, {winner.Prize}, {winner.Place}, {winner.Token}, {winner.Name}, {winner.City}, {at}, {by})
             """,
             ct);
 
@@ -130,10 +130,10 @@ internal static class CompetitionEntryStore
     private static Task<List<EntryScore>> ScoresAsync(DbTx tx, int competitionId, int limit, CancellationToken ct) =>
         tx.ListAsync(
             $"""
-            select e.token as "Token", e.correct as "Correct", e.questions as "Questions"
+            select e.token as "Token", e.correct as "Correct", e.questions as "Questions", e.episode_id as "EpisodeId"
             from assessment.competition_entries e join assessment.competition_episodes p on p.id = e.episode_id
             where p.competition_id = {competitionId} order by e.id limit {limit}
             """,
-            row => new EntryScore(row.Int("Token"), row.Int("Correct"), row.Int("Questions")),
+            row => new EntryScore(row.Int("Token"), row.Int("Correct"), row.Int("Questions"), row.Int("EpisodeId")),
             ct);
 }

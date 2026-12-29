@@ -108,13 +108,30 @@ class CompetitionRepository {
         ),
       );
 
-  Future<CompetitionRun> draw(int id, {required bool again}) async =>
-      CompetitionRun.fromJson(
-        await _apiClient.post<dynamic>(
-          AppConstants.competitionDrawEndpoint(id),
-          data: {'again': again},
-        ),
-      );
+  /// [kind] is `mega` or `mega_student` for a Mega quiz's overall winners;
+  /// without it, the Grand draw or the daily one.
+  Future<CompetitionRun> draw(
+    int id, {
+    required bool again,
+    String? kind,
+  }) async => CompetitionRun.fromJson(
+    await _apiClient.post<dynamic>(
+      AppConstants.competitionDrawEndpoint(id),
+      data: {'again': again, 'kind': ?kind},
+    ),
+  );
+
+  /// Closes all entries, or opens them again.
+  Future<CompetitionRun> setEntries(
+    int id, {
+    required bool open,
+    required int version,
+  }) async => CompetitionRun.fromJson(
+    await _apiClient.post<dynamic>(
+      AppConstants.competitionEntriesEndpoint(id),
+      data: {'open': open, 'version': version},
+    ),
+  );
 
   Future<CompetitionRun> leftOut(
     int id,

@@ -40,13 +40,13 @@ public sealed class CompetitionCheckTests
     [Test]
     public void Prizes_are_at_most_10_with_a_label_of_60_and_1_to_1000_winners()
     {
-        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize("P", 1), 11)] }), Is.EqualTo("There can be at most 10 prizes."));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize(new string('p', 61), 1)] }), Is.EqualTo("Prize 1: type the prize, up to 60 characters."));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize(" ", 1)] }), Is.EqualTo("Prize 1: type the prize, up to 60 characters."));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 0)] }), Is.EqualTo("Prize 1: the number of winners must be between 1 and 1000."));
-        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 1), new Prize("Q", 1001)] }), Is.EqualTo("Prize 2: the number of winners must be between 1 and 1000."));
-        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize(new string('p', 60), 1000), 10)] }), Is.Null);
-        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", null)] }), Is.Null, "saved as a draft; readiness names it");
+        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize("P", 1), 11)] }, Competition.Grand), Is.EqualTo("There can be at most 10 prizes."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize(new string('p', 61), 1)] }, Competition.Grand), Is.EqualTo("Prize 1: type the prize, up to 60 characters."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize(" ", 1)] }, Competition.Grand), Is.EqualTo("Prize 1: type the prize, up to 60 characters."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 0)] }, Competition.Grand), Is.EqualTo("Prize 1: the number of winners must be between 1 and 1000."));
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", 1), new Prize("Q", 1001)] }, Competition.Grand), Is.EqualTo("Prize 2: the number of winners must be between 1 and 1000."));
+        Assert.That(Refused(Sent() with { Prizes = [.. Enumerable.Repeat(new Prize(new string('p', 60), 1000), 10)] }, Competition.Grand), Is.Null);
+        Assert.That(Refused(Sent() with { Prizes = [new Prize("P", null)] }, Competition.Grand), Is.Null, "saved as a draft; readiness names it");
     }
 
     [Test]
@@ -137,5 +137,15 @@ public sealed class CompetitionCheckTests
         Assert.That(RefusedQuestions(Question() with { Options = ["a", null] }), Is.EqualTo(option));
         Assert.That(RefusedQuestions([.. Enumerable.Repeat(Question() with { Text = new string('q', 1000) }, 50)]), Is.Null);
         Assert.That(CompetitionCheck.Questions(null).Error, Is.EqualTo("questions is required"));
+    }
+
+    [Test]
+    public void A_mega_quiz_has_one_list_of_daily_winners_labelled_by_the_server()
+    {
+        var save = CompetitionCheck.Settings(Competition.Mega, Sent(2) with { Prizes = [new Prize(null, 3)] });
+
+        Assert.That(save.Value!.Settings.Prizes, Is.EqualTo((List<Prize>)[new("Daily", 3)]));
+        Assert.That(Refused(Sent(2) with { Prizes = [new Prize("A", 1), new Prize("B", 1)] }), Is.EqualTo("A Mega quiz has one list of daily winners."));
+        Assert.That(Refused(Sent(2) with { Prizes = [new Prize(null, 0)] }), Is.EqualTo("The number of daily winners must be between 1 and 1000."));
     }
 }

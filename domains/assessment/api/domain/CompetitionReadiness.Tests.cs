@@ -39,4 +39,13 @@ public sealed class CompetitionReadinessTests
         Assert.That(Missing(quiz, Episode(1), Episode(2, 0) with { StartsAt = null }), Is.EqualTo((List<string>)["Set when episode 2 starts."]));
         Assert.That(Missing(quiz with { EndsAt = null }, Episode(1, 0)), Is.EqualTo((List<string>)["Set when the winner announcement episode starts.", "Add at least one question to episode 1."]));
     }
+
+    [Test]
+    public void A_mega_quiz_asks_for_its_daily_winners_by_that_name()
+    {
+        var quiz = Full(Competition.Mega);
+
+        Assert.That(Missing(quiz with { Prizes = [] }, Episode(1)), Is.EqualTo((List<string>)["Set the number of daily winners."]));
+        Assert.That(Missing(quiz with { Prizes = [new Prize("Daily", null)] }, Episode(1)), Is.EqualTo((List<string>)["Set the number of daily winners."]));
+    }
 }

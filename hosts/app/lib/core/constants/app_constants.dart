@@ -112,10 +112,13 @@ class AppConstants {
       '/admin/competitions/$id/state';
   static String competitionClearEndpoint(int id) =>
       '/admin/competitions/$id/test-entries/clear';
+  static String competitionEntriesEndpoint(int id) =>
+      '/admin/competitions/$id/entries';
   static String competitionDrawEndpoint(int id) =>
       '/admin/competitions/$id/draw';
   static String competitionLeftOutEndpoint(int id, int token) =>
       '/admin/competitions/$id/left-out/$token';
+  static String quizOverviewEndpoint(int id) => '/competitions/$id';
   static String quizEpisodeEndpoint(int id, int episode) =>
       '/competitions/$id/episodes/$episode';
   static String quizEntryEndpoint(int id, int episode) =>

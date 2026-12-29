@@ -57,6 +57,22 @@ public sealed class Permissions
         return AccessEngine.ReachOf(await ResolveAsync(caller, ct), action, caller.Token);
     }
 
+    /// <summary>The users who hold the action over everything, by their role or by name: for telling them something, never to decide what one of them may do.</summary>
+    public async Task<IReadOnlyList<int>> HoldersAsync(string action, CancellationToken ct)
+    {
+        await RequireKnownAsync(action, ct);
+        var permission = action + ":all";
+        return await _source.ListAsync(
+            $"""
+                select g.user_id as "Id" from access.user_permissions g where g.permission = {permission}::citext and g.revoked_at is null
+                union
+                select r.user_id as "Id" from access.user_roles r join access.role_permissions p on p.roleid = r.roleid where p.permission = {permission}::citext
+                limit 1000
+                """,
+            row => row.Int("Id"),
+            ct);
+    }
+
     /// <summary>Every permission the caller holds and what their scopes resolve to (the body of GET /me/permissions).</summary>
     public Task<UserAccess> ForUserAsync(Caller caller, CancellationToken ct)
     {

@@ -92,6 +92,11 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
         onTap: () => _handleBannerTap(quizInfo),
         onActionTap: () => _handleActionTap(quizInfo),
         onEpisodeTap: (url) {
+          // An episode of our own quiz is taken in the app.
+          if (quizInfo.competitionId != null) {
+            _openOwnQuiz(Uri.parse(url).path);
+            return;
+          }
           AppAnalytics.grandQuizOpened();
           _open(url);
         },
@@ -122,11 +127,11 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   }
 
   /// A live quiz of our own is taken in the app, also by who cannot win or
-  /// enter: its first screen says why.
+  /// enter: its first screen says why. A Mega quiz opens on its episodes.
   String? _ownQuizRoute(QuizInfo quizInfo) {
     final id = quizInfo.competitionId;
     if (id == null || quizInfo.needsSignIn || !quizInfo.isLive) return null;
-    return '/quiz/$id/1';
+    return quizInfo.isMegaQuiz ? '/quiz/$id' : '/quiz/$id/1';
   }
 
   void _openOwnQuiz(String route) {

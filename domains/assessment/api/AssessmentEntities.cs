@@ -287,6 +287,9 @@ internal sealed class CompetitionRow
 
     public DateTimeOffset? AnnouncedAt { get; set; }
 
+    /// <summary>When a quiz admin closed all entries; null while they are open.</summary>
+    public DateTimeOffset? EntriesClosedAt { get; set; }
+
     public string State { get; set; } = "testing";
 
     public int Version { get; set; }
@@ -310,6 +313,9 @@ internal sealed class CompetitionEpisodeRow
     public int Number { get; set; }
 
     public DateTimeOffset? StartsAt { get; set; }
+
+    /// <summary>The start the quiz admins were last warned about, because the episode had no question the day before it.</summary>
+    public DateTimeOffset? WarnedFor { get; set; }
 }
 
 /// <summary>A question of an episode. <c>Options</c> is a JSON list; <c>CorrectOption</c> counts from 1.</summary>

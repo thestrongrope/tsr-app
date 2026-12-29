@@ -64,6 +64,8 @@ internal sealed class CompetitionWorld : IDisposable
 
     public void To(string time) => Clock.Now = At(time);
 
+    public T Service<T>() where T : notnull => kit.Service<T>();
+
     public static async Task AddAsync(int token, string country = "India", string city = "Mumbai")
     {
         await MembershipTestKit.AddMemberAsync(token, "quiz " + token, "1");
@@ -118,10 +120,12 @@ internal sealed class CompetitionWorld : IDisposable
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
     }
 
-    public async Task<MembershipTestKit.Reply> PutQuestions(int id, bool confirm, params JsonObject[] questions)
+    public Task<MembershipTestKit.Reply> PutQuestions(int id, bool confirm, params JsonObject[] questions) => PutEpisodeQuestions(id, 1, confirm, questions);
+
+    public async Task<MembershipTestKit.Reply> PutEpisodeQuestions(int id, int episode, bool confirm, params JsonObject[] questions)
     {
         var version = (await Read(id))["version"]!.GetValue<int>();
-        return await Send(HttpMethod.Put, $"{Admins}/{id}/episodes/1/questions", new JsonObject
+        return await Send(HttpMethod.Put, $"{Admins}/{id}/episodes/{episode}/questions", new JsonObject
         {
             ["version"] = version,
             ["confirm_entries"] = confirm,
@@ -165,26 +169,27 @@ internal sealed class CompetitionWorld : IDisposable
     }
 
     /// <summary>The ids of the quiz's questions, in order.</summary>
-    public async Task<int[]> QuestionIds(int id) =>
-        [.. (await Ok(HttpMethod.Get, $"{Admins}/{id}/episodes/1/questions"))["questions"]!.AsArray().Select(q => q!["id"]!.GetValue<int>())];
+    public async Task<int[]> QuestionIds(int id, int episode = 1) =>
+        [.. (await Ok(HttpMethod.Get, $"{Admins}/{id}/episodes/{episode}/questions"))["questions"]!.AsArray().Select(q => q!["id"]!.GetValue<int>())];
 
     public static JsonObject Answers(IEnumerable<(int Question, int Option)> answers) =>
         new() { ["answers"] = new JsonArray([.. answers.Select(a => (JsonNode)new JsonObject { ["question_id"] = a.Question, ["option"] = a.Option })]) };
 
-    public static string Episode(int id) => $"/competitions/{id}/episodes/1";
+    public static string Episode(int id, int number = 1) => $"/competitions/{id}/episodes/{number}";
 
-    public Task<MembershipTestKit.Reply> Enter(int id, int member, JsonObject answers) => Send(HttpMethod.Post, Episode(id) + "/entry", answers, member);
+    public Task<MembershipTestKit.Reply> Enter(int id, int member, JsonObject answers, int episode = 1) =>
+        Send(HttpMethod.Post, Episode(id, episode) + "/entry", answers, member);
 
     /// <summary>An entry with the first <paramref name="correct"/> questions right and the rest wrong.</summary>
-    public async Task<JsonNode> Score(int id, int member, int correct)
+    public async Task<JsonNode> Score(int id, int member, int correct, int episode = 1)
     {
-        var ids = await QuestionIds(id);
-        var reply = await Enter(id, member, Answers(ids.Select((q, i) => (q, i < correct ? i + 1 : ((i + 1) % 3) + 1))));
+        var ids = await QuestionIds(id, episode);
+        var reply = await Enter(id, member, Answers(ids.Select((q, i) => (q, i < correct ? i + 1 : ((i + 1) % 3) + 1))), episode);
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         return reply.Json!;
     }
 
-    public Task<JsonNode> Look(int id, int member) => Ok(HttpMethod.Get, Episode(id), caller: member);
+    public Task<JsonNode> Look(int id, int member, int episode = 1) => Ok(HttpMethod.Get, Episode(id, episode), caller: member);
 
     public Task<JsonNode> Run(int id) => Ok(HttpMethod.Get, $"{Admins}/{id}/run");
 
@@ -195,6 +200,71 @@ internal sealed class CompetitionWorld : IDisposable
 
     public static int[] Winners(JsonNode run) =>
         [.. run["prizes"]!.AsArray().SelectMany(p => p!["winners"]!.AsArray()).Select(w => w!["token"]!.GetValue<int>())];
+
+    /// <summary>The start of a Mega quiz's episode: the first on 2 January at 9:00 PM, then a day apart; the winner announcement is on 6 January.</summary>
+    public static string MegaStart(int episode) => $"2027-01-{episode + 1:00}T21:00:00+05:30";
+
+    public const string MegaEnd = "2027-01-06T21:00:00+05:30";
+    public const string MegaLeaves = "2027-01-08T00:00:00+05:30";
+
+    /// <summary>A Mega quiz in testing with one daily winner and a passing score of 60; each of the first <paramref name="ready"/> episodes has the three questions of a Grand one.</summary>
+    public async Task<int> CreateMegaAsync(int episodes = 3, int? ready = null, Action<JsonObject>? change = null)
+    {
+        var id = (await Ok(HttpMethod.Post, Admins, new JsonObject { ["kind"] = "mega" }))["id"]!.GetValue<int>();
+        await Save(id, body =>
+        {
+            body["title"] = "Synthetic Mega Quiz";
+            body["series"] = "S1";
+            body["registration_at"] = Registration;
+            body["ends_at"] = MegaEnd;
+            body["leaves_home_at"] = MegaLeaves;
+            body["passing_percent"] = 60;
+            body["prizes"] = JsonNode.Parse("""[{"winners":1}]""");
+            var first = body["episodes"]![0]!["id"]!.GetValue<int>();
+            body["episodes"] = new JsonArray([.. Enumerable.Range(1, episodes).Select(n => (JsonNode)new JsonObject { ["id"] = n == 1 ? first : null, ["starts_at"] = MegaStart(n) })]);
+            change?.Invoke(body);
+        });
+        for (var episode = 1; episode <= (ready ?? episodes); episode++)
+        {
+            await AddQuestions(id, episode);
+        }
+
+        return id;
+    }
+
+    public async Task AddQuestions(int id, int episode)
+    {
+        var saved = await PutEpisodeQuestions(id, episode, false, Question("One?", 1), Question("Two?", 2), Question("Three?", 3));
+        Assert.That(saved.Status, Is.EqualTo(HttpStatusCode.OK), saved.Body);
+    }
+
+    public async Task<int> CreateLiveMegaAsync(int episodes = 3, int? ready = null, Action<JsonObject>? change = null)
+    {
+        var id = await CreateMegaAsync(episodes, ready, change);
+        var live = await SetState(id, "live");
+        Assert.That(live.Status, Is.EqualTo(HttpStatusCode.OK), live.Body);
+        return id;
+    }
+
+    public Task<MembershipTestKit.Reply> TryDraw(int id, string kind, bool again = false) =>
+        Send(HttpMethod.Post, $"{Admins}/{id}/draw", new JsonObject { ["again"] = again, ["kind"] = kind });
+
+    public async Task<JsonNode> Draw(int id, string kind, bool again = false)
+    {
+        var reply = await TryDraw(id, kind, again);
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        return reply.Json!;
+    }
+
+    public async Task<MembershipTestKit.Reply> SetEntries(int id, bool open, int? caller = Admin)
+    {
+        var version = (await Read(id))["version"]!.GetValue<int>();
+        return await Send(HttpMethod.Post, $"{Admins}/{id}/entries", new JsonObject { ["open"] = open, ["version"] = version }, caller);
+    }
+
+    /// <summary>The daily winners of each episode of a Mega quiz's run report, by episode number.</summary>
+    public static (int Episode, int[] Tokens)[] Daily(JsonNode run) =>
+        [.. run["episodes"]!.AsArray().Select(e => (e!["number"]!.GetValue<int>(), e["winners"]!.AsArray().Select(w => w!["token"]!.GetValue<int>()).ToArray()))];
 
     public static int[] Of(params int[] tokens) => tokens;
 

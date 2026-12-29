@@ -53,6 +53,7 @@ using Tsr.Assessment.Api.Features.AdminCompetitionRun;
 using Tsr.Assessment.Api.Features.AdminCompetitionState;
 using Tsr.Assessment.Api.Features.CompetitionEpisodes;
 using Tsr.Assessment.Api.Features.CompetitionRulesPage;
+using Tsr.Assessment.Api.Workers;
 using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api;
@@ -97,6 +98,21 @@ public static class AssessmentModule
             client.Timeout = TimeSpan.FromSeconds(30);
             client.MaxResponseContentBufferSize = 20_000_000;
         });
+        return services;
+    }
+
+    /// <summary>The background workers this domain owns, by the name written in <c>TSR_WORKERS</c>.</summary>
+    public static readonly IReadOnlyList<string> WorkerNames = [QuizReminderWorker.WorkerName];
+
+    /// <summary>Registers the workers named in <paramref name="enabled"/> (the host has already refused unknown names). Called only in the run mode <c>--workers</c>.</summary>
+    public static IServiceCollection AddAssessmentWorkers(this IServiceCollection services, IReadOnlySet<string> enabled)
+    {
+        ArgumentNullException.ThrowIfNull(enabled);
+        if (enabled.Contains(QuizReminderWorker.WorkerName))
+        {
+            services.AddHostedService<QuizReminderWorker>();
+        }
+
         return services;
     }
 

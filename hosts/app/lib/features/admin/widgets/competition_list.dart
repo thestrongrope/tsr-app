@@ -56,12 +56,22 @@ class _CompetitionListState extends ConsumerState<CompetitionList> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(quiz.title.isEmpty ? 'Untitled quiz' : quiz.title),
-      subtitle: Text(
-        [
-          competitionKindName(quiz.kind),
-          quiz.state == liveState ? 'Live' : 'In testing',
-          if (ends.isNotEmpty) 'Ends $ends India time',
-        ].join(', '),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              competitionKindName(quiz.kind),
+              quiz.state == liveState ? 'Live' : 'In testing',
+              if (ends.isNotEmpty) 'Ends $ends India time',
+            ].join(', '),
+          ),
+          if (quiz.warning case final warning?)
+            Text(
+              warning,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
       ),
       trailing: IconButton(
         tooltip: 'Copy',

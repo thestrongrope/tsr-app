@@ -48,10 +48,18 @@ class CompetitionForm {
             questionCount: e.questionCount,
           ),
       ],
-      prizes = [
-        for (final p in quiz.prizes)
-          CompetitionPrizeForm(label: p.label, winners: p.winners),
-      ];
+      // A Mega quiz has one list of daily winners, a single field.
+      prizes = quiz.isMega
+          ? [
+              CompetitionPrizeForm(
+                label: 'Daily',
+                winners: quiz.prizes.firstOrNull?.winners,
+              ),
+            ]
+          : [
+              for (final p in quiz.prizes)
+                CompetitionPrizeForm(label: p.label, winners: p.winners),
+            ];
 
   /// The quiz as the server last answered it.
   final Competition quiz;
@@ -139,7 +147,9 @@ class CompetitionForm {
           'label': prize.label.text,
           'winners': _number(
             prize.winners,
-            'Prize ${index + 1}: the number of winners must be a whole number.',
+            quiz.isMega
+                ? 'Daily winners for each episode: type a whole number.'
+                : 'Prize ${index + 1}: the number of winners must be a whole number.',
           ),
         },
     ],

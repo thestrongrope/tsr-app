@@ -11,7 +11,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.AdminCompetition;
 
 // Slice: GET /admin/competitions/{id} -> the quiz, its episodes, what it lacks and its version; PUT the same -> save every setting and the episodes. No question and no answer is read here. Contract: spec/api.yaml.
-// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the checks of domain/Competition.cs (422, they need the kind), an excluded country that is not in the country list (422; platform's Geo, no check while the list is empty; one that is, is saved as the list spells it), the version (409), the episodes (422 one that is not this quiz's, 409 one with entries left out, 409 one with questions left out
+// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the checks of domain/Competition.cs (422, they need the kind), an excluded country that is not in the country list (422; platform's Geo, no check while the list is empty; one that is, is saved as the list spells it), the version (409), the episodes (422 one that is not this quiz's, 409 one with entries left out or whose start is moved into the future, 409 one with questions left out
 // without remove_questions). One transaction with the quiz row locked. Event assessment.competition_changed {competitionId, action: saved}.
 
 internal static class AdminCompetitionSlice
@@ -77,7 +77,7 @@ internal static class AdminCompetitionSlice
             return CompetitionStore.Changed();
         }
 
-        if (await EpisodeRefusalAsync(tx, stored, save, ct) is { } refused)
+        if (await EpisodeRefusalAsync(tx, stored, save, clock.GetUtcNow(), ct) is { } refused)
         {
             return refused;
         }
@@ -114,7 +114,7 @@ internal static class AdminCompetitionSlice
         return (null, listed);
     }
 
-    private static async Task<IResult?> EpisodeRefusalAsync(DbTx tx, StoredCompetition stored, CompetitionSave save, CancellationToken ct)
+    private static async Task<IResult?> EpisodeRefusalAsync(DbTx tx, StoredCompetition stored, CompetitionSave save, DateTimeOffset now, CancellationToken ct)
     {
         var sent = save.Episodes.Select(e => e.Id).OfType<int>().ToHashSet();
         if (!sent.IsSubsetOf(stored.Episodes.Select(e => e.Id!.Value)))
@@ -127,6 +127,15 @@ internal static class AdminCompetitionSlice
             if (await CompetitionEntryStore.CountAsync(tx, episode.Id!.Value, ct) > 0)
             {
                 return Problem.Detail(StatusCodes.Status409Conflict, $"Episode {episode.Number} has entries, so it cannot be removed.");
+            }
+        }
+
+        foreach (var episode in save.Episodes.Where(e => e.Id is not null && (e.StartsAt is null || e.StartsAt > now)))
+        {
+            var before = stored.Episodes.First(e => e.Id == episode.Id);
+            if (before.StartsAt != episode.StartsAt && await CompetitionEntryStore.CountAsync(tx, before.Id!.Value, ct) > 0)
+            {
+                return Problem.Detail(StatusCodes.Status409Conflict, $"Episode {before.Number} has entries, so its start cannot move into the future.");
             }
         }
 

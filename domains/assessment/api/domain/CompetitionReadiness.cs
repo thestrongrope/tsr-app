@@ -26,6 +26,16 @@ internal static class CompetitionReadiness
             missing.Add(mega ? "Add at least one question to episode 1." : "Add at least one question.");
         }
 
+        if (mega)
+        {
+            if (competition.Prizes.Count == 0 || competition.Prizes[0].Winners is null)
+            {
+                missing.Add("Set the number of daily winners.");
+            }
+
+            return missing;
+        }
+
         if (competition.Prizes.Count == 0)
         {
             missing.Add("Add at least one prize.");

@@ -19,11 +19,10 @@ public sealed class CompetitionPlayTests
         Assert.That(CompetitionPlay.Phase(Start, End, 2, Start.AddMinutes(minutes)), Is.EqualTo(phase));
 
     [Test]
-    public void Without_a_start_an_end_or_a_question_nothing_is_open()
+    public void Without_a_start_or_an_end_nothing_is_open()
     {
         Assert.That(CompetitionPlay.Phase(null, End, 2, Start), Is.EqualTo("upcoming"));
         Assert.That(CompetitionPlay.Phase(Start, null, 2, Start), Is.EqualTo("upcoming"));
-        Assert.That(CompetitionPlay.Phase(Start, End, 0, Start), Is.EqualTo("upcoming"));
     }
 
     [TestCase(" atlantis ", true)]
@@ -64,5 +63,14 @@ public sealed class CompetitionPlayTests
         Assert.That(CompetitionPlay.PassCount(questions, percent), Is.EqualTo(needed));
         Assert.That(CompetitionPlay.Passes(needed, questions, percent), Is.True);
         Assert.That(CompetitionPlay.Passes(needed - 1, questions, percent), Is.False);
+    }
+
+    [Test]
+    public void A_started_episode_without_questions_is_not_ready_and_closed_entries_close_everything()
+    {
+        Assert.That(CompetitionPlay.Phase(Start, End, 0, Start), Is.EqualTo("not_ready"));
+        Assert.That(CompetitionPlay.Phase(Start, End, 0, Start.AddMinutes(-1)), Is.EqualTo("upcoming"));
+        Assert.That(CompetitionPlay.Phase(Start, End, 2, Start, entriesClosed: true), Is.EqualTo("closed"));
+        Assert.That(CompetitionPlay.Phase(Start, End, 2, Start.AddDays(-1), entriesClosed: true), Is.EqualTo("closed"));
     }
 }

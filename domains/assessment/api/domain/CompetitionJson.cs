@@ -59,7 +59,7 @@ internal sealed record CompetitionBody(
 }
 
 /// <summary>One quiz in the list.</summary>
-internal sealed record CompetitionItem(int Id, string Kind, string Title, string Series, string State, string? EndsAt);
+internal sealed record CompetitionItem(int Id, string Kind, string Title, string Series, string State, string? EndsAt, string? Warning = null);
 
 /// <summary>A page of the list, newest first.</summary>
 internal sealed record CompetitionPage(

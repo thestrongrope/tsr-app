@@ -12,6 +12,10 @@ class CompetitionQuizRepository {
 
   final ApiClient _apiClient;
 
+  Future<QuizOverview> overview(int id) async => QuizOverview.fromJson(
+    await _apiClient.get<dynamic>(AppConstants.quizOverviewEndpoint(id)),
+  );
+
   Future<QuizEpisodeView> episode(int id, int number) async =>
       QuizEpisodeView.fromJson(
         await _apiClient.get<dynamic>(

@@ -95,6 +95,13 @@ public sealed class CompetitionTests
         body["excluded_countries"] = JsonNode.Parse("""["Atlantis","Lemuria"]""");
     }
 
+    /// <summary><see cref="Fill"/> for a Mega quiz, which has one list of daily winners.</summary>
+    private static void FillMega(JsonObject body)
+    {
+        Fill(body);
+        body["prizes"] = JsonNode.Parse("""[{"label":"Daily","winners":3}]""");
+    }
+
     private static JsonObject Question(string text, int options, int correct) => new()
     {
         ["text"] = text,
@@ -138,10 +145,11 @@ public sealed class CompetitionTests
     public async Task Every_setting_of_a_quiz_is_read_back_as_saved(string kind)
     {
         var quiz = await Create(kind);
+        Action<JsonObject> fill = kind == "mega" ? FillMega : Fill;
 
         var saved = await Save(quiz, body =>
         {
-            Fill(body);
+            fill(body);
             body["episodes"]![0]!["starts_at"] = "2027-01-02T21:00:00+05:30";
         });
         var read = await Read(quiz);
@@ -150,7 +158,7 @@ public sealed class CompetitionTests
         Assert.That(Version(read), Is.EqualTo(2));
         foreach (var field in new[] { "title", "series", "winners_frame_url", "registration_at", "ends_at", "leaves_home_at", "passing_percent", "prizes", "excluded_countries" })
         {
-            var sent = Saving(quiz, Fill);
+            var sent = Saving(quiz, fill);
             Assert.That(Text(read, field).Replace("\\u002B", "+", StringComparison.Ordinal), Is.EqualTo(Text(sent, field).Replace("\\u002B", "+", StringComparison.Ordinal)), field);
         }
     }
@@ -249,7 +257,7 @@ public sealed class CompetitionTests
         var quiz = await Create("mega");
         var saved = await Save(quiz, body =>
         {
-            Fill(body);
+            FillMega(body);
             body["episodes"] = Episodes("2027-01-02T21:00:00+05:30", "2027-01-03T21:00:00+05:30");
             body["minimum_episodes"] = 1;
         });

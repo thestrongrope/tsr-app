@@ -143,9 +143,25 @@ class _FakeRepository implements CompetitionRepository {
   }
 
   @override
-  Future<CompetitionRun> draw(int id, {required bool again}) async {
-    calls.add('draw $again');
-    return running = _run(ended: true, winners: true, message: 'Drawn.');
+  Future<CompetitionRun> draw(
+    int id, {
+    required bool again,
+    String? kind,
+  }) async {
+    calls.add(['draw', again, ?kind].join(' '));
+    return kind == null && running.episodes.isEmpty
+        ? running = _run(ended: true, winners: true, message: 'Drawn.')
+        : running;
+  }
+
+  @override
+  Future<CompetitionRun> setEntries(
+    int id, {
+    required bool open,
+    required int version,
+  }) async {
+    calls.add('entries ${open ? 'open' : 'closed'} $version');
+    return running = _run(closed: !open);
   }
 
   @override
@@ -160,7 +176,21 @@ CompetitionRun _run({
   bool ended = false,
   bool winners = false,
   String? message,
+  bool closed = false,
+  List<Map<String, dynamic>> episodes = const [],
+  bool overall = false,
+  List<String> warnings = const [],
 }) => CompetitionRun.fromJson({
+  'entries_closed': closed,
+  'warnings': warnings,
+  'episodes': episodes,
+  'mega': null,
+  'mega_student': null,
+  'shortage': null,
+  'again_episode': episodes.any((e) => (e['winners'] as List).isNotEmpty)
+      ? 1
+      : null,
+  'overall_offered': overall,
   'state': state,
   'version': 4,
   'entries': 5,
@@ -568,6 +598,93 @@ void main() {
     expect(find.byType(QuizWinnersRevealScreen), findsOneWidget);
   });
 
+  testWidgets('closing asks with the number of entries, and opens again', (
+    tester,
+  ) async {
+    final repo = _FakeRepository()..running = _run();
+    await _open(tester, repo, runScreen());
+
+    await _tap(tester, 'run-close');
+    expect(
+      find.text(
+        '5 entries have been made. Nobody else can answer until you open '
+        'entries again.',
+      ),
+      findsOneWidget,
+    );
+    await _tap(tester, 'run-confirm');
+    expect(find.text('Entries are closed.'), findsOneWidget);
+    await _tap(tester, 'run-open');
+    await _tap(tester, 'run-confirm');
+
+    expect(repo.calls, ['entries closed 4', 'entries open 4']);
+    expect(find.text('Entries are closed.'), findsNothing);
+  });
+
+  testWidgets('a Mega quiz is drawn by episode and then overall, and a deleted '
+      'account keeps its number', (tester) async {
+    final repo = _FakeRepository()
+      ..running = _run(
+        overall: true,
+        ended: true,
+        warnings: ['Episode 2 has no questions.'],
+        episodes: [
+          {
+            'number': 1,
+            'starts_at': '2027-01-02T21:00:00+05:30',
+            'questions': 3,
+            'entries': 2,
+            'passed': 1,
+            'winners': [
+              {
+                'place': 1,
+                'token': 900005,
+                'name': '',
+                'city': '',
+                'passes': true,
+              },
+            ],
+          },
+        ],
+      );
+    await _open(
+      tester,
+      repo,
+      CompetitionRunScreen(
+        quiz: _quiz(kind: megaKind, endsAt: '2099-01-06T21:00:00+05:30'),
+      ),
+    );
+
+    expect(find.text('Deleted account (900005)'), findsOneWidget);
+    expect(find.text('Episode 2 has no questions.'), findsOneWidget);
+    expect(
+      find.text('Episode 1: 3 questions, 2 entries, 1 passed'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'run-draw');
+    await _tap(tester, 'run-confirm');
+    await _tap(tester, 'run-draw-again');
+    await _tap(tester, 'run-confirm');
+    await _tap(tester, 'run-draw-mega');
+    expect(
+      find.textContaining('until 6 January 2099 at 9:00 PM (India time),'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'run-confirm');
+    await _tap(tester, 'run-draw-student');
+    await _tap(tester, 'run-confirm');
+    expect(repo.calls, [
+      'draw false',
+      'draw true',
+      'draw false mega',
+      'draw false mega_student',
+    ]);
+
+    await _tap(tester, 'run-show-episode-1');
+    expect(find.text('Daily Prize Winner'), findsOneWidget);
+    expect(find.text('Episode 1 winners'), findsOneWidget);
+  });
+
   testWidgets('questions of a quiz with entries are saved only on a yes', (
     tester,
   ) async {
@@ -615,7 +732,10 @@ void main() {
     const phone = Size(360, 700);
 
     await _open(tester, repo, const CompetitionEditScreen(id: 7), size: phone);
-    await _tap(tester, 'competition-add-prize');
+    // A Mega quiz has one field for its daily winners and can be run.
+    expect(_key('competition-add-prize'), findsNothing);
+    await _type(tester, 'competition-daily-winners', '3');
+    expect(_key('competition-run'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await _open(

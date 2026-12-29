@@ -122,6 +122,10 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
+                    b.Property<DateTimeOffset?>("WarnedFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("warned_for");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompetitionId", "Number")
@@ -222,6 +226,10 @@ namespace Tsr.Assessment.Api.Migrations
                     b.Property<DateTimeOffset?>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
+
+                    b.Property<DateTimeOffset?>("EntriesClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entries_closed_at");
 
                     b.PrimitiveCollection<string[]>("ExcludedCountries")
                         .IsRequired()

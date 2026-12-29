@@ -12,6 +12,7 @@ import 'package:the_strong_rope/features/grand_quiz/models/quiz_info.dart';
 import 'package:the_strong_rope/features/grand_quiz/providers/grand_quiz_provider.dart';
 import 'package:the_strong_rope/features/grand_quiz/repositories/competition_quiz_repository.dart';
 import 'package:the_strong_rope/features/grand_quiz/repositories/grand_quiz_repository.dart';
+import 'package:the_strong_rope/features/grand_quiz/screens/competition_overview_screen.dart';
 import 'package:the_strong_rope/features/grand_quiz/screens/competition_quiz_screen.dart';
 import 'package:the_strong_rope/features/grand_quiz/screens/competition_rules_screen.dart';
 import 'package:the_strong_rope/features/grand_quiz/widgets/grand_quiz_banner.dart';
@@ -83,6 +84,11 @@ class _Quiz implements CompetitionQuizRepository {
   String? rulesBanner;
   int reads = 0;
   final sent = <Map<int, int>>[];
+
+  Map<String, dynamic>? list;
+
+  @override
+  Future<QuizOverview> overview(int id) async => QuizOverview.fromJson(list);
 
   @override
   Future<QuizEpisodeView> episode(int id, int number) async {
@@ -310,7 +316,140 @@ void main() {
     expect(find.text('Words of the team.'), findsOneWidget);
   });
 
+  testWidgets('entries closed while answering are told, the answers stay', (
+    tester,
+  ) async {
+    final quiz = _Quiz(_episode());
+    await _show(tester, quiz, _screen);
+    await _tap(tester, 'quiz-start');
+    await _tap(tester, 'quiz-option-11-2');
+
+    quiz.view = _episode(state: 'closed');
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This quiz has closed.'), findsOneWidget);
+    expect(find.text('One?'), findsNothing);
+    expect(find.text('1. One?'), findsOneWidget);
+    expect(find.byKey(const Key('quiz-send')), findsOneWidget);
+
+    quiz.view = _episode();
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This quiz has closed.'), findsNothing);
+    await _tap(tester, 'quiz-send');
+    await _tap(tester, 'quiz-send-confirm');
+    expect(quiz.sent, [
+      {11: 2},
+    ]);
+  });
+
+  testWidgets('an episode without questions says so', (tester) async {
+    await _show(tester, _Quiz(_episode(state: 'not_ready')), _screen);
+
+    expect(
+      find.text('The questions of this episode are not ready yet.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('quiz-start')), findsNothing);
+  });
+
+  testWidgets('a Mega quiz lists its episodes and how many are still needed', (
+    tester,
+  ) async {
+    final quiz = _Quiz(_episode())
+      ..list = {
+        'kind': 'mega',
+        'title': 'Synthetic Mega',
+        'ends_at': '2027-01-06T21:00:00+05:30',
+        'passed': 1,
+        'minimum': 2,
+        'can_answer': 2,
+        'reason': null,
+        'banner_url': null,
+        'episodes': [
+          {
+            'number': 1,
+            'state': 'entered',
+            'starts_at': '2027-01-02T21:00:00+05:30',
+            'correct': 3,
+            'questions': 3,
+            'passed': true,
+          },
+          {'number': 2, 'state': 'not_ready'},
+          {
+            'number': 3,
+            'state': 'upcoming',
+            'starts_at': '2027-01-04T21:00:00+05:30',
+          },
+        ],
+      };
+
+    await _show(tester, quiz, const CompetitionOverviewScreen(id: 3));
+
+    expect(
+      find.text(
+        'You have passed 1 of 3 episodes. 2 are needed for the overall prizes.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('You scored 3 out of 3: passed'), findsOneWidget);
+    expect(
+      find.text('The questions of this episode are not ready yet.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Opens on 4 January at 9:00 PM (India time)'),
+      findsOneWidget,
+    );
+  });
+
+  // TC-R15-02: an installed build fills {form_id} into the address the answer
+  // names; for a Mega quiz that must be the episode's own page.
+  test('an installed build opens each Mega episode at its own page', () {
+    final info = QuizInfo.fromJson({
+      ..._home,
+      'type': 'mega',
+      'episodes': {
+        'total': 2,
+        'current_day': 2,
+        'current_episode': 2,
+        'list': [
+          for (final n in [1, 2])
+            {
+              'id': n,
+              'number': n,
+              'status': n == 1 ? 'ended' : 'live',
+              'form_id': '$n',
+              'participation': {
+                'form_id': '$n',
+                'form_base_url': 'https://app.example.invalid/quiz/3/$n',
+              },
+            },
+        ],
+      },
+    });
+
+    final opened = [
+      for (final episode in info.episodes!.list)
+        episode.participation!.formBaseUrl!.replaceAll(
+          '{form_id}',
+          episode.participation!.formId!,
+        ),
+    ];
+    expect(opened, [
+      'https://app.example.invalid/quiz/3/1',
+      'https://app.example.invalid/quiz/3/2',
+    ]);
+    expect(
+      info.currentOrNextEpisode!.participation!.formBaseUrl,
+      'https://app.example.invalid/quiz/3/2',
+    );
+  });
+
   test('the quiz links are app links and only the rules are public', () {
+    expect(AppRoutes.isAppLink('/quiz/3'), isTrue);
     expect(AppRoutes.isAppLink('/quiz/3/1'), isTrue);
     expect(AppRoutes.isAppLink('/quiz/3/rules'), isTrue);
     expect(AppRoutes.isAppLink('/quizzes/3'), isFalse);

@@ -150,3 +150,61 @@ Authorization: {{auth_sheets_quizreset}}
 HTTP 200
 [Asserts]
 jsonpath "$.entries" == 0
+
+# 7. The list of episodes, and closing all entries
+GET {{base_url}}/competitions/{{quiz}}
+HTTP 401
+
+GET {{base_url}}/competitions/{{quiz}}
+Authorization: {{auth_sheets_plain}}
+HTTP 404
+
+GET {{base_url}}/competitions/{{quiz}}
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.kind" == "grand"
+jsonpath "$.episodes[0].state" == "open"
+jsonpath "$.can_answer" == 1
+
+POST {{base_url}}/admin/competitions/{{quiz}}/entries
+Authorization: {{auth_sheets_plain}}
+{}
+HTTP 403
+
+GET {{base_url}}/admin/competitions/{{quiz}}/run
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Captures]
+version: jsonpath "$.version"
+
+POST {{base_url}}/admin/competitions/{{quiz}}/entries
+Authorization: {{auth_sheets_quiz}}
+{"open": false, "version": {{version}}}
+HTTP 200
+[Captures]
+closed: jsonpath "$.version"
+[Asserts]
+jsonpath "$.entries_closed" == true
+jsonpath "$.draw_offered" == true
+
+GET {{base_url}}/competitions/{{quiz}}/episodes/1
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.state" == "closed"
+jsonpath "$.questions" == null
+
+POST {{base_url}}/competitions/{{quiz}}/episodes/1/entry
+Authorization: {{auth_sheets_quiz}}
+{"answers": []}
+HTTP 409
+[Asserts]
+jsonpath "$.detail" == "This quiz has closed."
+
+POST {{base_url}}/admin/competitions/{{quiz}}/entries
+Authorization: {{auth_sheets_quiz}}
+{"open": true, "version": {{closed}}}
+HTTP 200
+[Asserts]
+jsonpath "$.entries_closed" == false

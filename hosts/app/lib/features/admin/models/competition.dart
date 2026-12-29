@@ -36,6 +36,7 @@ class CompetitionSummary {
     required this.title,
     this.state = testingState,
     this.endsAt,
+    this.warning,
   });
 
   final int id;
@@ -43,6 +44,9 @@ class CompetitionSummary {
   final String title;
   final String state;
   final String? endsAt;
+
+  /// Says which episodes of this live quiz have no questions.
+  final String? warning;
 
   factory CompetitionSummary.fromJson(Object? json) {
     final map = _map(json);
@@ -52,6 +56,7 @@ class CompetitionSummary {
       title: _text(map['title']),
       state: map['state'] as String,
       endsAt: map['ends_at'] as String?,
+      warning: map['warning'] as String?,
     );
   }
 }

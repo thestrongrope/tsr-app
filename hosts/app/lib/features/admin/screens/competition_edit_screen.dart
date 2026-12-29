@@ -363,8 +363,7 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
     ],
   ];
 
-  List<Widget> _prizes(CompetitionForm form) => [
-    _heading('Prizes and scoring'),
+  List<Widget> _prizeRows(CompetitionForm form) => [
     for (final (index, prize) in form.prizes.indexed)
       Row(
         key: ObjectKey(prize),
@@ -398,6 +397,18 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
       onPressed: () => _change(form.addPrize),
       child: const Text('Add prize'),
     ),
+  ];
+
+  List<Widget> _prizes(CompetitionForm form) => [
+    _heading('Prizes and scoring'),
+    if (form.quiz.isMega)
+      _field(
+        'competition-daily-winners',
+        form.prizes.single.winners,
+        'Daily winners for each episode',
+      )
+    else
+      ..._prizeRows(form),
     const SizedBox(height: 12),
     _field('competition-passing', form.passing, 'Passing score (percent)'),
     _field(
@@ -443,14 +454,12 @@ class _CompetitionEditScreenState extends ConsumerState<CompetitionEditScreen> {
             onPressed: _saving ? null : _save,
             child: const Text('Save'),
           ),
-          if (!form.quiz.isMega) ...[
-            const SizedBox(height: 8),
-            OutlinedButton(
-              key: const Key('competition-run'),
-              onPressed: _dirty ? null : () => _openRun(form.quiz),
-              child: const Text('Run this quiz'),
-            ),
-          ],
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('competition-run'),
+            onPressed: _dirty ? null : () => _openRun(form.quiz),
+            child: const Text('Run this quiz'),
+          ),
         ],
       ),
     ),

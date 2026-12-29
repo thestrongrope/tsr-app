@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/layout/reading_width.dart';
+import '../../../core/utils/api_datetime.dart';
 import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../models/competition.dart';
@@ -137,7 +139,9 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
             ),
           ),
           _button('run-try', 'Try it', () async {
-            await context.push('/quiz/$_id/1');
+            await context.push(
+              widget.quiz.isMega ? '/quiz/$_id' : '/quiz/$_id/1',
+            );
             if (mounted) await _load();
           }),
         ],
@@ -158,6 +162,33 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
               () => _repository.clearTestEntries(_id),
             ),
           ),
+        if (run.entriesClosed)
+          _button(
+            'run-open',
+            'Open entries again',
+            () => _ask(
+              'Open entries again?',
+              '${_entered(run)} Members can answer again'
+                  '${run.hasWinners ? '; the winners already drawn stay.' : '.'}',
+              () =>
+                  _repository.setEntries(_id, open: true, version: run.version),
+            ),
+          )
+        else
+          _button(
+            'run-close',
+            'Close all entries',
+            () => _ask(
+              'Close all entries?',
+              '${_entered(run)} Nobody else can answer until you open '
+                  'entries again.',
+              () => _repository.setEntries(
+                _id,
+                open: false,
+                version: run.version,
+              ),
+            ),
+          ),
         _button('run-refresh', 'Refresh', _load),
       ],
     ),
@@ -166,6 +197,13 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
       'Entries: ${run.entries}, passed: ${run.passed}, can win: ${run.canWin}',
       key: const Key('run-numbers'),
     ),
+    if (run.entriesClosed)
+      const Text('Entries are closed.', key: Key('run-closed')),
+    for (final warning in run.warnings)
+      Text(
+        warning,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
     if (_failure case final failure?)
       Text(failure, key: const Key('run-failure')),
   ];
@@ -214,6 +252,32 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
     ),
   ];
 
+  static String _entered(CompetitionRun run) => run.entries == 1
+      ? '1 entry has been made.'
+      : '${run.entries} entries have been made.';
+
+  /// A winner whose account is deleted keeps only the number.
+  static String _name(CompetitionWinner winner) =>
+      winner.name.isEmpty ? 'Deleted account' : winner.name;
+
+  static String _line(CompetitionWinner winner) {
+    final who = winner.name.isEmpty && winner.city.isEmpty
+        ? 'Deleted account (${winner.token})'
+        : '${_name(winner)}, ${winner.city} (${winner.token})';
+    return '$who${winner.passes ? '' : ', no longer passes'}';
+  }
+
+  List<Widget> _message(CompetitionRun run) => [
+    if (run.message case final message?)
+      Text(message, key: const Key('run-message')),
+    if (run.noLongerPass > 0)
+      Text(
+        run.noLongerPass == 1
+            ? '1 winner no longer passes.'
+            : '${run.noLongerPass} winners no longer pass.',
+      ),
+  ];
+
   List<Widget> _winners(CompetitionRun run) => [
     _heading('Winners'),
     if (!run.drawOffered)
@@ -239,49 +303,180 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
             ),
           ),
         if (run.hasWinners)
-          _button('run-show', 'Show winners', () => _show(run)),
+          _button(
+            'run-show',
+            'Show winners',
+            () => _reveal('Winners', [
+              for (final prize in run.prizes)
+                for (final winner in prize.winners)
+                  _revealed(prize.prize, prize.label, winner),
+            ]),
+          ),
       ],
     ),
-    if (run.message case final message?)
-      Text(message, key: const Key('run-message')),
-    if (run.noLongerPass > 0)
-      Text(
-        run.noLongerPass == 1
-            ? '1 winner no longer passes.'
-            : '${run.noLongerPass} winners no longer pass.',
-      ),
+    ..._message(run),
     for (final prize in run.prizes) ...[
       const SizedBox(height: 8),
       Text('${prize.label}: ${prize.winners.length} of ${prize.count} drawn'),
-      for (final winner in prize.winners)
-        Text(
-          '${winner.name}, ${winner.city} (${winner.token})'
-          '${winner.passes ? '' : ', no longer passes'}',
+      for (final winner in prize.winners) Text(_line(winner)),
+    ],
+  ];
+
+  /// How many have passed each episode that has no winner yet, as the daily
+  /// draw's question says it: members can still answer.
+  static String _passedSoFar(CompetitionRun run) {
+    final waiting = [
+      for (final episode in run.episodes)
+        if (episode.winners.isEmpty && episode.entries > 0)
+          'Episode ${episode.number}: ${episode.passed} passed so far.',
+    ];
+    return [
+      ...waiting,
+      'Winners are drawn among those who have passed by now; winners already '
+          'drawn stay.',
+    ].join(' ');
+  }
+
+  List<Widget> _episodes(CompetitionRun run) => [
+    _heading('Episodes'),
+    if (run.shortage case final shortage?)
+      Text(shortage, key: const Key('run-shortage')),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (run.drawOffered)
+          _button(
+            'run-draw',
+            'Draw daily winners',
+            () => _ask(
+              'Draw daily winners?',
+              _passedSoFar(run),
+              () => _repository.draw(_id, again: false),
+            ),
+          ),
+        if (run.againEpisode case final episode?)
+          _button(
+            'run-draw-again',
+            'Draw episode $episode again',
+            () => _ask(
+              'Draw episode $episode again?',
+              'The winners of episode $episode are replaced.',
+              () => _repository.draw(_id, again: true),
+            ),
+          ),
+      ],
+    ),
+    for (final episode in run.episodes) ...[
+      const SizedBox(height: 8),
+      Text(
+        'Episode ${episode.number}: '
+        '${episode.questions == 1 ? '1 question' : '${episode.questions} questions'}, '
+        '${episode.entries == 1 ? '1 entry' : '${episode.entries} entries'}, '
+        '${episode.passed} passed',
+      ),
+      for (final winner in episode.winners) Text(_line(winner)),
+      if (episode.winners.isNotEmpty)
+        _button(
+          'run-show-episode-${episode.number}',
+          'Show winners',
+          () => _reveal('Episode ${episode.number} winners', [
+            for (final winner in episode.winners) _revealed(1, 'Daily', winner),
+          ]),
         ),
     ],
   ];
 
-  void _show(CompetitionRun run) {
+  static String _readableIndiaTime(DateTime time) => DateFormat(
+    "d MMMM yyyy 'at' h:mm a",
+  ).format(time.toUtc().add(const Duration(hours: 5, minutes: 30)));
+
+  /// The question before an overall draw, which is made once.
+  String _overallQuestion(CompetitionRun run) {
+    final ends = parseApiDateTime(widget.quiz.endsAt);
+    final answering =
+        !run.entriesClosed && ends != null && DateTime.now().isBefore(ends);
+    return [
+      if (answering)
+        'Members can still answer until ${_readableIndiaTime(ends)} '
+            '(India time), and those who pass later would miss this draw.',
+      'This winner is drawn once and cannot be drawn again.',
+    ].join(' ');
+  }
+
+  Widget _overallButton(
+    CompetitionRun run,
+    String key,
+    String label,
+    String kind,
+  ) => _button(
+    key,
+    label,
+    () => _ask(
+      '$label?',
+      _overallQuestion(run),
+      () => _repository.draw(_id, again: false, kind: kind),
+    ),
+  );
+
+  List<Widget> _overall(CompetitionRun run) => [
+    _heading('Overall winners'),
+    if (!run.overallOffered)
+      const Text('They can be drawn once every episode has winners.'),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (run.overallOffered && run.mega == null)
+          _overallButton(run, 'run-draw-mega', 'Draw the Mega winner', 'mega'),
+        if (run.overallOffered && run.megaStudent == null)
+          _overallButton(
+            run,
+            'run-draw-student',
+            'Draw the TSR student winner',
+            'mega_student',
+          ),
+        if (run.mega != null || run.megaStudent != null)
+          _button(
+            'run-show-overall',
+            'Show the overall winners',
+            () => _reveal('Overall winners', [
+              if (run.mega case final winner?) _revealed(1, 'Mega', winner),
+              if (run.megaStudent case final winner?)
+                _revealed(2, 'TSR Student', winner),
+            ]),
+          ),
+      ],
+    ),
+    ..._message(run),
+    if (run.mega case final winner?) Text('Mega winner: ${_line(winner)}'),
+    if (run.megaStudent case final winner?)
+      Text('TSR student winner: ${_line(winner)}'),
+  ];
+
+  static QuizWinner _revealed(
+    int prize,
+    String label,
+    CompetitionWinner winner,
+  ) => QuizWinner(
+    prize: prize,
+    label: label,
+    rank: winner.place,
+    token: winner.token,
+    name: _name(winner),
+    city: winner.city,
+    known: true,
+  );
+
+  void _reveal(String heading, List<QuizWinner> winners) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => QuizWinnersRevealScreen(
           quizTitle: widget.quiz.title,
-          heading: 'Winners',
+          heading: heading,
           colors: ownQuizColors,
           frameUrl: widget.quiz.winnersFrameUrl,
-          winners: [
-            for (final prize in run.prizes)
-              for (final winner in prize.winners)
-                QuizWinner(
-                  prize: prize.prize,
-                  label: prize.label,
-                  rank: winner.place,
-                  token: winner.token,
-                  name: winner.name,
-                  city: winner.city,
-                  known: true,
-                ),
-          ],
+          winners: winners,
         ),
       ),
     );
@@ -300,7 +495,15 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [..._state(run), ..._leftOut(run), ..._winners(run)],
+          children: [
+            ..._state(run),
+            ..._leftOut(run),
+            if (widget.quiz.isMega) ...[
+              ..._episodes(run),
+              ..._overall(run),
+            ] else
+              ..._winners(run),
+          ],
         ),
       );
     }

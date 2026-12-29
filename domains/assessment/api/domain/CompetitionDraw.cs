@@ -12,8 +12,10 @@ internal sealed record HeldEpisode(DateTimeOffset At, IReadOnlyList<int> Winners
 /// <summary>The winners draw of a quiz of our own (pure; the one source of chance is <see cref="IQuizRandom"/>).</summary>
 internal static class CompetitionDraw
 {
-    public static List<int> Candidates(IReadOnlyList<Entrant> entrants) =>
-        [.. entrants.Where(e => e is { Passed: true, Member: true, ExcludedCountry: false, LeftOut: false }).Select(e => e.Token)];
+    public static List<int> Candidates(IReadOnlyList<Entrant> entrants) => [.. entrants.Where(e => e.Passed && CanWin(e)).Select(e => e.Token)];
+
+    /// <summary>Whether this person may be drawn once they have passed.</summary>
+    public static bool CanWin(Entrant entrant) => entrant is { Member: true, ExcludedCountry: false, LeftOut: false };
 
     /// <summary>A winner for each place of <paramref name="counts"/> (winners of each prize) that has none in <paramref name="standing"/>, as far as the candidates reach; nobody twice.</summary>
     public static List<Place> Draw(IReadOnlyList<int> counts, IReadOnlyCollection<Place> standing, IReadOnlyList<int> candidates, IQuizRandom random)

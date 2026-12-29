@@ -71,7 +71,24 @@ internal static class QuizInfoSlice
 
         var canTakePart = !CompetitionPlay.IsExcluded(quiz.Settings.ExcludedCountries, caller?.Country)
             && CompetitionPlay.HasNameAndCountry(caller?.Name, caller?.Country);
-        return CompetitionHome.Answer(quiz, appBase, clock, caller is null ? null : caller with { CanTakePart = canTakePart });
+        var open = caller is not null && canTakePart && quiz.Settings.Kind == Competition.Mega ? await OpenAsync(tx, quiz, caller.Token, clock, ct) : [];
+        return CompetitionHome.Answer(quiz, appBase, clock, caller is null ? null : caller with { CanTakePart = canTakePart }, open);
+    }
+
+    /// <summary>The episodes of a Mega quiz this member can answer now.</summary>
+    private static async Task<HashSet<int>> OpenAsync(DbTx tx, StoredCompetition quiz, int token, TimeProvider clock, CancellationToken ct)
+    {
+        var open = new HashSet<int>();
+        foreach (var episode in quiz.Episodes)
+        {
+            var phase = CompetitionPlay.Phase(episode.StartsAt, quiz.Settings.EndsAt, episode.QuestionCount, clock.GetUtcNow(), quiz.EntriesClosed);
+            if (phase == CompetitionPlay.Open && await CompetitionEntryStore.FindAsync(tx, episode.Id!.Value, token, ct) is null)
+            {
+                open.Add(episode.Number);
+            }
+        }
+
+        return open;
     }
 
     /// <summary>Who asks, with their contact details; whether they can take part depends on the quiz that is answered.</summary>

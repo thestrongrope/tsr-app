@@ -63,4 +63,16 @@ class QuizAdminElsewhere {
     );
     return run.data!['entries'] as int;
   }
+
+  /// Closes all entries of quiz [id], or opens them again, as the run screen
+  /// does.
+  Future<void> setEntries(int id, {required bool open}) async {
+    final run = await _api.get<Map<String, dynamic>>(
+      '/admin/competitions/$id/run',
+    );
+    await _api.post<dynamic>(
+      '/admin/competitions/$id/entries',
+      data: {'open': open, 'version': run.data!['version']},
+    );
+  }
 }

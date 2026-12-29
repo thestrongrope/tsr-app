@@ -94,7 +94,8 @@ internal static class AdminCompetitionQuestionsSlice
         var episodeId = episode!.Id!.Value;
         var before = await CompetitionStore.QuestionsAsync(tx, episodeId, ct);
         var entries = await CompetitionEntryStore.CountAsync(tx, episodeId, ct);
-        var answering = entries > 0 || (quiz.State == Competition.Live && episode.StartsAt <= clock.GetUtcNow());
+        // An episode that has no question yet is answered by nobody, even after its start: its questions may still be added.
+        var answering = entries > 0 || (before.Count > 0 && quiz.State == Competition.Live && episode.StartsAt <= clock.GetUtcNow());
         if (Refusal(before, questions, answering, entries, input.ConfirmEntries) is { } refused)
         {
             return refused;

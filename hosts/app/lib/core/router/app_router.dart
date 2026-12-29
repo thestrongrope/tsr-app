@@ -14,6 +14,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/auth/models/auth_state.dart';
+import '../../features/grand_quiz/screens/competition_overview_screen.dart';
 import '../../features/grand_quiz/screens/competition_quiz_screen.dart';
 import '../../features/grand_quiz/screens/competition_rules_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -855,8 +856,14 @@ List<RouteBase> buildRoutes(
           McqLinkScreen(code: state.pathParameters['code']!),
     ),
 
-    // A quiz of our own: its rules (public), then the quiz. The rules come
-    // first, or "rules" would be read as an episode.
+    // A quiz of our own: its episodes, its rules (public) and one episode. The
+    // rules come first, or "rules" would be read as an episode.
+    GoRoute(
+      path: AppRoutes.competitionOverview,
+      builder: (context, state) => CompetitionOverviewScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+      ),
+    ),
     GoRoute(
       path: AppRoutes.competitionRules,
       builder: (context, state) => CompetitionRulesScreen(

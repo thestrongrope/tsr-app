@@ -10,6 +10,7 @@ internal sealed record EntryInput(IReadOnlyList<EntryAnswer?>? Answers);
 internal static class CompetitionPlay
 {
     public const string Upcoming = "upcoming";
+    public const string NotReady = "not_ready";
     public const string Open = "open";
     public const string Closed = "closed";
     public const string Entered = "entered";
@@ -17,14 +18,19 @@ internal static class CompetitionPlay
 
     private const int MaxAnswers = 200;
 
-    public static string Phase(DateTimeOffset? start, DateTimeOffset? end, int questions, DateTimeOffset now)
+    public static string Phase(DateTimeOffset? start, DateTimeOffset? end, int questions, DateTimeOffset now, bool entriesClosed = false)
     {
-        if (now >= end)
+        if (entriesClosed || now >= end)
         {
             return Closed;
         }
 
-        return start is null || now < start || end is null || questions == 0 ? Upcoming : Open;
+        if (start is null || now < start || end is null)
+        {
+            return Upcoming;
+        }
+
+        return questions == 0 ? NotReady : Open;
     }
 
     public static bool IsExcluded(IReadOnlyList<string> excluded, string? country) =>
