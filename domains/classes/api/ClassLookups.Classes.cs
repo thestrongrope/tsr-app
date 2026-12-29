@@ -56,8 +56,9 @@ public sealed partial class ClassLookups
         return new ClassesResult(found, null);
     }
 
+    // A member number two accounts hold gives the class twice.
     private async Task<Dictionary<int, ClosedHow>> ClosedAsync(CancellationToken ct) =>
-        (await ClosedClasses.LoadAsync(_db, ct)).Select(DeactivationView.Summarise).ToDictionary(s => s.Id, s => new ClosedHow(s.EffectiveDate, s.Type, s.Reason));
+        (await ClosedClasses.LoadAsync(_db, ct)).DistinctBy(c => c.Id).Select(DeactivationView.Summarise).ToDictionary(s => s.Id, s => new ClosedHow(s.EffectiveDate, s.Type, s.Reason));
 
     private static bool Fits(LookupRows.Class c, ClassAsk ask) =>
         Same(c.Code, ask.Code) && Holds(c.Level, ask.Level) && Holds(c.Teacher, ask.Teacher) && (ask.Gender is null || c.Gender == ask.Gender)
