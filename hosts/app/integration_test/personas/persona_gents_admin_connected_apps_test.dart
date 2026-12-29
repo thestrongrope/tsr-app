@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
@@ -19,7 +20,14 @@ void main() {
     await pushRoute($, '/connect?request=${await newConnectRequest()}');
     await $(connected.bindingText).waitUntilVisible();
     await $(connected.allowButton).tap();
-    // Allow hands the return address to the phone's browser: come back.
+    // Allow hands the return address to the phone's browser: come back, once it
+    // is in front (10 seconds at most), or it covers the app again.
+    for (var i = 0; i < 50; i++) {
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
     await $.platform.mobile.openApp();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await popRoute($);
