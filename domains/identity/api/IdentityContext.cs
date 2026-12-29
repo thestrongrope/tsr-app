@@ -200,7 +200,7 @@ internal sealed class AppConnection
 
     public DateTimeOffset? EndedAt { get; set; }
 
-    /// <summary>When the member allowed this connection to be given student data (names); null when not.</summary>
+    /// <summary>No longer read or written since student attendance follows the member's own access (issue 535). A later release drops the column: the version before this one still reads it.</summary>
     public DateTimeOffset? StudentsAllowedAt { get; set; }
 }
 

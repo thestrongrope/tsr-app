@@ -41,7 +41,6 @@ internal sealed class ConnectionGate(
         await AppConnections.TouchAsync(source, connection.Id, now, ct);
         context.SetCaller(caller);
         context.SetConnectedApp(connection.App);
-        context.SetStudentData(new StudentData(settings.Students, connection.StudentsAllowed));
         return null;
     }
 

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Tsr.Access.Api;
 using Tsr.Classes.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
@@ -8,15 +7,13 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 /// <summary>
-/// The one tool that names students (REP-R108 to R119). Whose attendance, and every rule of it, is classes'; here are who may ask at all and the shape of the answer.
+/// The one tool that names students (REP-R108 to R117). Whose attendance, and every rule of it, is classes'; here is the shape of the answer.
 /// Nothing is kept of a question, and a student's name goes to no log and no record.
 /// </summary>
 internal static class StudentTools
 {
     public const string Name = "student_attendance";
 
-    private const string Action = "student-attendance:connect";
-    private const string NoConsent = "Student data is not allowed for this app. Allow it on TSR's Connected apps page first.";
     private const string NeitherGiven = "Give a class or a student's name: students are never listed across classes";
     private const string BadName = "The argument student must be 2 to 100 characters";
     private const string NoClass = "Class not found";
@@ -31,17 +28,6 @@ internal static class StudentTools
     public const string Counts =
         "A session is one held class session in which the student was marked present or absent. A class not held, and a session with no mark for the student, are not counted. "
         + "The percentage is present out of sessions.";
-
-    /// <summary>The permission, then this connection's consent; both before any argument is looked at. Whether the tool is switched on was settled when it was found.</summary>
-    public static async Task<ToolOutcome?> RefusalAsync(ToolCall call)
-    {
-        if (!await call.Context.RequestServices.GetRequiredService<Permissions>().CanAsync(call.Caller, Action, AccessTarget.None, call.Ct))
-        {
-            return await call.RefuseAsync(ReportOpening.Refused(noAccess: true, invalid: null));
-        }
-
-        return call.Context.GetStudentData().Allowed ? null : ToolOutcome.Refused(NoConsent);
-    }
 
     public static async Task<ToolOutcome> RunAsync(ToolCall call)
     {

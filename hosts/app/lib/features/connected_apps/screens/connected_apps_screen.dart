@@ -89,57 +89,6 @@ class _ConnectedAppsScreenState extends ConsumerState<ConnectedAppsScreen> {
     }
   }
 
-  /// What the person agrees to before an app may ask about students
-  /// (REP-R118).
-  Future<bool> _agreed(String app) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Student attendance'),
-        scrollable: true,
-        content: Text(
-          '$app may ask for the attendance of one student or one class at a '
-          'time, only for students whose report you may open.\n\n'
-          'When part of a name matches several students, it is given up to 10 '
-          'names with their class codes.\n\n'
-          "The students' names and attendance, children's too, go to the "
-          'company behind $app, and TSR cannot take them back.\n\n'
-          'You can switch this off here at any time, for what comes after.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Allow'),
-          ),
-        ],
-      ),
-    );
-    return yes ?? false;
-  }
-
-  /// The switch shows what the server holds, so a failure leaves it as it was.
-  Future<void> _setStudents(ConnectedApp app, {required bool allow}) async {
-    if (_saving || (allow && !await _agreed(app.app)) || !mounted) return;
-    setState(() => _saving = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final repository = ref.read(connectedAppsRepositoryProvider);
-    try {
-      await (allow
-          ? repository.allowStudents(app.id)
-          : repository.stopStudents(app.id));
-      if (mounted) _reload();
-    } catch (e) {
-      if (e is ApiException && e.statusCode == 404 && mounted) _reload();
-      messenger.showSnackBar(SnackBar(content: Text(userMessage(e))));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
   Future<void> _copy(String address) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -182,8 +131,7 @@ class _ConnectedAppsScreenState extends ConsumerState<ConnectedAppsScreen> {
           const AppSectionHeader(title: 'Your apps'),
           const SizedBox(height: AppTheme.spacingMD),
           if (mine.apps.isEmpty) const Text('No apps are connected.'),
-          for (final app in mine.apps)
-            _row(app, anyones: false, students: mine.students),
+          for (final app in mine.apps) _row(app, anyones: false),
         ],
       );
 
@@ -226,13 +174,7 @@ class _ConnectedAppsScreenState extends ConsumerState<ConnectedAppsScreen> {
     ),
   );
 
-  /// [students]: the person may allow this. An app already allowed keeps its
-  /// switch, to turn it off.
-  Widget _row(
-    ConnectedApp app, {
-    required bool anyones,
-    bool students = false,
-  }) {
+  Widget _row(ConnectedApp app, {required bool anyones}) {
     final person = app.person;
     return Padding(
       key: ValueKey('${anyones ? 'any' : 'mine'}-${app.id}'),
@@ -244,17 +186,6 @@ class _ConnectedAppsScreenState extends ConsumerState<ConnectedAppsScreen> {
             Text(app.app, style: Theme.of(context).textTheme.titleMedium),
             if (person != null) Text(person),
             Text(_when(app)),
-            if (anyones && app.studentsAllowed)
-              const Text('May ask about student attendance'),
-            if (!anyones && (students || app.studentsAllowed))
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Student attendance'),
-                value: app.studentsAllowed,
-                onChanged: _saving
-                    ? null
-                    : (allow) => _setStudents(app, allow: allow),
-              ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(

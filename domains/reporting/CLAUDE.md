@@ -33,7 +33,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 | `ClassCounts` | classes | a group's counts added up, and the figures of counts |
 | `Permissions.CanAsync`, `RoleIdAsync` | access | who may share a report; the super admin, who may remove a shared one |
 | `MadeReports` | platform | keeps the reports people make and the questions they asked |
-| `ClassReports.AttendanceAsync` | classes | the attendance of one class or student for the connector: reach, figures, names and the under-18 rule stay in classes |
+| `ClassReports.AttendanceAsync` | classes | the attendance of one class or student for the connector: reach, figures and names stay in classes |
 | `ClassReports.ReadAsync` | classes | every report's data, already limited to the reader (the access rule and the report rules stay in classes) |
 | `ClassReports.MessageAsync` | classes | the message to one class's teacher, with the number only when the reader may see it |
 | `ReportMessages` | platform | records an opening (with the hourly limit) and answers who last opened |

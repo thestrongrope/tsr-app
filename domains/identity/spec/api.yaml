@@ -253,7 +253,7 @@ paths:
       summary: The caller's connected AI apps
       security: [{memberToken: []}]
       responses:
-        "200": {description: "{canConnect, address, apps: [{id, app, connectedAt, lastUsedAt, studentsAllowed}], students}, at most 100. students: student data is switched on and the caller may allow it"}
+        "200": {description: "{canConnect, address, apps: [{id, app, connectedAt, lastUsedAt}]}, at most 100"}
         "401": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
   /connected-apps/{id}:
@@ -266,33 +266,13 @@ paths:
         "204": {description: Disconnected}
         "401": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
-  /connected-apps/{id}/students:
-    put:
-      operationId: allowStudentData
-      summary: Allow one of the caller's apps to be given student data (names)
-      security: [{memberToken: []}]
-      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
-      responses:
-        "204": {description: Allowed}
-        "401": {$ref: "#/components/responses/Problem"}
-        "403": {$ref: "#/components/responses/Problem"}
-        "404": {$ref: "#/components/responses/Problem"}
-    delete:
-      operationId: withdrawStudentData
-      summary: Take the consent back; works with student data switched off
-      security: [{memberToken: []}]
-      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
-      responses:
-        "204": {description: Withdrawn}
-        "401": {$ref: "#/components/responses/Problem"}
-        "404": {$ref: "#/components/responses/Problem"}
   /admin/connected-apps:
     get:
       operationId: listEveryConnectedApp
       summary: Everyone's connected AI apps (super admin)
       security: [{memberToken: []}]
       responses:
-        "200": {description: "{apps: [{id, app, connectedAt, lastUsedAt, person, studentsAllowed}]}, at most 1000"}
+        "200": {description: "{apps: [{id, app, connectedAt, lastUsedAt, person}]}, at most 1000"}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
