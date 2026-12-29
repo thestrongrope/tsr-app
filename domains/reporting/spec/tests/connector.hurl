@@ -1,5 +1,5 @@
 # The connector: what a member's AI app reads at /mcp (issue 535, new API only). Run by tools/contract-reports2.sh test; the sign-in itself is domains/identity/spec/tests/connect.hurl.
-# Variables: base_url and auth_r2_<alias> (see report-run.hurl). Needs the connector on with claude-code and student data on, as tools/test-stack.sh starts it. Answers are event streams, so they are checked as text.
+# Variables: base_url and auth_r2_<alias> (see report-run.hurl). Needs the connector on with claude-code, as tools/test-stack.sh starts it. Answers are event streams, so they are checked as text.
 
 # 1. Without a key: where to sign in, and nothing else. A member's own sign-in is not a key.
 POST {{base_url}}/mcp
@@ -235,7 +235,7 @@ DELETE {{base_url}}/saved-reports/{{mine}}
 Authorization: {{auth_r2_coord}}
 HTTP 204
 
-# 7. Student attendance (REP-R108 to R119): a permission by name and a consent of the connection, then one class at a time. The super admin holds the permission; the gents admin does not.
+# 7. Student attendance (REP-R108 to R117), one class at a time, as whoever may open reports: the gents admin's own connection, then the super admin's.
 GET {{base_url}}/oauth/authorize
 [QueryStringParams]
 response_type: code
@@ -272,27 +272,14 @@ Content-Type: application/json
 {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {"class": "R2-G-101", "from": "2019-01-01", "to": "2019-12-31"}}}
 HTTP 200
 [Asserts]
-body contains "You do not have permission to do that"
-
-POST {{base_url}}/mcp
-Authorization: Bearer {{key_super}}
-Accept: application/json, text/event-stream
-Content-Type: application/json
-{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "student_attendance", "arguments": {"class": "R2-G-101", "from": "2019-01-01", "to": "2019-12-31"}}}
-HTTP 200
-[Asserts]
-body contains "Allow it on TSR"
+body contains "\"isError\":false"
+body contains "percentage"
 
 GET {{base_url}}/connected-apps
 Authorization: {{auth_r2_super}}
 HTTP 200
 [Captures]
 connection: jsonpath "$.apps[0].id"
-
-PUT {{base_url}}/connected-apps/{{connection}}/students
-Authorization: {{auth_r2_super}}
-Content-Length: 0
-HTTP 204
 
 POST {{base_url}}/mcp
 Authorization: Bearer {{key_super}}
