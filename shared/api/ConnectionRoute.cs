@@ -22,13 +22,9 @@ public static class ConnectedAppTitles
     };
 }
 
-/// <summary>Student data for the connected AI app of this request: whether it is switched on, and whether the member has allowed it to this connection.</summary>
-public sealed record StudentData(bool Offered, bool Allowed);
-
 public static class ConnectionRouteExtensions
 {
     private const string AppKey = "tsr.connected-app";
-    private const string StudentKey = "tsr.connected-app-students";
 
     public static TBuilder RequireConnection<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder
@@ -42,10 +38,4 @@ public static class ConnectionRouteExtensions
 
     /// <summary>The short name of the AI app that calls for the member (<c>claude-code</c>), or null when the member calls.</summary>
     public static string? GetConnectedApp(this HttpContext context) => context.Items.TryGetValue(AppKey, out var value) ? value as string : null;
-
-    public static void SetStudentData(this HttpContext context, StudentData data) => context.Items[StudentKey] = data;
-
-    /// <summary>Neither offered nor allowed unless identity has said so for this request.</summary>
-    public static StudentData GetStudentData(this HttpContext context) =>
-        context.Items.TryGetValue(StudentKey, out var value) && value is StudentData data ? data : new StudentData(false, false);
 }

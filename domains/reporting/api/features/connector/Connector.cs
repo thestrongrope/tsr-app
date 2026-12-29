@@ -18,7 +18,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
-// identity's middleware (RequireConnection) sets the caller, the app and whether student data is switched on and allowed, or refuses the request. Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403; for student_attendance its permission and consent in its place),
+// identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
 /// <summary>The day of the last clean-up of old rows by this process.</summary>
@@ -50,7 +50,7 @@ internal static partial class ConnectorSlice
             {
                 options.ServerInfo = new Implementation { Name = "tsr-reports", Version = "1" };
                 options.ServerInstructions = ConnectorTools.Instructions;
-                options.Handlers.ListToolsHandler = (request, _) => ValueTask.FromResult(new ListToolsResult { Tools = ConnectorTools.Listed(Context(request.Services!).GetStudentData().Offered) });
+                options.Handlers.ListToolsHandler = (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = ConnectorTools.Listed });
                 options.Handlers.CallToolHandler = CallAsync;
             })
             .WithHttpTransport(transport => transport.SessionMode = HttpServerSessionMode.Stateless);
@@ -94,7 +94,7 @@ internal static partial class ConnectorSlice
             return Result(string.Create(CultureInfo.InvariantCulture, $"Too many requests. Try again in {seconds} seconds."), isError: true);
         }
 
-        if (ConnectorTools.Find(name, context.GetStudentData().Offered) is not { } tool)
+        if (ConnectorTools.Find(name) is not { } tool)
         {
             return Result("Unknown tool: " + ToolArguments.Short(name), isError: true);
         }
@@ -114,7 +114,7 @@ internal static partial class ConnectorSlice
 
     private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call)
     {
-        if (await (tool.RefusalAsync ?? ReportsRefusalAsync)(call) is { } refused)
+        if (await ReportsRefusalAsync(call) is { } refused)
         {
             return refused;
         }

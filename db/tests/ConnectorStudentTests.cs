@@ -12,16 +12,14 @@ using static Tsr.Db.Tests.SavedWeeklyWorld;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// Student attendance through a member's AI app (issue 535 part three): the tool student_attendance, the consent of a connection (identity) and what is recorded.
+/// Student attendance through a member's AI app (issue 535 part three): the tool student_attendance and what is recorded. Who may ask is who may open reports; nothing else is switched on or allowed.
 /// Invented students of the classes of <see cref="SavedWeeklyWorld"/>: WK-1 (98601, Solo), WK-3 (98603, Else: out of the coordinator's reach), WK-L-8 (ladies), WK-9 (closed), AYD1 (demo).
 /// </summary>
 public sealed partial class ConnectorTests
 {
     private const string Tool = "student_attendance";
-    private const string Permission = "student-attendance:connect:all";
     private const string NoClass = "Class not found";
     private const string NoStudent = "No student of that name in the classes you may see";
-    private const string NoConsent = "Student data is not allowed for this app. Allow it on TSR's Connected apps page first.";
     private const string Range = "\"from\":\"2026-10-01\",\"to\":\"2026-12-15\"";
     private const string RangeQuery = "from=2026-10-01&to=2026-12-15";
 
@@ -49,7 +47,7 @@ public sealed partial class ConnectorTests
     private static string StudentArgs(string? code, string? student, string more = "") =>
         "{" + string.Join(',', new[] { code is null ? null : $"\"class\":\"{code}\"", student is null ? null : $"\"student\":\"{student}\"" }.Where(p => p is not null)) + more + "}";
 
-    private async Task StudentWorldAsync(string students = "on")
+    private async Task StudentWorldAsync()
     {
         connector.Dispose();
         connector = TestApi.Create().WithWebHostBuilder(builder =>
@@ -58,7 +56,6 @@ public sealed partial class ConnectorTests
             builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
             builder.UseSetting("TSR_CONNECTOR_WEB_URL", "https://app.example.test");
             builder.UseSetting("TSR_CONNECTOR_USERS", "all");
-            builder.UseSetting("TSR_CONNECTOR_STUDENTS", students);
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<TimeProvider>(clock);
@@ -101,51 +98,6 @@ public sealed partial class ConnectorTests
             $"insert into classes.class_attendance (session_id, token, present) select s.id, t, {(present ? 1 : 0)} from classes.class_sessions s, unnest(array[{string.Join(',', tokens)}]) t "
             + $"where s.class_id = {classId} and s.conducted_on = date '{Iso(Sunday(Today).AddDays((-7 * week) + 1))}'");
 
-    private static Task GrantStudentsAsync(int person) => TestDatabase.ExecuteAsync(
-        $"insert into access.user_permissions (user_id, permission) select id, '{Permission}' from identity.users where token = {person}");
-
-    private async Task<(HttpStatusCode Status, JsonNode? Json)> MemberAsync(int person, HttpMethod method, string url)
-    {
-        using var client = connector.CreateClient();
-        using var request = new HttpRequestMessage(method, url);
-        foreach (var (name, value) in TestApi.SignedInAs("uid-" + person, MembershipTestKit.EmailOf(person)))
-        {
-            request.Headers.Add(name, value);
-        }
-
-        using var response = await client.SendAsync(request);
-        var body = await response.Content.ReadAsStringAsync();
-        return (response.StatusCode, body.Length == 0 ? null : JsonNode.Parse(body));
-    }
-
-    // Connects, then allows student data to the newest connection of the person.
-    private async Task<int> AllowStudentsAsync(int person)
-    {
-        (await ConnectAsync(person)).Dispose();
-        var id = (await MemberAsync(person, HttpMethod.Get, "/connected-apps")).Json!["apps"]![0]!["id"]!.GetValue<int>();
-        Assert.That((await MemberAsync(person, HttpMethod.Put, $"/connected-apps/{id}/students")).Status, Is.EqualTo(HttpStatusCode.NoContent));
-        return id;
-    }
-
-    private async Task ReadersAllowedAsync(params int[] readers)
-    {
-        foreach (var reader in readers)
-        {
-            if (reader != Super)
-            {
-                await GrantStudentsAsync(reader);
-            }
-
-            await AllowStudentsAsync(reader);
-        }
-    }
-
-    private async Task SuperAsksAsync()
-    {
-        await StudentWorldAsync();
-        await ReadersAllowedAsync(Super);
-    }
-
     private static List<string> Names(JsonNode? list) => [.. list!.AsArray().Select(s => s!["name"]!.GetValue<string>())];
 
     private async Task<List<string>> ListedToolsAsync(int person) =>
@@ -154,7 +106,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R108_01_a_class_and_one_student_are_answered_over_the_chosen_period()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         var one = await AnswerAsync(Super, Tool, StudentArgs("wk-1", "yusuf adil", "," + Range));
         var whole = await AnswerAsync(Super, Tool, StudentArgs("WK-1", null, "," + Range));
@@ -191,7 +143,6 @@ public sealed partial class ConnectorTests
         {
             [Super] = ["WK-1", "WK-3", "WK-L-8"], [GentsAdmin] = ["WK-1", "WK-3"], [LadiesAdmin] = ["WK-L-8"], [Coordinator] = ["WK-1"], [BothCoordinator] = ["WK-1", "WK-L-8"],
         };
-        await ReadersAllowedAsync([.. reach.Keys]);
         foreach (var (reader, codes) in reach)
         {
             foreach (var code in new[] { "WK-1", "WK-3", "WK-L-8", "WK-9", "AYD1", "WK-NONE" })
@@ -238,27 +189,20 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
-    public async Task TC_REP_R109_02_who_lacks_the_permission_or_reports_gets_no_student()
+    public async Task TC_REP_R109_02_who_may_not_open_reports_cannot_connect_and_gets_no_student()
     {
         await StudentWorldAsync();
-        await ReadersAllowedAsync(Coordinator);
-        await TestDatabase.ExecuteAsync($"delete from access.user_permissions where permission = '{Permission}'");
 
-        Assert.That(await RefusalAsync(Coordinator, Tool, StudentArgs("WK-1", null)), Is.EqualTo(Refused));
-        // The permission is checked before the arguments.
-        Assert.That(await RefusalAsync(Coordinator, Tool, """{"sort":"name"}"""), Is.EqualTo(Refused));
-
-        // A teacher with the permission but without reports cannot connect at all.
-        await GrantStudentsAsync(TeacherAlif);
         using var client = connector.CreateClient(new() { AllowAutoRedirect = false });
         using var refused = await AllowAsync(client, TeacherAlif, await AskAsync(client));
+
         Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
     [Test]
     public async Task TC_REP_R109_03_a_removed_student_a_closed_class_and_the_demo_class_are_never_answered()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         foreach (var name in new[] { "Rafi Removed", "Karim Closed", "Dawud Demo" })
         {
@@ -281,7 +225,7 @@ public sealed partial class ConnectorTests
     [TestCase("""{"class":"WK-1","offset":-1}""", "The argument offset must be a whole number of 0 or more")]
     public async Task TC_REP_R110_01_what_names_no_class_or_student_is_refused(string arguments, string refusal)
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         Assert.That(await RefusalAsync(Super, Tool, arguments), Is.EqualTo(refusal));
     }
@@ -289,7 +233,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R111_01_an_answer_holds_nothing_else_about_a_student()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         var called = await CallAsync(Super, Tool, StudentArgs("WK-1", "Yusuf Adil", "," + Range));
 
@@ -300,7 +244,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R112_01_several_matches_are_named_with_their_classes_and_no_figures()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         var two = await AnswerAsync(Super, Tool, StudentArgs(null, "yusuf", "," + Range));
 
@@ -313,7 +257,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R112_02_more_than_ten_are_cut_and_counted_and_an_exact_name_wins()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
         for (var i = 0; i < 12; i++)
         {
             await StudentAsync(929230 + i, $"Many {(char)('A' + i)}", 98601);
@@ -331,7 +275,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R112_03_two_of_one_name_in_one_class_cannot_be_told_apart()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         Assert.That(
             await RefusalAsync(Super, Tool, StudentArgs("WK-1", "Twin Name")),
@@ -341,7 +285,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R112_04_percent_and_underscore_are_letters_not_patterns()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         Assert.That(Names((await AnswerAsync(Super, Tool, StudentArgs(null, "0%_", "," + Range)))["students"]), Is.EqualTo(JustPercent));
         foreach (var pattern in new[] { "%%", "__", "_%" })
@@ -354,7 +298,6 @@ public sealed partial class ConnectorTests
     public async Task TC_REP_R113_01_out_of_reach_and_unknown_answer_the_same_bytes()
     {
         await StudentWorldAsync();
-        await ReadersAllowedAsync(Coordinator);
 
         async Task<string> RawAsync(string arguments)
         {
@@ -373,7 +316,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R109_04_a_student_is_answered_whatever_their_age()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         var whole = await AnswerAsync(Super, Tool, StudentArgs("WK-1", null, "," + Range));
 
@@ -384,7 +327,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R110_02_a_code_two_classes_share_is_refused()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
         await TestDatabase.ExecuteAsync("update classes.classes set code = 'WK-1' where id = 98603");
 
         Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", null)), Is.EqualTo("More than one class has that code: open the report in TSR"));
@@ -393,7 +336,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R115_01_no_mark_is_said_never_shown_as_zero_and_the_answer_states_what_counts()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         var one = await AnswerAsync(Super, Tool, StudentArgs(null, "Zaid Unmarked", "," + Range));
 
@@ -405,7 +348,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R115_02_a_long_class_and_a_long_history_come_in_parts_of_200()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
         await TestDatabase.ExecuteAsync(
             "insert into identity.users (token, email) select 930000 + g, (930000 + g) || '@example.invalid' from generate_series(1, 200) g; "
             + "insert into membership.member_profiles (user_id, name, gender) select id, 'Long ' || token, '1' from identity.users where token between 930001 and 930200; "
@@ -428,7 +371,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R116_01_the_run_log_says_who_which_app_which_class_and_how_many_never_a_name()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         await CallAsync(Super, Tool, StudentArgs("WK-1", "Yusuf Adil", "," + Range));
         await CallAsync(Super, Tool, StudentArgs(null, "Yusuf", "," + Range));
@@ -446,7 +389,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R116_02_a_failure_logs_no_name()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
         await TestDatabase.ExecuteAsync("alter table classes.class_attendance rename to class_attendance_away");
         try
         {
@@ -464,7 +407,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R116_03_no_name_leaves_when_the_record_cannot_be_written()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
         await TestDatabase.ExecuteAsync("alter table platform.report_runs rename to report_runs_away");
         try
         {
@@ -479,7 +422,7 @@ public sealed partial class ConnectorTests
     [Test]
     public async Task TC_REP_R117_01_a_question_about_students_is_not_kept_and_the_other_tools_know_no_student()
     {
-        await SuperAsksAsync();
+        await StudentWorldAsync();
 
         await AnswerAsync(Super, Tool, StudentArgs(null, "Yusuf Adil"));
 
@@ -491,83 +434,6 @@ public sealed partial class ConnectorTests
         {
             Assert.That(await RefusalAsync(Super, tool, arguments), Is.EqualTo("Unknown argument: student"), tool);
         }
-    }
-
-    [Test]
-    public async Task TC_REP_R118_01_without_consent_of_this_connection_nothing_is_answered_and_it_can_be_withdrawn()
-    {
-        await StudentWorldAsync();
-
-        Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", null)), Is.EqualTo(NoConsent));
-        Assert.That(await RefusalAsync(Super, Tool, "{}"), Is.EqualTo(NoConsent), "consent is checked before the arguments");
-
-        var id = await AllowStudentsAsync(Super);
-        await AnswerAsync(Super, Tool, StudentArgs("WK-1", null));
-
-        // Another connection of the same person has its own consent.
-        var first = keys[Super];
-        keys.Remove(Super);
-        Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", null)), Is.EqualTo(NoConsent));
-        keys[Super] = first;
-
-        Assert.That((await MemberAsync(Super, HttpMethod.Delete, $"/connected-apps/{id}/students")).Status, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", null)), Is.EqualTo(NoConsent));
-    }
-
-    [Test]
-    public async Task TC_REP_R118_02_consent_is_given_only_by_the_owner_of_a_live_connection_who_may()
-    {
-        await StudentWorldAsync();
-        await GrantStudentsAsync(GentsAdmin);
-        var mine = await AllowStudentsAsync(Super);
-        (await ConnectAsync(GentsAdmin)).Dispose();
-        (await ConnectAsync(Coordinator)).Dispose();
-
-        var list = (await MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json!;
-        var theirs = (await MemberAsync(Coordinator, HttpMethod.Get, "/connected-apps")).Json!;
-        var everyone = (await MemberAsync(Super, HttpMethod.Get, "/admin/connected-apps")).Json!;
-
-        Assert.That((list["students"]!.GetValue<bool>(), list["apps"]![0]!["studentsAllowed"]!.GetValue<bool>()), Is.EqualTo((true, true)));
-        Assert.That((theirs["students"]!.GetValue<bool>(), theirs["apps"]![0]!["studentsAllowed"]!.GetValue<bool>()), Is.EqualTo((false, false)));
-        Assert.That(everyone["apps"]!.AsArray().Count(a => a!["studentsAllowed"]!.GetValue<bool>()), Is.EqualTo(1));
-        var url = $"/connected-apps/{mine}/students";
-        Assert.That((await MemberAsync(GentsAdmin, HttpMethod.Put, url)).Status, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await MemberAsync(GentsAdmin, HttpMethod.Delete, url)).Status, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await MemberAsync(Coordinator, HttpMethod.Put, $"/connected-apps/{theirs["apps"]![0]!["id"]}/students")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
-        Assert.That((await MemberAsync(Super, HttpMethod.Put, "/connected-apps/x/students")).Status, Is.EqualTo(HttpStatusCode.NotFound));
-        await MemberAsync(Super, HttpMethod.Delete, $"/connected-apps/{mine}");
-        Assert.That((await MemberAsync(Super, HttpMethod.Put, url)).Status, Is.EqualTo(HttpStatusCode.NotFound), "over");
-        Assert.That((await MemberAsync(Super, HttpMethod.Delete, url)).Status, Is.EqualTo(HttpStatusCode.NotFound), "over");
-    }
-
-    [Test]
-    public async Task TC_REP_R119_01_switched_off_the_tool_is_gone_the_connection_stays_and_consent_can_still_be_withdrawn()
-    {
-        await StudentWorldAsync();
-        var id = await AllowStudentsAsync(Super);
-        await StudentWorldSwitchedOffAsync();
-
-        Assert.That(await ListedToolsAsync(Super), Is.EquivalentTo(Tools));
-        Assert.That(await RefusalAsync(Super, Tool, StudentArgs("WK-1", null)), Is.EqualTo("Unknown tool: " + Tool));
-        var list = (await MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json!;
-        Assert.That((list["students"]!.GetValue<bool>(), list["apps"]![0]!["studentsAllowed"]!.GetValue<bool>()), Is.EqualTo((false, true)));
-        Assert.That((await MemberAsync(Super, HttpMethod.Put, $"/connected-apps/{id}/students")).Status, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await MemberAsync(Super, HttpMethod.Delete, $"/connected-apps/{id}/students")).Status, Is.EqualTo(HttpStatusCode.NoContent));
-    }
-
-    // The same database and connection, on a host without the setting.
-    private Task StudentWorldSwitchedOffAsync()
-    {
-        connector.Dispose();
-        connector = TestApi.Create().WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("TSR_CONNECTOR_APPS", App);
-            builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
-            builder.UseSetting("TSR_CONNECTOR_WEB_URL", "https://app.example.test");
-            builder.UseSetting("TSR_CONNECTOR_USERS", "all");
-            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock));
-        });
-        return Task.CompletedTask;
     }
 
     private sealed class Captured(ConcurrentQueue<string> lines) : ILoggerProvider, ILogger

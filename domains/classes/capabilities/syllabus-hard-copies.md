@@ -1,6 +1,6 @@
 # Syllabus hard copies
 
-Owner domain: `classes` · Status: built (API and app); nobody holds the handling right until the owner grants it
+Owner domain: `classes` · Status: live on the server and in the web app since 0.15.45, on phones with the first app release after 2.1.0; nobody holds the handling right until the owner grants it
 
 ## 1. Purpose
 A teacher asks in the app for printed copies of one subject's syllabus material for their class. HR sees the requests of its classes in one list and marks each fulfilled or declined; the teacher sees what became of it (issue 400).

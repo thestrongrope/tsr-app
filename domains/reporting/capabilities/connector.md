@@ -1,17 +1,17 @@
 # Connector
 
-Owner domain: `reporting` · Status: built; saved questions and student attendance not yet released
+Owner domain: `reporting` · Status: released
 
 ## 1. Purpose
-A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks it about the reports, and keeps questions to ask again by a short name. A person allowed to by name also asks about the attendance of students. The app answers from live figures, within what that member may see. TSR runs no AI.
+A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks it about the reports, and keeps questions to ask again by a short name. That includes the attendance of students. The app answers from live figures, within what that member may see: connecting it gives it no more, and holds nothing back by a setting or permission of its own. TSR runs no AI.
 
 ## 2. Actors and scope
 - **Actors:** a member who may open reports, through their AI app.
 - **In scope:** listing, running, opening a figure, asking a question; the latest questions, saving one under a short name and running it; the attendance of one student or of one class's students; the limits and the record of requests.
-- **Out of scope:** changing, sharing or deleting a report; messages; phone numbers, emails, member numbers, ages, parents; MCQ scores, recitation and the TSR score of a student; comparing all students. Signing in, the list of apps, disconnecting, the consent to student data and switching the connector off are identity's.
+- **Out of scope:** changing, sharing or deleting a report; messages; phone numbers, emails, member numbers, ages, parents; MCQ scores, recitation and the TSR score of a student; comparing all students. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs` and `ConnectorStudentTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97 and R98 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`. REP-R118 and R119 (consent and the switch) are identity's too; their tests are with the student ones.
+"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs` and `ConnectorStudentTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97 and R98 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -31,8 +31,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R103 | IF there is no such short name THEN the system SHALL say so and name the ones there are, never guess | A guess answers another question | Must | Test: DB `TC_REP_R103_01...` |
 | REP-R104 | WHEN a person asks for their latest questions THEN the system SHALL list them, newest first, as many as asked for (20 when no number is given, at most 200), with when and what was asked, and run any again | A question is not lost with the chat | Must | Test: DB `TC_REP_R104_01...`, `_02` |
 | REP-R105 | The system SHALL keep every question asked, never the answer; only that person SHALL see theirs; they SHALL be deleted with the account, and the person SHALL be able to remove any | What was asked is personal | Must | Test: DB `TC_REP_R105_01...`, `_02` |
-
-| REP-R108 | WHERE a person has been allowed student data in AI apps, the system SHALL answer the attendance of one student, or of the students of one class, over a period they choose | A person who follows a student asks about that student | Must | Test: DB `TC_REP_R108_01...`, `_02`, `_03` |
+| REP-R108 | WHERE a person may open reports, the system SHALL answer the attendance of one student, or of the students of one class, over a period they choose | A person who follows a student asks about that student | Must | Test: DB `TC_REP_R108_01...`, `_02` |
 | REP-R109 | The system SHALL answer only for students whose attendance that person may open in TSR, with the same figures | One truth, no wider reach | Must | Test: DB `TC_REP_R109_01...` to `_03` |
 | REP-R110 | IF no class or student is named THEN the system SHALL refuse and ask for one; it SHALL never list the students of several classes | No list of everyone | Must | Test: DB `TC_REP_R110_01...` |
 | REP-R111 | An answer SHALL hold the student's name, class code, sessions counted, present, absent, the percentage and, for one student, the dates; nothing else about them | What leaves TSR is the least | Must | Test: DB `TC_REP_R111_01...` |
@@ -61,11 +60,11 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 - Limits are held in memory, for each API process.
 
 ### Student attendance (`student_attendance`)
-- **Checks, in this order, at every call:** the setting `TSR_CONNECTOR_STUDENTS` (off: the tool is not listed and a call answers "Unknown tool"), the permission `student-attendance:connect`, the consent of the calling connection (the refusal says to allow it on TSR's Connected apps page), then the arguments. The gate reads connection, role and deletion again each time.
+- **Who may ask:** whoever may open reports, checked as for every other tool. No setting, permission or consent of its own (issue 535, owner decision 29 Dec 2026).
 - **Arguments:** `class` (a code), `student` (part of a name, 2 to 100 characters), `from`, `to`, `offset`. Neither `class` nor `student` is refused.
 - **Reach and figures are the student performance report's** (`GET /reports/students`): for gents and ladies, the classes its scope gives that gender; active classes, never the demo class; enrolments not removed; the same default period (30 days), longest period, query and arithmetic. A student on the roster with no mark in the period is listed with no percentage and "no attendance recorded". A session is one held class session with a present or absent mark for the student.
 - An unknown class and one out of reach answer "Class not found"; a code that two classes share is refused; no student of a name and one out of reach answer "No student of that name in the classes you may see".
-- **Every student is answered, whatever their age**, so that a check of attendance misses nobody. The consent dialog says that children's names go too.
+- **Every student is answered, whatever their age**, so that a check of attendance misses nobody. The Allow page says that students' names and attendance, children's too, go to the company behind the app.
 - **Names** match as a part, whatever the case, never as a pattern. One match is answered with its dates. Several: at most 10 names with class codes, "Which one?" and how many more; no figures. An exact full name wins when exactly one enrolment has it. Matches that are all of one name in one class cannot be told apart, and the answer says to open the report in TSR.
 - **Kept:** nothing of the question; no student's name in any log, run-log row or saved question.
 
@@ -95,6 +94,7 @@ All but `save_question` are marked read-only; none is destructive. Cells, condit
 | ID | Decision | Reason |
 |---|---|---|
 | REP-D9 | The connector is a slice of reporting over the code of the routes | One path, the same numbers |
+| REP-D11 | A connected AI app may ask about whatever its owner may see in TSR; nothing is switched on or allowed for one kind of data | It asks with that person's own access |
 | REP-D10 | Tools are given by handlers with source-generated JSON | The API is a native build |
 
 ## 9. Known limitations, gaps and open questions

@@ -520,7 +520,7 @@ paths:
   /mcp:
     post:
       summary: The Model Context Protocol for a member's connected AI app (stateless); its tools are in capabilities/connector.md
-      description: Takes a connector key, never a member's own sign-in; identity answers 401, 403 and 404 (connector off). A tool's refusal is a tool error with the route's text. The tool student_attendance is listed only while TSR_CONNECTOR_STUDENTS is on.
+      description: Takes a connector key, never a member's own sign-in; identity answers 401, 403 and 404 (connector off). A tool's refusal is a tool error with the route's text.
       responses:
         "200":
           description: A JSON-RPC answer, as an event stream

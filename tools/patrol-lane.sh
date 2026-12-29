@@ -278,7 +278,6 @@ services:
     environment:
       TSR_PUBLIC_WEB_BASE: https://patrol.example.invalid
       # Student attendance through a connected AI app (535), for its consent journey.
-      TSR_CONNECTOR_STUDENTS: "on"
     volumes: !override
       - $CATALOG:/etc/tsr/app_versions.json:ro
 YML

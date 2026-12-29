@@ -99,55 +99,6 @@ void main() {
     );
   });
 
-  Map<String, dynamic> answer({Object? students, Object? allowed}) => {
-    'canConnect': true,
-    'address': 'https://api.example.invalid/mcp',
-    'students': ?students,
-    'apps': [
-      {
-        'id': 1,
-        'app': 'Claude Code',
-        'connectedAt': '2026-12-28T12:00:00Z',
-        'studentsAllowed': ?allowed,
-      },
-    ],
-  };
-
-  test('TC-REP-R118-01 reads whether students may be allowed and are', () {
-    final mine = ConnectedApps.fromJson(answer(students: true, allowed: true));
-
-    expect(mine.students, isTrue);
-    expect(mine.apps.single.studentsAllowed, isTrue);
-  });
-
-  test('TC-REP-R118-01 an older server without the fields means no', () {
-    final mine = ConnectedApps.fromJson(answer());
-
-    expect(mine.students, isFalse);
-    expect(mine.apps.single.studentsAllowed, isFalse);
-  });
-
-  test('TC-REP-R118-01 a field that is not a yes or no is an error', () {
-    expect(
-      () => ConnectedApps.fromJson(answer(students: 'yes')),
-      throwsFormatException,
-    );
-    expect(
-      () => ConnectedApps.fromJson(answer(allowed: 1)),
-      throwsFormatException,
-    );
-  });
-
-  test('TC-REP-R118-02 allows and stops one connection', () async {
-    await repository.allowStudents(3);
-    await repository.stopStudents(3);
-
-    expect(api.calls, [
-      'PUT /connected-apps/3/students',
-      'DELETE /connected-apps/3/students',
-    ]);
-  });
-
   test('TC-REP-R83-01 no log holds a redirect, a request or a name', () {
     for (final path in [
       '/connected-apps',
