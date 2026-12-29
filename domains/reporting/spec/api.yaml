@@ -412,7 +412,7 @@ paths:
       operationId: reportQuestionList
       summary: The reader's latest questions, newest first
       description: |
-        Questions asked through a connected AI app, for their owner only. Guards: sign-in (401), reports:read (403), count (422 "Count must be a number from 1 to 200"). Slice: features/report-questions/ReportQuestions.cs.
+        Questions asked through a connected AI app, for their owner only. A question about one student is titled "Student {number}, {class code}" (the code only while the class is in reach), has canSave false, and opening or saving it is 422 "Ask this again in your AI app". Guards: sign-in (401), reports:read (403), count (422 "Count must be a number from 1 to 200"). Slice: features/report-questions/ReportQuestions.cs.
       security:
         - memberToken: []
       parameters:
@@ -441,7 +441,7 @@ paths:
                         search: {type: [string, "null"], description: "Give it as the query search when running it"}
                         from: {type: [string, "null"], format: date}
                         to: {type: [string, "null"], format: date}
-                        canSave: {type: boolean, description: "False with a search"}
+                        canSave: {type: boolean, description: "False with a search, and for a question about a student"}
                         needsDays: {type: boolean, description: "It has fixed dates: saving it needs days"}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
@@ -466,7 +466,7 @@ paths:
       operationId: reportQuestionSave
       summary: Save a latest question as a private report with a short name
       description: |
-        Guards in order: sign-in (401), reports:read (403), the question (404 "Question not found"), the body (422): days ("Days must be 7, 28, 90 or 365"), a question with a search ("A search is not saved with a report"), fixed dates without days
+        Guards in order: sign-in (401), reports:read (403), the question (404 "Question not found"), a question about a student (422 "Ask this again in your AI app"), the body (422): days ("Days must be 7, 28, 90 or 365"), a question with a search ("A search is not saved with a report"), fixed dates without days
         ("This question has fixed dates: give days (7, 28, 90 or 365)"), the short name, the title (the question's own when left out); then "You have 100 reports already. Delete one first." and "You already use the short name {name}".
       security:
         - memberToken: []

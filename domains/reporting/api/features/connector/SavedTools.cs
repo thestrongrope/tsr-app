@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Tsr.Classes.Api;
 using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
@@ -25,7 +26,8 @@ internal static class SavedTools
             return ToolOutcome.Refused(bad);
         }
 
-        var questions = await SavedQuestions.LatestAsync(Db(call), call.Caller, count ?? SavedQuestions.LatestShown, numbered: true, call.Ct);
+        var questions = await SavedQuestions.LatestAsync(
+            Db(call), call.Context.RequestServices.GetRequiredService<ClassReports>(), call.Caller, count ?? SavedQuestions.LatestShown, numbered: true, call.Ct);
         return new ToolOutcome(JsonSerializer.Serialize(new QuestionsAnswer(questions), ReportingJson.Answers.QuestionsAnswer), false, Rows: questions.Count);
     }
 
@@ -44,10 +46,10 @@ internal static class SavedTools
             return ToolOutcome.Refused(badName!);
         }
 
-        var (made, refusal) = number is { } asked ? await AskedAsync(call, asked) : await OwnAsync(call);
+        var (made, instead) = number is { } asked ? await AskedAsync(call, asked, name, sentTitle) : await OwnAsync(call);
         if (made is null)
         {
-            return refusal!;
+            return instead!;
         }
 
         var title = sentTitle?.Trim() ?? SavedQuestions.TitleOf(made);
@@ -80,25 +82,35 @@ internal static class SavedTools
         return name is null ? await RunAskedAsync(call, number!.Value, sent, offset) : await RunNamedAsync(call, name.Trim(), sent, offset);
     }
 
+    // Their own first, a report or a question about a student, then a common report.
     private static async Task<ToolOutcome> RunNamedAsync(ToolCall call, string name, ReportFilters filters, int offset)
     {
         var all = await MadeReports.ListAsync(Db(call), call.Caller.UserId, call.Ct);
-        var named = all.Where(r => string.Equals(r.ShortName, name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var questions = await MadeReports.ListNamedQuestionsAsync(Db(call), call.Caller.UserId, call.Ct);
+        var named = all.Where(r => Is(r.ShortName, name)).ToList();
         var own = named.FirstOrDefault(r => r.MakerId == call.Caller.UserId);
         var common = named.FirstOrDefault(r => r.Shared);
-        if ((own ?? common) is not { } found)
+        var question = questions.FirstOrDefault(q => Is(q.ShortName, name));
+        if (question is null && own is null && common is null)
         {
-            return ToolOutcome.Refused(NoSuchName(name, all));
+            return ToolOutcome.Refused(NoSuchName(name, [.. all.Select(r => r.ShortName), .. questions.Select(q => q.ShortName)]));
         }
 
-        var note = own is null ? CommonNote : common is not null && common.Id != own.Id ? OwnNote + "; a common one has the same short name" : OwnNote;
-        return await AnswerAsync(call, ReportFinder.KeyOf(found.Id), filters, offset, note);
+        var ownNote = common is not null && common.Id != own?.Id ? OwnNote + "; a common one has the same short name" : OwnNote;
+        if (question is not null)
+        {
+            return await StudentTools.RunKeptAsync(call, question, StudentQuestion.Parse(question.Definition)!, filters, offset, ownNote);
+        }
+
+        return await AnswerAsync(call, ReportFinder.KeyOf((own ?? common)!.Id), filters, offset, own is null ? CommonNote : ownNote);
     }
 
-    // The reader's own names and the common ones: the list holds no other person's private report.
-    private static string NoSuchName(string name, IReadOnlyList<MadeReportSaved> reports)
+    private static bool Is(string? shortName, string name) => string.Equals(shortName, name, StringComparison.OrdinalIgnoreCase);
+
+    // The reader's own names and the common ones: neither list holds another person's private one.
+    private static string NoSuchName(string name, IReadOnlyList<string?> shortNames)
     {
-        var names = reports.Select(r => r.ShortName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = shortNames.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
         var there = names.Count == 0 ? "None is saved yet." : "The names there are: " + string.Join(", ", names);
         return $"There is no saved question {ToolArguments.Short(name)}. {there}";
     }
@@ -108,6 +120,11 @@ internal static class SavedTools
         if (await MadeReports.FindQuestionAsync(Db(call), number, call.Caller.UserId, call.Ct) is not { } question)
         {
             return ToolOutcome.Refused(SavedQuestions.Unknown);
+        }
+
+        if (StudentQuestion.Parse(question.Definition) is { } student)
+        {
+            return await StudentTools.RunKeptAsync(call, question, student, sent, offset, note: null);
         }
 
         // Dates given take the place of the kept ones, both together.
@@ -135,8 +152,25 @@ internal static class SavedTools
         return ReadingTools.OutcomeOf(report, ReadingTools.AnswerOf(report, definition.Title, description, offset) with { Key = key, Saved = note });
     }
 
+    private static async Task<ToolOutcome> NameStudentAsync(ToolCall call, int number, StudentQuestion student, string name, string? title, int? days)
+    {
+        if (title is not null)
+        {
+            return ToolOutcome.Refused("A saved question about a student has no title: give shortName only");
+        }
+
+        var result = await MadeReports.NameQuestionAsync(Db(call), number, call.Caller.UserId, name, days, call.Ct);
+        if (result != MadeReportSaving.Saved)
+        {
+            return ToolOutcome.Refused(result == MadeReportSaving.NameTaken ? SavedQuestions.WhyNot(result, name) : SavedQuestions.Unknown);
+        }
+
+        var answer = new KeptAnswer(ReportFinder.AskedKeyOf(number), name, SavedQuestions.StudentTitle(student.Student, code: null), "Saved. Only you see it.");
+        return new ToolOutcome(JsonSerializer.Serialize(answer, ReportingJson.Answers.KeptAnswer), false, Rows: 1);
+    }
+
     // A question asked before, by its number, as it is saved.
-    private static async Task<(MadeReport? Made, ToolOutcome? Refusal)> AskedAsync(ToolCall call, int number)
+    private static async Task<(MadeReport? Made, ToolOutcome? Instead)> AskedAsync(ToolCall call, int number, string name, string? title)
     {
         if (OwnQuestion.Any(a => call.Arguments.Value(a).ValueKind != JsonValueKind.Undefined))
         {
@@ -152,6 +186,12 @@ internal static class SavedTools
         if (await MadeReports.FindQuestionAsync(Db(call), number, call.Caller.UserId, call.Ct) is not { } question)
         {
             return (null, ToolOutcome.Refused(SavedQuestions.Unknown));
+        }
+
+        // A question about a student is named where it is kept, so that it can never be shared.
+        if (StudentQuestion.Parse(question.Definition) is { } student)
+        {
+            return (null, await NameStudentAsync(call, question.Id, student, name, title, days));
         }
 
         var (made, refused) = SavedQuestions.ToSave(question, days);

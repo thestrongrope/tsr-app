@@ -116,6 +116,9 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             question.Property(q => q.App).HasMaxLength(50);
             question.Property(q => q.Definition).HasColumnType("jsonb");
             question.Property(q => q.Times).HasDefaultValue(1);
+            question.Property(q => q.ShortName).HasMaxLength(40);
+            // A person's names are their own; made_reports has its own index, and MadeReports keeps the two apart.
+            question.HasIndex(q => new { q.UserId, q.ShortName }).IsUnique().HasDatabaseName("uq_report_questions_user_short_name");
             question.HasIndex(q => new { q.UserId, q.LastAskedAt }).HasDatabaseName("idx_report_questions_user");
         });
 
@@ -361,6 +364,10 @@ internal sealed class ReportQuestionEntry
     public DateTimeOffset LastAskedAt { get; set; }
 
     public int Times { get; set; }
+
+    public string? ShortName { get; set; }
+
+    public int? Days { get; set; }
 }
 
 /// <summary>One version of a made report, append only: what it was called, what it showed, and who changed it (null once their account is deleted).</summary>

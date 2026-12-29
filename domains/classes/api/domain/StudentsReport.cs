@@ -36,7 +36,13 @@ internal static class StudentsReport
     internal sealed record StudentRow(
         long Token, string? Name, string Level, int ClassId, string Class, int Sessions, long Present, int Quizzes, long Questions, int Responded, long Correct, bool Matches);
 
-    private sealed record Member(string Name, string Class, string Level);
+    internal sealed record Member(string Name, string Class, string Level);
+
+    /// <summary>One student of one class, as the reader may see them: the reach, the gender asked and the period, with the student's marks already read.</summary>
+    internal sealed record RowsAsk(Reach Reach, int Gender, DateRange Range, int Token, int ClassId, Member Member, List<Mark> Marks);
+
+    /// <summary>The rows behind one student's figures, and the recitation total of the report.</summary>
+    internal sealed record Rows(StudentRows.Answer Answer, int Recitation);
 
     internal sealed record Mark(DateOnly Day, short Present, int Recitation);
 
@@ -112,35 +118,38 @@ internal static class StudentsReport
             return (null, StudentRows.Missing());
         }
 
-        var reach = await permissions.ReachAsync(caller, "reports:read", ct);
-        return await RowsAsync(db, reach, scope.Gender, range!, (token, ids[0]), member, ct);
-    }
-
-    private static async Task<(StudentRows.Answer? Rows, IResult? Refusal)> RowsAsync(
-        NpgsqlDataSource db, Reach reach, int gender, DateRange range, (int Token, int ClassId) student, Member member, CancellationToken ct)
-    {
-        var marks = await MarksAsync(db, student.ClassId, student.Token, range, ct);
+        var marks = await MarksAsync(db, ids[0], token, range!, ct);
         if (marks.Count == 0)
         {
             // The report lists only students with an attendance mark in the period.
             return (null, StudentRows.Missing());
         }
 
-        var mcqs = await McqRowsAsync(db, student.ClassId, student.Token, range, ct);
-        var total = (await RecitationAsync(db, gender, reach.AssignedOnlyIds, range, ct)).GetValueOrDefault(student.Token);
-        var recited = total == 0 ? [] : await QuranLeaderboard.MarksAsync(db, student.Token, range, StudentRows.MaxRows + 1, ct);
+        var reach = await permissions.ReachAsync(caller, "reports:read", ct);
+        var rows = await RowsAsync(db, new RowsAsk(reach, scope.Gender, range!, token, ids[0], member, marks), ct);
+        return rows is null ? (null, StudentRows.Invalid(StudentRows.TooMany)) : (rows.Answer, null);
+    }
+
+    /// <summary>What the page of one student shows, and the recitation total; null when a list is too long to show (<see cref="StudentRows.MaxRows"/>).</summary>
+    public static async Task<Rows?> RowsAsync(NpgsqlDataSource db, RowsAsk ask, CancellationToken ct)
+    {
+        var (reach, gender, range, token, classId, member, marks) = ask;
+        var mcqs = await McqRowsAsync(db, classId, token, range, ct);
+        var total = (await RecitationAsync(db, gender, reach.AssignedOnlyIds, range, ct)).GetValueOrDefault(token);
+        var recited = total == 0 ? [] : await QuranLeaderboard.MarksAsync(db, token, range, StudentRows.MaxRows + 1, ct);
         if (marks.Count > StudentRows.MaxRows || mcqs.Count > StudentRows.MaxRows || recited.Count > StudentRows.MaxRows)
         {
-            return (null, StudentRows.Invalid(StudentRows.TooMany));
+            return null;
         }
 
         var history = await ReportScope.Of(reach, 0).ClassIdsAsync(db, 0, ct);
         IReadOnlyList<StudentRows.Recited>? opened = recited.Count > 0 && StudentRows.AllInReach(recited.Select(m => m.ClassId), history)
             ? [.. recited.Select(m => new StudentRows.Recited(StudentRows.Day(m.Day), m.Class ?? string.Empty, m.Recitation))]
             : null;
-        return (new StudentRows.Answer(
-            student.Token.ToString(CultureInfo.InvariantCulture), member.Name, student.ClassId, member.Class, member.Level, range.From, range.To, range.From, Summarise(marks, mcqs),
-            [.. marks.Select(m => new StudentRows.Session(StudentRows.Day(m.Day), m.Present == 1, m.Recitation))], mcqs, opened, null), null);
+        var answer = new StudentRows.Answer(
+            token.ToString(CultureInfo.InvariantCulture), member.Name, classId, member.Class, member.Level, range.From, range.To, range.From, Summarise(marks, mcqs),
+            [.. marks.Select(m => new StudentRows.Session(StudentRows.Day(m.Day), m.Present == 1, m.Recitation))], mcqs, opened, null);
+        return new Rows(answer, (int)total);
     }
 
     // The report's own arithmetic over the rows themselves.
@@ -155,7 +164,7 @@ internal static class StudentsReport
     }
 
     // The roster rows the report would list the student from: one per account that holds the number.
-    private static async Task<Member?> MemberAsync(NpgsqlDataSource db, int classId, int token, CancellationToken ct)
+    public static async Task<Member?> MemberAsync(NpgsqlDataSource db, int classId, int token, CancellationToken ct)
     {
         var rows = await db.ListAsync(
             $"""

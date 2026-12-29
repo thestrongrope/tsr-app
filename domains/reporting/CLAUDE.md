@@ -14,7 +14,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-make` | `POST /saved-reports`, `PUT` and `DELETE /saved-reports/{key}`, `PUT /{key}/sharing`, `PUT /{key}/short-name`, `GET /{key}/definition`, `GET /saved-reports/figures` | built; save, change, share, name, delete a report of one's own, and what the form starts from (issues 526 and 535) |
 | `report-questions` | `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` | built; the reader's latest questions (issue 535) |
 | `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `reports:read` |
-| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups and student attendance (issue 535); the sign-in is identity's. `capabilities/connector.md` |
+| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups, student attendance and one student's record (issue 535); the sign-in is identity's. `capabilities/connector.md` |
 
 Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly`, `class-sessions`, `subjects-taught`, `active-teachers` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
@@ -34,6 +34,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 | `Permissions.CanAsync`, `RoleIdAsync` | access | who may share a report; the super admin, who may remove a shared one |
 | `MadeReports` | platform | keeps the reports people make and the questions they asked |
 | `ClassReports.AttendanceAsync` | classes | the attendance of one class or student for the connector: reach, figures and names stay in classes |
+| `ClassReports.RecordAsync`, `ClassCodesAsync` | classes | one student's record for the connector, and the class code of a kept question |
 | `ClassLookups.FindPeopleAsync`, `FindClassesAsync`, `FindMcqsAsync` | classes | the connector's lookups: what is found and which details are shown stay in classes |
 | `ClassReports.ReadAsync` | classes | every report's data, already limited to the reader (the access rule and the report rules stay in classes) |
 | `ClassReports.MessageAsync` | classes | the message to one class's teacher, with the number only when the reader may see it |
@@ -53,7 +54,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 - A saved made report is found by `ReportFinder` and from there runs as any other, with the reader's access: a new route by key asks it, never `ReportCatalog`. It holds no class ids and no search text (a latest question keeps its search beside the definition, for its owner only); what is stored is `MadeReport.ToJson`, never the body as sent.
 - Renaming or removing a figure key breaks the reports that use it (REP-R71): keep the key, or change the saved definitions in a migration.
 - The run log never holds the search text or the rows.
-- A connector tool runs the code behind the route of the same report (what both need is in `api/domain/`), and its answer writes only the fields named in `features/connector/ToolAnswers.cs`: never `canOpen`, `openedBy`, a teacher's token or another maker's name. Only `student_attendance`, `find_people` and `find_classes` name members (they and `find_mcqs` answer only when their run-log row is written); a name, contact detail or anything typed into them goes to no log, run-log row, exception text or saved question.
+- A connector tool runs the code behind the route of the same report (what both need is in `api/domain/`), and its answer writes only the fields named in `features/connector/ToolAnswers.cs`: never `canOpen`, `openedBy`, a teacher's token or another maker's name. Only `student_attendance`, `student_record` (and `run_saved` of a question about a student), `find_people` and `find_classes` name members (they and `find_mcqs` answer only when their run-log row is written); a name, contact detail or anything typed into them goes to no log, run-log row, exception text or saved question.
 - A teacher's number leaves only in the answer to `open: true`, after the record is committed; never log it, the text or a name.
 - A `Count` figure counts the items its `Behind` names, so never give a count its own source of truth.
 - A `Figure` is worked out by the source (`ClassFigures` in classes); one that opens must have as many items behind it (`SavedClassReportTests.cs` counts them). Class summary and Conduction answer as `GET /reports/summary` and `/conduction` do, and the Weekly report as `/weekly`, compared over HTTP there.

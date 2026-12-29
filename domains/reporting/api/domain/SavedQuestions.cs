@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
+using Tsr.Classes.Api;
 using Tsr.Platform.Api;
 using Tsr.Shared.Api;
 
@@ -113,8 +115,24 @@ internal static class SavedQuestions
         return string.Join(". ", words.Where(w => !string.IsNullOrEmpty(w)));
     }
 
-    public static async Task<IReadOnlyList<AskedQuestion>> LatestAsync(NpgsqlDataSource db, Caller caller, int count, bool numbered, CancellationToken ct) =>
-        [.. (await MadeReports.ListQuestionsAsync(db, caller.UserId, count, ct)).Select(q => ListedOf(q, numbered))];
+    public static async Task<IReadOnlyList<AskedQuestion>> LatestAsync(NpgsqlDataSource db, ClassReports reports, Caller caller, int count, bool numbered, CancellationToken ct)
+    {
+        var questions = await MadeReports.ListQuestionsAsync(db, caller.UserId, count, ct);
+        var students = questions.Select(q => (q.Id, Asked: StudentQuestion.Parse(q.Definition))).Where(q => q.Asked is not null).ToDictionary(q => q.Id, q => q.Asked!);
+        // A class is named only while it is in the reader's reach.
+        var codes = students.Count == 0 ? null : await reports.ClassCodesAsync(caller, [.. students.Values.Select(s => s.ClassId)], ct);
+        return [.. questions.Select(q => students.TryGetValue(q.Id, out var student) ? StudentOf(q, student, codes!.GetValueOrDefault(student.ClassId), numbered) : ListedOf(q, numbered))];
+    }
+
+    public static string StudentTitle(int student, string? code) =>
+        string.Create(CultureInfo.InvariantCulture, $"Student {student}") + (code is null ? string.Empty : ", " + code);
+
+    // TSR's screens do not run one, so only the AI app is offered to save it.
+    private static AskedQuestion StudentOf(ReportQuestion question, StudentQuestion student, string? code, bool numbered) => new(
+        ReportFinder.AskedKeyOf(question.Id), StudentTitle(student.Student, code), student.InWords(question.Days, question.From, question.To), AppOf(question),
+        ReportRunning.Stamp(question.LastAskedAt), question.Times, null, question.From, question.To, CanSave: numbered, NeedsDays: false, numbered ? question.Id : null);
+
+    private static string? AppOf(ReportQuestion question) => question.App is { } app ? ConnectedAppTitles.Of(app) : null;
 
     // A question that names a figure there no longer is stays listed, to be seen and removed.
     private static AskedQuestion ListedOf(ReportQuestion question, bool numbered)
@@ -122,7 +140,7 @@ internal static class SavedQuestions
         var made = ReportFinder.Parse(question.Definition);
         return new AskedQuestion(
             ReportFinder.AskedKeyOf(question.Id), made.IsSuccess ? TitleOf(made.Value!) : "A question that can no longer be prepared",
-            made.IsSuccess ? DescriptionOf(made.Value!) : made.Error!, question.App is { } app ? ConnectedAppTitles.Of(app) : null, ReportRunning.Stamp(question.LastAskedAt),
+            made.IsSuccess ? DescriptionOf(made.Value!) : made.Error!, AppOf(question), ReportRunning.Stamp(question.LastAskedAt),
             question.Times, question.Search, question.From, question.To, CanSave: made.IsSuccess && question.Search is null, NeedsDays: question.From is not null,
             numbered ? question.Id : null);
     }
