@@ -57,10 +57,11 @@ internal static class CompetitionEpisodeSlice
         var member = await RequestAsync(tx, quiz, quiz.Episodes[0], caller.Token, ct);
         var now = clock.GetUtcNow();
         var leftOut = (await CompetitionStanding.LeftOutAsync(tx, quiz, clock, ct)).GetValueOrDefault(caller.Token);
+        var entries = await CompetitionEntryStore.OfMemberAsync(tx, quiz.Id, caller.Token, ct);
         var episodes = new List<OverviewEpisode>();
         foreach (var episode in quiz.Episodes)
         {
-            var entry = await CompetitionEntryStore.FindAsync(tx, episode.Id!.Value, caller.Token, ct);
+            var entry = entries.GetValueOrDefault(episode.Id!.Value);
             episodes.Add(new OverviewEpisode(
                 episode.Number,
                 CompetitionBody.InIndia(episode.StartsAt),

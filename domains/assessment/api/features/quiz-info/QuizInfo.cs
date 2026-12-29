@@ -78,11 +78,12 @@ internal static class QuizInfoSlice
     /// <summary>The episodes of a Mega quiz this member can answer now.</summary>
     private static async Task<HashSet<int>> OpenAsync(DbTx tx, StoredCompetition quiz, int token, TimeProvider clock, CancellationToken ct)
     {
+        var entries = await CompetitionEntryStore.OfMemberAsync(tx, quiz.Id, token, ct);
         var open = new HashSet<int>();
         foreach (var episode in quiz.Episodes)
         {
             var phase = CompetitionPlay.Phase(episode.StartsAt, quiz.Settings.EndsAt, episode.QuestionCount, clock.GetUtcNow(), quiz.EntriesClosed);
-            if (phase == CompetitionPlay.Open && await CompetitionEntryStore.FindAsync(tx, episode.Id!.Value, token, ct) is null)
+            if (phase == CompetitionPlay.Open && !entries.ContainsKey(episode.Id!.Value))
             {
                 open.Add(episode.Number);
             }

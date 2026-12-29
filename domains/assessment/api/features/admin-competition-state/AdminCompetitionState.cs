@@ -11,7 +11,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.AdminCompetitionState;
 
 // Slice: POST /admin/competitions/{id}/state {state: live|testing, version} -> Make live or Back to testing; answers the run report. Contract: spec/api.yaml.
-// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the version (409). To live (409 each): something missing (named, domain/CompetitionReadiness.cs), test entries not cleared. To testing: 409 once anyone has entered.
+// Order: quiz:admin (401, 403), body (413, 422), the quiz (404), the version (409). To live (409 each): something missing (named, domain/CompetitionReadiness.cs), test entries not cleared. To testing: 409 once anyone has entered. To live also opens entries closed in testing.
 // The first time a quiz goes live every member is told, as for a Google quiz (domain/QuizSettingsRefresh.cs), in the same transaction; a failing announcement leaves the quiz live. competitions.announced_at keeps it to once.
 // Event assessment.competition_changed {competitionId, action: state_changed}.
 

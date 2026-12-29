@@ -38,6 +38,20 @@ internal static class CompetitionEntryStore
         return rows.Count == 0 ? null : rows[0];
     }
 
+    /// <summary>The member's entries of the whole quiz, by episode id.</summary>
+    public static async Task<Dictionary<int, StoredEntry>> OfMemberAsync(DbTx tx, int competitionId, int token, CancellationToken ct)
+    {
+        var rows = await tx.ListAsync(
+            $"""
+            select e.episode_id as "EpisodeId", e.answers::text as "Answers", e.correct as "Correct", e.questions as "Questions"
+            from assessment.competition_entries e join assessment.competition_episodes p on p.id = e.episode_id
+            where p.competition_id = {competitionId} and e.token = {token} limit {MaxEntries}
+            """,
+            row => (EpisodeId: row.Int("EpisodeId"), Entry: new StoredEntry(JsonSerializer.Deserialize(row.Text("Answers"), AssessmentJson.Default.EntryAnswers)!, row.Int("Correct"), row.Int("Questions"))),
+            ct);
+        return rows.ToDictionary(r => r.EpisodeId, r => r.Entry);
+    }
+
     /// <summary>False when the member already has an entry of this episode: the first one stays.</summary>
     public static async Task<bool> InsertAsync(DbTx tx, int episodeId, int token, StoredEntry entry, DateTimeOffset at, CancellationToken ct)
     {

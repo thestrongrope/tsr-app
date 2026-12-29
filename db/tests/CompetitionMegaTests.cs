@@ -429,6 +429,20 @@ public sealed class CompetitionMegaTests
     }
 
     [Test]
+    public async Task Making_a_quiz_live_opens_entries_closed_in_testing()
+    {
+        var id = await world.CreateAsync();
+        await world.SetEntries(id, open: false);
+
+        Assert.That((await world.SetState(id, "live")).Status, Is.EqualTo(HttpStatusCode.OK));
+
+        Assert.That((await world.Run(id))["entries_closed"]!.GetValue<bool>(), Is.False);
+        world.To(Start);
+        Assert.That(Text(await Home(Member), "status"), Is.EqualTo("live"));
+        await world.Score(id, Member, 3);
+    }
+
+    [Test]
     public async Task An_entry_at_the_moment_of_the_close_is_stored_and_counted_or_refused()
     {
         var members = await MembersAsync(8);

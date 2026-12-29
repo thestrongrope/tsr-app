@@ -152,9 +152,17 @@ internal static class CompetitionStore
         }
     }
 
-    public static async Task SetStateAsync(DbTx tx, int id, string state, int token, TimeProvider clock, CancellationToken ct) =>
+    /// <summary>Changes the state as the next version. Making a quiz live also opens its entries, so members are never told about a closed quiz.</summary>
+    public static async Task SetStateAsync(DbTx tx, int id, string state, int token, TimeProvider clock, CancellationToken ct)
+    {
+        var live = state == Competition.Live;
         await tx.ExecuteAsync(
-            $"update assessment.competitions set state = {state}, version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token} where id = {id}", ct);
+            $"""
+            update assessment.competitions set state = {state}, entries_closed_at = case when {live} then null else entries_closed_at end,
+                version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token} where id = {id}
+            """,
+            ct);
+    }
 
     /// <summary>Closes all entries, or opens them again, as the next version. The dates stay.</summary>
     public static async Task SetEntriesClosedAsync(DbTx tx, int id, bool closed, int token, TimeProvider clock, CancellationToken ct)
