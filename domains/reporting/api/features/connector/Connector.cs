@@ -38,6 +38,8 @@ internal static partial class ConnectorSlice
 {
     private const string Failed = "Something went wrong. Please try again.";
 
+    private static readonly string[] NamesMembers = [StudentTools.Name, LookupTools.FindPeople, LookupTools.FindClasses];
+
     private static readonly (string Bucket, int Calls, int Seconds)[] Limits = [("connector-minute", 30, 60), ("connector-day", 500, 86_400)];
 
     public static IServiceCollection AddConnector(this IServiceCollection services)
@@ -108,8 +110,8 @@ internal static partial class ConnectorSlice
         var outcome = await OutcomeAsync(tool, call);
         var recorded = await PlatformCommands.RecordReportRunAsync(
             context, new Platform.Api.ReportRun(caller.UserId, outcome.Key, outcome.Version, tool.Kind, outcome.Gender, outcome.Level, outcome.Searched, outcome.Rows, app, outcome.ClassId), ct);
-        // Students' names do not leave without the record of it; a report is answered all the same.
-        return tool.Name == StudentTools.Name && !recorded ? Result(Failed, isError: true) : Result(outcome.Text, outcome.IsError);
+        // Members' names and details do not leave without the record of it; a report is answered all the same.
+        return NamesMembers.Contains(tool.Name) && !recorded ? Result(Failed, isError: true) : Result(outcome.Text, outcome.IsError);
     }
 
     private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call)

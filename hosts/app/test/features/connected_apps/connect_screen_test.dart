@@ -53,17 +53,17 @@ void main() {
 
   const binding =
       'Claude Code wants to connect to TSR as you. It can read the reports '
-      'you may open, with class codes, teachers\' names, and students\' names '
-      'and attendance, children too. What it reads goes to the company behind '
-      'Claude Code. It can also save queries for you, which only you see; TSR '
-      'keeps what was asked, not the answers. It cannot see phone numbers or '
-      'emails, and cannot send messages.';
+      'you may open, and look up people and classes you may see: names, contact '
+      'details and attendance, children too. What it reads goes to the company '
+      'behind Claude Code. It can also save queries for you, which only you '
+      'see; TSR keeps what was asked, not the answers. It cannot send '
+      'messages.';
   const warning =
       'Only allow this if you just started it yourself in Claude Code. Never '
       'send anyone the address of the page that opens next.';
 
-  testWidgets('TC-REP-R83-01 shows the binding words and who is signed in, '
-      'and allows nothing by itself', (tester) async {
+  testWidgets('TC-REP-R83-01 TC-REP-R131-01 shows the binding words and who '
+      'is signed in, and allows nothing by itself', (tester) async {
     await pump(tester);
 
     expect(find.text(binding, findRichText: true), findsOneWidget);

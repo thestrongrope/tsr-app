@@ -24,6 +24,8 @@ namespace Tsr.Reporting.Api.Domain;
 [JsonSerializable(typeof(KeptAnswer))]
 [JsonSerializable(typeof(StudentAnswer))]
 [JsonSerializable(typeof(WhichAnswer))]
+[JsonSerializable(typeof(PeopleAnswer))]
+[JsonSerializable(typeof(ClassesAnswer))]
 [JsonSerializable(typeof(ReportMessageSlice.Answer), TypeInfoPropertyName = "MessageAnswer")]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(int))]

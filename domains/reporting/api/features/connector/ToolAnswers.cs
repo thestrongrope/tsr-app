@@ -3,7 +3,7 @@ using Tsr.Reporting.Api.Domain;
 
 namespace Tsr.Reporting.Api.Features.Connector;
 
-// What the tools answer. Never a phone number, an email, a member number, who opened a message or a teacher's token, and a student's name only in the answers of student_attendance: only what is named here is written.
+// What the tools answer: only what is named here is written. Never who opened a message or a teacher's token. A member's name, number and contact details are only in the answers of the lookups and, without contact details, of student_attendance.
 
 internal sealed record ToolColumn(string Key, string Label, string Kind, string Meaning, bool Opens)
 {
@@ -55,8 +55,65 @@ internal sealed record StudentAnswer(
     StudentPeriod Period, string Counts, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Class, IReadOnlyList<ToolStudent> Students,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ToolDate>? Dates, int Total, int? NextOffset);
 
-internal sealed record ToolMatch(string Name, string Class);
+internal sealed record ToolMatch(string Name, int Number, string Class);
 
-/// <summary>A name that several students match.</summary>
-internal sealed record WhichAnswer(
-    string Question, IReadOnlyList<ToolMatch> Matches, int More, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note);
+/// <summary>A name or number that several enrolments match.</summary>
+internal sealed record WhichAnswer(string Question, IReadOnlyList<ToolMatch> Matches, int More);
+
+/// <summary>What the people lookup was asked, with the spellings a city or country matched.</summary>
+internal sealed record PeopleMatched(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Number,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Phone,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Class,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Level,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Teacher,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? City,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Country,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Gender,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Role,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Cities,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Countries);
+
+internal sealed record ToolPersonClass(string Code, string Level, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Teacher, string As);
+
+/// <summary>A person found. A detail the member is not shown has no key.</summary>
+internal sealed record ToolPerson(
+    string Name, int Number, IReadOnlyList<string> Roles,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? City,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Country,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Phone,
+    IReadOnlyList<ToolPersonClass> Classes, IReadOnlyList<ToolPersonClass> ClassesBefore);
+
+internal sealed record PeopleAnswer(PeopleMatched Matched, IReadOnlyList<ToolPerson> People, int Total, int? NextOffset);
+
+internal sealed record ClassMatched(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Code,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Level,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Teacher,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Gender,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? City,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Country,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Weekday,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ClosedFrom,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ClosedTo,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Cities,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Countries);
+
+internal sealed record ToolClosing(string On, string How, string Why);
+
+internal sealed record ToolClass(
+    string Code, string Level,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Teacher,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? City,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Country,
+    IReadOnlyList<string> Times,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Students,
+    string State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ToolClosing? Closed);
+
+/// <summary><paramref name="State"/> is what was looked in: active unless asked otherwise.</summary>
+internal sealed record ClassesAnswer(ClassMatched Matched, string State, IReadOnlyList<ToolClass> Classes, int Total, int? NextOffset);
