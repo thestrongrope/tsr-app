@@ -8,10 +8,10 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 ## 2. Actors and scope
 - **Actors:** a member who may open reports, through their AI app.
 - **In scope:** listing, running, opening a figure, asking a question; the latest questions, saving one under a short name and running it; looking up people (students, teachers, members in no class) and classes; the attendance of one student or of one class's students; the limits and the record of requests.
-- **Out of scope:** changing, sharing or deleting a report; messages; ages, parents, donors, dates of birth; MCQs and their lookup; MCQ scores, recitation and the TSR score of a student; comparing all students. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
+- **Out of scope:** changing, sharing or deleting a report; messages; ages, parents, donors, dates of birth; the questions and answers of MCQs; MCQ scores, recitation and the TSR score of a student; comparing all students. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs`, `ConnectorStudentTests.cs` and `ConnectorLookupTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97 and R98 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
+"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs`, `ConnectorStudentTests.cs`, `ConnectorLookupTests.cs` and `ConnectorLookupMcqTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97 and R98 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -40,8 +40,8 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R115 | The answer SHALL state the period and what counts as a session, and say when a student has no attendance recorded, never show it as 0% | A missing record is not absence | Must | Test: DB `TC_REP_R115_01...`, `_02` |
 | REP-R116 | The system SHALL record who asked, which app, which class, when and how many students; never a student's name | To see what names left | Must | Test: DB `TC_REP_R116_01...`, `_02` |
 | REP-R117 | A question about students SHALL NOT be kept among the latest questions, saved or made common | Names are not kept | Must | Test: DB `TC_REP_R117_01...` |
-| REP-R120 | The system SHALL find people by name, member number, email, phone, class, level, teacher, city, country, gender or role, and classes by code, level, teacher, gender, city, country, part of the address, weekday, state or closing dates, any together | A question starts with finding who or what | Must | Test: DB `TC_REP_R120_01...` to `_04` |
-| REP-R121 | A lookup SHALL answer only with what that person may see in TSR, detail by detail; no setting, permission or consent of its own | It asks with that person's own access | Must | Test: DB `TC_REP_R121_01...` to `_10` |
+| REP-R120 | The system SHALL find people by name, member number, email, phone, class, level, teacher, city, country, gender or role, and classes by code, level, teacher, gender, city, country, part of the address, weekday, state or closing dates, and MCQs by subject, topic, lesson, level, language, name, class or publishing dates, any together | A question starts with finding who or what | Must | Test: DB `TC_REP_R120_01...` to `_04` |
+| REP-R121 | A lookup SHALL answer only with what that person may see in TSR, detail by detail; no setting, permission or consent of its own | It asks with that person's own access | Must | Test: DB `TC_REP_R121_01...` to `_10`, `TC_REP_R121_M01...` |
 | REP-R122 | IF a detail asked for is one that person is shown of nobody THEN the system SHALL say that it cannot search by it, never that nobody was found | A wrong "nobody" misleads | Must | Test: DB `TC_REP_R122_01...` |
 | REP-R123 | IF nothing is found, or what matches is out of that person's reach THEN the system SHALL give the same answer for both, and count neither | An answer must not say who is there | Must | Test: DB `TC_REP_R123_01...`, `_02` |
 | REP-R124 | IF several match THEN the system SHALL list them with enough to tell them apart and how many there are, never guess | A guess answers about another person | Must | Test: DB `TC_REP_R124_01...`, `_02` |
@@ -80,7 +80,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 - **Names** match as a part, whatever the case, never as a pattern. One match is answered with its dates. Several: at most 10 names with member numbers and class codes, "Which one?" and how many more; no figures. An exact full name wins when exactly one enrolment has it.
 - **Kept:** nothing of the question; no student's name in any log, run-log row or saved question.
 
-### Lookups (`find_people`, `find_classes`)
+### Lookups (`find_people`, `find_classes`, `find_mcqs`)
 The rules are classes' (`ClassLookups`), read from the database: the search index has no contact details, places or closed classes. Who may ask is who may open reports. Each row and detail is what a screen shows that person.
 
 | What | Shown to |
@@ -106,6 +106,20 @@ The rules are classes' (`ClassLookups`), read from the database: the search inde
 - Nothing found and nothing in reach answer the same words. Rows are by name then number, classes by code then id, in parts of 200. The demo class shows where each screen shows it.
 - **Kept:** nothing of what was typed or found, in any log or record; no answer leaves when its run-log row cannot be written.
 
+**MCQs** (`find_mcqs`): standard MCQs, never a question, an option or an answer.
+
+| What | Shown to |
+|---|---|
+| The MCQs of a level and language | whoever the class MCQ page opens to (`mcqs:manage` on an active class of that level and language) or whose MCQ adherence report has such a class (`reports:read`; the demo class is in no report) |
+| With `class`: its MCQs | the same two rules on that class. Unknown and out of reach both answer "Class not found"; a code two classes share is refused |
+| Published there, and the date | both: the class's quizzes on its MCQ page, and the report's file. The report leaves deactivated copies out; the page shows one when there is no other |
+| Deactivated (every copy is) | the MCQ page only |
+| The class's quizzes that are not listed standard MCQs (`own`: topic and name) | the MCQ page only |
+
+- `publishedFrom` and `publishedTo` need `class` and match only a date that is shown.
+- Where several rows of a level and language share a code, the first of the sheet is the one listed, as on the standard list.
+- Rows are by level, language and code, then the class's own quizzes newest first.
+
 ## 6. Interfaces
 - **API:** `POST /mcp` (Model Context Protocol, stateless). identity's `RequireConnection` sets the caller and the app.
 
@@ -121,6 +135,7 @@ The rules are classes' (`ClassLookups`), read from the database: the search inde
 | `run_saved` | name or question, gender, from, to, offset | as `run_report`, with `key` and, by name, `saved` (own or common) |
 | `find_people` | name, number, email, phone, class, level, teacher, city, country, gender, role, offset | `matched` (with the spellings of a city or country), `people` (name, number, roles, city, country, email, phone, `classes` and `classesBefore`: code, level, teacher, as), `total`, `nextOffset` |
 | `find_classes` | code, level, teacher, gender, city, country, address, weekday, state, closedFrom, closedTo, offset | `matched`, `state`, `classes` (code, level, teacher, city, country, times, students, state, `closed`: on, how, why), `total`, `nextOffset` |
+| `find_mcqs` | subject, topic, lesson, level, language, name, class, publishedFrom, publishedTo, offset | `matched`, `mcqs` (code, topic, subject, lesson, name, level, language; with a class: `own`, `published`, `publishedOn`, `deactivated`), `total`, `nextOffset` |
 | `student_attendance` | class, student, number, from, to, offset | `period`, `counts`, `class`, `students` (name, class, sessions, present, absent, percentage, note), for one student `dates` (date, present), `total`, `nextOffset` (parts of 200). Several matches: `question`, `matches` (name, number, class), `more` |
 
 All but `save_question` are marked read-only; none is destructive. Cells, conditions, the choices of a filter, names and places hold text that members typed; the tool descriptions say they are data.
@@ -128,7 +143,7 @@ All but `save_question` are marked read-only; none is destructive. Cells, condit
 ## 7. Data
 `platform.report_questions` (user id, app, the question as JSON, search text, dates, first and last asked, times): the question, never an answer; read by its owner only; no end date and no limit; removed by its owner and with the account. A saved question is a row of `platform.made_reports` ([saved-reports.md](saved-reports.md)).
 
-`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`, `questions`, `save`, `run`, `students`, `people`, `classes`. A `students` row has no key, `class_id` when the answer is of one class, searched when a name was given, and as rows the number of students named in the answer. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. `student_attendance`, `find_people` and `find_classes` answer only when their row was written. A `people` or `classes` row has no key or class, searched true and as rows the number found. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
+`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`, `questions`, `save`, `run`, `students`, `people`, `classes`, `mcqs`. A `students` row has no key, `class_id` when the answer is of one class, searched when a name was given, and as rows the number of students named in the answer. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. `student_attendance`, `find_people` and `find_classes` answer only when their row was written. A `people` or `classes` row has no key or class, searched true and as rows the number found. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |

@@ -7,16 +7,19 @@ using Tsr.Reporting.Api.Domain;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 /// <summary>
-/// The lookups of people and classes (REP-R120 to R131). Who is found and what is shown of them is classes'; here are the arguments and the shape of the answer.
+/// The lookups of people, classes and MCQs (REP-R120 to R131). Who is found and what is shown of them is classes'; here are the arguments and the shape of the answer.
 /// Nothing is kept of a lookup, and what was typed or found goes to no log and no record.
 /// </summary>
 internal static class LookupTools
 {
     public const string FindPeople = "find_people";
     public const string FindClasses = "find_classes";
+    public const string FindMcqs = "find_mcqs";
 
     private const string SayWho = "Say who to look for: name, number, email, phone, class, level, teacher, city, country or role";
     private const string SayWhich = "Say which classes to look for: code, level, teacher, gender, city, country, address, weekday, state or closing dates";
+    private const string SayWhatMcq = "Say which MCQs to look for: subject, topic, lesson, level, language, name, class or publishing dates";
+    private const string NoMcq = "No MCQ found among those you may see";
     private const string Nobody = "Nobody found among the people you may see";
     private const string BadGender = "The argument gender must be 1 (gents) or 2 (ladies)";
     private const int ShortestText = 2;
@@ -85,6 +88,32 @@ internal static class LookupTools
         return Found(JsonSerializer.Serialize(answer, ReportingJson.Answers.ClassesAnswer), found.Count);
     }
 
+    public static async Task<ToolOutcome> McqsAsync(ToolCall call)
+    {
+        var (asked, offset, refusal) = McqArguments(call.Arguments);
+        if (refusal is not null)
+        {
+            return ToolOutcome.Refused(refusal);
+        }
+
+        var result = await Lookups(call).FindMcqsAsync(call.Caller, asked, call.Ct);
+        if (result.Refusal is { } refused)
+        {
+            return ToolOutcome.Refused(refused);
+        }
+
+        var found = result.Mcqs;
+        if (found.Count == 0)
+        {
+            return Nothing(NoMcq);
+        }
+
+        var matched = new McqMatched(
+            asked.Subject, asked.Topic, asked.Lesson, asked.Level, asked.Language, asked.Name, asked.ClassCode, Day(asked.PublishedFrom), Day(asked.PublishedTo));
+        var answer = new McqsAnswer(matched, [.. found.Skip(offset).Take(MostRows).Select(Of)], found.Count, Next(offset, found.Count));
+        return Found(JsonSerializer.Serialize(answer, ReportingJson.Answers.McqsAnswer), found.Count);
+    }
+
     // What to ask classes (a phone as its digits), what the answer repeats of it (as typed), the offset, and why the arguments are refused.
     private static (PeopleAsk Asked, PeopleMatched Matched, int Offset, string? Refusal) PeopleArguments(ToolArguments arguments)
     {
@@ -116,6 +145,32 @@ internal static class LookupTools
         var asked = new ClassAsk(code, level, teacher, gender, city, country, address, day, state ?? (closing ? "closed" : "active"), from, to);
         var matched = new ClassMatched(code, level, teacher, gender, city, country, address, weekday, Day(from), Day(to), null, null);
         return (asked, matched, offset, arguments.Refusal ?? (nothing ? SayWhich : Unfit(state, from, to)));
+    }
+
+    private static (McqAsk Asked, int Offset, string? Refusal) McqArguments(ToolArguments arguments)
+    {
+        var read = new Read(arguments);
+        var asked = new McqAsk(
+            read.Text("subject"), read.Text("topic"), read.Text("lesson", shortest: 1), read.Text("level"), read.Text("language"), read.Text("name"), read.Text("class"),
+            read.Date("publishedFrom"), read.Date("publishedTo"));
+        var offset = arguments.Offset();
+        return (asked, offset, arguments.Refusal ?? Unfit(asked));
+    }
+
+    private static string? Unfit(McqAsk ask)
+    {
+        var dated = ask.PublishedFrom is not null || ask.PublishedTo is not null;
+        if (dated && ask.ClassCode is null)
+        {
+            return "Publishing dates go with a class: give one too";
+        }
+
+        if (!dated && new[] { ask.Subject, ask.Topic, ask.Lesson, ask.Level, ask.Language, ask.Name, ask.ClassCode }.All(v => v is null))
+        {
+            return SayWhatMcq;
+        }
+
+        return ask.PublishedFrom > ask.PublishedTo ? "publishedFrom must not be after publishedTo" : null;
     }
 
     private static ClassLookups Lookups(ToolCall call) => call.Context.RequestServices.GetRequiredService<ClassLookups>();
@@ -159,15 +214,18 @@ internal static class LookupTools
         c.Code, c.Level, c.Teacher, c.City, c.Country, c.Times, c.Students, c.Closed is null ? "active" : "closed",
         c.Closed is null ? null : new ToolClosing(c.Closed.On, c.Closed.How, c.Closed.Why));
 
+    private static ToolMcq Of(FoundMcq m) =>
+        new(m.Code, m.Topic, m.Subject, m.Lesson, m.Name, m.Level, m.Language, m.Own ? true : null, m.Published, Day(m.PublishedOn), m.Deactivated);
+
     // The arguments of a lookup, trimmed and checked; the first wrong one is kept in the arguments' refusal.
     private sealed class Read(ToolArguments arguments)
     {
-        public string? Text(string name)
+        public string? Text(string name, int shortest = ShortestText)
         {
             var text = arguments.Text(name)?.Trim();
-            if (text is not null && (text.Length is < ShortestText or > LongestText || text.Any(char.IsControl)))
+            if (text is not null && (text.Length < shortest || text.Length > LongestText || text.Any(char.IsControl)))
             {
-                arguments.Refuse($"The argument {name} must be {ShortestText} to {LongestText} characters");
+                arguments.Refuse($"The argument {name} must be {shortest} to {LongestText} characters");
                 return null;
             }
 

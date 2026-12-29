@@ -28,11 +28,11 @@ public sealed record AttendanceResult(AttendanceData? Data, string? Refusal);
 // students of no mark kept.
 public sealed partial class ClassReports
 {
-    private const string NoClass = "Class not found";
-    private const string SharedCode = "More than one class has that code: open the report in TSR";
+    internal const string NoClass = "Class not found";
+    internal const string SharedCode = "More than one class has that code: open the report in TSR";
     private const string TooManyStudents = "There are too many students. Give a class";
 
-    private sealed record Coded(int Id, string Code);
+    internal sealed record Coded(int Id, string Code);
 
     private sealed record Candidate(long Token, AttendedStudent Student, bool Matches, bool Exact);
 
@@ -47,8 +47,8 @@ public sealed partial class ClassReports
             return new AttendanceResult(null, invalid);
         }
 
-        var reached = await ReachedAsync(caller, ct);
-        var coded = ask.ClassCode is null ? null : await CodedAsync(reached, ask.ClassCode, ct);
+        var reached = await ReachedAsync(_db, _permissions, caller, ct);
+        var coded = ask.ClassCode is null ? null : await CodedAsync(_db, reached, ask.ClassCode, ct);
         if (coded is { Count: 0 })
         {
             return new AttendanceResult(null, NoClass);
@@ -84,23 +84,24 @@ public sealed partial class ClassReports
         [.. (await StudentsReport.MarksAsync(_db, one.Student.ClassId, (int)one.Token, range, ct)).Select(m => new AttendedDay(StudentRows.Day(m.Day), m.Present == 1))];
 
     // The student report's classes, for each gender the caller may ask it for.
-    private async Task<int[]> ReachedAsync(Caller caller, CancellationToken ct)
+    internal static async Task<int[]> ReachedAsync(NpgsqlDataSource db, Permissions permissions, Caller caller, CancellationToken ct)
     {
         List<int> ids = [];
         foreach (var gender in (int[])[1, 2])
         {
-            var (scope, _) = await ReportScope.OpenAsync(gender == 2 ? "2" : null, _permissions, caller, ct);
+            var (scope, _) = await ReportScope.OpenAsync(gender == 2 ? "2" : null, permissions, caller, ct);
             if (scope?.Gender == gender)
             {
-                ids.AddRange(await scope.ClassIdsAsync(_db, 0, ct));
+                ids.AddRange(await scope.ClassIdsAsync(db, 0, ct));
             }
         }
 
         return [.. ids];
     }
 
-    private Task<List<Coded>> CodedAsync(int[] reached, string code, CancellationToken ct) =>
-        _db.ListAsync(
+    /// <summary>The classes of <paramref name="reached"/> that carry the code.</summary>
+    internal static Task<List<Coded>> CodedAsync(NpgsqlDataSource db, int[] reached, string code, CancellationToken ct) =>
+        db.ListAsync(
             $"""
             select id as "Id", code::text as "Code" from classes.classes where id = any({reached}) and lower(code::text) = lower({code}::text) order by id limit {MaxClasses}
             """,
