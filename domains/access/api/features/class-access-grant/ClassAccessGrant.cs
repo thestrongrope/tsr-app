@@ -167,7 +167,7 @@ internal static class ClassAccessGrantSlice
 
         if (roleId == ClassAccessRules.RoleFinance)
         {
-            return new Refusal(422, "A Finance member cannot be made a class admin");
+            return new Refusal(422, "A Finance member cannot be made a CC admin");
         }
 
         var key = ClassAccessRules.AccessKey(draft.Gender, draft.Conditions);

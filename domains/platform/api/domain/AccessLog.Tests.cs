@@ -18,7 +18,8 @@ public sealed class AccessLogTests
     [TestCase(null, "")]
     [TestCase(0, "Member")]
     [TestCase(1, "Admin")]
+    [TestCase(5, "CC admin")]
     [TestCase(7, "Finance")]
     [TestCase(2, "Role 2")]
-    public void Role_names_are_PHPs(int? roleId, string expected) => Assert.That(AccessLog.RoleName(roleId), Is.EqualTo(expected));
+    public void Role_names_are_the_apps(int? roleId, string expected) => Assert.That(AccessLog.RoleName(roleId), Is.EqualTo(expected));
 }

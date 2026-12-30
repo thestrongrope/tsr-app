@@ -177,7 +177,7 @@ class _AcceptForm extends StatelessWidget {
       padding: const EdgeInsets.all(AppTheme.spacingLG),
       children: [
         Text(
-          'A class admin says $who is you. Accepting moves $who\'s class '
+          'An admin says $who is you. Accepting moves $who\'s class '
           'records to your account.',
           style: textTheme.titleMedium,
         ),

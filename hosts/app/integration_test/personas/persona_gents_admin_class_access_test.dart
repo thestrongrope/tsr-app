@@ -28,9 +28,12 @@ void main() {
     await admin.manageTab.waitUntilVisible();
     await admin.manageTab.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-    // The card shows once /me/permissions has loaded: wait for it, then scroll.
-    await access.card.waitUntilExists(timeout: const Duration(seconds: 60));
-    await access.card.scrollTo();
+    // The cards show once /me/permissions has loaded. This one is built only
+    // when it nears the screen: wait for the first group, then scroll.
+    await admin.reportsCard.waitUntilExists(
+      timeout: const Duration(seconds: 60),
+    );
+    await access.card.scrollTo(maxScrolls: 60, step: 300);
     await access.card.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
     await access.title.waitUntilVisible();

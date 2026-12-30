@@ -338,18 +338,15 @@ void main() {
       expect(p.canManagePermissions, isFalse);
     });
 
-    test(
-      'class-access:manage alone gives Class admins and an admin module',
-      () {
-        final gender = _parse(_body(['class-access:manage:gender'], gender: 1));
-        final all = _parse(_body(['class-access:manage:all']));
-        expect(gender.canManageClassAccess, isTrue);
-        expect(all.canManageClassAccess, isTrue);
-        expect(gender.hasAdminModule, isTrue);
-      },
-    );
+    test('class-access:manage alone gives CC admins and an admin module', () {
+      final gender = _parse(_body(['class-access:manage:gender'], gender: 1));
+      final all = _parse(_body(['class-access:manage:all']));
+      expect(gender.canManageClassAccess, isTrue);
+      expect(all.canManageClassAccess, isTrue);
+      expect(gender.hasAdminModule, isTrue);
+    });
 
-    test('without class-access:manage Class admins is hidden', () {
+    test('without class-access:manage CC admins is hidden', () {
       final p = _parse(_body(['reports:read:gender'], gender: 1));
       expect(p.canManageClassAccess, isFalse);
     });

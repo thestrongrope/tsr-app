@@ -54,8 +54,10 @@ class MyClassesWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final classesState = ref.watch(classesProvider);
+    final capabilities = ref.watch(capabilitiesProvider);
     // Do not link to a Classes tab that is not there.
-    final linksToClasses = ref.watch(capabilitiesProvider).showClassesLinks;
+    final linksToClasses = capabilities.showClassesLinks;
+    final seesAllVideos = capabilities.seesAllClassVideos;
     final ordered = orderForHome(classesState.classes ?? const []);
     final shown = classesOnHome(ordered);
 
@@ -74,9 +76,10 @@ class MyClassesWidget extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        // As the web's index: the videos go to whoever conducts a class, and to
-        // an attendee who is MCQ admin of one.
-        if (ordered.any((c) => c.isConducting || c.mcqAdmin)) ...[
+        // The videos go to whoever conducts a class, to an attendee who is MCQ
+        // admin of one, and to a super admin.
+        if (seesAllVideos ||
+            ordered.any((c) => c.isConducting || c.mcqAdmin)) ...[
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppTheme.screenPadding,
@@ -85,7 +88,8 @@ class MyClassesWidget extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: ClassVideoGuides(
                 launch: launch,
-                showClassAdminTour: ordered.any((c) => c.mcqAdmin),
+                showClassAdminTour:
+                    seesAllVideos || ordered.any((c) => c.mcqAdmin),
               ),
             ),
           ),
