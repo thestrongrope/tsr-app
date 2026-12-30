@@ -231,10 +231,12 @@ POST,/admin/competitions/{id}/draw,assessment,create,built
 POST,/admin/competitions/{id}/test-entries/clear,assessment,create,built
 PUT,/admin/competitions/{id}/left-out/{token},assessment,create,built
 POST,/admin/competitions/{id}/entries,assessment,create,built
+POST,/admin/competitions/{id}/publish,assessment,create,built
 GET,/competitions/{id},assessment,create,built
 GET,/competitions/{id}/episodes/{number},assessment,create,built
 POST,/competitions/{id}/episodes/{number}/entry,assessment,create,built
 GET,/competitions/{id}/rules,assessment,member,built
+GET,/competitions/{id}/winners,assessment,member,built
 PUT,/admin/competitions/{id}/pictures/{slot},assessment,create,built
 DELETE,/admin/competitions/{id}/pictures/{slot},assessment,create,built
 GET,/competitions/{id}/pictures/{slot}/{key},assessment,public,built

@@ -124,6 +124,9 @@ class AppConstants {
   static String quizEntryEndpoint(int id, int episode) =>
       '/competitions/$id/episodes/$episode/entry';
   static String quizRulesEndpoint(int id) => '/competitions/$id/rules';
+  static String quizWinnersEndpoint(int id) => '/competitions/$id/winners';
+  static String competitionPublishEndpoint(int id) =>
+      '/admin/competitions/$id/publish';
   static String competitionPictureEndpoint(int id, String slot) =>
       '/admin/competitions/$id/pictures/$slot';
   static String competitionThemeOfQuizEndpoint(int id) =>

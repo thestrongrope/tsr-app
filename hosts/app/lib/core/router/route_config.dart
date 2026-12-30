@@ -36,9 +36,10 @@ abstract class AppRoutes {
   static const library = '/library';
   static const me = '/me';
 
-  // A quiz of our own. The rules are public; taking part needs a sign-in.
+  // A quiz of our own. The rules and the winners are public; taking part needs a sign-in.
   static const competitionOverview = '/quiz/:id';
   static const competitionRules = '/quiz/:id/rules';
+  static const competitionWinners = '/quiz/:id/winners';
   static const competitionQuiz = '/quiz/:id/:episode';
 
   // === PROTECTED ROUTES (Auth required) ===
@@ -398,7 +399,7 @@ abstract class AppRoutes {
     if (path.startsWith('/articles/') && path != '/articles') return true;
     if (path.startsWith('/videos/') && path != '/videos') return true;
     if (isJoinLink(path)) return true;
-    if (isQuizRulesLink(path)) return true;
+    if (isQuizPublicLink(path)) return true;
 
     return false;
   }
@@ -409,9 +410,9 @@ abstract class AppRoutes {
   /// Whether a path is a quiz of our own, `/quiz/<id>/...`.
   static bool isQuizLink(String path) => path.startsWith('/quiz/');
 
-  /// Whether a path is the rules of one, `/quiz/<id>/rules`.
-  static bool isQuizRulesLink(String path) =>
-      RegExp(r'^/quiz/\d+/rules$').hasMatch(path);
+  /// Whether a path is a public page of one: its rules or its winners.
+  static bool isQuizPublicLink(String path) =>
+      RegExp(r'^/quiz/\d+/(rules|winners)$').hasMatch(path);
 
   /// Whether a path is a class join link, `/join/<code>`.
   static bool isJoinLink(String path) => path.startsWith('/join/');

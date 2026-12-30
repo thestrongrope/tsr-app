@@ -10,6 +10,7 @@ import '../models/competition_quiz.dart';
 import '../repositories/competition_quiz_repository.dart';
 import '../widgets/quiz_banner_picture.dart';
 import '../widgets/quiz_home_button.dart';
+import '../widgets/quiz_winners_link.dart';
 
 /// The episodes of a quiz of our own, `/quiz/{id}`: how many the member has
 /// passed and which can be answered. A Grand quiz has one episode, which opens
@@ -117,6 +118,7 @@ class _CompetitionOverviewScreenState
           onPressed: () => context.push('/quiz/${widget.id}/rules'),
           child: const Text('Read the rules'),
         ),
+        if (overview.winnersPublished) QuizWinnersLink(id: widget.id),
         if (overview.reason case final reason?)
           Text(reason, key: const Key('quiz-reason')),
         for (final episode in overview.episodes) _tile(episode),

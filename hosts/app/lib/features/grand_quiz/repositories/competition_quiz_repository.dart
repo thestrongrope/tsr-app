@@ -44,6 +44,10 @@ class CompetitionQuizRepository {
   Future<QuizRules> rules(int id) async => QuizRules.fromJson(
     await _apiClient.get<dynamic>(AppConstants.quizRulesEndpoint(id)),
   );
+
+  Future<QuizWinnersPage> winners(int id) async => QuizWinnersPage.fromJson(
+    await _apiClient.get<dynamic>(AppConstants.quizWinnersEndpoint(id)),
+  );
 }
 
 /// The repository, as a provider so a test can stand in for the network.

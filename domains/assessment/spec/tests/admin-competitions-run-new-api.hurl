@@ -1,4 +1,4 @@
-# A Grand quiz of our own run in testing: taking part, the rules, the draw and clearing (capabilities/quiz-competition.md). The new API only: PHP has no such routes.
+# A Grand quiz of our own run in testing: taking part, the rules, the draw, publishing and clearing (capabilities/quiz-competition.md). The new API only: PHP has no such routes.
 # Variables: base_url and auth_sheets_<alias> (tools/contract-sheets.sh). Fixtures: db/synthetic/sheets-fixtures.sql (923005 holds quiz:admin, 923006 quiz:admin and quiz:reset).
 # The quiz never goes live, and its registration day is far off, so no other file sees it on Home. Each run makes its own quiz and clears its entries.
 
@@ -208,3 +208,77 @@ Authorization: {{auth_sheets_quiz}}
 HTTP 200
 [Asserts]
 jsonpath "$.entries_closed" == false
+[Captures]
+reopened: jsonpath "$.version"
+
+# 8. Publishing the winners: nothing is shown before; a quiz in testing shows its page to quiz admins only
+POST {{base_url}}/admin/competitions/999999999/publish
+{}
+HTTP 401
+
+POST {{base_url}}/admin/competitions/999999999/publish
+Authorization: {{auth_sheets_plain}}
+{}
+HTTP 403
+
+POST {{base_url}}/competitions/{{quiz}}/episodes/1/entry
+Authorization: {{auth_sheets_quiz}}
+{"answers": [{"question_id": {{question}}, "option": 2}]}
+HTTP 200
+
+POST {{base_url}}/admin/competitions/{{quiz}}/publish
+Authorization: {{auth_sheets_quiz}}
+{}
+HTTP 409
+[Asserts]
+jsonpath "$.detail" == "There are no new winners to publish."
+
+POST {{base_url}}/admin/competitions/{{quiz}}/entries
+Authorization: {{auth_sheets_quiz}}
+{"open": false, "version": {{reopened}}}
+HTTP 200
+
+POST {{base_url}}/admin/competitions/{{quiz}}/draw
+Authorization: {{auth_sheets_quiz}}
+{"again": false}
+HTTP 200
+[Asserts]
+jsonpath "$.unpublished" == 1
+
+GET {{base_url}}/competitions/{{quiz}}/winners
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.prizes" count == 0
+
+POST {{base_url}}/admin/competitions/{{quiz}}/publish
+Authorization: {{auth_sheets_quiz}}
+{}
+HTTP 200
+[Asserts]
+jsonpath "$.unpublished" == 0
+
+GET {{base_url}}/competitions/{{quiz}}/winners
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.prizes[0].label" == "First"
+jsonpath "$.prizes[0].winners" count == 1
+jsonpath "$.prizes[0].winners[0].name" exists
+jsonpath "$.prizes[0].winners[0].token" not exists
+jsonpath "$.episodes" count == 0
+jsonpath "$.mega_winner" == null
+
+GET {{base_url}}/competitions/{{quiz}}/winners
+HTTP 404
+
+POST {{base_url}}/admin/competitions/{{quiz}}/test-entries/clear
+Authorization: {{auth_sheets_quizreset}}
+{}
+HTTP 200
+
+GET {{base_url}}/competitions/{{quiz}}/winners
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.prizes" count == 0

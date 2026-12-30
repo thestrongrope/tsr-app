@@ -10,10 +10,10 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.AdminCompetitionRun;
 
 // Slice: what a quiz admin does while a quiz runs. GET /admin/competitions/{id}/run -> the report (domain/CompetitionRun.cs); PUT .../left-out/{token} {left_out} -> leave a member out of the draw or take them off the list (the choice by hand wins);
-// POST .../test-entries/clear -> delete the entries and winners of a quiz in testing; POST .../entries {open, version} -> close all entries, or open them again (live or in testing; the dates stay). Each answers the report. Contract: spec/api.yaml.
+// POST .../test-entries/clear -> delete the entries and winners of a quiz in testing; POST .../entries {open, version} -> close all entries, or open them again (live or in testing; the dates stay); POST .../publish -> put every drawn, unpublished winner on the public page (409 when there is none). Each answers the report. Contract: spec/api.yaml.
 // Order: quiz:admin (401, 403), for clearing also quiz:reset (403), body (413, 422), the quiz (404), then 404 for a number no member has, 409 for clearing a quiz that is live. A number since linked to a member is read as the member's.
 // A close takes the quiz row's exclusive lock, which an entry shares: no entry is stored after the admin has seen the quiz closed. It is made at the version read (409).
-// Events assessment.competition_changed {competitionId, action: left_out_changed|test_entries_cleared|entries_closed|entries_opened}, never a number or a name.
+// Events assessment.competition_changed {competitionId, action: left_out_changed|test_entries_cleared|entries_closed|entries_opened|winners_published}, never a number or a name.
 
 internal static class AdminCompetitionRunSlice
 {
@@ -23,6 +23,7 @@ internal static class AdminCompetitionRunSlice
         routes.MapPut("/admin/competitions/{id}/left-out/{token}", LeaveOutAsync).RequireMember(createsMember: true);
         routes.MapPost("/admin/competitions/{id}/test-entries/clear", ClearAsync).RequireMember(createsMember: true);
         routes.MapPost("/admin/competitions/{id}/entries", SetEntriesAsync).RequireMember(createsMember: true);
+        routes.MapPost("/admin/competitions/{id}/publish", PublishAsync).RequireMember(createsMember: true);
         return routes;
     }
 
@@ -116,6 +117,33 @@ internal static class AdminCompetitionRunSlice
 
         await CompetitionStore.SetEntriesClosedAsync(tx, number, !open, caller!.Token, clock, ct);
         await CompetitionStore.EventAsync(tx, number, open ? "entries_opened" : "entries_closed", clock, ct);
+        var report = await CompetitionRun.ReportAsync(tx, (await CompetitionStore.FindAsync(tx, number, ct))!, canReset, clock, false, ct);
+        await tx.CommitAsync(ct);
+        return Results.Json(report, AssessmentJson.Competitions.RunBody);
+    }
+
+    private static async Task<IResult> PublishAsync(
+        string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
+    {
+        var (caller, refusal) = await QuizAdmin.GuardAsync(context, permissions, ct);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var canReset = await permissions.CanAsync(caller!, "quiz:reset", AccessTarget.None, ct);
+        await using var tx = await source.BeginAsync(ct);
+        if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number) || await CompetitionStore.LockAsync(tx, number, ct) is null)
+        {
+            return Refusals.QuizNotFound();
+        }
+
+        if (await CompetitionEntryStore.PublishWinnersAsync(tx, number, clock.GetUtcNow(), ct) == 0)
+        {
+            return Problem.Detail(StatusCodes.Status409Conflict, "There are no new winners to publish.");
+        }
+
+        await CompetitionStore.EventAsync(tx, number, "winners_published", clock, ct);
         var report = await CompetitionRun.ReportAsync(tx, (await CompetitionStore.FindAsync(tx, number, ct))!, canReset, clock, false, ct);
         await tx.CommitAsync(ct);
         return Results.Json(report, AssessmentJson.Competitions.RunBody);

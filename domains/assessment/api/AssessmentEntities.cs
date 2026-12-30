@@ -376,6 +376,9 @@ internal sealed class CompetitionWinnerRow
     public DateTimeOffset? ReplacedAt { get; set; }
 
     public int? ReplacedBy { get; set; }
+
+    /// <summary>When a quiz admin published this winner; null until then. Only published winners are on the public page.</summary>
+    public DateTimeOffset? PublishedAt { get; set; }
 }
 
 /// <summary>A member a quiz admin added to a quiz's left out list, or took off it (<c>LeftOut</c> false).</summary>

@@ -56,6 +56,7 @@ using Tsr.Assessment.Api.Features.AdminCompetitionRun;
 using Tsr.Assessment.Api.Features.AdminCompetitionState;
 using Tsr.Assessment.Api.Features.CompetitionEpisodes;
 using Tsr.Assessment.Api.Features.CompetitionRulesPage;
+using Tsr.Assessment.Api.Features.CompetitionWinnersPublic;
 using Tsr.Assessment.Api.Workers;
 using Tsr.Shared.Api;
 
@@ -146,6 +147,7 @@ public static class AssessmentModule
         routes.MapAdminCompetitionDraw();
         routes.MapCompetitionEpisode();
         routes.MapCompetitionRules();
+        routes.MapCompetitionWinners();
         routes.MapCompetitionPictures();
         routes.MapAdminQuiz();
         routes.MapAdminQuizDownload();

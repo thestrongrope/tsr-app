@@ -160,6 +160,14 @@ class CompetitionRepository {
         ),
       );
 
+  /// Puts every drawn, unpublished winner on the public page.
+  Future<CompetitionRun> publish(int id) async => CompetitionRun.fromJson(
+    await _apiClient.post<dynamic>(
+      AppConstants.competitionPublishEndpoint(id),
+      data: const <String, dynamic>{},
+    ),
+  );
+
   /// [kind] is `mega` or `mega_student` for a Mega quiz's overall winners;
   /// without it, the Grand draw or the daily one.
   Future<CompetitionRun> draw(

@@ -13,6 +13,7 @@ import '../models/competition_quiz.dart';
 import '../repositories/competition_quiz_repository.dart';
 import '../widgets/quiz_banner_picture.dart';
 import '../widgets/quiz_home_button.dart';
+import '../widgets/quiz_winners_link.dart';
 
 /// One episode of a quiz of our own, `/quiz/{id}/{episode}`: a first screen,
 /// then every question on one page, and the result once sent.
@@ -131,6 +132,7 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
           questions: read.questions.isEmpty ? open.questions : read.questions,
           bannerUrl: read.bannerUrl,
           kind: read.kind,
+          winnersPublished: read.winnersPublished,
         );
       }
     });
@@ -336,6 +338,8 @@ class _CompetitionQuizScreenState extends ConsumerState<CompetitionQuizScreen> {
           ..._form(view)
         else
           ..._intro(view),
+        if (view.winnersPublished && (view.state != 'open' || !_started))
+          QuizWinnersLink(id: widget.id),
         if (view.kind == 'mega' && (view.state != 'open' || !_started))
           TextButton(
             key: const Key('quiz-episodes'),

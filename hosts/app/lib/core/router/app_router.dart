@@ -17,6 +17,7 @@ import '../../features/auth/models/auth_state.dart';
 import '../../features/grand_quiz/screens/competition_overview_screen.dart';
 import '../../features/grand_quiz/screens/competition_quiz_screen.dart';
 import '../../features/grand_quiz/screens/competition_rules_screen.dart';
+import '../../features/grand_quiz/screens/competition_winners_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/providers/recent_actions_provider.dart';
 import '../../features/home/services/recent_actions_observer.dart';
@@ -322,11 +323,11 @@ String? _handleRedirect(
       // A claim link or a quiz of our own opened with the app already running
       // by a member who has not finished registering: the server turns such a
       // member away, so finish registering first and return to the link after
-      // (#1136). A quiz's rules stay open.
+      // (#1136). A quiz's rules and winners stay open.
       final needsProfile =
           AppRoutes.isClaimLink(currentLocation) ||
           AppRoutes.isQuizLink(currentLocation) &&
-              !AppRoutes.isQuizRulesLink(currentLocation);
+              !AppRoutes.isQuizPublicLink(currentLocation);
       if (needsProfile &&
           currentUser != null &&
           !currentUser.isProfileComplete) {
@@ -634,7 +635,7 @@ String? _handleRedirect(
       if (pending != null &&
           (AppRoutes.isJoinLink(pending) ||
               AppRoutes.isArticleLink(pending) ||
-              AppRoutes.isQuizRulesLink(pending))) {
+              AppRoutes.isQuizPublicLink(pending))) {
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
@@ -856,8 +857,8 @@ List<RouteBase> buildRoutes(
           McqLinkScreen(code: state.pathParameters['code']!),
     ),
 
-    // A quiz of our own: its episodes, its rules (public) and one episode. The
-    // rules come first, or "rules" would be read as an episode.
+    // A quiz of our own: its episodes, its rules and winners (public) and one
+    // episode. Those two come first, or their names would be read as episodes.
     GoRoute(
       path: AppRoutes.competitionOverview,
       builder: (context, state) => CompetitionOverviewScreen(
@@ -867,6 +868,12 @@ List<RouteBase> buildRoutes(
     GoRoute(
       path: AppRoutes.competitionRules,
       builder: (context, state) => CompetitionRulesScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.competitionWinners,
+      builder: (context, state) => CompetitionWinnersScreen(
         id: int.tryParse(state.pathParameters['id']!) ?? 0,
       ),
     ),
