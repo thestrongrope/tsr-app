@@ -517,6 +517,17 @@ public sealed class CompetitionMegaTests
     }
 
     [Test]
+    public async Task Home_leaves_out_a_mega_quiz_whose_first_episode_has_lost_its_start()
+    {
+        var id = await world.CreateLiveMegaAsync(ready: 2);
+        world.To("2027-01-01T10:00:00+05:30");
+
+        await world.Save(id, body => body["episodes"]![0]!["starts_at"] = null);
+
+        Assert.That((await Home(Member))["competition_id"], Is.Null);
+    }
+
+    [Test]
     public async Task The_rules_of_a_mega_quiz_are_public()
     {
         var id = await world.CreateLiveMegaAsync(change: body => body["minimum_episodes"] = 2);
