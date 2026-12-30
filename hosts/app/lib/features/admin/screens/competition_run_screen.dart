@@ -299,7 +299,7 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
                   'Publish winners?',
                   'Publish $waiting ${waiting == 1 ? 'winner' : 'winners'}? '
                       'Everyone can see their names and cities.',
-                  () => _repository.publish(_id),
+                  () => _repository.publish(_id, run.latestWinner),
                 ),
               ),
             if (drawn > waiting)

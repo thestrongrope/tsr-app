@@ -87,7 +87,7 @@ A quiz admin prepares and runs a quiz in our own app, without Google. A quiz is 
 | QCOMP-D5 | A quiz of our own has one fixed look: no colours to set; its banner and winners frame are its own pictures (owner, 29 and 30 Dec 2026) | Nobody needs colours; today's quizzes have a header and a winners frame |
 | QCOMP-D9 | A theme is copied into a quiz, not linked to it | Changing or removing a theme cannot change a past quiz, and nothing is resolved at read time |
 | QCOMP-D8 | A picture is in a table apart from its quiz or theme and its address holds a key new with each upload; changing it leaves the quiz's version | Reading a quiz never reads the picture, it caches for long, and unsaved settings still save |
-| QCOMP-D10 | Publishing is its own step after the draw, with no way back: winners drawn again leave the page at once and the new ones wait for the next publish; no notification | The team checks the winners before the public sees them |
+| QCOMP-D10 | Publishing is its own step after the draw, with no way back: winners drawn again leave the page at once and the new ones wait for the next publish; winners drawn since the report the admin checked are refused (409); a winner keeps the name of the prize they were drawn for; no notification | The team checks the winners before the public sees them |
 | QCOMP-D6 | An episode with entries cannot be removed | Entries are not lost by accident |
 | QCOMP-D7 | A quiz admin sees the name of a member whose number they add to the left out list | They must see whom they leave out |
 

@@ -67,7 +67,8 @@ internal static class CompetitionRun
             null,
             null,
             false,
-            field.Winners.Count(w => !w.Published));
+            field.Winners.Count(w => !w.Published),
+            field.Winners.Select(w => w.Id).DefaultIfEmpty().Max());
         return quiz.Settings.Kind == Competition.Mega
             ? CompetitionMegaReport.Fill(report, quiz, field, clock, drawing)
             : Grand(report, quiz, field, passing, drawing);

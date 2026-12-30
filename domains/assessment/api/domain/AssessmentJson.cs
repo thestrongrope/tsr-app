@@ -36,6 +36,7 @@ internal sealed record AnnounceCriteria(string Type, IReadOnlyList<string> Value
 [JsonSerializable(typeof(StateInput))]
 [JsonSerializable(typeof(DrawInput))]
 [JsonSerializable(typeof(EntriesInput))]
+[JsonSerializable(typeof(PublishInput))]
 [JsonSerializable(typeof(LeftOutInput))]
 [JsonSerializable(typeof(EpisodeView))]
 [JsonSerializable(typeof(OverviewView))]

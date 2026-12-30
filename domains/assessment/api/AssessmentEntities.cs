@@ -379,6 +379,9 @@ internal sealed class CompetitionWinnerRow
 
     /// <summary>When a quiz admin published this winner; null until then. Only published winners are on the public page.</summary>
     public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>The prize's name when it was drawn: the prizes may be edited afterwards.</summary>
+    public string PrizeLabel { get; set; } = string.Empty;
 }
 
 /// <summary>A member a quiz admin added to a quiz's left out list, or took off it (<c>LeftOut</c> false).</summary>

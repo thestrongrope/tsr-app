@@ -10,7 +10,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.AdminCompetitionRun;
 
 // Slice: what a quiz admin does while a quiz runs. GET /admin/competitions/{id}/run -> the report (domain/CompetitionRun.cs); PUT .../left-out/{token} {left_out} -> leave a member out of the draw or take them off the list (the choice by hand wins);
-// POST .../test-entries/clear -> delete the entries and winners of a quiz in testing; POST .../entries {open, version} -> close all entries, or open them again (live or in testing; the dates stay); POST .../publish -> put every drawn, unpublished winner on the public page (409 when there is none). Each answers the report. Contract: spec/api.yaml.
+// POST .../test-entries/clear -> delete the entries and winners of a quiz in testing; POST .../entries {open, version} -> close all entries, or open them again (live or in testing; the dates stay); POST .../publish {latest_winner} -> put every drawn, unpublished winner on the public page (409 when there is none, or when winners were drawn since the report the admin checked). Each answers the report. Contract: spec/api.yaml.
 // Order: quiz:admin (401, 403), for clearing also quiz:reset (403), body (413, 422), the quiz (404), then 404 for a number no member has, 409 for clearing a quiz that is live. A number since linked to a member is read as the member's.
 // A close takes the quiz row's exclusive lock, which an entry shares: no entry is stored after the admin has seen the quiz closed. It is made at the version read (409).
 // Events assessment.competition_changed {competitionId, action: left_out_changed|test_entries_cleared|entries_closed|entries_opened|winners_published}, never a number or a name.
@@ -131,11 +131,28 @@ internal static class AdminCompetitionRunSlice
             return refusal;
         }
 
+        var (input, bodyRefusal) = await RequestBodies.ReadAsync(context.Request, AssessmentJson.Competitions.PublishInput, ct);
+        if (bodyRefusal is not null)
+        {
+            return bodyRefusal;
+        }
+
+        if (input!.LatestWinner is not { } seen)
+        {
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, "latest_winner: the number in the report");
+        }
+
         var canReset = await permissions.CanAsync(caller!, "quiz:reset", AccessTarget.None, ct);
         await using var tx = await source.BeginAsync(ct);
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number) || await CompetitionStore.LockAsync(tx, number, ct) is null)
         {
             return Refusals.QuizNotFound();
+        }
+
+        var latest = (await CompetitionEntryStore.WinnersAsync(tx, number, ct)).Select(w => w.Id).DefaultIfEmpty().Max();
+        if (latest != seen)
+        {
+            return Problem.Detail(StatusCodes.Status409Conflict, "The winners were drawn again. Refresh, check them, and publish then.");
         }
 
         if (await CompetitionEntryStore.PublishWinnersAsync(tx, number, clock.GetUtcNow(), ct) == 0)

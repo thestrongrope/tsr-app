@@ -9,6 +9,9 @@ internal sealed record DrawInput(bool Again, string? Kind = null);
 /// <summary>The body of Close all entries (<c>open</c> false) and Open entries again.</summary>
 internal sealed record EntriesInput(bool? Open, int? Version);
 
+/// <summary>Publishing: the <c>latest_winner</c> of the run report the admin checked.</summary>
+internal sealed record PublishInput(int? LatestWinner);
+
 internal sealed record LeftOutInput(bool? LeftOut);
 
 /// <summary>A question as a member sees it before entering: no correct option.</summary>
@@ -92,4 +95,5 @@ internal sealed record RunBody(
     string? Shortage,
     int? AgainEpisode,
     bool OverallOffered,
-    int Unpublished);
+    int Unpublished,
+    int LatestWinner);

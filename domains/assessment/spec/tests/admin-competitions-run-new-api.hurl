@@ -228,7 +228,7 @@ HTTP 200
 
 POST {{base_url}}/admin/competitions/{{quiz}}/publish
 Authorization: {{auth_sheets_quiz}}
-{}
+{"latest_winner": 0}
 HTTP 409
 [Asserts]
 jsonpath "$.detail" == "There are no new winners to publish."
@@ -242,6 +242,8 @@ POST {{base_url}}/admin/competitions/{{quiz}}/draw
 Authorization: {{auth_sheets_quiz}}
 {"again": false}
 HTTP 200
+[Captures]
+latest_winner: jsonpath "$.latest_winner"
 [Asserts]
 jsonpath "$.unpublished" == 1
 
@@ -253,7 +255,14 @@ jsonpath "$.prizes" count == 0
 
 POST {{base_url}}/admin/competitions/{{quiz}}/publish
 Authorization: {{auth_sheets_quiz}}
-{}
+{"latest_winner": 0}
+HTTP 409
+[Asserts]
+jsonpath "$.detail" == "The winners were drawn again. Refresh, check them, and publish then."
+
+POST {{base_url}}/admin/competitions/{{quiz}}/publish
+Authorization: {{auth_sheets_quiz}}
+{"latest_winner": {{latest_winner}}}
 HTTP 200
 [Asserts]
 jsonpath "$.unpublished" == 0

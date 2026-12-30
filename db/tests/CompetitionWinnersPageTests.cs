@@ -32,9 +32,13 @@ public sealed class CompetitionWinnersPageTests
 
     private Task<JsonNode> Home(int? caller = null) => world.Ok(HttpMethod.Get, "/quiz/info", caller: caller);
 
-    private Task<MembershipTestKit.Reply> TryPublish(int id, int? caller = Admin) => world.Send(HttpMethod.Post, $"{Admins}/{id}/publish", caller: caller);
+    private Task<MembershipTestKit.Reply> TryPublish(int id, int? caller = Admin, int seen = 0) =>
+        world.Send(HttpMethod.Post, $"{Admins}/{id}/publish", new JsonObject { ["latest_winner"] = seen }, caller);
 
-    private Task<JsonNode> Publish(int id) => world.Ok(HttpMethod.Post, $"{Admins}/{id}/publish");
+    private async Task<int> SeenAsync(int id) => Number(await world.Run(id), "latest_winner");
+
+    private async Task<JsonNode> Publish(int id) =>
+        await world.Ok(HttpMethod.Post, $"{Admins}/{id}/publish", new JsonObject { ["latest_winner"] = await SeenAsync(id) });
 
     private static string[] Names(JsonNode winners) => [.. winners.AsArray().Select(w => Text(w!, "name"))];
 
@@ -94,7 +98,7 @@ public sealed class CompetitionWinnersPageTests
         Assert.That(winner["city"]!.GetValue<string>(), Does.StartWith("Mumbai"));
         Assert.That(page.ToJsonString(), Does.Not.Contain("token"));
         Assert.That(Text(await Home(), "winners_url"), Is.EqualTo($"https://app.example.invalid/quiz/{id}/winners"));
-        Assert.That(Text(await Home(), "message"), Is.EqualTo("The quiz has ended. Its winners are on the winners page."));
+        Assert.That(Text(await Home(), "message"), Is.EqualTo("The quiz has ended. See the winners on app.example.invalid."));
         Assert.That((await world.Ok(HttpMethod.Get, $"/competitions/{id}", caller: 923010))["winners_published"]!.GetValue<bool>(), Is.True);
         Assert.That((await world.Look(id, 923010))["winners_published"]!.GetValue<bool>(), Is.True);
         Assert.That(await MembershipTestKit.CountAsync("platform.outbox", "payload->>'action' = 'winners_published'"), Is.EqualTo(1));
@@ -105,15 +109,41 @@ public sealed class CompetitionWinnersPageTests
     {
         var id = await DrawnGrandAsync();
         await Publish(id);
-        Assert.That((await TryPublish(id)).Detail, Is.EqualTo(NothingNew));
+        Assert.That((await TryPublish(id, seen: await SeenAsync(id))).Detail, Is.EqualTo(NothingNew));
 
         await world.Draw(id, again: true);
 
         Assert.That((await Page(id))["prizes"]!.AsArray(), Is.Empty, "the replaced winners leave the page, the new ones wait");
         await Publish(id);
         Assert.That(PrizeNames(await Page(id)), Has.Length.EqualTo(3));
-        var again = await TryPublish(id);
+        var again = await TryPublish(id, seen: await SeenAsync(id));
         Assert.That((again.Status, again.Detail), Is.EqualTo((HttpStatusCode.Conflict, NothingNew)));
+    }
+
+    [Test]
+    public async Task Winners_drawn_again_by_someone_else_are_not_published_unseen()
+    {
+        var id = await DrawnGrandAsync();
+        var seen = await SeenAsync(id);
+        await world.Draw(id, again: true);
+
+        var refused = await TryPublish(id, seen: seen);
+
+        Assert.That((refused.Status, refused.Detail), Is.EqualTo((HttpStatusCode.Conflict, "The winners were drawn again. Refresh, check them, and publish then.")));
+        Assert.That((await Page(id))["prizes"]!.AsArray(), Is.Empty);
+        Assert.That((await world.Send(HttpMethod.Post, $"{Admins}/{id}/publish", new JsonObject())).Status, Is.EqualTo(HttpStatusCode.UnprocessableEntity));
+    }
+
+    [Test]
+    public async Task Winners_keep_the_prize_they_were_drawn_for_when_the_prizes_are_edited()
+    {
+        var id = await DrawnGrandAsync();
+        await Publish(id);
+        var before = (await Page(id))["prizes"]!.ToJsonString();
+
+        await world.Save(id, body => body["prizes"] = JsonNode.Parse("""[{"label":"Second","winners":2}]"""));
+
+        Assert.That((await Page(id))["prizes"]!.ToJsonString(), Is.EqualTo(before));
     }
 
     [Test]

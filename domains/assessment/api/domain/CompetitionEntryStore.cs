@@ -10,7 +10,7 @@ internal sealed record StoredEntry(Dictionary<int, int> Answers, int Correct, in
 internal sealed record EntryScore(int Token, int Correct, int Questions, int EpisodeId);
 
 /// <summary>A winner that stands (not replaced). A Mega quiz's overall winners have no episode: prize 1 is the Mega winner, prize 2 the TSR student.</summary>
-internal sealed record StoredWinner(int Prize, int Place, int Token, string Name, string City, int? EpisodeId, bool Published = false);
+internal sealed record StoredWinner(int Prize, int Place, int Token, string Name, string City, int? EpisodeId, string PrizeLabel, bool Published = false, int Id = 0);
 
 /// <summary>A member as their profile has them.</summary>
 internal sealed record Profile(string Name, string City, string Country);
@@ -88,17 +88,17 @@ internal static class CompetitionEntryStore
     public static Task<List<StoredWinner>> WinnersAsync(DbTx tx, int competitionId, CancellationToken ct) =>
         tx.ListAsync(
             $"""
-            select prize as "Prize", place as "Place", token as "Token", name::text as "Name", city::text as "City", episode_id as "EpisodeId", published_at is not null as "Published"
+            select prize as "Prize", place as "Place", token as "Token", name::text as "Name", city::text as "City", episode_id as "EpisodeId", prize_label::text as "PrizeLabel", published_at is not null as "Published", id as "Id"
             from assessment.competition_winners where competition_id = {competitionId} and replaced_at is null order by prize, place limit {MaxWinnerRows}
             """,
-            row => new StoredWinner(row.Int("Prize"), row.Int("Place"), row.Int("Token"), row.Text("Name"), row.Text("City"), row.IntOrNull("EpisodeId"), row.Bool("Published")),
+            row => new StoredWinner(row.Int("Prize"), row.Int("Place"), row.Int("Token"), row.Text("Name"), row.Text("City"), row.IntOrNull("EpisodeId"), row.Text("PrizeLabel"), row.Bool("Published"), row.Int("Id")),
             ct);
 
     public static async Task InsertWinnerAsync(DbTx tx, int competitionId, StoredWinner winner, int by, DateTimeOffset at, CancellationToken ct) =>
         await tx.ExecuteAsync(
             $"""
-            insert into assessment.competition_winners (competition_id, episode_id, prize, place, token, name, city, drawn_at, drawn_by)
-            values ({competitionId}, {winner.EpisodeId}, {winner.Prize}, {winner.Place}, {winner.Token}, {winner.Name}, {winner.City}, {at}, {by})
+            insert into assessment.competition_winners (competition_id, episode_id, prize, prize_label, place, token, name, city, drawn_at, drawn_by)
+            values ({competitionId}, {winner.EpisodeId}, {winner.Prize}, {winner.PrizeLabel}, {winner.Place}, {winner.Token}, {winner.Name}, {winner.City}, {at}, {by})
             """,
             ct);
 
