@@ -62,7 +62,7 @@ ON CONFLICT (user_id) DO NOTHING;
 DELETE FROM classes.class_students WHERE class_id IN (SELECT id FROM classes.classes WHERE code = 'PQZ1');
 DELETE FROM classes.classes WHERE code = 'PQZ1';
 INSERT INTO classes.classes (id, code, language_id, name, class_level_id, started_on, teacher, gender, format, city, country, location, status)
-SELECT (SELECT max(id) + 1 FROM classes.classes), 'PQZ1', 1, 'QUIZ DEMO', 4, current_date - 90, 900000, 1, 'Online', 'Pune', 'India', 'Demo Hall', 'A';
+SELECT (SELECT max(id) + 1 FROM classes.classes), 'PQZ1', 1, 'QUIZ DEMO', 4, current_date - 90, 900000, 1, 'Online', 'Nashik', 'India', 'Demo Hall', 'A';
 INSERT INTO classes.class_students (class_id, token_no, joined_on, status)
 SELECT c.id, 931000 + n, current_date - 30, 'A' FROM classes.classes c, generate_series(1, 5) AS n WHERE c.code = 'PQZ1';
 SELECT setval(pg_get_serial_sequence('classes.classes', 'id'), (SELECT max(id) FROM classes.classes));

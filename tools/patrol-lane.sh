@@ -238,6 +238,8 @@ SQL
 
 # Sessions of AYP1 with its student's attendance, for the teacher's Student Matrix journey (issue 416).
 load_patrol_matrix_sessions() {
+  # The MCQ journey saves AYP1's form for its last class day, which one of these sessions fills on some days of the week.
+  [ "${TSR_PATROL_JOURNEY:-}" != persona_ladies_teacher_mcq_after_form_test.dart ] || return 0
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MATRIX_SESSIONS" > /dev/null
 }
 
