@@ -31,6 +31,7 @@ internal static class ConnectMetadataSlice
             settings.Url,
             settings.Url + "/oauth/authorize",
             settings.Url + "/oauth/token",
+            settings.Url + "/oauth/register",
             ["code"],
             ["authorization_code", "refresh_token"],
             ["S256"],

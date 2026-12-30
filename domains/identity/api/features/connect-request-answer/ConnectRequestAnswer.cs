@@ -15,6 +15,8 @@ internal static class ConnectRequestAnswerSlice
 {
     private const string Gone = "This sign-in request is not there any more";
 
+    private static readonly string[] Listed = [.. ConnectedApps.All.Select(a => a.Name)];
+
     public static IEndpointRouteBuilder MapConnectRequestAnswer(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/connected-apps/requests/{id}/allow", AllowAsync).RequireMember(precheck: Connector.Off);
@@ -38,7 +40,7 @@ internal static class ConnectRequestAnswerSlice
 
         var now = clock.GetUtcNow();
         await using var tx = await source.BeginAsync(ct);
-        var request = await AppConnections.ConsumeRequestAsync(tx, id, AppsOn(settings), now, ct);
+        var request = await AppConnections.ConsumeRequestAsync(tx, id, Listed, now, ct);
         if (request is null)
         {
             return Problem.Detail(StatusCodes.Status404NotFound, Gone);
@@ -58,7 +60,7 @@ internal static class ConnectRequestAnswerSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
-        var request = await AppConnections.ConsumeRequestAsync(tx, id, AppsOn(settings), clock.GetUtcNow(), ct);
+        var request = await AppConnections.ConsumeRequestAsync(tx, id, Listed, clock.GetUtcNow(), ct);
         if (request is null)
         {
             return Problem.Detail(StatusCodes.Status404NotFound, Gone);
@@ -67,8 +69,6 @@ internal static class ConnectRequestAnswerSlice
         await tx.CommitAsync(ct);
         return ReturnTo(Connector.Back(request.RedirectUri, "error", "access_denied", request.State, settings.Url));
     }
-
-    private static string[] AppsOn(ConnectorSettings settings) => [.. settings.Apps.Select(a => a.Name)];
 
     private static IResult ReturnTo(string address) => Results.Json(new ConnectorAnswers.ReturnTo(address), IdentityJson.Answers.ReturnTo);
 }

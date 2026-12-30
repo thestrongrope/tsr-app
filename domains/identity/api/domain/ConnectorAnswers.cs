@@ -17,6 +17,7 @@ internal static class ConnectorAnswers
         [property: JsonPropertyName("issuer")] string Issuer,
         [property: JsonPropertyName("authorization_endpoint")] string AuthorizationEndpoint,
         [property: JsonPropertyName("token_endpoint")] string TokenEndpoint,
+        [property: JsonPropertyName("registration_endpoint")] string RegistrationEndpoint,
         [property: JsonPropertyName("response_types_supported")] string[] ResponseTypesSupported,
         [property: JsonPropertyName("grant_types_supported")] string[] GrantTypesSupported,
         [property: JsonPropertyName("code_challenge_methods_supported")] string[] CodeChallengeMethodsSupported,
@@ -24,6 +25,13 @@ internal static class ConnectorAnswers
         [property: JsonPropertyName("client_id_metadata_document_supported")] bool ClientIdMetadataDocumentSupported,
         [property: JsonPropertyName("authorization_response_iss_parameter_supported")] bool AuthorizationResponseIssParameterSupported,
         [property: JsonPropertyName("scopes_supported")] string[] ScopesSupported);
+
+    internal sealed record Registered(
+        [property: JsonPropertyName("client_id")] string ClientId,
+        [property: JsonPropertyName("redirect_uris")] string[] RedirectUris,
+        [property: JsonPropertyName("token_endpoint_auth_method")] string TokenEndpointAuthMethod,
+        [property: JsonPropertyName("grant_types")] string[] GrantTypes,
+        [property: JsonPropertyName("response_types")] string[] ResponseTypes);
 
     internal sealed record Keys(
         [property: JsonPropertyName("access_token")] string AccessToken,

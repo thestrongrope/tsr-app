@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Identity.Api.Features.ConnectRequestGet;
 
 // Slice: GET /connected-apps/requests/{id} -> {app}: the name the Allow page shows (REP-R83). A member; 404 while the connector is off (before the sign-in),
-// 404 for a request that is unknown, answered, over (10 minutes) or of an app since switched off; 403 for a member who may not connect.
+// 404 for a request that is unknown, answered, over (10 minutes) or of an app since taken off the list; 403 for a member who may not connect.
 
 internal static class ConnectRequestGetSlice
 {
@@ -23,7 +23,7 @@ internal static class ConnectRequestGetSlice
         string id, HttpContext context, ConnectorSettings settings, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
     {
         var app = ConnectorKeys.IsKey(id) ? await AppConnections.RequestedAppAsync(source, id, clock.GetUtcNow(), ct) : null;
-        if (app is null || !settings.IsOn(app))
+        if (app is null || !ConnectedApps.IsListed(app))
         {
             return Problem.Detail(StatusCodes.Status404NotFound, "This sign-in request is not there any more");
         }

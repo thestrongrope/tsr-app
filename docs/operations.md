@@ -35,7 +35,7 @@ commands the server's SSH key. No password or key is written in any file here.
 
 ## A member's account was taken over
 
-Besides the Firebase account, end what the taker may have connected: Me, **Connected apps**, as a super admin, and disconnect every app of that member. A new password or a disabled Firebase account does not do it. To stop every AI app at once, empty `TSR_CONNECTOR_APPS` and redeploy (the owner's word).
+Besides the Firebase account, end what the taker may have connected: Me, **Connected apps**, as a super admin, and disconnect every app of that member. A new password or a disabled Firebase account does not do it. To stop every AI app at once, empty `TSR_CONNECTOR_USERS` and redeploy (the owner's word).
 
 ## Never
 

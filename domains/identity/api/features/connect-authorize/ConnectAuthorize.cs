@@ -8,11 +8,12 @@ using Tsr.Identity.Api.Domain;
 namespace Tsr.Identity.Api.Features.ConnectAuthorize;
 
 // Slice: GET /oauth/authorize, the start of a sign-in (authorization code with PKCE). Public; 404 while the connector is off; 30 a minute an address.
-// Until the app and its return address are proven (REP-R84) a fault is a plain 400 page and nothing is redirected; after that the app is told on its own
+// Until the app and its return address are proven (REP-R148) a fault is a plain 400 page and nothing is redirected; after that the app is told on its own
 // address (RFC 6749 4.1.2.1). A good request is kept for 10 minutes, belongs to nobody, and the browser goes to the web app's Allow page.
 
 internal static partial class ConnectAuthorizeSlice
 {
+    private const string LogName = "Tsr.Identity.Api.Connector";
     private const int PerMinute = 30;
     private const int MaxStateLength = 1000;
 
@@ -38,15 +39,16 @@ internal static partial class ConnectAuthorizeSlice
         }
 
         var query = context.Request.Query;
-        var app = query["client_id"] is [{ } clientId] ? settings.ByClientId(clientId) : null;
+        var app = query["client_id"] is [{ } clientId] ? ConnectedApps.ByClientId(clientId) : null;
         if (app is null)
         {
-            LogUnknown(loggers, query["client_id"].ToString());
+            LogUnknownClient(loggers.CreateLogger(LogName), ConnectorKeys.ForLog(query["client_id"].ToString()));
             return Page(StatusCodes.Status400BadRequest, "This AI app is not on the list of apps that may connect.");
         }
 
         if (query["redirect_uri"] is not [{ Length: <= 200 } redirect] || !app.Allows(redirect))
         {
+            LogUnlistedAddress(loggers.CreateLogger(LogName), app.Name, ConnectorKeys.ForLog(query["redirect_uri"].ToString()));
             return Page(StatusCodes.Status400BadRequest, "This sign-in asks to return to an address that is not the AI app's.");
         }
 
@@ -93,10 +95,10 @@ internal static partial class ConnectAuthorizeSlice
     // Our own page for a stranger: fixed text only, nothing the request sent.
     private static IResult Page(int status, string text) => Results.Text(text, "text/plain; charset=utf-8", statusCode: status);
 
-    // The address only, made safe for one line: this is how a listed app's unknown client_id is found (domain/ConnectedApps.cs).
-    private static void LogUnknown(ILoggerFactory loggers, string clientId) =>
-        LogUnknownClient(loggers.CreateLogger("Tsr.Identity.Api.Connector"), ConnectorKeys.ForLog(clientId));
-
+    // Both lines, made safe for the log, are how a genuine app that is new or has moved is found (domain/ConnectedApps.cs).
     [LoggerMessage(Level = LogLevel.Warning, Message = "connector.unknown_client client_id={ClientId}")]
     private static partial void LogUnknownClient(ILogger logger, string clientId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "connector.unlisted_address at=authorize app={App} address={Address}")]
+    private static partial void LogUnlistedAddress(ILogger logger, string app, string address);
 }

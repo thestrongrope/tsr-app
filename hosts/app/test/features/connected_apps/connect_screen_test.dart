@@ -55,11 +55,11 @@ void main() {
       'Claude Code wants to connect to TSR as you. It can read the reports '
       'you may open, and look up people and classes you may see: names, contact '
       'details, attendance, MCQ results and recitation, children too. What it '
-      'reads goes to the company behind Claude Code. It can also save queries for you, which only you '
+      'reads goes to the company behind that app. It can also save queries for you, which only you '
       'see; TSR keeps what was asked, not the answers. It cannot send '
       'messages.';
   const warning =
-      'Only allow this if you just started it yourself in Claude Code. Never '
+      'Only allow this if you were just adding TSR to that app yourself. Never '
       'send anyone the address of the page that opens next.';
 
   testWidgets('TC-REP-R83-01 TC-REP-R131-01 shows the binding words and who '
@@ -96,7 +96,7 @@ void main() {
       expect(repository.posted, ['${choice.value} req1']);
       expect(opened, [Uri.parse(repository.redirect)]);
       expect(button('Allow'), findsNothing);
-      expect(find.textContaining('Going back to Claude Code'), findsOneWidget);
+      expect(find.textContaining('Going back to your AI app'), findsOneWidget);
     });
   }
 

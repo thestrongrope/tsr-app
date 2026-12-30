@@ -19,4 +19,4 @@ TSR_TEST_BASE_URL="http://localhost:$TSR_TEST_GATEWAY_PORT"
 export TSR_TEST_PROJECT TSR_TEST_GATEWAY_PORT TSR_TEST_BASE_URL TSR_TEST_DB_PORT TSR_TEST_EMULATOR_PORT TSR_TEST_APP_PORT TSR_TEST_VARS_DIR
 # The synthetic stacks have the connector on (domains/identity/spec/tests/connect.hurl), at this stack's gateway and its web app's port. Here, because
 # tools/patrol-lane.sh starts the API again itself.
-export TSR_CONNECTOR_APPS="claude-code" TSR_CONNECTOR_URL="$TSR_TEST_BASE_URL" TSR_CONNECTOR_WEB_URL="http://localhost:$TSR_TEST_APP_PORT" TSR_CONNECTOR_USERS="all"
+export TSR_CONNECTOR_URL="$TSR_TEST_BASE_URL" TSR_CONNECTOR_WEB_URL="http://localhost:$TSR_TEST_APP_PORT" TSR_CONNECTOR_USERS="all"

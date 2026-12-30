@@ -15,6 +15,7 @@ using Tsr.Identity.Api.Features.AdminDeletionRaise;
 using Tsr.Identity.Api.Features.ConnectAuthorize;
 using Tsr.Identity.Api.Features.ConnectedAppsOwn;
 using Tsr.Identity.Api.Features.ConnectMetadata;
+using Tsr.Identity.Api.Features.ConnectRegister;
 using Tsr.Identity.Api.Features.ConnectRequestAnswer;
 using Tsr.Identity.Api.Features.ConnectRequestGet;
 using Tsr.Identity.Api.Features.ConnectToken;
@@ -106,6 +107,7 @@ public static class IdentityModule
         routes.MapAdminDeletionConfirmationSent();
         routes.MapAdminDeletionComplete();
         routes.MapConnectMetadata();
+        routes.MapConnectRegister();
         routes.MapConnectAuthorize();
         routes.MapConnectToken();
         routes.MapConnectRequestGet();
