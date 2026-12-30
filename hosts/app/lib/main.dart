@@ -47,6 +47,7 @@ import 'core/version/update_required_screen.dart';
 import 'core/version/startup_alert_host.dart';
 import 'features/wordpress/models/bookmark.dart';
 import 'core/widgets/app_error_view.dart';
+import 'core/widgets/app_scroll_behavior.dart';
 import 'core/widgets/offline_banner.dart';
 
 // 1. Initialization Provider: Handles heavy lifting in the background
@@ -193,7 +194,7 @@ Widget buildAppShell(RouterConfig<Object> router) {
     localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
     supportedLocales: FlutterQuillLocalizations.supportedLocales,
     debugShowCheckedModeBanner: false,
-    scrollBehavior: const _AppScrollBehavior(),
+    scrollBehavior: const AppScrollBehavior(),
     themeMode: ThemeMode.light,
     // Dismiss keyboard/focus when tapping anywhere outside an input field.
     builder: (context, child) {
@@ -277,14 +278,5 @@ class TSRApp extends ConsumerWidget {
         return buildAppShell(router);
       },
     );
-  }
-}
-
-class _AppScrollBehavior extends MaterialScrollBehavior {
-  const _AppScrollBehavior();
-
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) {
-    return const BouncingScrollPhysics();
   }
 }
