@@ -67,7 +67,7 @@ class _ClassAccessScreenState extends ConsumerState<ClassAccessScreen> {
     final members = _members;
     final error = _error;
     return Scaffold(
-      appBar: AppBar(title: const Text('Class admins')),
+      appBar: AppBar(title: const Text('CC admins')),
       body: ListView(
         padding: withTabBarInset(
           context,
@@ -194,7 +194,7 @@ class _MemberClassAccessScreenState
   Widget build(BuildContext context) {
     final state = ref.watch(memberAccessProvider(_token));
     return Scaffold(
-      appBar: AppBar(title: const Text('Class admins')),
+      appBar: AppBar(title: const Text('CC admins')),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => AppErrorView(error: e, onRetry: _reload),
@@ -221,7 +221,7 @@ class _MemberClassAccessScreenState
                 icon: Icons.groups_outlined,
                 message:
                     '${view.member.name} does not manage any class yet. '
-                    'Add access to make them a class admin.',
+                    'Add access to make them a CC admin.',
               ),
             for (final rule in view.rules)
               Padding(

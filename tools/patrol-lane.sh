@@ -229,6 +229,11 @@ load_patrol_event_calendar() {
 # One dedicated gents class (code HTC1) taught by the persona gents admin, for the Home classes journey.
 load_patrol_teacher_class() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACHER_CLASS" > /dev/null
+  # The class videos journey needs a super admin who teaches and is class admin of nothing.
+  [ "${TSR_PATROL_JOURNEY:-}" = persona_super_admin_class_videos_test.dart ] || return 0
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null <<'SQL'
+update classes.classes set teacher = (select token from identity.users where email = 'persona.superadmin@demo.invalid') where code = 'HTC1';
+SQL
 }
 
 # Sessions of AYP1 with its student's attendance, for the teacher's Student Matrix journey (issue 416).

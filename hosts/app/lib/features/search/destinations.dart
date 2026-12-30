@@ -93,7 +93,7 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['grand quiz', 'mega quiz', 'winners', 'scoreboard'],
   ),
   SearchDestination(
-    title: 'Class admins',
+    title: 'CC admins',
     subtitle: 'Manage',
     route: AppRoutes.adminClassAccess,
     allowed: (c) => c.canManageClassAccess,
@@ -103,6 +103,7 @@ final List<SearchDestination> searchDestinations = [
       'data admin',
       'mcq admin',
       'class admin',
+      'cc admin',
     ],
   ),
   SearchDestination(

@@ -4,9 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_constants.dart';
 
 /// The how-to videos the web's index shows above "Classes (Conducting)": how to
-/// fill the class forms, and how to conduct MCQs; and, for a class admin, the
-/// tour of what a class admin can do. All open outside the app. The caller
-/// decides whether to show them.
+/// fill the class forms, and how to conduct MCQs; and, for a class admin or a
+/// super admin, the tour of what a class admin can do. All open outside the
+/// app. The caller decides whether to show them.
 class ClassVideoGuides extends StatelessWidget {
   const ClassVideoGuides({
     super.key,
@@ -14,7 +14,7 @@ class ClassVideoGuides extends StatelessWidget {
     this.showClassAdminTour = false,
   });
 
-  /// True for a member who is class admin of a class.
+  /// True for a member who is class admin of a class, and for a super admin.
   final bool showClassAdminTour;
 
   /// Opens a URL outside the app; false when it could not be opened.

@@ -286,8 +286,8 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
           ),
         if (capabilities.canManageClassAccess)
           const _AdminTool(
-            title: 'Class admins',
-            description: 'Choose the classes a member coordinates',
+            title: 'CC admins',
+            description: 'Choose the classes a CC admin looks after',
             icon: Icons.groups_outlined,
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminClassAccess,
