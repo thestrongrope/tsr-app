@@ -234,6 +234,7 @@ class GrandQuizRepository {
         'can_take_part': data.canTakePart,
         'competition_id': data.competitionId,
         'rules_url': data.rulesUrl,
+        'winners_url': data.winnersUrl,
       },
     };
   }

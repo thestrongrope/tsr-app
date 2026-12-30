@@ -232,8 +232,8 @@ class _FakeRepository implements CompetitionRepository {
   }
 
   @override
-  Future<CompetitionRun> publish(int id) async {
-    calls.add('publish $id');
+  Future<CompetitionRun> publish(int id, int latestWinner) async {
+    calls.add('publish $id $latestWinner');
     return running = _run(ended: true, winners: true);
   }
 
@@ -279,6 +279,7 @@ CompetitionRun _run({
 }) => CompetitionRun.fromJson({
   'entries_closed': closed,
   'unpublished': unpublished,
+  'latest_winner': winners ? 31 : 0,
   'warnings': warnings,
   'episodes': episodes,
   'mega': null,
@@ -686,7 +687,7 @@ void main() {
     );
     await _tap(tester, 'run-confirm');
 
-    expect(repo.calls, ['publish 7']);
+    expect(repo.calls, ['publish 7 31']);
     expect(_key('run-publish'), findsNothing);
     expect(_key('run-winners-page'), findsOneWidget);
   });

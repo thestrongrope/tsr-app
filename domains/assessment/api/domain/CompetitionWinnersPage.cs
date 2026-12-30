@@ -39,9 +39,7 @@ internal static class CompetitionWinnersPage
                 : [],
             mega
                 ? []
-                : [.. quiz.Settings.Prizes
-                    .Select((prize, i) => new PublicPrize(prize.Label!, Public(shown.Where(w => w.Prize == i + 1))))
-                    .Where(p => p.Winners.Count > 0)]);
+                : [.. shown.GroupBy(w => (w.Prize, w.PrizeLabel)).OrderBy(g => g.Key.Prize).Select(g => new PublicPrize(g.Key.PrizeLabel, Public(g)))]);
     }
 
     private static PublicWinner? Overall(List<StoredWinner> shown, bool mega, int prize) =>

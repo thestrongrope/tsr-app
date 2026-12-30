@@ -58,13 +58,14 @@ internal static class CompetitionHome
 
         answer["competition_id"] = quiz.Id;
         answer["rules_url"] = appBase.Length > 0 ? $"{appBase}/quiz/{quiz.Id}/rules" : null;
-        answer["winners_url"] = published && appBase.Length > 0 ? $"{appBase}/quiz/{quiz.Id}/winners" : null;
+        published = published && appBase.Length > 0;
+        answer["winners_url"] = published ? $"{appBase}/quiz/{quiz.Id}/winners" : null;
         answer["admin_url"] = null;
-        Message(answer, quiz, start, caller, clock, published);
+        Message(answer, quiz, start, caller, clock, published ? new Uri(appBase).Host : null);
         return answer;
     }
 
-    private static void Message(JsonObject answer, StoredCompetition quiz, DateTimeOffset start, InfoCaller? caller, TimeProvider clock, bool published)
+    private static void Message(JsonObject answer, StoredCompetition quiz, DateTimeOffset start, InfoCaller? caller, TimeProvider clock, string? winnersOn)
     {
         var starts = $"The quiz starts on {CompetitionRules.When(start)} (India time).";
         answer["message"] = answer["status"]!.GetValue<string>() switch
@@ -79,7 +80,7 @@ internal static class CompetitionHome
         }
         else if (CompetitionRun.HasEnded(quiz, clock))
         {
-            (answer["status"], answer["message"]) = ("ended", published ? "The quiz has ended. Its winners are on the winners page." : QuizInfoBody.EndedMessage);
+            (answer["status"], answer["message"]) = ("ended", winnersOn is null ? QuizInfoBody.EndedMessage : $"The quiz has ended. See the winners on {winnersOn}.");
         }
         else if (caller?.CanTakePart == false)
         {

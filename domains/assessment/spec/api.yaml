@@ -1236,9 +1236,17 @@ paths:
       operationId: publishCompetitionWinners
       summary: Publish the drawn winners
       description: |
-        quiz:admin (401, 403), then 404. Puts every drawn, unpublished winner on the public page; 409 when there is none. There is no way back: winners drawn again replace them and wait for the next publish. Answers the run report. Slice: features/admin-competition-run/AdminCompetitionRun.cs.
+        quiz:admin (401, 403), then the body {latest_winner} (the number in the run report the admin checked, 422 without it), then 404. Puts every drawn, unpublished winner on the public page; 409 when there is none, or when winners were drawn since that report. There is no way back: winners drawn again replace them and wait for the next publish. Answers the run report. Slice: features/admin-competition-run/AdminCompetitionRun.cs.
       security:
         - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                latest_winner: {type: integer}
       responses:
         "200":
           description: See the description
@@ -1246,6 +1254,8 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /admin/competitions/{id}/left-out/{token}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: integer}}
