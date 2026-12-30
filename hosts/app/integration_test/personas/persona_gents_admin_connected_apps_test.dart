@@ -10,8 +10,8 @@ import '../screens/connected_apps_screen.dart';
 /// Persona journey (535, TC-REP-R83-01 and R85-01): the gents admin allows
 /// Claude Code, finds it under Connected apps and disconnects it.
 ///
-/// Needs the test stack with the connector on (`TSR_CONNECTOR_APPS` holding
-/// `claude-code`).
+/// Needs the test stack with the connector on (`TSR_CONNECTOR_USERS`,
+/// set by `tools/stack-env.sh`).
 void main() {
   patrolAppTest('a gents admin allows an app and disconnects it', ($) async {
     await signInAs($, Persona.gentsAdmin);

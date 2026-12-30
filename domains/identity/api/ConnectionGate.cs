@@ -7,7 +7,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Identity.Api;
 
 /// <summary>
-/// Who calls an endpoint marked <see cref="ConnectionRoute"/>. Every request reads the state: the connection live, its app still on, the <c>users</c> row there,
+/// Who calls an endpoint marked <see cref="ConnectionRoute"/>. Every request reads the state: the connection live, its app still on the list, the <c>users</c> row there,
 /// no live deletion, and the member still allowed to connect and to open reports. Only our access key opens it; the key is never logged.
 /// </summary>
 internal sealed class ConnectionGate(
@@ -27,7 +27,7 @@ internal sealed class ConnectionGate(
         var key = header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase) ? header[Scheme.Length..].Trim() : null;
         var now = clock.GetUtcNow();
         var connection = ConnectorKeys.IsKey(key) ? await AppConnections.FindAsync(source, key!, now, ct) : null;
-        if (connection is null || !settings.IsOn(connection.App))
+        if (connection is null || !ConnectedApps.IsListed(connection.App))
         {
             return Unknown(context);
         }

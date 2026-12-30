@@ -54,7 +54,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// What replaces the page once the answer was given or cannot be.
   String? _result;
 
-  Future<void> _answer(String id, String app, {required bool allow}) async {
+  Future<void> _answer(String id, {required bool allow}) async {
     if (_posting) return;
     setState(() => _posting = true);
     try {
@@ -67,7 +67,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       if (!mounted) return;
       setState(
         () => _result = opened
-            ? 'Going back to $app. You can close this page once it is open.'
+            ? 'Going back to your AI app. You can close this page once it is open.'
             : _noWayBack,
       );
     } catch (e) {
@@ -153,7 +153,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     'you may open, and look up people and classes you may see: '
                     'names, contact details, attendance, MCQ results and '
                     'recitation, children too. What it reads goes to the company '
-                    'behind $app. It can also save queries for you, which only '
+                    'behind that app. It can also save queries for you, which only '
                     'you see; TSR keeps what was '
                     'asked, not the answers. It cannot send messages.',
               ),
@@ -165,7 +165,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         // Someone else's request looks the same, and the next page's address
         // holds the code that lets its sender in.
         Text(
-          'Only allow this if you just started it yourself in $app. Never '
+          'Only allow this if you just started it yourself in that app. Never '
           'send anyone the address of the page that opens next.',
           style: text.bodyMedium,
         ),
@@ -184,12 +184,12 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         ),
         const SizedBox(height: AppTheme.spacingLG),
         ElevatedButton(
-          onPressed: _posting ? null : () => _answer(id, app, allow: true),
+          onPressed: _posting ? null : () => _answer(id, allow: true),
           child: const Text('Allow'),
         ),
         const SizedBox(height: AppTheme.spacingMD),
         OutlinedButton(
-          onPressed: _posting ? null : () => _answer(id, app, allow: false),
+          onPressed: _posting ? null : () => _answer(id, allow: false),
           child: const Text('Cancel'),
         ),
       ],

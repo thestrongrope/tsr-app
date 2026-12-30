@@ -33,7 +33,7 @@ Future<String> newConnectRequest() async {
     if (id == null) {
       throw StateError(
         'no Allow page for the request (status ${response.statusCode}); is '
-        'TSR_CONNECTOR_APPS set to claude-code on this stack?',
+        'TSR_CONNECTOR_USERS set on this stack?',
       );
     }
     return id;
