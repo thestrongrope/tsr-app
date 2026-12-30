@@ -144,6 +144,21 @@ public sealed class CompetitionWinnersPageTests
         await world.Save(id, body => body["prizes"] = JsonNode.Parse("""[{"label":"Second","winners":2}]"""));
 
         Assert.That((await Page(id))["prizes"]!.ToJsonString(), Is.EqualTo(before));
+        var checkedByAdmin = (await world.Run(id))["prizes"]!.AsArray().Select(p => (Text(p!, "label"), string.Join(',', Names(p!["winners"]!))));
+        var published = (await Page(id))["prizes"]!.AsArray().Select(p => (Text(p!, "label"), string.Join(',', Names(p!["winners"]!))));
+        Assert.That(checkedByAdmin, Is.EqualTo(published), "the admin checks what the public sees");
+    }
+
+    [Test]
+    public async Task A_winner_kept_without_a_prize_name_is_shown_under_the_quizs_own()
+    {
+        var id = await DrawnGrandAsync();
+        await Publish(id);
+
+        // What the image before the column stores while a release is rolled out.
+        await TestDatabase.ExecuteAsync("update assessment.competition_winners set prize_label = ''");
+
+        Assert.That((await Page(id))["prizes"]!.AsArray().Select(p => Text(p!, "label")), Is.EqualTo((string[])["First", "Second"]));
     }
 
     [Test]
