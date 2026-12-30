@@ -76,11 +76,18 @@ internal static class CompetitionRun
 
     private static RunBody Grand(RunBody report, StoredCompetition quiz, CompetitionField field, HashSet<int> passing, bool drawing)
     {
-        var prizes = quiz.Settings.Prizes.Select((prize, i) => new RunPrize(
-            i + 1,
-            prize.Label!,
-            prize.Winners ?? 0,
-            [.. field.Winners.Where(w => w.Prize == i + 1).Select(w => new RunWinner(w.Place, w.Token, w.Name, w.City, passing.Contains(w.Token)))])).ToList();
+        // A prize with winners keeps the name they were drawn for, also after the prizes were edited: the public page shows the same.
+        var last = Math.Max(quiz.Settings.Prizes.Count, field.Winners.Select(w => w.Prize).DefaultIfEmpty().Max());
+        var prizes = Enumerable.Range(1, last).Select(number =>
+        {
+            var prize = quiz.Settings.Prizes.ElementAtOrDefault(number - 1);
+            var winners = field.Winners.Where(w => w.Prize == number).ToList();
+            return new RunPrize(
+                number,
+                winners.Count > 0 ? CompetitionWinnersPage.LabelOf(quiz, winners[0]) : prize?.Label ?? string.Empty,
+                prize?.Winners ?? winners.Count,
+                [.. winners.Select(w => new RunWinner(w.Place, w.Token, w.Name, w.City, passing.Contains(w.Token)))]);
+        }).ToList();
         var undrawn = prizes.Sum(p => Math.Max(0, p.Count - p.Winners.Count));
         var explain = report.DrawOffered && undrawn > 0 && (drawing || field.Winners.Count > 0);
         return report with

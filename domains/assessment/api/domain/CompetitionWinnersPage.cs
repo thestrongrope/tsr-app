@@ -39,8 +39,12 @@ internal static class CompetitionWinnersPage
                 : [],
             mega
                 ? []
-                : [.. shown.GroupBy(w => (w.Prize, w.PrizeLabel)).OrderBy(g => g.Key.Prize).Select(g => new PublicPrize(g.Key.PrizeLabel, Public(g)))]);
+                : [.. shown.GroupBy(w => (w.Prize, Label: LabelOf(quiz, w))).OrderBy(g => g.Key.Prize).Select(g => new PublicPrize(g.Key.Label, Public(g)))]);
     }
+
+    /// <summary>The prize a Grand quiz's winner was drawn for; one stored without its name takes the quiz's own.</summary>
+    public static string LabelOf(StoredCompetition quiz, StoredWinner winner) =>
+        winner.PrizeLabel.Length > 0 ? winner.PrizeLabel : quiz.Settings.Prizes.ElementAtOrDefault(winner.Prize - 1)?.Label ?? string.Empty;
 
     private static PublicWinner? Overall(List<StoredWinner> shown, bool mega, int prize) =>
         mega ? Public(shown.Where(w => w.EpisodeId is null && w.Prize == prize)).FirstOrDefault() : null;
