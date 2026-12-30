@@ -11,14 +11,14 @@ namespace Tsr.Assessment.Api.Domain;
 /// </summary>
 internal static class CompetitionHome
 {
-    /// <summary>The quiz in <paramref name="state"/> that is on Home now (from the day registration opens until it leaves Home, else until it ends), the one ending first; null when none is.</summary>
+    /// <summary>The quiz in <paramref name="state"/> that is on Home now (from the day registration opens until it leaves Home, else until it ends) and whose first episode has a start, the one ending first; null when none is.</summary>
     public static async Task<StoredCompetition?> CurrentAsync(DbTx tx, string state, DateTimeOffset now, CancellationToken ct)
     {
         var id = await tx.ScalarAsync<int>(
             $"""
             select c.id from assessment.competitions c
             where c.state = {state}::citext and c.registration_at <= {now} and {now} < coalesce(c.leaves_home_at, c.ends_at) and c.ends_at is not null
-              and exists (select 1 from assessment.competition_episodes p where p.competition_id = c.id and p.starts_at is not null)
+              and exists (select 1 from assessment.competition_episodes p where p.competition_id = c.id and p.number = 1 and p.starts_at is not null)
             order by c.ends_at, c.id limit 1
             """,
             ct);
