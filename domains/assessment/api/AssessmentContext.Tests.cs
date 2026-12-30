@@ -20,10 +20,19 @@ public sealed class AssessmentContextTests
         "quiz_state",
         "quiz_registrations",
         "quiz_responses",
+        "competitions",
+        "competition_episodes",
+        "competition_questions",
+        "competition_entries",
+        "competition_winners",
+        "competition_left_out",
+        "competition_pictures",
+        "competition_themes",
+        "competition_theme_pictures",
     ];
 
     [Test]
-    public void The_context_owns_exactly_the_ported_tables_in_its_schema()
+    public void The_context_owns_exactly_its_tables_in_its_schema()
     {
         var options = new DbContextOptionsBuilder<AssessmentContext>().UseNpgsql("Host=unused").Options;
         using var context = new AssessmentContext(options);

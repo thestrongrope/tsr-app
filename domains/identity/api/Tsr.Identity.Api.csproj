@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- identity (AuthN): who is calling. Depends on shared, access (permissions), platform and notifications (their erasure commands). membership is NOT referenced (it references identity): it supplies IMemberErasure. -->
+  <!-- identity (AuthN): who is calling. Depends on shared, access (permissions), platform, notifications and assessment (their erasure commands). membership is NOT referenced (it references identity): it supplies IMemberErasure. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <ProjectReference Include="../../../shared/api/Tsr.Shared.Api.csproj" />
     <ProjectReference Include="../../access/api/Tsr.Access.Api.csproj" />
+    <ProjectReference Include="../../assessment/api/Tsr.Assessment.Api.csproj" />
     <ProjectReference Include="../../notifications/api/Tsr.Notifications.Api.csproj" />
     <ProjectReference Include="../../platform/api/Tsr.Platform.Api.csproj" />
   </ItemGroup>

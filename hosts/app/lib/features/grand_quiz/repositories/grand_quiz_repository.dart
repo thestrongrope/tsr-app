@@ -232,6 +232,8 @@ class GrandQuizRepository {
           'user_token': data.auth.userToken,
         },
         'can_take_part': data.canTakePart,
+        'competition_id': data.competitionId,
+        'rules_url': data.rulesUrl,
       },
     };
   }

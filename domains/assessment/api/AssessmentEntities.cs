@@ -253,3 +253,193 @@ internal sealed class QuizResponse
 
     public int? Score { get; set; }
 }
+
+/// <summary>A quiz competition of our own (not on Google). <c>Kind</c> is <c>grand</c> or <c>mega</c>; <c>Prizes</c> is JSON; <c>State</c> is <c>testing</c> or <c>live</c>; <c>AnnouncedAt</c> is when members were told of it; <c>Version</c> counts the saves.</summary>
+internal sealed class CompetitionRow
+{
+    public int Id { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Series { get; set; } = string.Empty;
+
+    public DateTimeOffset? RegistrationAt { get; set; }
+
+    public DateTimeOffset? EndsAt { get; set; }
+
+    public DateTimeOffset? LeavesHomeAt { get; set; }
+
+    public int PassingPercent { get; set; }
+
+    public string Prizes { get; set; } = "[]";
+
+    public string[] ExcludedCountries { get; set; } = [];
+
+    public int? MinimumEpisodes { get; set; }
+
+    public int RecentWinnerEpisodes { get; set; }
+
+    public string RulesText { get; set; } = string.Empty;
+
+    public DateTimeOffset? AnnouncedAt { get; set; }
+
+    /// <summary>When a quiz admin closed all entries; null while they are open.</summary>
+    public DateTimeOffset? EntriesClosedAt { get; set; }
+
+    public string State { get; set; } = "testing";
+
+    public int Version { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int CreatedBy { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public int UpdatedBy { get; set; }
+}
+
+/// <summary>An episode of a quiz competition, numbered from 1.</summary>
+internal sealed class CompetitionEpisodeRow
+{
+    public int Id { get; set; }
+
+    public int CompetitionId { get; set; }
+
+    public int Number { get; set; }
+
+    public DateTimeOffset? StartsAt { get; set; }
+
+    /// <summary>The start the quiz admins were last warned about, because the episode had no question the day before it.</summary>
+    public DateTimeOffset? WarnedFor { get; set; }
+}
+
+/// <summary>A question of an episode. <c>Options</c> is a JSON list; <c>CorrectOption</c> counts from 1.</summary>
+internal sealed class CompetitionQuestionRow
+{
+    public int Id { get; set; }
+
+    public int EpisodeId { get; set; }
+
+    public int Position { get; set; }
+
+    public string Text { get; set; } = string.Empty;
+
+    public string Options { get; set; } = "[]";
+
+    public int CorrectOption { get; set; }
+}
+
+/// <summary>A member's one entry of an episode: the option chosen for each question id (JSON), and the score.</summary>
+internal sealed class CompetitionEntryRow
+{
+    public int Id { get; set; }
+
+    public int EpisodeId { get; set; }
+
+    public int Token { get; set; }
+
+    public string Answers { get; set; } = "{}";
+
+    public int Correct { get; set; }
+
+    public int Questions { get; set; }
+
+    public DateTimeOffset EnteredAt { get; set; }
+}
+
+/// <summary>A winner drawn; a replaced one stays, with when and by whom.</summary>
+internal sealed class CompetitionWinnerRow
+{
+    public int Id { get; set; }
+
+    public int CompetitionId { get; set; }
+
+    public int? EpisodeId { get; set; }
+
+    public int Prize { get; set; }
+
+    public int Place { get; set; }
+
+    public int Token { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string City { get; set; } = string.Empty;
+
+    public DateTimeOffset DrawnAt { get; set; }
+
+    public int DrawnBy { get; set; }
+
+    public DateTimeOffset? ReplacedAt { get; set; }
+
+    public int? ReplacedBy { get; set; }
+}
+
+/// <summary>A member a quiz admin added to a quiz's left out list, or took off it (<c>LeftOut</c> false).</summary>
+internal sealed class CompetitionLeftOutRow
+{
+    public int CompetitionId { get; set; }
+
+    public int Token { get; set; }
+
+    public bool LeftOut { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+
+    public int ChangedBy { get; set; }
+}
+
+/// <summary>A picture of a quiz of our own (<c>Slot</c> is <c>banner</c> or <c>frame</c>), apart from the quiz so that no read of it loads the bytes.</summary>
+internal sealed class CompetitionPictureRow
+{
+    public int CompetitionId { get; set; }
+
+    public required string Slot { get; set; }
+
+    public required string Key { get; set; }
+
+    public required string ContentType { get; set; }
+
+    public required byte[] Image { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+
+    public int ChangedBy { get; set; }
+}
+
+/// <summary>A quiz theme: what a quiz that picks it takes a copy of. <c>Version</c> counts the saves.</summary>
+internal sealed class CompetitionThemeRow
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string RulesText { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public int UpdatedBy { get; set; }
+}
+
+/// <summary>A picture of a theme, as <see cref="CompetitionPictureRow"/> is of a quiz.</summary>
+internal sealed class CompetitionThemePictureRow
+{
+    public int ThemeId { get; set; }
+
+    public required string Slot { get; set; }
+
+    public required string Key { get; set; }
+
+    public required string ContentType { get; set; }
+
+    public required byte[] Image { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+
+    public int ChangedBy { get; set; }
+}

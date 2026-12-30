@@ -19,6 +19,7 @@
 #   journeys need an index; no sending worker), and its reset loads the place rows the location journey reads
 #   (db/synthetic/patrol-geo.sql) and has the worker rebuild the index from the rows just seeded. It also loads the quiz
 #   fixtures: patrol-quiz-stats.sql (a scoreboard) and patrol-quiz-winners.sql (a Mega quiz that can be drawn, nothing drawn),
+#   patrol-competition.sql (quizzes of our own for the competition journeys),
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
 #   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history),
 #   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class),
@@ -63,6 +64,7 @@ PATROL_GEO="db/synthetic/patrol-geo.sql"
 PATROL_PARENT_LINKS="db/synthetic/patrol-parent-links.sql"
 PATROL_QUIZ_STATS="db/synthetic/patrol-quiz-stats.sql"
 PATROL_QUIZ_WINNERS="db/synthetic/patrol-quiz-winners.sql"
+PATROL_COMPETITION="db/synthetic/patrol-competition.sql"
 PATROL_EXTRA_STUDENTS="db/synthetic/patrol-extra-students.sql"
 PATROL_JOIN_CLASS="db/synthetic/patrol-join-class.sql"
 PATROL_TEACHER_CLASS="db/synthetic/patrol-teacher-class.sql"
@@ -176,6 +178,11 @@ load_patrol_quiz_winners() {
     echo "update assessment.quiz_state set document = jsonb_set(document, '{mode}', '\"Live\"') where name = 'settings'" \
       | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
   fi
+}
+
+# Quizzes of our own for the competition journey about to run (none for another), after the winners load, which deletes them all.
+load_patrol_competition() {
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -v journey="${TSR_PATROL_JOURNEY:-none}" -U tsr -d tsr < "$PATROL_COMPETITION" > /dev/null
 }
 
 # One dedicated class holding legacy extra-student text (code XST1), for the extra-students migration journey.
@@ -309,6 +316,7 @@ YML
     load_patrol_parent_links
     load_patrol_quiz_stats
     load_patrol_quiz_winners
+    load_patrol_competition
     load_patrol_extra_students
     load_patrol_join_class
     # Home lists taught classes newest id first, and the Home classes journey expects HTC1 first: load HTC1 last.

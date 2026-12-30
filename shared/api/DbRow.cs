@@ -69,6 +69,8 @@ public sealed class DbRow
 
     public int[] IntArray(string column) => Required<int[]>(column);
 
+    public byte[] Bytes(string column) => Required<byte[]>(column);
+
     public Guid Guid(string column) => Required<Guid>(column);
 
     /// <summary>

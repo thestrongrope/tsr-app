@@ -115,31 +115,42 @@ internal static partial class QuizSettingsRefresh
         }
     }
 
-    /// <summary>PHP announceSwitchOn, never failing the refresh: the push and inbox rows are written in a savepoint that a database error rolls back.</summary>
+    /// <summary>PHP announceSwitchOn, never failing the refresh.</summary>
     private static async Task AnnounceAsync(DbTx tx, JsonObject? old, QuizSettings fresh, ILogger log, CancellationToken ct)
     {
-        var announcement = AnnouncementFor(old, fresh);
-        if (announcement is null)
+        if (AnnouncementFor(old, fresh) is { } announcement)
         {
-            return;
+            await TryAnnounceAsync(tx, announcement, log, ct);
         }
+    }
 
+    /// <summary>Writes the push and inbox rows in a savepoint that a database error rolls back, so the caller's own change stands. False when nothing was written.</summary>
+    public static async Task<bool> TryAnnounceAsync(DbTx tx, Announcement announcement, ILogger log, CancellationToken ct)
+    {
         await tx.ExecuteAsync($"savepoint quiz_announce", ct);
         try
         {
             await NotificationsCommands.AnnounceAsync(tx, announcement, ct);
             await tx.ExecuteAsync($"release savepoint quiz_announce", ct);
+            return true;
         }
         catch (DbException e)
         {
             LogAnnounceFailed(log, e.GetType().Name);
             await tx.ExecuteAsync($"rollback to savepoint quiz_announce", ct);
+            return false;
         }
     }
 
+    /// <summary>The one wording of a quiz announcement: the title, "Grand|Mega Quiz: registration opens R, starts S." (", starts S" only when there is a start), the link to the quiz on Home.</summary>
+    public static Announcement AnnouncementOf(string title, string kind, string registration, string start, string dedupeKey)
+    {
+        var body = kind + " Quiz: registration opens " + registration + (start.Length > 0 ? ", starts " + start : string.Empty) + ".";
+        return new Announcement(title, body, "/home/quiz", "quiz_announcement", dedupeKey);
+    }
+
     /// <summary>
-    /// The announcement when the quiz went from not live to live (null otherwise): title from the settings, "Grand|Mega Quiz: registration opens R, starts S." (", starts S" only with a first episode start),
-    /// link /home/quiz, dedupe key "quiz-announce:series:title:start" so a repeat of the same quiz announces once.
+    /// The announcement when the quiz went from not live to live (null otherwise): title and dates from the settings (<see cref="AnnouncementOf"/>), dedupe key "quiz-announce:series:title:start" so a repeat of the same quiz announces once.
     /// </summary>
     internal static Announcement? AnnouncementFor(JsonObject? old, QuizSettings fresh)
     {
@@ -157,8 +168,7 @@ internal static partial class QuizSettingsRefresh
         var title = fresh.Str("quiz_title") ?? string.Empty;
         var kind = string.Equals(fresh.Str("quiz_type"), "mega", StringComparison.OrdinalIgnoreCase) ? "Mega" : "Grand";
         var start = FirstEpisodeStart(fresh);
-        var body = kind + " Quiz: registration opens " + (fresh.Str("quiz_registration") ?? string.Empty) + (start.Length > 0 ? ", starts " + start : string.Empty) + ".";
-        return new Announcement(title, body, "/home/quiz", "quiz_announcement", "quiz-announce:" + (fresh.Str("quiz_series") ?? string.Empty) + ":" + title + ":" + start);
+        return AnnouncementOf(title, kind, fresh.Str("quiz_registration") ?? string.Empty, start, "quiz-announce:" + (fresh.Str("quiz_series") ?? string.Empty) + ":" + title + ":" + start);
     }
 
     private static string FirstEpisodeStart(QuizSettings settings) =>
@@ -178,6 +188,6 @@ internal static partial class QuizSettingsRefresh
     [LoggerMessage(Level = LogLevel.Information, Message = "Quiz settings are stale and another refresh is running; the saved settings are served")]
     private static partial void LogBusy(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Quiz announcement failed ({ErrorType}); the settings were saved without it")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Quiz announcement failed ({ErrorType}); the change was saved without it")]
     private static partial void LogAnnounceFailed(ILogger logger, string errorType);
 }

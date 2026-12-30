@@ -40,6 +40,7 @@ public sealed class TestDeletionTests
     {
         var requestId = await AddTargetWithRequestAsync();
         await TestDatabase.ExecuteAsync($"update membership.member_profiles set birth_year = 2010 where user_id = (select id from identity.users where token = {TestDeletionKit.Target})");
+        await AddQuizWinnersAsync();
 
         var reply = await api.CompleteAsync(TestDeletionKit.Admin, requestId);
 
@@ -66,6 +67,27 @@ public sealed class TestDeletionTests
         Assert.That(profile["language"], Is.EqualTo("0"));
         Assert.That(profile["sendupdates"], Is.EqualTo("N"));
         Assert.That(profile["unsubscribe"], Is.EqualTo("Y"));
+        var winners = await TestDatabase.ScalarAsync<string>(
+            "select string_agg(token || ':' || name || ':' || city, ',' order by id) from assessment.competition_winners", TestDatabase.OwnerConnection);
+        Assert.That(winners, Is.EqualTo($"{TestDeletionKit.Target}::,{TestDeletionKit.Target}::,{TestDeletionKit.Bystander}:Synthetic Winner:Pune"), "the number stays, replaced rows too");
+        await TestDatabase.ExecuteAsync("delete from assessment.competitions");
+    }
+
+    // A quiz of our own with a standing and a replaced winner row of the member who is deleted, and one of another member.
+    private static async Task AddQuizWinnersAsync()
+    {
+        await TestDatabase.ExecuteAsync("delete from assessment.competitions");
+        await TestDatabase.ExecuteAsync(
+            $$"""
+            with quiz as (
+              insert into assessment.competitions (kind, title, series, passing_percent, prizes, excluded_countries, recent_winner_episodes, rules_text, state, version, created_at, created_by, updated_at, updated_by)
+              values ('grand', 'Synthetic quiz', 'S1', 80, '[]', '{}', 0, '', 'live', 1, now(), 900000, now(), 900000)
+              returning id
+            )
+            insert into assessment.competition_winners (competition_id, prize, place, token, name, city, drawn_at, drawn_by, replaced_at)
+            select quiz.id, 1, w.place, w.token, 'Synthetic Winner', 'Pune', now(), 900000, w.replaced_at
+            from quiz, (values (1, {{TestDeletionKit.Target}}, now()), (2, {{TestDeletionKit.Target}}, null), (3, {{TestDeletionKit.Bystander}}, null)) as w(place, token, replaced_at)
+            """);
     }
 
     [Test]

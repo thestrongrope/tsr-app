@@ -14,7 +14,7 @@ namespace Tsr.Assessment.Api.Domain;
 internal static class QuizAdmin
 {
     /// <summary>PHP's `timeoffset` setting is IST in production (models/quizadmin.php:~205 comment): stamps and the sheet's "last updated" line use this wall clock.</summary>
-    private static readonly TimeSpan WallOffset = TimeSpan.FromMinutes(330);
+    internal static readonly TimeSpan WallOffset = TimeSpan.FromMinutes(330);
 
     private const int UserChunk = 100;
     private const int MaxStudents = 200_000;

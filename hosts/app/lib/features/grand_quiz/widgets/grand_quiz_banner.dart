@@ -92,11 +92,19 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
         onTap: () => _handleBannerTap(quizInfo),
         onActionTap: () => _handleActionTap(quizInfo),
         onEpisodeTap: (url) {
+          // An episode of our own quiz is taken in the app.
+          if (quizInfo.competitionId != null) {
+            _openOwnQuiz(Uri.parse(url).path);
+            return;
+          }
           AppAnalytics.grandQuizOpened();
           _open(url);
         },
         actionText: _getActionText(quizInfo),
         actionIcon: _getActionIcon(quizInfo),
+        onRules: quizInfo.competitionId == null
+            ? null
+            : () => context.push('/quiz/${quizInfo.competitionId}/rules'),
       ),
     );
   }
@@ -118,7 +126,24 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
     }
   }
 
+  /// A live quiz of our own is taken in the app, also by who cannot win or
+  /// enter: its first screen says why. A Mega quiz opens on its episodes.
+  String? _ownQuizRoute(QuizInfo quizInfo) {
+    final id = quizInfo.competitionId;
+    if (id == null || quizInfo.needsSignIn || !quizInfo.isLive) return null;
+    return quizInfo.isMegaQuiz ? '/quiz/$id' : '/quiz/$id/1';
+  }
+
+  void _openOwnQuiz(String route) {
+    AppAnalytics.grandQuizOpened();
+    context.push(route);
+  }
+
   void _handleBannerTap(QuizInfo quizInfo) {
+    if (_ownQuizRoute(quizInfo) case final route?) {
+      _openOwnQuiz(route);
+      return;
+    }
     // Open YouTube channel for live quizzes
     if (quizInfo.isLive && quizInfo.youtubeUrl != null) {
       _open(quizInfo.youtubeUrl!);
@@ -128,6 +153,10 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
   void _handleActionTap(QuizInfo quizInfo) {
     if (quizInfo.needsSignIn) {
       context.push(AppRoutes.login);
+      return;
+    }
+    if (_ownQuizRoute(quizInfo) case final route?) {
+      _openOwnQuiz(route);
       return;
     }
     final preferredUrl = _resolvePreferredActionUrl(quizInfo);
@@ -168,6 +197,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
 
   IconData _getActionIcon(QuizInfo quizInfo) {
     if (quizInfo.needsSignIn) return Icons.login;
+    if (_ownQuizRoute(quizInfo) != null) return Icons.play_arrow_rounded;
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
       return Icons.description_outlined;
     }
@@ -179,6 +209,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
 
   String _getActionText(QuizInfo quizInfo) {
     if (quizInfo.needsSignIn) return 'Sign in to take part';
+    if (_ownQuizRoute(quizInfo) != null) return 'Open the quiz';
     if (_resolveEpisodeFormUrl(quizInfo) != null) {
       return 'Quiz Link';
     }
@@ -206,6 +237,9 @@ class _QuizBannerCard extends StatelessWidget {
   final String actionText;
   final IconData actionIcon;
 
+  /// Set for a quiz of our own, which has a rules page in the app.
+  final VoidCallback? onRules;
+
   const _QuizBannerCard({
     required this.quizInfo,
     required this.shimmerController,
@@ -214,6 +248,7 @@ class _QuizBannerCard extends StatelessWidget {
     required this.onEpisodeTap,
     required this.actionText,
     required this.actionIcon,
+    this.onRules,
   });
 
   @override
@@ -301,11 +336,23 @@ class _QuizBannerCard extends StatelessWidget {
 
                     // Action button
                     _ActionButton(
+                      key: const Key('quiz-banner-action'),
                       quizInfo: quizInfo,
                       onTap: onActionTap,
                       actionIcon: actionIcon,
                       actionText: actionText,
                     ),
+                    if (onRules case final rules?)
+                      Center(
+                        child: TextButton(
+                          key: const Key('quiz-banner-rules'),
+                          onPressed: rules,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Rules'),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -720,6 +767,7 @@ class _ActionButton extends StatelessWidget {
   final IconData actionIcon;
 
   const _ActionButton({
+    super.key,
     required this.quizInfo,
     required this.onTap,
     required this.actionText,

@@ -39,10 +39,18 @@ class QuizInfo {
     this.adminUrl,
     required this.auth,
     this.canTakePart = true,
+    this.competitionId,
+    this.rulesUrl,
   });
+
+  /// Set for a quiz of our own, which is taken inside the app.
+  final int? competitionId;
+  final String? rulesUrl;
 
   factory QuizInfo.fromJson(Map<String, dynamic> json) {
     return QuizInfo(
+      competitionId: json['competition_id'] as int?,
+      rulesUrl: json['rules_url'] as String?,
       type: json['type'] as String? ?? 'grand',
       name: json['name'] as String? ?? '',
       series: json['series'] as String? ?? '',

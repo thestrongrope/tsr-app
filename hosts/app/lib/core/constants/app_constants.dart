@@ -104,6 +104,44 @@ class AppConstants {
   static const String quizAdminStatsEndpoint = '/admin/quiz/stats';
   static const String quizAdminStatsMembersEndpoint =
       '/admin/quiz/stats/members';
+  // Quizzes on our own platform: preparing a Grand or Mega quiz.
+  static const String competitionsEndpoint = '/admin/competitions';
+  static String competitionEndpoint(int id) => '/admin/competitions/$id';
+  static String competitionRunEndpoint(int id) => '/admin/competitions/$id/run';
+  static String competitionStateEndpoint(int id) =>
+      '/admin/competitions/$id/state';
+  static String competitionClearEndpoint(int id) =>
+      '/admin/competitions/$id/test-entries/clear';
+  static String competitionEntriesEndpoint(int id) =>
+      '/admin/competitions/$id/entries';
+  static String competitionDrawEndpoint(int id) =>
+      '/admin/competitions/$id/draw';
+  static String competitionLeftOutEndpoint(int id, int token) =>
+      '/admin/competitions/$id/left-out/$token';
+  static String quizOverviewEndpoint(int id) => '/competitions/$id';
+  static String quizEpisodeEndpoint(int id, int episode) =>
+      '/competitions/$id/episodes/$episode';
+  static String quizEntryEndpoint(int id, int episode) =>
+      '/competitions/$id/episodes/$episode/entry';
+  static String quizRulesEndpoint(int id) => '/competitions/$id/rules';
+  static String competitionPictureEndpoint(int id, String slot) =>
+      '/admin/competitions/$id/pictures/$slot';
+  static String competitionThemeOfQuizEndpoint(int id) =>
+      '/admin/competitions/$id/theme';
+  static const String competitionThemesEndpoint = '/admin/competition-themes';
+  static String competitionThemeEndpoint(int id) =>
+      '/admin/competition-themes/$id';
+  static String competitionThemePictureEndpoint(int id, String slot) =>
+      '/admin/competition-themes/$id/pictures/$slot';
+
+  /// The server's limit on a quiz picture; checked here too, so that a much larger
+  /// file is not sent only to be cut off.
+  static const int quizPictureMaxBytes = 2 * 1024 * 1024;
+
+  static String competitionCopyEndpoint(int id) =>
+      '/admin/competitions/$id/copy';
+  static String competitionQuestionsEndpoint(int id, int episode) =>
+      '/admin/competitions/$id/episodes/$episode/questions';
   static const String adminDonorsDownloadEndpoint = '/admin/donors/download';
   static const String mcqEndpoint = '/mcq';
   static const String reportsConductionEndpoint = '/reports/conduction';

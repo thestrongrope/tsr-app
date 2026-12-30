@@ -179,6 +179,30 @@ void main() {
     await drain();
   });
 
+  // The server takes no quiz entry from a member without a name or country.
+  test('app open, registration unfinished: a quiz of our own waits for the '
+      'profile and is shown after, its rules stay open', () async {
+    const quiz = '/quiz/3/1';
+    const unfinished = AuthState(
+      status: AuthStatus.authenticated,
+      user: incomplete,
+    );
+    expect(redirect(unfinished, permissions, '/quiz/3/rules'), isNull);
+    expect(container.read(pendingDeepLinkProvider), isNull);
+
+    final to = redirect(unfinished, permissions, quiz);
+    expect(to, AppRoutes.profileCompletion);
+    expect(container.read(pendingDeepLinkProvider), quiz);
+
+    final back = redirect(
+      const AuthState(status: AuthStatus.authenticated, user: complete),
+      permissions,
+      AppRoutes.profileCompletion,
+    );
+    expect(back, quiz);
+    await drain();
+  });
+
   test('app open, registration finished: the claim link is shown as it is', () {
     final to = redirect(
       const AuthState(status: AuthStatus.authenticated, user: complete),

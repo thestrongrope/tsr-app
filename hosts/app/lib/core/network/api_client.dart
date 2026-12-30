@@ -765,7 +765,8 @@ class PrivacySafeLogInterceptor extends LogInterceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (hasPrivateBody(options.path)) {
+    // Raw bytes (a quiz banner) would fill the log with numbers.
+    if (hasPrivateBody(options.path) || options.data is List<int>) {
       handler.next(options);
       return;
     }

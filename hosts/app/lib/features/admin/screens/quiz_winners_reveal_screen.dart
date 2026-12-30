@@ -32,7 +32,7 @@ class QuizWinnersRevealScreen extends StatelessWidget {
   /// The sheet's colours by name, as written; unreadable ones fall back.
   final Map<String, String> colors;
 
-  /// This quiz's own frame picture (an https address); the bundled frame is
+  /// This quiz's own frame picture (its address); the bundled frame is
   /// shown when it is null, still loading or cannot be loaded.
   final String? frameUrl;
 

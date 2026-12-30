@@ -62,4 +62,14 @@ for path in / /index.html /version.json /any-page; do
     fi
     echo "ok $path refuses frames"
 done
+# A quiz link on the web app's own host goes on to the same page after the "#".
+for path in /quiz/3 /quiz/3/1 /quiz/3/rules; do
+    answer=$({ printf 'GET %s HTTP/1.0\r\nHost: app.thestrongrope.com\r\n\r\n' "$path"; sleep 0; } | nc -w 5 127.0.0.1 80 | tr -d '\r')
+    if ! echo "$answer" | head -n 1 | grep -q '^HTTP/1.1 302 ' || ! echo "$answer" | grep -q "^Location: .*/#$path$"; then
+        echo "SELFTEST FAILED: $path did not go on to the web app"
+        echo "$answer"
+        exit 1
+    fi
+    echo "ok $path"
+done
 echo "all addresses answered as expected"
