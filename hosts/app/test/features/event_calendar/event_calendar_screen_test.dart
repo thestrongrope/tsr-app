@@ -55,6 +55,19 @@ Set<Color> _behind(WidgetTester tester, String iso) {
   return {?box.color, ...?box.gradient?.colors};
 }
 
+/// The key of the class time on the sample's today, whatever the phone's zone.
+String _todaysClass(WidgetTester tester) => find
+    .byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith(
+            'event_calendar_class_7_2027-06-15_',
+          ),
+    )
+    .evaluate()
+    .map((e) => (e.widget.key! as ValueKey<String>).value)
+    .single;
+
 void main() {
   _views();
   _marks();
@@ -566,6 +579,57 @@ void main() {
 }
 
 void _views() {
+  // Android's buttons are 48 high; they lie over the foot of the page.
+  const bar = 48.0;
+  const above = 600.0 - bar;
+
+  for (final view in ['month', 'week', 'day', 'agenda']) {
+    testWidgets('the last item of the $view view ends above the phone\'s own '
+        'bar', (tester) async {
+      await pumpCalendar(tester, window: const Size(400, 600), systemBar: bar);
+      await tapKey(tester, 'event_calendar_view_$view');
+
+      expect(
+        await endOf(tester, 'event_calendar_screen_list'),
+        lessThanOrEqualTo(above),
+      );
+    });
+  }
+
+  for (final view in ['month', 'week', 'day', 'agenda']) {
+    testWidgets('TC-CAL-R62-01 a tap on a class in the $view view opens its '
+        'class page', (tester) async {
+      await pumpCalendar(tester);
+      await tapKey(tester, 'event_calendar_view_$view');
+
+      await tapKey(tester, _todaysClass(tester));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('class page 7'), findsOneWidget);
+    });
+  }
+
+  testWidgets('an event and My calendars end above the phone\'s own bar', (
+    tester,
+  ) async {
+    await pumpCalendar(
+      tester,
+      window: const Size(400, 600),
+      systemBar: bar,
+      textScale: 2,
+    );
+    await tapKey(tester, 'event_calendar_my_calendars');
+    expect(await endOf(tester, 'my_calendars_sheet'), lessThanOrEqualTo(above));
+    await tapKey(tester, 'my_calendars_close');
+
+    await tapKey(tester, 'event_calendar_view_agenda');
+    await tapKey(tester, 'event_calendar_event_example-occasion-c_2027-06-15');
+    expect(
+      await endOf(tester, 'event_calendar_detail'),
+      lessThanOrEqualTo(above),
+    );
+  });
+
   testWidgets('TC-CAL-R46-01 Month, Week, Day and Agenda are offered, Month '
       'first', (tester) async {
     await pumpCalendar(tester);

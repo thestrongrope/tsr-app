@@ -253,6 +253,8 @@ void main() {
       AppRoutes.contact,
       AppRoutes.sendFeedback,
       AppRoutes.myFeedback,
+      AppRoutes.eventCalendar,
+      AppRoutes.myClassAlerts,
       AppConstants.donateUrl,
     };
 
@@ -284,6 +286,29 @@ void main() {
     expect(_titles(_find('about', member)), ['About']);
     expect(_titles(_find('notif', member)), ['Notifications']);
   });
+
+  test(
+    'a member finds the Calendar and their class alerts, a guest neither',
+    () {
+      final member = _holds(const []);
+
+      for (final word in ['calendar', 'hijri', 'islamic date', 'events']) {
+        expect(
+          _find(word, member).map((d) => d.target),
+          contains(AppRoutes.eventCalendar),
+          reason: word,
+        );
+      }
+      expect(_find('class alerts', member).map((d) => d.target), [
+        AppRoutes.myClassAlerts,
+      ]);
+      for (final destination in searchDestinations) {
+        if (destination.subtitle == 'Home') {
+          expect(destination.signedInOnly, isTrue, reason: destination.title);
+        }
+      }
+    },
+  );
 
   test('Donate is found as a contribution and opens the donation page', () {
     final member = _holds(const []);

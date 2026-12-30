@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/utils/user_message.dart';
+import '../../core/widgets/tab_bar_inset.dart';
 import 'calendar_models.dart';
 import 'calendar_provider.dart';
 
@@ -59,7 +60,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         data: (data) => RefreshIndicator(
           onRefresh: () => ref.read(calendarProvider.notifier).refresh(),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: withTabBarInset(context, const EdgeInsets.all(16)),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               if (allowed.asData?.value == false)

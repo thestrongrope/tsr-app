@@ -66,6 +66,9 @@ mourning are told apart at a glance, and Home says what today is.
 | CAL-R59 | WHEN the date changes while the app stays open, THEN the card SHALL show the new day once Home is next seen. | Yesterday's occasion must not stay | Must | Test: `HO/today_card_test.dart` TC-CAL-R59-01 |
 | CAL-R60 | IF the calendar cannot be read, THEN the card SHALL show the last saved calendar, and with none saved SHALL still open the calendar; Home SHALL show no error for it. | Home must work offline | Must | Test: `HO/today_card_test.dart` TC-CAL-R60-01 to 03; `HO/home_screen_test.dart` TC-CAL-R60-02 |
 | CAL-R61 | IF the followed printed calendars have no dates yet for the month shown while another offered one has, THEN the system SHALL say so and offer to follow that one. | A calendar may start later than the member | Should | Test: `F/event_calendar_screen_test.dart` TC-CAL-R61-01, 03; `F/calendar_view_data_test.dart` TC-CAL-R61-02 |
+| CAL-R62 | WHEN a member taps a class time in any view, THEN the system SHALL open that class's page. | The class is what they came for | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R62-01; `PJ` |
+| CAL-R63 | The app's search SHALL find the calendar for a signed-in member, and going back SHALL return to the search. | A page search cannot find looks missing | Must | Test: `hosts/app/test/features/search/destinations_test.dart` "a member finds the Calendar"; `hosts/app/test/core/router/push_shell_route_from_root_test.dart` "the calendar opens over search"; `PJ` |
+| CAL-R64 | WHILE a phone's own bar covers the foot of the screen, the system SHALL end every calendar page's last item above it. | The last item was cut off | Must | Test: `F/event_calendar_screen_test.dart` "ends above the phone's own bar"; `PJ` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |

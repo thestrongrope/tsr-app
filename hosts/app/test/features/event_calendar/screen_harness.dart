@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:riverpod/legacy.dart';
 import 'package:the_strong_rope/core/providers/connectivity_provider.dart';
 import 'package:the_strong_rope/features/auth/models/auth_state.dart';
@@ -101,11 +102,43 @@ Future<void> pumpCalendar(
   Size window = const Size(400, 2400),
   double textScale = 1,
   bool signedIn = true,
+  double systemBar = 0,
 }) async {
   tz_data.initializeTimeZones();
   tester.view.physicalSize = window;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // As in the app: the calendar over the tabs, a class page inside them.
+  final router = GoRouter(
+    initialLocation: '/calendar',
+    routes: [
+      GoRoute(
+        path: '/calendar',
+        builder: (_, _) => const EventCalendarScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => shell,
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/classes',
+                builder: (_, _) => const Text('classes'),
+                routes: [
+                  GoRoute(
+                    path: ':id/dashboard',
+                    builder: (_, state) =>
+                        Text('class page ${state.pathParameters['id']}'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -124,14 +157,15 @@ Future<void> pumpCalendar(
           (_) => choices ?? FakeChoices(),
         ),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
+        routerConfig: router,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            padding: EdgeInsets.only(bottom: systemBar),
+          ),
           child: child!,
         ),
-        home: const EventCalendarScreen(),
       ),
     ),
   );
@@ -178,3 +212,17 @@ Finder byKey(String key) => find.byKey(ValueKey(key));
 
 Finder inside(String key, String text) =>
     find.descendant(of: byKey(key), matching: find.textContaining(text));
+
+/// Scrolls the list keyed [list] to its end and says where its content stops.
+Future<double> endOf(WidgetTester tester, String list) async {
+  final scrollable = tester.state<ScrollableState>(
+    find.descendant(of: byKey(list), matching: find.byType(Scrollable)).first,
+  );
+  scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+  await tester.pumpAndSettle();
+  return tester
+      .getBottomLeft(
+        find.descendant(of: byKey(list), matching: find.byType(Column)).first,
+      )
+      .dy;
+}

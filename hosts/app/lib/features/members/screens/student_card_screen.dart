@@ -118,7 +118,7 @@ class StudentCardScreen extends ConsumerWidget {
                       subtitle: Text(cls.level),
                       trailing: const Icon(Icons.chevron_right),
                       // The card is outside the tab shell and the class screen
-                      // is inside it, so go rather than push; see isPersonCard.
+                      // is inside it, so go rather than push; see isOutsideTabs.
                       onTap: () => context.go(
                         AppRoutes.classDashboardDetail.replaceFirst(
                           ':classId',
