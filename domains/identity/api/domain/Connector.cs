@@ -12,7 +12,7 @@ internal static class Connector
     /// <summary>The <c>reports</c> scope: the only one there is.</summary>
     public const string Scope = "reports";
 
-    /// <summary>With no app switched on every route of the connector is 404, before any sign-in (REP-R97).</summary>
+    /// <summary>With nobody named every route of the connector is 404, before any sign-in (REP-R97).</summary>
     public static IResult? Off(HttpContext context) =>
         context.RequestServices.GetRequiredService<ConnectorSettings>().On ? null : Problem.Detail(StatusCodes.Status404NotFound, "Not Found");
 

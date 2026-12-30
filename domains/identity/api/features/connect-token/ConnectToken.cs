@@ -11,7 +11,7 @@ namespace Tsr.Identity.Api.Features.ConnectToken;
 
 // Slice: POST /oauth/token, a form: a code (with its PKCE verifier) or a renewal key for a new pair of keys. Public clients only: the app names itself, there is
 // no secret. Answers are RFC 6749's, always Cache-Control: no-store. 404 while the connector is off; 60 a minute an address. A code is used once; a renewal key
-// changes on each use; a code or an old renewal key sent again ends the connection. Keys are never logged.
+// changes on each use, unless the app keeps one (Gemini); a code or an old renewal key sent again ends the connection. Keys are never logged.
 
 internal static class ConnectTokenSlice
 {
@@ -52,7 +52,7 @@ internal static class ConnectTokenSlice
             return Refuse(grant.Length == 0 ? "invalid_request" : "unsupported_grant_type");
         }
 
-        var app = settings.ByClientId(Value(form, "client_id"));
+        var app = ConnectedApps.ByClientId(Value(form, "client_id"));
         if (app is null)
         {
             return Refuse("invalid_client");
@@ -64,11 +64,11 @@ internal static class ConnectTokenSlice
             return Refuse("invalid_target");
         }
 
-        return await ExchangeAsync(source, form, grant, app.Name, clock.GetUtcNow(), ct);
+        return await ExchangeAsync(source, form, grant, app, clock.GetUtcNow(), ct);
     }
 
     private static async Task<IResult> ExchangeAsync(
-        NpgsqlDataSource source, Dictionary<string, StringValues> form, string grant, string app, DateTimeOffset now, CancellationToken ct)
+        NpgsqlDataSource source, Dictionary<string, StringValues> form, string grant, ConnectedApp app, DateTimeOffset now, CancellationToken ct)
     {
         var byCode = grant == "authorization_code";
         var key = Value(form, byCode ? "code" : "refresh_token");
@@ -81,18 +81,19 @@ internal static class ConnectTokenSlice
         }
 
         var access = ConnectorKeys.New();
-        var renewal = ConnectorKeys.New();
+        // An app that keeps its renewal key gets the same one back, and its life starts again.
+        var renewal = byCode || !app.KeepsRenewalKey ? ConnectorKeys.New() : null;
         await using (var tx = await source.BeginAsync(ct))
         {
             var connection = byCode
-                ? await AppConnections.ConsumeCodeAsync(tx, key, app, redirect, challenge!, now, ct)
-                : await AppConnections.ConsumeRenewalAsync(tx, key, app, now, ct);
+                ? await AppConnections.ConsumeCodeAsync(tx, key, app.Name, redirect, challenge!, now, ct)
+                : await AppConnections.ConsumeRenewalAsync(tx, key, app.Name, app.KeepsRenewalKey, now, ct);
             if (connection is int id)
             {
                 await AppConnections.AddKeysAsync(tx, id, access, renewal, now, ct);
                 await tx.CommitAsync(ct);
                 return Results.Json(
-                    new ConnectorAnswers.Keys(access, "Bearer", (int)AppConnections.AccessLife.TotalSeconds, renewal, Connector.Scope),
+                    new ConnectorAnswers.Keys(access, "Bearer", (int)AppConnections.AccessLife.TotalSeconds, renewal ?? key, Connector.Scope),
                     IdentityJson.Answers.Keys);
             }
         }

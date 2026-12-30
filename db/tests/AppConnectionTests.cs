@@ -142,7 +142,7 @@ public sealed class AppConnectionTests
     }
 
     [Test]
-    public async Task TC_REP_R84_01_An_unknown_app_an_app_that_is_off_or_another_return_address_is_refused_and_nothing_is_redirected()
+    public async Task TC_REP_R148_01_An_unknown_app_or_another_return_address_is_refused_and_nothing_is_redirected()
     {
         using var api = new Connector();
         var flow = new Flow();
@@ -151,8 +151,8 @@ public sealed class AppConnectionTests
         var replies = new[]
         {
             await api.GetAsync(flow.AuthorizePath(clientId: stranger)),
-            await api.GetAsync(flow.AuthorizePath(clientId: Flow.ChatGpt, redirect: "https://chatgpt.com/connector_platform_oauth_redirect")),
-            await api.GetAsync(flow.AuthorizePath(redirect: "https://stranger.invalid/callback")),
+            await api.GetAsync(flow.AuthorizePath(clientId: Flow.ChatGpt, redirect: flow.Redirect)),
+            await api.GetAsync(flow.AuthorizePath(redirect: "https://other.invalid/callback\r\n")),
             await api.GetAsync(flow.AuthorizePath() + "&redirect_uri=https%3A%2F%2Fstranger.invalid%2Fcallback"),
             await api.GetAsync("/oauth/authorize"),
         };
@@ -163,8 +163,10 @@ public sealed class AppConnectionTests
             Assert.That(replies.Select(r => r.Location), Has.All.Null);
         });
         Assert.That(await CountAsync("identity.app_connection_keys"), Is.Zero);
-        var logged = api.Logs.Single(l => l.Contains("stranger.invalid", StringComparison.Ordinal));
+        var logged = api.Logs.Single(l => l.Contains("stranger.invalid/client", StringComparison.Ordinal));
         Assert.That(logged.Any(char.IsControl), Is.False);
+        // The address is recorded too, so that a genuine app that moved can be added.
+        Assert.That(api.Logs.Single(l => l.Contains("other.invalid", StringComparison.Ordinal)), Does.Contain("https://other.invalid/callback").And.Not.Contain("\n"));
         Assert.That(logged, Does.Contain("https://stranger.invalid/client[31m").And.Not.Contain(new string('x', 200)));
     }
 
@@ -276,7 +278,7 @@ public sealed class AppConnectionTests
     }
 
     [Test]
-    public async Task TC_REP_R97_01_With_no_app_switched_on_every_connector_route_is_404()
+    public async Task TC_REP_R97_01_With_nobody_named_every_connector_route_is_404()
     {
         string access;
         using (var on = new Connector())
@@ -284,13 +286,14 @@ public sealed class AppConnectionTests
             access = (await on.ConnectAsync(Super)).Access;
         }
 
-        using var off = new Connector(apps: "");
+        using var off = new Connector(users: "");
         var flow = new Flow();
         var replies = new Dictionary<string, HttpStatusCode>
         {
             ["protected resource"] = (await off.GetAsync("/.well-known/oauth-protected-resource/mcp")).Status,
             ["authorization server"] = (await off.GetAsync("/.well-known/oauth-authorization-server")).Status,
             ["authorize"] = (await off.GetAsync(flow.AuthorizePath())).Status,
+            ["register"] = (await off.RegisterAsync(Flow.Gemini)).Status,
             ["token"] = (await off.ExchangeAsync(flow, "code")).Status,
             ["request"] = (await off.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/x")).Status,
             ["allow"] = (await off.MemberAsync(Super, HttpMethod.Post, "/connected-apps/requests/x/allow")).Status,
@@ -346,7 +349,7 @@ public sealed class AppConnectionTests
     [TestCase("a NUL byte")]
     public async Task TC_OAUTH_01_A_code_is_refused(string fault)
     {
-        using var api = new Connector(apps: "claude-code,chatgpt");
+        using var api = new Connector();
         var flow = new Flow();
         var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
         if (fault == "late")
@@ -478,6 +481,7 @@ public sealed class AppConnectionTests
             Assert.That((string?)server["issuer"], Is.EqualTo(Connector.Url));
             Assert.That((string?)server["authorization_endpoint"], Is.EqualTo(Connector.Url + "/oauth/authorize"));
             Assert.That((string?)server["token_endpoint"], Is.EqualTo(Connector.Url + "/oauth/token"));
+            Assert.That((string?)server["registration_endpoint"], Is.EqualTo(Connector.Url + "/oauth/register"));
             Assert.That((string?)server["code_challenge_methods_supported"]![0], Is.EqualTo("S256"));
             Assert.That((string?)server["token_endpoint_auth_methods_supported"]![0], Is.EqualTo("none"));
             Assert.That((bool?)server["client_id_metadata_document_supported"], Is.True);
@@ -505,17 +509,131 @@ public sealed class AppConnectionTests
     }
 
     [Test]
-    public async Task An_app_switched_off_is_refused_at_once()
+    public async Task An_app_taken_off_the_list_is_refused_at_once()
     {
-        string access;
-        using (var both = new Connector(apps: "claude-code,chatgpt"))
+        using var api = new Connector();
+        var access = (await api.ConnectAsync(Super)).Access;
+        var request = await api.AuthorizeAsync(new Flow());
+
+        await TestDatabase.ExecuteAsync("update identity.app_connections set app = 'gone'; update identity.app_connection_keys set app = 'gone' where kind = 'request'");
+
+        Assert.That((await api.ConnectorAsync(access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request)).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await api.MemberAsync(Super, HttpMethod.Post, $"/connected-apps/requests/{request}/allow")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [TestCase(Flow.Gemini, "gemini", "Gemini")]
+    [TestCase("https://grok.com/connectors-oauth-exchange-code/", "grok", "Grok")]
+    [TestCase("https://agent.meta.ai/api/hatch/oauth/callback", "meta-ai", "Meta AI")]
+    [TestCase("https://chatgpt.com/connector_platform_oauth_redirect", "chatgpt", "ChatGPT")]
+    [TestCase("https://claude.ai/api/mcp/auth_callback", "claude", "Claude")]
+    [TestCase("http://localhost:1455/auth/callback", "local-app", "An app on your computer")]
+    public async Task TC_REP_R145_01_An_app_introduces_itself_and_connects_under_the_name_on_our_list(string address, string name, string title)
+    {
+        using var api = new Connector();
+
+        var registered = await api.RegisterAsync(address);
+
+        Assert.Multiple(() =>
         {
-            access = (await both.ConnectAsync(Super)).Access;
+            Assert.That(registered.Status, Is.EqualTo(HttpStatusCode.Created), registered.Body);
+            Assert.That(registered.NoStore, Is.True);
+            Assert.That((string?)registered.Json["client_id"], Is.EqualTo(name));
+            Assert.That((string?)registered.Json["redirect_uris"]![0], Is.EqualTo(address));
+            Assert.That((string?)registered.Json["token_endpoint_auth_method"], Is.EqualTo("none"));
+            Assert.That(registered.Json.ContainsKey("client_secret"), Is.False);
+        });
+        // REP-R146, REP-R150: introducing itself gave it nothing and left nothing behind.
+        Assert.That(await CountAsync("identity.app_connection_keys") + await CountAsync("identity.app_connections"), Is.Zero);
+
+        var flow = new Flow { ClientId = name, Redirect = address };
+        var request = await api.AuthorizeAsync(flow);
+        // REP-R149: the name on our list, not the one the app gave ("Totally ChatGPT").
+        Assert.That((string?)(await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps/requests/" + request)).Json["app"], Is.EqualTo(title));
+        var back = await api.AllowAsync(Super, request);
+        Assert.That(back.Address, Is.EqualTo(address));
+        var keys = await api.ExchangeAsync(flow, back.Code);
+
+        Assert.That(await api.ConnectorAsync(keys.Access), Is.EqualTo((HttpStatusCode.OK, $"{Super} {name}")));
+        var mine = (await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json["apps"]!.AsArray();
+        Assert.That((string?)mine.Single()!["app"], Is.EqualTo(title));
+    }
+
+    [TestCase("""{"redirect_uris":["https://stranger.invalid/cb"],"client_name":"ChatGPT"}""", "invalid_redirect_uri")]
+    [TestCase("""{"redirect_uris":["https://chatgpt.com/connector_platform_oauth_redirect","https://stranger.invalid/cb"]}""", "invalid_redirect_uri")]
+    [TestCase("""{"redirect_uris":[]}""", "invalid_redirect_uri")]
+    [TestCase("""{"redirect_uris":"https://claude.ai/api/mcp/auth_callback"}""", "invalid_redirect_uri")]
+    [TestCase("""{"redirect_uris":[7]}""", "invalid_redirect_uri")]
+    [TestCase("""{"client_name":"ChatGPT"}""", "invalid_redirect_uri")]
+    [TestCase("""["https://claude.ai/api/mcp/auth_callback"]""", "invalid_client_metadata")]
+    [TestCase("""{"redirect_uris":["\ud800"]}""", "invalid_redirect_uri")]
+    [TestCase("not json", "invalid_client_metadata")]
+    [TestCase("", "invalid_client_metadata")]
+    public async Task TC_REP_R148_02_An_app_with_an_address_off_the_list_is_not_registered(string body, string error)
+    {
+        using var api = new Connector();
+
+        var reply = await api.RegisterBodyAsync(body);
+
+        Assert.That((reply.Status, (string?)reply.Json["error"]), Is.EqualTo((HttpStatusCode.BadRequest, error)));
+        Assert.That(api.Logs.Any(l => l.Contains("https://stranger.invalid/cb", StringComparison.Ordinal)), Is.EqualTo(body.Contains("stranger", StringComparison.Ordinal)));
+    }
+
+    [Test]
+    public async Task TC_REP_R148_02_A_registration_longer_than_any_real_one_is_refused()
+    {
+        using var api = new Connector();
+
+        var reply = await api.RegisterBodyAsync("{\"redirect_uris\":[\"" + Flow.Gemini + "\"],\"x\":\"" + new string('a', 20000) + "\"}");
+
+        Assert.That((reply.Status, (string?)reply.Json["error"]), Is.EqualTo((HttpStatusCode.BadRequest, "invalid_client_metadata")));
+    }
+
+    [Test]
+    public async Task TC_REP_R151_01_One_address_that_introduces_apps_too_often_is_refused_for_a_while()
+    {
+        using var api = new Connector();
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 50; i++)
+        {
+            statuses.Add((await api.RegisterAsync(Flow.Gemini)).Status);
         }
 
-        using var other = new Connector(apps: "chatgpt");
+        Assert.That((statuses[0], statuses[^1]), Is.EqualTo((HttpStatusCode.Created, HttpStatusCode.TooManyRequests)));
+    }
 
-        Assert.That((await other.ConnectorAsync(access)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+    [Test]
+    public async Task TC_REP_R147_01_A_code_or_renewal_key_of_one_app_is_refused_for_another()
+    {
+        using var api = new Connector();
+        var gemini = new Flow { ClientId = "gemini", Redirect = Flow.Gemini };
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(gemini))).Code;
+        Assert.That((await api.ExchangeAsync(gemini, code, clientId: "local-app")).Error, Is.EqualTo("invalid_grant"));
+        var keys = await api.ExchangeAsync(gemini, code);
+
+        Assert.That((await api.RenewAsync(keys.Renewal, "local-app")).Error, Is.EqualTo("invalid_grant"));
+    }
+
+    [Test]
+    public async Task Gemini_keeps_its_renewal_key_and_its_connection()
+    {
+        using var api = new Connector();
+        var flow = new Flow { ClientId = "gemini", Redirect = Flow.Gemini };
+        var first = await api.ExchangeAsync(flow, (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code);
+
+        // Google asks for the same key back on each renewal and sends it for as long as the connection lives.
+        var second = await api.RenewAsync(first.Renewal, "gemini");
+        await TestDatabase.ExecuteAsync("update identity.app_connection_keys set expires_at = expires_at - interval '89 days', used_at = used_at - interval '61 seconds' where kind = 'renewal'");
+        var third = await api.RenewAsync(first.Renewal, "gemini");
+
+        Assert.That((second.Renewal, third.Renewal), Is.EqualTo((first.Renewal, first.Renewal)));
+        Assert.That((await api.ConnectorAsync(third.Access)).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await CountAsync("identity.app_connection_keys", "kind = 'renewal'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("identity.app_connection_keys", "kind = 'renewal' and expires_at > now() + interval '89 days'"), Is.EqualTo(1), "it lasts 90 days from its last use");
+
+        var id = (int)(await api.MemberAsync(Super, HttpMethod.Get, "/connected-apps")).Json["apps"]![0]!["id"]!;
+        await api.MemberAsync(Super, HttpMethod.Delete, $"/connected-apps/{id}");
+        Assert.That((await api.RenewAsync(first.Renewal, "gemini")).Error, Is.EqualTo("invalid_grant"));
     }
 
     [Test]
@@ -573,19 +691,22 @@ public sealed class AppConnectionTests
     {
         public const string ClaudeCode = "https://claude.ai/oauth/claude-code-client-metadata";
         public const string ChatGpt = "https://chatgpt.com/oauth/client.json";
+        public const string Gemini = "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-52daa21ec0e98956d5f21956";
+
+        public string ClientId { get; init; } = ClaudeCode;
 
         public string Verifier { get; } = new('v', 50);
 
         public string State { get; } = "state-1";
 
-        public string Redirect { get; } = "http://localhost:53101/callback";
+        public string Redirect { get; init; } = "http://localhost:53101/callback";
 
         public string AuthorizePath(string? clientId = null, string? redirect = null, (string Name, string Value)? replace = null)
         {
             var query = new Dictionary<string, string>
             {
                 ["response_type"] = "code",
-                ["client_id"] = clientId ?? ClaudeCode,
+                ["client_id"] = clientId ?? ClientId,
                 ["redirect_uri"] = redirect ?? Redirect,
                 ["code_challenge"] = Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
                 ["code_challenge_method"] = "S256",
@@ -637,12 +758,11 @@ public sealed class AppConnectionTests
         private readonly HttpClient client;
         private readonly Lines logs = new();
 
-        public Connector(string apps = "claude-code", string users = "all", bool realSignIn = false, bool onePooledConnection = false)
+        public Connector(string users = "all", bool realSignIn = false, bool onePooledConnection = false)
         {
             var host = realSignIn ? RealSignIn() : TestApi.Create();
             factory = host.WithWebHostBuilder(builder =>
             {
-                builder.UseSetting("TSR_CONNECTOR_APPS", apps);
                 builder.UseSetting("TSR_CONNECTOR_URL", Url);
                 builder.UseSetting("TSR_CONNECTOR_WEB_URL", Web);
                 builder.UseSetting("TSR_CONNECTOR_USERS", users);
@@ -705,7 +825,7 @@ public sealed class AppConnectionTests
             var form = new List<(string, string)>
             {
                 ("grant_type", "authorization_code"), ("code", code), ("code_verifier", verifier ?? flow.Verifier),
-                ("client_id", clientId ?? Flow.ClaudeCode), ("redirect_uri", redirect ?? flow.Redirect),
+                ("client_id", clientId ?? flow.ClientId), ("redirect_uri", redirect ?? flow.Redirect),
             };
             if (resource is not null)
             {
@@ -715,8 +835,15 @@ public sealed class AppConnectionTests
             return TokenAsync([.. form]);
         }
 
-        public Task<Reply> RenewAsync(string renewal) =>
-            TokenAsync(("grant_type", "refresh_token"), ("refresh_token", renewal), ("client_id", Flow.ClaudeCode));
+        public Task<Reply> RenewAsync(string renewal, string clientId = Flow.ClaudeCode) =>
+            TokenAsync(("grant_type", "refresh_token"), ("refresh_token", renewal), ("client_id", clientId));
+
+        /// <summary>An app introduces itself (RFC 7591), under a name nobody should believe.</summary>
+        public Task<Reply> RegisterAsync(string address) =>
+            RegisterBodyAsync(new JsonObject { ["client_name"] = "Totally ChatGPT", ["redirect_uris"] = new JsonArray(address) }.ToJsonString());
+
+        public Task<Reply> RegisterBodyAsync(string body) =>
+            SendAsync(new HttpRequestMessage(HttpMethod.Post, "/oauth/register") { Content = new StringContent(body, Encoding.UTF8, "application/json") });
 
         public Task<Reply> TokenAsync(params (string Name, string Value)[] form) =>
             SendAsync(new HttpRequestMessage(HttpMethod.Post, "/oauth/token")

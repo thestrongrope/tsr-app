@@ -62,7 +62,6 @@ public sealed partial class ConnectorTests
         keys.Clear();
         connector = TestApi.Create().WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("TSR_CONNECTOR_APPS", App);
             builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
             builder.UseSetting("TSR_CONNECTOR_WEB_URL", "https://app.example.test");
             builder.UseSetting("TSR_CONNECTOR_USERS", "all");
