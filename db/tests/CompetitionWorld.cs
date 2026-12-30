@@ -140,7 +140,6 @@ internal sealed class CompetitionWorld : IDisposable
         await Save(id, body =>
         {
             body["title"] = "Synthetic Grand Quiz";
-            body["series"] = "S1";
             body["registration_at"] = Registration;
             body["ends_at"] = End;
             body["leaves_home_at"] = Leaves;
@@ -214,7 +213,6 @@ internal sealed class CompetitionWorld : IDisposable
         await Save(id, body =>
         {
             body["title"] = "Synthetic Mega Quiz";
-            body["series"] = "S1";
             body["registration_at"] = Registration;
             body["ends_at"] = MegaEnd;
             body["leaves_home_at"] = MegaLeaves;

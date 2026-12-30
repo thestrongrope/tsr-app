@@ -38,7 +38,7 @@ internal sealed record CompetitionBody(
             quiz.Kind,
             quiz.Title,
             quiz.Series,
-            quiz.WinnersFrameUrl,
+            stored.FrameUrl,
             InIndia(quiz.RegistrationAt),
             InIndia(quiz.EndsAt),
             InIndia(quiz.LeavesHomeAt),

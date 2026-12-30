@@ -158,6 +158,7 @@ class Competition {
   final List<String> missing;
 
   /// The banner's address on the API, or null when the quiz has none.
+  /// [winnersFrameUrl] is the winners frame's.
   final String? bannerUrl;
 
   bool get isMega => kind == megaKind;
@@ -195,6 +196,43 @@ class Competition {
       bannerUrl: map['banner_url'] as String?,
     );
   }
+}
+
+/// A quiz theme: the name, rules text and pictures a quiz that picks it takes
+/// copies of.
+class CompetitionTheme {
+  const CompetitionTheme({
+    required this.id,
+    required this.version,
+    required this.name,
+    this.rulesText = '',
+    this.bannerUrl,
+    this.frameUrl,
+  });
+
+  final int id;
+  final int version;
+  final String name;
+  final String rulesText;
+  final String? bannerUrl;
+  final String? frameUrl;
+
+  factory CompetitionTheme.fromJson(Object? json) {
+    final map = _map(json);
+    return CompetitionTheme(
+      id: map['id'] as int,
+      version: map['version'] as int,
+      name: _text(map['name']),
+      rulesText: _text(map['rules_text']),
+      bannerUrl: map['banner_url'] as String?,
+      frameUrl: map['frame_url'] as String?,
+    );
+  }
+
+  static List<CompetitionTheme> list(Object? json) => [
+    for (final theme in _list(_map(json)['items']))
+      CompetitionTheme.fromJson(theme),
+  ];
 }
 
 /// A question as typed. [correctOption] counts from 1; null until marked.

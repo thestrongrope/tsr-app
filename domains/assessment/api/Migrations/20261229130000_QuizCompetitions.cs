@@ -22,7 +22,6 @@ namespace Tsr.Assessment.Api.Migrations
                     kind = table.Column<string>(type: "citext", nullable: false),
                     title = table.Column<string>(type: "citext", nullable: false),
                     series = table.Column<string>(type: "citext", nullable: false),
-                    winners_frame_url = table.Column<string>(type: "citext", nullable: true),
                     registration_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     ends_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     leaves_home_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),

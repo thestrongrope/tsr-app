@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/layout/reading_width.dart';
 import '../../../core/utils/api_datetime.dart';
 import '../../../core/utils/user_message.dart';
@@ -18,9 +19,16 @@ import 'quiz_winners_reveal_screen.dart';
 /// the draw, and the winners. The server decides what is allowed and says why
 /// not.
 class CompetitionRunScreen extends ConsumerStatefulWidget {
-  const CompetitionRunScreen({super.key, required this.quiz});
+  const CompetitionRunScreen({
+    super.key,
+    required this.quiz,
+    required this.framePath,
+  });
 
   final Competition quiz;
+
+  /// The quiz's winners frame on the API, as it is now.
+  final String? framePath;
 
   @override
   ConsumerState<CompetitionRunScreen> createState() =>
@@ -475,7 +483,9 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
           quizTitle: widget.quiz.title,
           heading: heading,
           colors: ownQuizColors,
-          frameUrl: widget.quiz.winnersFrameUrl,
+          frameUrl: widget.framePath == null
+              ? null
+              : '${AppConstants.baseUrl}${widget.framePath}',
           winners: winners,
         ),
       ),

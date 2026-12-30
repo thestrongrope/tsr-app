@@ -7,7 +7,7 @@ namespace Tsr.Assessment.Api.Tests;
 public sealed class CompetitionCheckTests
 {
     private static CompetitionInput Sent(int episodes = 1) => new(
-        1, "Synthetic quiz", "S1", null,
+        1, "Synthetic quiz",
         "2027-01-01T09:00:00+05:30", "2027-01-20T22:00:00+05:30", null, 80,
         [new Prize("First", 1)], [" Atlantis ", "  "], null,
         [.. Enumerable.Range(1, episodes).Select(n => new EpisodeInput(null, $"2027-01-{n + 1:00}T21:00:00+05:30"))], false, 2, null);
@@ -50,24 +50,18 @@ public sealed class CompetitionCheckTests
     }
 
     [Test]
-    public void A_picture_that_is_not_https_and_a_time_without_its_offset_are_refused()
+    public void A_time_without_its_offset_and_a_character_that_cannot_be_saved_are_refused()
     {
-        Assert.That(Refused(Sent() with { WinnersFrameUrl = "http://example.invalid/f.png" }), Is.EqualTo("The winners frame picture must be an https address."));
-        Assert.That(Refused(Sent() with { WinnersFrameUrl = "https://example.invalid/a b.png" }), Is.EqualTo("The winners frame picture must be an https address."));
         Assert.That(Refused(Sent() with { EndsAt = "2027-01-20T22:00:00" }), Does.Contain("ends_at"));
         Assert.That(Refused(Sent() with { Title = "a\0b" }), Is.EqualTo("The title holds a character that cannot be saved."));
-        Assert.That(Refused(Sent() with { Series = "a\0b" }), Is.EqualTo("The series holds a character that cannot be saved."));
         Assert.That(Refused(Sent() with { ExcludedCountries = ["a\0b"] }), Is.EqualTo("An excluded country holds a character that cannot be saved."));
     }
 
     [Test]
     public void Texts_and_countries_stay_inside_their_limits()
     {
-        string Address(int length) => "https://example.invalid/".PadRight(length, 'a');
-        Assert.That(Refused(Sent() with { Title = new('a', 200), Series = new('a', 100), WinnersFrameUrl = Address(2000) }), Is.Null);
+        Assert.That(Refused(Sent() with { Title = new('a', 200) }), Is.Null);
         Assert.That(Refused(Sent() with { Title = new('a', 201) }), Is.EqualTo("The title can be at most 200 characters."));
-        Assert.That(Refused(Sent() with { Series = new('a', 101) }), Is.EqualTo("The series can be at most 100 characters."));
-        Assert.That(Refused(Sent() with { WinnersFrameUrl = Address(2001) }), Is.EqualTo("The winners frame picture can be at most 2000 characters."));
         Assert.That(Refused(Sent() with { ExcludedCountries = [.. Enumerable.Repeat(new string('a', 100), 250)] }), Is.Null);
         Assert.That(Refused(Sent() with { ExcludedCountries = [new('a', 101)] }), Is.EqualTo("An excluded country can be at most 100 characters."));
         Assert.That(Refused(Sent() with { ExcludedCountries = [.. Enumerable.Repeat("a", 251)] }), Is.EqualTo("There can be at most 250 excluded countries."));

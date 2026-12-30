@@ -7,6 +7,7 @@ import '../models/competition.dart';
 import '../models/india_time.dart';
 import '../providers/competition_provider.dart';
 import '../screens/competition_edit_screen.dart';
+import '../screens/competition_themes_screen.dart';
 
 /// The quizzes on our own platform on the Quiz admin screen: the list, a new
 /// Grand or Mega quiz, and a copy of an earlier one. In testing, only quiz
@@ -103,7 +104,19 @@ class _CompetitionListState extends ConsumerState<CompetitionList> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [_newButton(grandKind), _newButton(megaKind)],
+          children: [
+            _newButton(grandKind),
+            _newButton(megaKind),
+            OutlinedButton(
+              key: const Key('competition-themes'),
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CompetitionThemesScreen(),
+                ),
+              ),
+              child: const Text('Themes'),
+            ),
+          ],
         ),
         if (_failure case final failure?) Text(failure),
         ...list.when(

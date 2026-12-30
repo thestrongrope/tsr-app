@@ -45,24 +45,76 @@ class CompetitionRepository {
     await _apiClient.post<dynamic>(AppConstants.competitionCopyEndpoint(id)),
   );
 
-  /// Puts or replaces the quiz's banner and answers its new address. The server
-  /// tells a JPG or PNG by its content.
-  Future<String?> uploadBanner(int id, Uint8List bytes) async => _bannerUrl(
+  /// Puts or replaces the quiz's banner or winners frame (`banner`, `frame`)
+  /// and answers its new address. The server tells a JPG or PNG by its content.
+  Future<String?> uploadPicture(int id, String slot, Uint8List bytes) =>
+      _upload(AppConstants.competitionPictureEndpoint(id, slot), bytes);
+
+  Future<String?> removePicture(int id, String slot) =>
+      _remove(AppConstants.competitionPictureEndpoint(id, slot));
+
+  /// Every theme, by name.
+  Future<List<CompetitionTheme>> themes() async => CompetitionTheme.list(
+    await _apiClient.get<dynamic>(AppConstants.competitionThemesEndpoint),
+  );
+
+  Future<CompetitionTheme> createTheme(String name, String rulesText) async =>
+      CompetitionTheme.fromJson(
+        await _apiClient.post<dynamic>(
+          AppConstants.competitionThemesEndpoint,
+          data: {'name': name, 'rules_text': rulesText},
+        ),
+      );
+
+  Future<CompetitionTheme> saveTheme(
+    int id, {
+    required int version,
+    required String name,
+    required String rulesText,
+  }) async => CompetitionTheme.fromJson(
     await _apiClient.put<dynamic>(
-      AppConstants.competitionBannerEndpoint(id),
+      AppConstants.competitionThemeEndpoint(id),
+      data: {'version': version, 'name': name, 'rules_text': rulesText},
+    ),
+  );
+
+  Future<void> removeTheme(int id) async {
+    await _apiClient.delete<dynamic>(AppConstants.competitionThemeEndpoint(id));
+  }
+
+  Future<String?> uploadThemePicture(int id, String slot, Uint8List bytes) =>
+      _upload(AppConstants.competitionThemePictureEndpoint(id, slot), bytes);
+
+  Future<String?> removeThemePicture(int id, String slot) =>
+      _remove(AppConstants.competitionThemePictureEndpoint(id, slot));
+
+  /// Copies the theme into the quiz; no theme ([themeId] null) only empties
+  /// the quiz's theme name. [replace] agrees that what the quiz has is replaced.
+  Future<Competition> pickTheme(
+    int id, {
+    required int version,
+    required int? themeId,
+    required bool replace,
+  }) async => Competition.fromJson(
+    await _apiClient.post<dynamic>(
+      AppConstants.competitionThemeOfQuizEndpoint(id),
+      data: {'version': version, 'theme_id': themeId, 'replace': replace},
+    ),
+  );
+
+  Future<String?> _upload(String path, Uint8List bytes) async => _address(
+    await _apiClient.put<dynamic>(
+      path,
       data: bytes,
       options: Options(contentType: 'application/octet-stream'),
     ),
   );
 
-  Future<String?> removeBanner(int id) async => _bannerUrl(
-    await _apiClient.delete<dynamic>(
-      AppConstants.competitionBannerEndpoint(id),
-    ),
-  );
+  Future<String?> _remove(String path) async =>
+      _address(await _apiClient.delete<dynamic>(path));
 
-  static String? _bannerUrl(Object? answer) =>
-      (answer as Map<String, dynamic>)['banner_url'] as String?;
+  static String? _address(Object? answer) =>
+      (answer as Map<String, dynamic>)['url'] as String?;
 
   Future<CompetitionQuestions> questions(int id, int episode) async =>
       CompetitionQuestions.fromJson(

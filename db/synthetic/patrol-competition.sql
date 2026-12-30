@@ -81,7 +81,8 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
        :'journey' = 'persona_super_admin_competition_mega_quiz_test.dart' AS mega,
        :'journey' = 'persona_super_admin_competition_mega_draw_test.dart' AS megadraw,
        :'journey' = 'persona_member_competition_mega_catch_up_test.dart' AS catchup,
-       :'journey' = 'persona_super_admin_competition_close_entries_test.dart' AS closing
+       :'journey' = 'persona_super_admin_competition_close_entries_test.dart' AS closing,
+       :'journey' = 'persona_super_admin_competition_themes_test.dart' AS themes
 \gset
 
 \if :whole
@@ -162,4 +163,11 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
 \if :closing
   SELECT pg_temp.quiz(9024, 'Patrol closing entries quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 0);
   SELECT pg_temp.entry(9024, token, 3) FROM others WHERE n <= 3;
+\endif
+
+\if :themes
+  -- Open, with no banner, frame or rules text; the journey makes the themes, so none is left from a run before. Three members have entered, for the draw.
+  DELETE FROM assessment.competition_themes;
+  SELECT pg_temp.quiz(9030, 'Patrol themed quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 0);
+  SELECT pg_temp.entry(9030, token, 3) FROM others WHERE n <= 3;
 \endif

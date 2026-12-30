@@ -85,8 +85,6 @@ public sealed class CompetitionTests
     private static void Fill(JsonObject body)
     {
         body["title"] = "Synthetic quiz";
-        body["series"] = "Series 1";
-        body["winners_frame_url"] = "https://example.invalid/frame.png";
         body["registration_at"] = "2027-01-01T09:00:00+05:30";
         body["ends_at"] = "2027-01-20T22:00:00+05:30";
         body["leaves_home_at"] = "2027-01-25T00:00:00+05:30";
@@ -156,7 +154,7 @@ public sealed class CompetitionTests
 
         Assert.That(read.ToJsonString(), Is.EqualTo(saved.ToJsonString()));
         Assert.That(Version(read), Is.EqualTo(2));
-        foreach (var field in new[] { "title", "series", "winners_frame_url", "registration_at", "ends_at", "leaves_home_at", "passing_percent", "prizes", "excluded_countries" })
+        foreach (var field in new[] { "title", "registration_at", "ends_at", "leaves_home_at", "passing_percent", "prizes", "excluded_countries" })
         {
             var sent = Saving(quiz, fill);
             Assert.That(Text(read, field).Replace("\\u002B", "+", StringComparison.Ordinal), Is.EqualTo(Text(sent, field).Replace("\\u002B", "+", StringComparison.Ordinal)), field);
@@ -267,7 +265,7 @@ public sealed class CompetitionTests
         var copy = await Ok(HttpMethod.Post, $"{Route}/{Id(quiz)}/copy");
 
         Assert.That(Id(copy), Is.Not.EqualTo(Id(quiz)));
-        foreach (var field in new[] { "kind", "title", "series", "winners_frame_url", "passing_percent", "prizes", "excluded_countries", "minimum_episodes" })
+        foreach (var field in new[] { "kind", "title", "passing_percent", "prizes", "excluded_countries", "minimum_episodes" })
         {
             Assert.That(Text(copy, field), Is.EqualTo(Text(saved, field)), field);
         }

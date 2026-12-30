@@ -6,7 +6,7 @@ namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>A quiz as the database holds it.</summary>
 internal sealed record StoredCompetition(
-    int Id, int Version, string State, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes, string? BannerUrl, bool EntriesClosed);
+    int Id, int Version, string State, Competition Settings, IReadOnlyList<CompetitionEpisode> Episodes, string? BannerUrl, string? FrameUrl, bool EntriesClosed);
 
 /// <summary>
 /// The tables of the quiz competitions (assessment.competitions, competition_episodes, competition_questions). A change locks the quiz row first and is made at the version the admin read,
@@ -33,10 +33,11 @@ internal static class CompetitionStore
         var found = await tx.ListAsync(
             $"""
             select version as "Version", state::text as "State", kind::text as "Kind", title::text as "Title", series::text as "Series",
-                   winners_frame_url::text as "FrameUrl", registration_at as "RegistrationAt", ends_at as "EndsAt", leaves_home_at as "LeavesHomeAt",
+                   registration_at as "RegistrationAt", ends_at as "EndsAt", leaves_home_at as "LeavesHomeAt",
                    passing_percent as "PassingPercent", prizes::text as "Prizes", excluded_countries as "Countries", minimum_episodes as "Minimum",
                    recent_winner_episodes as "Recent", rules_text as "RulesText", entries_closed_at is not null as "EntriesClosed",
-                   (select key::text from assessment.competition_banners b where b.competition_id = {id}) as "BannerKey"
+                   (select p.key::text from assessment.competition_pictures p where p.competition_id = {id} and p.slot = 'banner') as "BannerKey",
+                   (select p.key::text from assessment.competition_pictures p where p.competition_id = {id} and p.slot = 'frame') as "FrameKey"
             from assessment.competitions where id = {id}
             """,
             row => new StoredCompetition(
@@ -47,7 +48,6 @@ internal static class CompetitionStore
                     row.Text("Kind"),
                     row.Text("Title"),
                     row.Text("Series"),
-                    row.TextOrNull("FrameUrl"),
                     row.InstantOrNull("RegistrationAt"),
                     row.InstantOrNull("EndsAt"),
                     row.InstantOrNull("LeavesHomeAt"),
@@ -58,7 +58,8 @@ internal static class CompetitionStore
                     row.Int("Recent"),
                     row.Text("RulesText")),
                 [],
-                CompetitionBannerStore.Address(id, row.TextOrNull("BannerKey")),
+                CompetitionPictureStore.Address(id, PictureSlot.Banner, row.TextOrNull("BannerKey")),
+                CompetitionPictureStore.Address(id, PictureSlot.Frame, row.TextOrNull("FrameKey")),
                 row.Bool("EntriesClosed")),
             ct);
         return found.Count == 0 ? null : found[0] with { Episodes = await EpisodesAsync(tx, id, ct) };
@@ -71,9 +72,9 @@ internal static class CompetitionStore
         var id = (await tx.ScalarAsync<int>(
             $"""
             insert into assessment.competitions
-                (kind, title, series, winners_frame_url, registration_at, ends_at, leaves_home_at, passing_percent, prizes, excluded_countries,
+                (kind, title, series, registration_at, ends_at, leaves_home_at, passing_percent, prizes, excluded_countries,
                  minimum_episodes, recent_winner_episodes, rules_text, state, version, created_at, created_by, updated_at, updated_by)
-            values ({quiz.Kind}, {quiz.Title}, {quiz.Series}, {quiz.WinnersFrameUrl}, {quiz.RegistrationAt}, {quiz.EndsAt},
+            values ({quiz.Kind}, {quiz.Title}, {quiz.Series}, {quiz.RegistrationAt}, {quiz.EndsAt},
                     {quiz.LeavesHomeAt}, {quiz.PassingPercent}, {Json(quiz.Prizes)}::jsonb, {quiz.ExcludedCountries.ToArray()}, {quiz.MinimumEpisodes}, {quiz.RecentWinnerEpisodes}, {quiz.RulesText},
                     'testing', 1,
                     {now}, {token}, {now}, {token})
@@ -84,17 +85,23 @@ internal static class CompetitionStore
         return id;
     }
 
-    /// <summary>Saves the settings as the next version. The kind stays.</summary>
+    /// <summary>Saves the settings as the next version. The kind and the series stay.</summary>
     public static Task<int> UpdateAsync(DbTx tx, int id, Competition quiz, int token, TimeProvider clock, CancellationToken ct) =>
         tx.ExecuteAsync(
             $"""
             update assessment.competitions
-            set title = {quiz.Title}, series = {quiz.Series}, winners_frame_url = {quiz.WinnersFrameUrl},
+            set title = {quiz.Title},
                 registration_at = {quiz.RegistrationAt}, ends_at = {quiz.EndsAt}, leaves_home_at = {quiz.LeavesHomeAt}, passing_percent = {quiz.PassingPercent},
                 prizes = {Json(quiz.Prizes)}::jsonb, excluded_countries = {quiz.ExcludedCountries.ToArray()}, minimum_episodes = {quiz.MinimumEpisodes},
                 recent_winner_episodes = {quiz.RecentWinnerEpisodes}, rules_text = {quiz.RulesText}, version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token}
             where id = {id}
             """,
+            ct);
+
+    /// <summary>What a picked theme gives the quiz besides its pictures, as the next version.</summary>
+    public static Task<int> SetThemeAsync(DbTx tx, int id, string series, string rulesText, int token, TimeProvider clock, CancellationToken ct) =>
+        tx.ExecuteAsync(
+            $"update assessment.competitions set series = {series}, rules_text = {rulesText}, version = version + 1, updated_at = {clock.GetUtcNow()}, updated_by = {token} where id = {id}",
             ct);
 
     /// <summary>The next version of a quiz whose questions changed.</summary>

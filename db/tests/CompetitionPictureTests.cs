@@ -5,11 +5,11 @@ using NUnit.Framework;
 namespace Tsr.Db.Tests;
 
 /// <summary>
-/// The banner of a quiz of our own (/admin/competitions/{id}/banner and the public /competitions/{id}/banner/{key}) against a real database through the API as the limited role
+/// The pictures of a quiz of our own, its banner and its winners frame (/admin/competitions/{id}/pictures/{slot} and the public /competitions/{id}/pictures/{slot}/{key}) against a real database through the API as the limited role
 /// (capabilities/quiz-competition.md). World: 923001 holds quiz:admin (a named grant), 923004 holds nothing.
 /// </summary>
 [TestFixture]
-public sealed class CompetitionBannerTests
+public sealed class CompetitionPictureTests
 {
     private const int Admin = 923001;
     private const int Nobody = 923004;
@@ -58,13 +58,13 @@ public sealed class CompetitionBannerTests
     private async Task<int> Create() => (await Ok(HttpMethod.Post, Route, new JsonObject { ["kind"] = "grand" }))["id"]!.GetValue<int>();
 
     private Task<MembershipTestKit.BytesReply> Upload(int id, byte[] bytes, int? caller = Admin) =>
-        kit.SendBytesAsync(caller, HttpMethod.Put, $"{Route}/{id}/banner", bytes);
+        kit.SendBytesAsync(caller, HttpMethod.Put, $"{Route}/{id}/pictures/banner", bytes);
 
     private async Task<string> Uploaded(int id, byte[] bytes)
     {
         var reply = await Upload(id, bytes);
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Text);
-        return JsonNode.Parse(reply.Text)!["banner_url"]!.GetValue<string>();
+        return JsonNode.Parse(reply.Text)!["url"]!.GetValue<string>();
     }
 
     private Task<MembershipTestKit.BytesReply> Picture(string address) => kit.SendBytesAsync(null, HttpMethod.Get, address);
@@ -81,7 +81,7 @@ public sealed class CompetitionBannerTests
 
         var address = await Uploaded(id, picture);
 
-        Assert.That(address, Does.Match($"^/competitions/{id}/banner/[0-9a-f]{{32}}$"));
+        Assert.That(address, Does.Match($"^/competitions/{id}/pictures/banner/[0-9a-f]{{32}}$"));
         foreach (var path in new[] { $"{Route}/{id}", $"/competitions/{id}/episodes/1", $"/competitions/{id}/rules" })
         {
             Assert.That(await Address(path), Is.EqualTo(address), path);
@@ -104,15 +104,42 @@ public sealed class CompetitionBannerTests
         Assert.That(second, Is.Not.EqualTo(first));
         Assert.That((await Picture(first)).Status, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await Picture(second)).Bytes, Is.EqualTo(Png(mark: 2)));
-        Assert.That((await Picture($"/competitions/{await Create()}/banner/{second[(second.LastIndexOf('/') + 1)..]}")).Status, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await Picture($"/competitions/x/banner/{second[(second.LastIndexOf('/') + 1)..]}")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await Picture($"/competitions/{await Create()}/pictures/banner/{second[(second.LastIndexOf('/') + 1)..]}")).Status, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await Picture($"/competitions/x/pictures/banner/{second[(second.LastIndexOf('/') + 1)..]}")).Status, Is.EqualTo(HttpStatusCode.NotFound));
 
-        var removed = await kit.SendBytesAsync(Admin, HttpMethod.Delete, $"{Route}/{id}/banner");
+        var removed = await kit.SendBytesAsync(Admin, HttpMethod.Delete, $"{Route}/{id}/pictures/banner");
 
-        Assert.That((removed.Status, removed.Text), Is.EqualTo((HttpStatusCode.OK, """{"banner_url":null}""")));
+        Assert.That((removed.Status, removed.Text), Is.EqualTo((HttpStatusCode.OK, """{"url":null}""")));
         Assert.That((await Picture(second)).Status, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await Address($"{Route}/{id}"), Is.Null);
         Assert.That(await Address($"/competitions/{id}/episodes/1"), Is.Null);
+    }
+
+    [Test]
+    public async Task The_winners_frame_is_a_picture_of_its_own_beside_the_banner_with_its_own_refusals()
+    {
+        var id = await Create();
+        var banner = await Uploaded(id, Png(mark: 1));
+
+        var frame = await kit.SendBytesAsync(Admin, HttpMethod.Put, $"{Route}/{id}/pictures/frame", Png(mark: 2));
+
+        Assert.That(frame.Status, Is.EqualTo(HttpStatusCode.OK), frame.Text);
+        var address = JsonNode.Parse(frame.Text)!["url"]!.GetValue<string>();
+        Assert.That(address, Does.Match($"^/competitions/{id}/pictures/frame/[0-9a-f]{{32}}$"));
+        var read = await Ok(HttpMethod.Get, $"{Route}/{id}");
+        Assert.That((read["banner_url"]!.GetValue<string>(), read["winners_frame_url"]!.GetValue<string>()), Is.EqualTo((banner, address)));
+        Assert.That((await Picture(address)).Bytes, Is.EqualTo(Png(mark: 2)));
+        Assert.That((await Picture(address.Replace("/frame/", "/banner/", StringComparison.Ordinal))).Status, Is.EqualTo(HttpStatusCode.NotFound), "a key is its slot's");
+
+        var large = await kit.SendBytesAsync(Admin, HttpMethod.Put, $"{Route}/{id}/pictures/frame", Png(TwoMegabytes + 1));
+        var other = await kit.SendBytesAsync(Admin, HttpMethod.Put, $"{Route}/{id}/pictures/frame", "not a picture"u8.ToArray());
+        Assert.That(large.Text, Is.EqualTo("""{"detail":"The winners frame must be 2 MB or smaller."}"""));
+        Assert.That(other.Text, Is.EqualTo("""{"detail":"The winners frame must be a JPG or PNG picture."}"""));
+        Assert.That((await kit.SendBytesAsync(Admin, HttpMethod.Put, $"{Route}/{id}/pictures/poster", Png())).Status, Is.EqualTo(HttpStatusCode.NotFound));
+
+        await kit.SendBytesAsync(Admin, HttpMethod.Delete, $"{Route}/{id}/pictures/frame");
+        read = await Ok(HttpMethod.Get, $"{Route}/{id}");
+        Assert.That((read["banner_url"]!.GetValue<string>(), read["winners_frame_url"]), Is.EqualTo((banner, (JsonNode?)null)));
     }
 
     [Test]
@@ -148,8 +175,8 @@ public sealed class CompetitionBannerTests
 
         Assert.That((await Upload(id, tooLarge, Nobody)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That((await Upload(id, tooLarge, null)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
-        Assert.That((await kit.SendBytesAsync(Nobody, HttpMethod.Delete, $"{Route}/{id}/banner")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
-        Assert.That((await kit.SendBytesAsync(null, HttpMethod.Delete, $"{Route}/{id}/banner")).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await kit.SendBytesAsync(Nobody, HttpMethod.Delete, $"{Route}/{id}/pictures/banner")).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await kit.SendBytesAsync(null, HttpMethod.Delete, $"{Route}/{id}/pictures/banner")).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
     [Test]
@@ -161,7 +188,7 @@ public sealed class CompetitionBannerTests
         var copy = await Ok(HttpMethod.Post, $"{Route}/{id}/copy", new JsonObject());
 
         var copied = copy["banner_url"]!.GetValue<string>();
-        Assert.That(copied, Does.StartWith($"/competitions/{copy["id"]!.GetValue<int>()}/banner/"));
+        Assert.That(copied, Does.StartWith($"/competitions/{copy["id"]!.GetValue<int>()}/pictures/banner/"));
         Assert.That((await Picture(copied)).Bytes, Is.EqualTo(Png(mark: 3)));
         await Uploaded(id, Png(mark: 4));
         Assert.That((await Picture(copied)).Bytes, Is.EqualTo(Png(mark: 3)), "the copy's picture is its own");
@@ -175,7 +202,7 @@ public sealed class CompetitionBannerTests
         var address = await Uploaded(id, Png());
         // The API's role may read every column but the picture: a read that asks for it fails.
         await TestDatabase.ExecuteAsync(
-            "revoke select on assessment.competition_banners from tsr_app; grant select (competition_id, key, content_type, changed_at, changed_by) on assessment.competition_banners to tsr_app");
+            "revoke select on assessment.competition_pictures from tsr_app; grant select (competition_id, slot, key, content_type, changed_at, changed_by) on assessment.competition_pictures to tsr_app");
         try
         {
             foreach (var path in new[] { $"{Route}/{id}", $"/competitions/{id}/episodes/1", $"/competitions/{id}/rules", Route, "/quiz/info" })
@@ -187,7 +214,7 @@ public sealed class CompetitionBannerTests
         }
         finally
         {
-            await TestDatabase.ExecuteAsync("grant select on assessment.competition_banners to tsr_app");
+            await TestDatabase.ExecuteAsync("grant select on assessment.competition_pictures to tsr_app");
         }
     }
 }

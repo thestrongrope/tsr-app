@@ -3,7 +3,7 @@ using NUnit.Framework;
 namespace Tsr.Assessment.Api.Domain;
 
 [TestFixture]
-public sealed class BannerImageTests
+public sealed class PictureImageTests
 {
     private const string NoPicture = "The banner must be a JPG or PNG picture.";
     private const string TooWide = "The banner must be at most 4000 pixels wide and 4000 pixels high.";
@@ -27,10 +27,18 @@ public sealed class BannerImageTests
     [Test]
     public void A_png_and_a_jpeg_are_told_by_their_content()
     {
-        Assert.That(BannerImage.ContentType(Png(1600, 400)).Value, Is.EqualTo("image/png"));
-        Assert.That(BannerImage.ContentType(Jpeg(1600, 400)).Value, Is.EqualTo("image/jpeg"));
-        Assert.That(BannerImage.ContentType(Jpeg(1600, 400, 0xC2)).Value, Is.EqualTo("image/jpeg"));
-        Assert.That(BannerImage.ContentType(Png(4000, 4000)).Value, Is.EqualTo("image/png"));
+        Assert.That(PictureImage.ContentType(Png(1600, 400), "The banner").Value, Is.EqualTo("image/png"));
+        Assert.That(PictureImage.ContentType(Jpeg(1600, 400), "The banner").Value, Is.EqualTo("image/jpeg"));
+        Assert.That(PictureImage.ContentType(Jpeg(1600, 400, 0xC2), "The banner").Value, Is.EqualTo("image/jpeg"));
+        Assert.That(PictureImage.ContentType(Png(4000, 4000), "The banner").Value, Is.EqualTo("image/png"));
+    }
+
+    [Test]
+    public void A_refusal_names_the_picture_of_its_slot()
+    {
+        Assert.That(PictureImage.ContentType([], PictureSlot.Name("frame")!).Error, Is.EqualTo("The winners frame must be a JPG or PNG picture."));
+        Assert.That(PictureImage.TooLarge(PictureSlot.Name("banner")!), Is.EqualTo("The banner must be 2 MB or smaller."));
+        Assert.That(PictureSlot.Name("poster"), Is.Null);
     }
 
     [Test]
@@ -52,7 +60,7 @@ public sealed class BannerImageTests
 
         foreach (var bytes in others)
         {
-            Assert.That(BannerImage.ContentType(bytes).Error, Is.EqualTo(NoPicture), Convert.ToHexString(bytes));
+            Assert.That(PictureImage.ContentType(bytes, "The banner").Error, Is.EqualTo(NoPicture), Convert.ToHexString(bytes));
         }
     }
 
@@ -61,7 +69,7 @@ public sealed class BannerImageTests
     {
         foreach (var bytes in new[] { Png(4001, 400), Png(400, 4001), Png(int.MaxValue, 400), Jpeg(4001, 400), Jpeg(400, 60000) })
         {
-            Assert.That(BannerImage.ContentType(bytes).Error, Is.EqualTo(TooWide), Convert.ToHexString(bytes));
+            Assert.That(PictureImage.ContentType(bytes, "The banner").Error, Is.EqualTo(TooWide), Convert.ToHexString(bytes));
         }
     }
 }

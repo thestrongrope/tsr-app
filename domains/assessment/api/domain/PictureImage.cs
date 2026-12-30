@@ -4,28 +4,28 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>
-/// What a quiz banner may be: a PNG or JPEG told by its content, at most 2 MB and 4000 pixels on each side. Only the header is read, which holds the size, so
-/// a small file that would open as a huge picture is refused without decoding it. A file with a good header and a broken rest passes: the app then shows the title alone. Pure.
+/// What a quiz's or a theme's picture may be: a PNG or JPEG told by its content, at most 2 MB and 4000 pixels on each side. Only the header is read, which holds the size, so
+/// a small file that would open as a huge picture is refused without decoding it. A file with a good header and a broken rest passes: the app then shows what it shows without one. Pure.
 /// </summary>
-internal static class BannerImage
+internal static class PictureImage
 {
     public const int MaxBytes = 2 * 1024 * 1024;
     public const int MaxSide = 4000;
-    public const string TooLarge = "The banner must be 2 MB or smaller.";
-    private const string NoPicture = "The banner must be a JPG or PNG picture.";
+    public static string TooLarge(string name) => $"{name} must be 2 MB or smaller.";
 
-    public static Result<string> ContentType(ReadOnlySpan<byte> bytes)
+    /// <param name="name">The picture as a refusal names it (domain/PictureSlot.cs).</param>
+    public static Result<string> ContentType(ReadOnlySpan<byte> bytes, string name)
     {
         var (type, size) = bytes.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
             ? ("image/png", PngSize(bytes))
             : ("image/jpeg", JpegSize(bytes));
         if (size is not var (width, height) || width == 0 || height == 0)
         {
-            return Result.Fail<string>(NoPicture);
+            return Result.Fail<string>($"{name} must be a JPG or PNG picture.");
         }
 
         return width > MaxSide || height > MaxSide
-            ? Result.Fail<string>($"The banner must be at most {MaxSide} pixels wide and {MaxSide} pixels high.")
+            ? Result.Fail<string>($"{name} must be at most {MaxSide} pixels wide and {MaxSide} pixels high.")
             : Result.Ok(type);
     }
 

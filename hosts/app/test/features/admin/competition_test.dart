@@ -15,6 +15,7 @@ import 'package:the_strong_rope/features/admin/repositories/competition_reposito
 import 'package:the_strong_rope/features/admin/screens/competition_edit_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/competition_questions_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/competition_run_screen.dart';
+import 'package:the_strong_rope/features/admin/screens/competition_themes_screen.dart';
 import 'package:the_strong_rope/features/admin/screens/quiz_winners_reveal_screen.dart';
 import 'package:the_strong_rope/features/admin/widgets/competition_list.dart';
 
@@ -26,11 +27,17 @@ Competition _quiz({
   String? endsAt,
   String state = 'testing',
   String? bannerUrl,
+  String? winnersFrameUrl,
+  String series = '',
+  String rulesText = '',
+  String title = 'Synthetic quiz',
 }) => Competition(
   id: 7,
   kind: kind,
-  title: 'Synthetic quiz',
-  series: 'S1',
+  title: title,
+  series: series,
+  rulesText: rulesText,
+  winnersFrameUrl: winnersFrameUrl,
   passingPercent: 100,
   recentWinnerEpisodes: 2,
   state: state,
@@ -115,16 +122,98 @@ class _FakeRepository implements CompetitionRepository {
   final uploaded = <Uint8List>[];
 
   @override
-  Future<String?> uploadBanner(int id, Uint8List bytes) async {
+  Future<String?> uploadPicture(int id, String slot, Uint8List bytes) async {
     if (failUpload != null) throw failUpload!;
     uploaded.add(bytes);
-    return '/competitions/$id/banner/key${uploaded.length}';
+    calls.add('upload $slot $id');
+    return '/competitions/$id/pictures/$slot/key${uploaded.length}';
   }
 
   @override
-  Future<String?> removeBanner(int id) async {
-    calls.add('remove banner $id');
+  Future<String?> removePicture(int id, String slot) async {
+    calls.add('remove $slot $id');
     return null;
+  }
+
+  var stock = <CompetitionTheme>[];
+
+  @override
+  Future<List<CompetitionTheme>> themes() async => stock;
+
+  @override
+  Future<CompetitionTheme> createTheme(String name, String rulesText) async {
+    if (failSave != null) throw failSave!;
+    calls.add('create theme $name');
+    final theme = CompetitionTheme(
+      id: 3,
+      version: 1,
+      name: name,
+      rulesText: rulesText,
+    );
+    stock = [...stock, theme];
+    return theme;
+  }
+
+  @override
+  Future<CompetitionTheme> saveTheme(
+    int id, {
+    required int version,
+    required String name,
+    required String rulesText,
+  }) async {
+    calls.add('save theme $id $version $name');
+    return CompetitionTheme(
+      id: id,
+      version: version + 1,
+      name: name,
+      rulesText: rulesText,
+    );
+  }
+
+  @override
+  Future<void> removeTheme(int id) async {
+    calls.add('remove theme $id');
+    stock = [
+      for (final theme in stock)
+        if (theme.id != id) theme,
+    ];
+  }
+
+  @override
+  Future<String?> uploadThemePicture(
+    int id,
+    String slot,
+    Uint8List bytes,
+  ) async {
+    calls.add('upload theme $slot $id');
+    return '/competition-themes/$id/pictures/$slot/key';
+  }
+
+  @override
+  Future<String?> removeThemePicture(int id, String slot) async {
+    calls.add('remove theme $slot $id');
+    return null;
+  }
+
+  @override
+  Future<Competition> pickTheme(
+    int id, {
+    required int version,
+    required int? themeId,
+    required bool replace,
+  }) async {
+    if (failSave != null) throw failSave!;
+    calls.add('pick $version $themeId $replace');
+    final theme = stock.where((t) => t.id == themeId).firstOrNull;
+    return quiz = _quiz(
+      version: version + 1,
+      series: theme?.name ?? '',
+      rulesText: theme?.rulesText ?? quiz.rulesText,
+      bannerUrl: theme == null ? quiz.bannerUrl : '/competitions/7/b',
+      winnersFrameUrl: theme == null
+          ? quiz.winnersFrameUrl
+          : '/competitions/7/f',
+    );
   }
 
   @override
@@ -361,6 +450,9 @@ void main() {
     expect(body['rules_text'], '');
     expect(body.keys, isNot(contains('colors')));
     expect(body.keys, isNot(contains('banner_url')));
+    // The series is the picked theme's name and the frame a picture: a save carries neither.
+    expect(body.keys, isNot(contains('series')));
+    expect(body.keys, isNot(contains('winners_frame_url')));
     expect(find.textContaining('Nothing is missing'), findsOneWidget);
   });
 
@@ -540,7 +632,8 @@ void main() {
     expect(find.text('Saved.'), findsOneWidget);
   });
 
-  Widget runScreen() => CompetitionRunScreen(quiz: _quiz(missing: const []));
+  Widget runScreen() =>
+      CompetitionRunScreen(quiz: _quiz(missing: const []), framePath: null);
 
   testWidgets('make live asks first and says members get a notification', (
     tester,
@@ -652,6 +745,7 @@ void main() {
       repo,
       CompetitionRunScreen(
         quiz: _quiz(kind: megaKind, endsAt: '2099-01-06T21:00:00+05:30'),
+        framePath: null,
       ),
     );
 
@@ -771,7 +865,7 @@ void main() {
       ]);
       expect(
         _bannerAddress(tester),
-        '${AppConstants.baseUrl}/competitions/7/banner/key1',
+        '${AppConstants.baseUrl}/competitions/7/pictures/banner/key1',
       );
       expect(find.text('Replace picture'), findsOneWidget);
       expect(find.text('Not yet saved'), findsOneWidget);
@@ -793,7 +887,8 @@ void main() {
 
         expect(repo.calls, ['remove banner 7']);
         expect(_key('competition-banner-preview'), findsNothing);
-        expect(find.text('Choose picture'), findsOneWidget);
+        // The banner's button and the winners frame's.
+        expect(find.text('Choose picture'), findsNWidgets(2));
       },
     );
 
@@ -830,6 +925,198 @@ void main() {
 
       expect(find.text('The banner must be 2 MB or smaller.'), findsOneWidget);
       expect(repo.uploaded, isEmpty);
+    });
+  });
+
+  group('themes', () {
+    const editor = CompetitionEditScreen(id: 7);
+    const theme = CompetitionTheme(
+      id: 3,
+      version: 4,
+      name: 'Kull-e-Iman',
+      rulesText: 'Theme rules.',
+    );
+
+    Future<void> choose(WidgetTester tester, String name) async {
+      await _tap(tester, 'competition-theme');
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    String typed(WidgetTester tester, String key) => tester
+        .widget<EditableText>(
+          find.descendant(of: _key(key), matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+
+    testWidgets(
+      'a pick with something to lose asks first, and Cancel changes nothing',
+      (tester) async {
+        final repo = _FakeRepository()
+          ..stock = [theme]
+          ..quiz = _quiz(bannerUrl: '/competitions/7/pictures/banner/old');
+        await _open(tester, repo, editor);
+        expect(_key('competition-series'), findsNothing);
+        expect(find.textContaining('(https)'), findsNothing);
+        await _type(tester, 'competition-title', 'Not yet saved');
+
+        await choose(tester, 'Kull-e-Iman');
+        expect(
+          find.text(
+            "Replace this quiz's banner, winners frame and rules text "
+            'with those of Kull-e-Iman?',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(repo.calls, isEmpty);
+        expect(find.text('No theme'), findsOneWidget);
+
+        await choose(tester, 'Kull-e-Iman');
+        await _tap(tester, 'competition-confirm');
+
+        expect(repo.calls, ['pick 1 3 true']);
+        expect(find.text('Kull-e-Iman'), findsOneWidget);
+        expect(typed(tester, 'competition-rules-text'), 'Theme rules.');
+        expect(typed(tester, 'competition-title'), 'Not yet saved');
+        expect(
+          _bannerAddress(tester),
+          '${AppConstants.baseUrl}/competitions/7/b',
+        );
+        expect(_key('competition-frame-preview'), findsOneWidget);
+
+        await _tap(tester, 'competition-save');
+        expect(repo.saved!['version'], 2);
+        expect(repo.saved!['title'], 'Not yet saved');
+      },
+    );
+
+    testWidgets('rules text typed and not saved counts as something to lose', (
+      tester,
+    ) async {
+      final repo = _FakeRepository()..stock = [theme];
+      await _open(tester, repo, editor);
+      await _type(tester, 'competition-rules-text', 'Typed.');
+
+      await choose(tester, 'Kull-e-Iman');
+
+      expect(find.textContaining('with those of Kull-e-Iman?'), findsOneWidget);
+    });
+
+    testWidgets('an empty quiz is not asked, and No theme asks nothing', (
+      tester,
+    ) async {
+      final repo = _FakeRepository()..stock = [theme];
+      await _open(tester, repo, editor);
+
+      await choose(tester, 'Kull-e-Iman');
+      expect(repo.calls, ['pick 1 3 false']);
+      await _type(tester, 'competition-rules-text', 'Typed.');
+      await choose(tester, 'No theme');
+
+      expect(repo.calls.last, 'pick 2 null false');
+      expect(typed(tester, 'competition-rules-text'), 'Typed.');
+    });
+
+    testWidgets('a refused pick is shown', (tester) async {
+      final repo = _FakeRepository()
+        ..stock = [theme]
+        ..failSave = const ApiException('Theme not found', 404);
+      await _open(tester, repo, editor);
+
+      await choose(tester, 'Kull-e-Iman');
+
+      expect(find.text('Theme not found'), findsOneWidget);
+    });
+
+    testWidgets('the winners frame is chosen as the banner is', (tester) async {
+      final repo = _FakeRepository();
+      _chooser(Uint8List.fromList([1]));
+      await _open(tester, repo, editor);
+
+      await _tap(tester, 'competition-frame-choose');
+      expect(repo.calls, ['upload frame 7']);
+      expect(_key('competition-frame-preview'), findsOneWidget);
+      await _tap(tester, 'competition-frame-remove');
+
+      expect(repo.calls.last, 'remove frame 7');
+      expect(_key('competition-frame-preview'), findsNothing);
+    });
+
+    testWidgets('a theme is added, given pictures, changed and removed', (
+      tester,
+    ) async {
+      final repo = _FakeRepository();
+      _chooser(Uint8List.fromList([1]));
+      await _open(tester, repo, const CompetitionThemesScreen());
+
+      await _tap(tester, 'theme-new');
+      // Pictures belong to a saved theme.
+      expect(_key('theme-banner-choose'), findsNothing);
+      await _type(tester, 'theme-name', 'Panah-e-Kayenaat');
+      await _type(tester, 'theme-rules', 'Its rules.');
+      await _tap(tester, 'theme-save');
+      await _tap(tester, 'theme-banner-choose');
+      await _tap(tester, 'theme-frame-choose');
+      await _type(tester, 'theme-name', 'Shahzadi-e-Kaunain');
+      await _tap(tester, 'theme-save');
+
+      expect(repo.calls, [
+        'create theme Panah-e-Kayenaat',
+        'upload theme banner 3',
+        'upload theme frame 3',
+        'save theme 3 1 Shahzadi-e-Kaunain',
+      ]);
+
+      await _tap(tester, 'theme-remove');
+      expect(
+        find.text('Quizzes that already use this theme stay as they are.'),
+        findsOneWidget,
+      );
+      await _tap(tester, 'competition-confirm');
+
+      expect(repo.calls.last, 'remove theme 3');
+      expect(_key('theme-new'), findsOneWidget);
+    });
+
+    testWidgets('the list of quizzes leads to the themes', (tester) async {
+      final repo = _FakeRepository()..stock = [theme];
+      await _open(
+        tester,
+        repo,
+        const Scaffold(body: SingleChildScrollView(child: CompetitionList())),
+      );
+
+      await _tap(tester, 'competition-themes');
+
+      expect(find.text('Kull-e-Iman'), findsOneWidget);
+    });
+
+    testWidgets("the reveal is shown in the quiz's own frame", (tester) async {
+      final repo = _FakeRepository()
+        ..running = _run(state: 'live', ended: true, winners: true);
+      await _open(
+        tester,
+        repo,
+        CompetitionRunScreen(
+          quiz: _quiz(missing: const []),
+          framePath: '/competitions/7/pictures/frame/key',
+        ),
+      );
+
+      await _tap(tester, 'run-show');
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<QuizWinnersRevealScreen>(
+              find.byType(QuizWinnersRevealScreen),
+            )
+            .frameUrl,
+        '${AppConstants.baseUrl}/competitions/7/pictures/frame/key',
+      );
     });
   });
 }

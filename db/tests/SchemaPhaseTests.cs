@@ -26,15 +26,16 @@ public sealed class SchemaPhaseTests
         "identity.app_connections", "identity.app_connection_keys", "classes.syllabus_copy_requests",
         "assessment.competitions", "assessment.competition_episodes", "assessment.competition_questions",
         "assessment.competition_entries", "assessment.competition_winners", "assessment.competition_left_out",
-        "assessment.competition_banners",
+        "assessment.competition_pictures", "assessment.competition_themes", "assessment.competition_theme_pictures",
     ];
 
     private const string History = "__ef_migrations_history";
 
     private static readonly string[] ExpectedDeleteActions =
     [
-        "FK_competition_banners_competitions_competition_id c", "FK_competition_entries_competition_episodes_episode_id c", "FK_competition_episodes_competitions_competition_id c",
-        "FK_competition_left_out_competitions_competition_id c", "FK_competition_questions_competition_episodes_episode_id c",
+        "FK_competition_entries_competition_episodes_episode_id c", "FK_competition_episodes_competitions_competition_id c",
+        "FK_competition_left_out_competitions_competition_id c", "FK_competition_pictures_competitions_competition_id c", "FK_competition_questions_competition_episodes_episode_id c",
+        "FK_competition_theme_pictures_competition_themes_theme_id c",
         "FK_competition_winners_competitions_competition_id c",
         "fk_notifier_sent_run c", "fk_syllabus_level r", "fk_user_notifications_notification c",
     ];

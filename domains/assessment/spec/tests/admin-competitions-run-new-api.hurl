@@ -45,7 +45,7 @@ episode: jsonpath "$.episodes[0].id"
 PUT {{base_url}}/admin/competitions/{{quiz}}
 Authorization: {{auth_sheets_quiz}}
 {
-  "version": 1, "title": "Synthetic run", "series": "S1", "winners_frame_url": null,
+  "version": 1, "title": "Synthetic run",
   "registration_at": "2098-01-01T09:00:00+05:30", "ends_at": "2099-12-31T22:00:00+05:30", "leaves_home_at": null,
   "passing_percent": 50, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": [], "minimum_episodes": null,
   "recent_winner_episodes": 0, "rules_text": "Synthetic words.",

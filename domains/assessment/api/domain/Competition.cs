@@ -12,7 +12,6 @@ internal sealed record Competition(
     string Kind,
     string Title,
     string Series,
-    string? WinnersFrameUrl,
     DateTimeOffset? RegistrationAt,
     DateTimeOffset? EndsAt,
     DateTimeOffset? LeavesHomeAt,
@@ -33,7 +32,7 @@ internal sealed record Competition(
     public const string DailyPrize = "Daily";
 
     public static Competition New(string kind) =>
-        new(kind, string.Empty, string.Empty, null, null, null, null, 100, [], [], null);
+        new(kind, string.Empty, string.Empty, null, null, null, 100, [], [], null);
 }
 
 /// <summary>An episode of a quiz. <paramref name="Id"/> is null for one that is not saved yet.</summary>
@@ -49,8 +48,6 @@ internal sealed record EpisodeInput(int? Id, string? StartsAt);
 internal sealed record CompetitionInput(
     int? Version,
     string? Title,
-    string? Series,
-    string? WinnersFrameUrl,
     string? RegistrationAt,
     string? EndsAt,
     string? LeavesHomeAt,
@@ -76,8 +73,6 @@ internal sealed record QuestionsInput(int? Version, IReadOnlyList<CompetitionQue
 internal static class CompetitionCheck
 {
     private const int MaxTitle = 200;
-    private const int MaxSeries = 100;
-    private const int MaxAddress = 2000;
     private const int MaxCountries = 250;
     private const int MaxCountry = 100;
     private const int FirstYear = 2000;
@@ -91,7 +86,7 @@ internal static class CompetitionCheck
     private const int MinOptions = 2;
     private const int MaxOptions = 6;
     private const int MaxRecentWinnerEpisodes = 30;
-    private const int MaxRulesText = 5000;
+    internal const int MaxRulesText = 5000;
 
     public static Result<CompetitionSave> Settings(string kind, CompetitionInput input)
     {
@@ -101,7 +96,7 @@ internal static class CompetitionCheck
         var episodes = Episodes(kind, input.Episodes, ends.Value);
         var error = (input.Version is null ? "version is required" : null)
             ?? registration.Error ?? ends.Error ?? leaves.Error ?? episodes.Error
-            ?? Texts(input) ?? Scoring(input) ?? Prizes(kind, input.Prizes) ?? Countries(input.ExcludedCountries) ?? Recent(input);
+            ?? Text(input.Title, MaxTitle, "The title") ?? Scoring(input) ?? Prizes(kind, input.Prizes) ?? Countries(input.ExcludedCountries) ?? Recent(input);
         if (error is not null)
         {
             return Result.Fail<CompetitionSave>(error);
@@ -110,8 +105,8 @@ internal static class CompetitionCheck
         var settings = new Competition(
             kind,
             input.Title?.Trim() ?? string.Empty,
-            input.Series?.Trim() ?? string.Empty,
-            Filled(input.WinnersFrameUrl),
+            // The series is the name of the picked theme; a save does not carry it.
+            string.Empty,
             registration.Value,
             ends.Value,
             leaves.Value,
@@ -166,10 +161,8 @@ internal static class CompetitionCheck
     private static bool Fits(string? text, int max) =>
         !string.IsNullOrWhiteSpace(text) && text.Length <= max && !text.Contains('\0', StringComparison.Ordinal);
 
-    private static string? Filled(string? text) => string.IsNullOrEmpty(text) ? null : text;
-
     // The database refuses a NUL, so it is refused here with the field's name.
-    private static string? Optional(string? text, int max, string name)
+    internal static string? Text(string? text, int max, string name)
     {
         if (text?.Length > max)
         {
@@ -179,17 +172,10 @@ internal static class CompetitionCheck
         return text is not null && text.Contains('\0', StringComparison.Ordinal) ? $"{name} holds a character that cannot be saved." : null;
     }
 
-    private static string? Picture(string? address, string name) =>
-        Optional(address, MaxAddress, name) ?? (Filled(address) is null || QuizOverview.HttpsAddress(address) is not null ? null : $"{name} must be an https address.");
-
-    private static string? Texts(CompetitionInput input) =>
-        Optional(input.Title, MaxTitle, "The title") ?? Optional(input.Series, MaxSeries, "The series")
-        ?? Picture(input.WinnersFrameUrl, "The winners frame picture");
-
     private static string? Recent(CompetitionInput input) =>
         input.RecentWinnerEpisodes is not (>= 0 and <= MaxRecentWinnerEpisodes)
             ? $"Past episodes whose winners are left out: give a number from 0 to {MaxRecentWinnerEpisodes}."
-            : Optional(input.RulesText, MaxRulesText, "The added rules text");
+            : Text(input.RulesText, MaxRulesText, "The added rules text");
 
     private static (DateTimeOffset? Value, string? Error) Time(string? text, string field)
     {
@@ -261,7 +247,7 @@ internal static class CompetitionCheck
         countries is null ? null
         : countries.Any(c => c is null) ? "excluded_countries must be a list of country names"
         : countries.Count > MaxCountries ? $"There can be at most {MaxCountries} excluded countries."
-        : countries.Select(c => Optional(c, MaxCountry, "An excluded country")).FirstOrDefault(e => e is not null);
+        : countries.Select(c => Text(c, MaxCountry, "An excluded country")).FirstOrDefault(e => e is not null);
 
     private static Result<IReadOnlyList<CompetitionEpisode>> Episodes(string kind, IReadOnlyList<EpisodeInput?>? sent, DateTimeOffset? ends)
     {

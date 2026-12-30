@@ -265,8 +265,6 @@ internal sealed class CompetitionRow
 
     public string Series { get; set; } = string.Empty;
 
-    public string? WinnersFrameUrl { get; set; }
-
     public DateTimeOffset? RegistrationAt { get; set; }
 
     public DateTimeOffset? EndsAt { get; set; }
@@ -394,10 +392,46 @@ internal sealed class CompetitionLeftOutRow
     public int ChangedBy { get; set; }
 }
 
-/// <summary>The picture of a quiz of our own, apart from the quiz so that no read of it loads the bytes.</summary>
-internal sealed class CompetitionBannerRow
+/// <summary>A picture of a quiz of our own (<c>Slot</c> is <c>banner</c> or <c>frame</c>), apart from the quiz so that no read of it loads the bytes.</summary>
+internal sealed class CompetitionPictureRow
 {
     public int CompetitionId { get; set; }
+
+    public required string Slot { get; set; }
+
+    public required string Key { get; set; }
+
+    public required string ContentType { get; set; }
+
+    public required byte[] Image { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+
+    public int ChangedBy { get; set; }
+}
+
+/// <summary>A quiz theme: what a quiz that picks it takes a copy of. <c>Version</c> counts the saves.</summary>
+internal sealed class CompetitionThemeRow
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string RulesText { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public int UpdatedBy { get; set; }
+}
+
+/// <summary>A picture of a theme, as <see cref="CompetitionPictureRow"/> is of a quiz.</summary>
+internal sealed class CompetitionThemePictureRow
+{
+    public int ThemeId { get; set; }
+
+    public required string Slot { get; set; }
 
     public required string Key { get; set; }
 

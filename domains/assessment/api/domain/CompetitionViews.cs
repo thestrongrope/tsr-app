@@ -53,8 +53,8 @@ internal sealed record OverviewView(
     int CanAnswer,
     IReadOnlyList<OverviewEpisode> Episodes);
 
-/// <summary>The answer of an upload or a removal: the banner's address now, or null.</summary>
-internal sealed record BannerBody(string? BannerUrl);
+/// <summary>The answer of an upload or a removal: the picture's address now, or null.</summary>
+internal sealed record PictureBody(string? Url);
 
 internal sealed record RunWinner(int Place, int Token, string Name, string City, bool Passes);
 

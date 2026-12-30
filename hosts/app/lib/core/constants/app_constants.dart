@@ -124,12 +124,19 @@ class AppConstants {
   static String quizEntryEndpoint(int id, int episode) =>
       '/competitions/$id/episodes/$episode/entry';
   static String quizRulesEndpoint(int id) => '/competitions/$id/rules';
-  static String competitionBannerEndpoint(int id) =>
-      '/admin/competitions/$id/banner';
+  static String competitionPictureEndpoint(int id, String slot) =>
+      '/admin/competitions/$id/pictures/$slot';
+  static String competitionThemeOfQuizEndpoint(int id) =>
+      '/admin/competitions/$id/theme';
+  static const String competitionThemesEndpoint = '/admin/competition-themes';
+  static String competitionThemeEndpoint(int id) =>
+      '/admin/competition-themes/$id';
+  static String competitionThemePictureEndpoint(int id, String slot) =>
+      '/admin/competition-themes/$id/pictures/$slot';
 
-  /// The server's limit on a banner; checked here too, so that a much larger
+  /// The server's limit on a quiz picture; checked here too, so that a much larger
   /// file is not sent only to be cut off.
-  static const int quizBannerMaxBytes = 2 * 1024 * 1024;
+  static const int quizPictureMaxBytes = 2 * 1024 * 1024;
 
   static String competitionCopyEndpoint(int id) =>
       '/admin/competitions/$id/copy';

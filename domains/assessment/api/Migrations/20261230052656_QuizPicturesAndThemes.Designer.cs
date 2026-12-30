@@ -12,8 +12,8 @@ using Tsr.Assessment.Api;
 namespace Tsr.Assessment.Api.Migrations
 {
     [DbContext(typeof(AssessmentContext))]
-    [Migration("20261229155048_QuizCompetitionBanners")]
-    partial class QuizCompetitionBanners
+    [Migration("20261230052656_QuizPicturesAndThemes")]
+    partial class QuizPicturesAndThemes
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -26,40 +26,6 @@ namespace Tsr.Assessment.Api.Migrations
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
-
-            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionBannerRow", b =>
-                {
-                    b.Property<int>("CompetitionId")
-                        .HasColumnType("integer")
-                        .HasColumnName("competition_id");
-
-                    b.Property<DateTimeOffset>("ChangedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("changed_at");
-
-                    b.Property<int>("ChangedBy")
-                        .HasColumnType("integer")
-                        .HasColumnName("changed_by");
-
-                    b.Property<string>("ContentType")
-                        .IsRequired()
-                        .HasColumnType("citext")
-                        .HasColumnName("content_type");
-
-                    b.Property<byte[]>("Image")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("image");
-
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasColumnType("citext")
-                        .HasColumnName("key");
-
-                    b.HasKey("CompetitionId");
-
-                    b.ToTable("competition_banners", "assessment");
-                });
 
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEntryRow", b =>
                 {
@@ -125,6 +91,10 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
+                    b.Property<DateTimeOffset?>("WarnedFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("warned_for");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompetitionId", "Number")
@@ -159,6 +129,47 @@ namespace Tsr.Assessment.Api.Migrations
                     b.HasKey("CompetitionId", "Token");
 
                     b.ToTable("competition_left_out", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionPictureRow", b =>
+                {
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<string>("Slot")
+                        .HasColumnType("citext")
+                        .HasColumnName("slot");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("content_type");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("image");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("key");
+
+                    b.HasKey("CompetitionId", "Slot");
+
+                    b.ToTable("competition_pictures", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("competition_pictures_slot", "slot in ('banner', 'frame')");
+                        });
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionQuestionRow", b =>
@@ -225,6 +236,10 @@ namespace Tsr.Assessment.Api.Migrations
                     b.Property<DateTimeOffset?>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
+
+                    b.Property<DateTimeOffset?>("EntriesClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entries_closed_at");
 
                     b.PrimitiveCollection<string[]>("ExcludedCountries")
                         .IsRequired()
@@ -297,13 +312,90 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("version");
 
-                    b.Property<string>("WinnersFrameUrl")
-                        .HasColumnType("citext")
-                        .HasColumnName("winners_frame_url");
-
                     b.HasKey("Id");
 
                     b.ToTable("competitions", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionThemePictureRow", b =>
+                {
+                    b.Property<int>("ThemeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("theme_id");
+
+                    b.Property<string>("Slot")
+                        .HasColumnType("citext")
+                        .HasColumnName("slot");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("content_type");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("image");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("key");
+
+                    b.HasKey("ThemeId", "Slot");
+
+                    b.ToTable("competition_theme_pictures", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("competition_theme_pictures_slot", "slot in ('banner', 'frame')");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionThemeRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<string>("RulesText")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("rules_text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UpdatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("competition_themes_name");
+
+                    b.ToTable("competition_themes", "assessment");
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionWinnerRow", b =>
@@ -1024,15 +1116,6 @@ namespace Tsr.Assessment.Api.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionBannerRow", b =>
-                {
-                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
-                        .WithOne()
-                        .HasForeignKey("Tsr.Assessment.Api.CompetitionBannerRow", "CompetitionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEntryRow", b =>
                 {
                     b.HasOne("Tsr.Assessment.Api.CompetitionEpisodeRow", null)
@@ -1060,11 +1143,29 @@ namespace Tsr.Assessment.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionPictureRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionQuestionRow", b =>
                 {
                     b.HasOne("Tsr.Assessment.Api.CompetitionEpisodeRow", null)
                         .WithMany()
                         .HasForeignKey("EpisodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionThemePictureRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionThemeRow", null)
+                        .WithMany()
+                        .HasForeignKey("ThemeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

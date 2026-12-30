@@ -68,7 +68,7 @@ jsonpath "$.missing" count == 5
 PUT {{base_url}}/admin/competitions/{{grand}}
 Authorization: {{auth_sheets_quiz}}
 {
-  "version": 1, "title": "Synthetic Grand", "series": "S1", "winners_frame_url": null,
+  "version": 1, "title": "Synthetic Grand",
   "registration_at": "2027-01-01T09:00:00+05:30", "ends_at": "2027-01-02T22:00:00+05:30", "leaves_home_at": "2027-01-05T00:00:00+05:30",
   "passing_percent": 80, "recent_winner_episodes": 2, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": ["Cuba"], "minimum_episodes": null,
   "episodes": [{"id": {{episode}}, "starts_at": "2027-01-02T21:00:00+05:30"}]
@@ -119,15 +119,15 @@ jsonpath "$.episodes[0].question_count" == 1
 body not contains "correct_option"
 
 # 5a. The banner: quiz:admin only; a picture told by its content; served to anyone at an address that goes with the picture
-PUT {{base_url}}/admin/competitions/{{grand}}/banner
+PUT {{base_url}}/admin/competitions/{{grand}}/pictures/banner
 Authorization: {{auth_sheets_plain}}
 base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAIAAAB2XpiaAAAADUlEQVR4nGNYZ+QERwAfMQSJrHH31AAAAABJRU5ErkJggg==;
 HTTP 403
 
-DELETE {{base_url}}/admin/competitions/{{grand}}/banner
+DELETE {{base_url}}/admin/competitions/{{grand}}/pictures/banner
 HTTP 401
 
-PUT {{base_url}}/admin/competitions/{{grand}}/banner
+PUT {{base_url}}/admin/competitions/{{grand}}/pictures/banner
 Authorization: {{auth_sheets_quiz}}
 Content-Type: application/octet-stream
 base64,bm8gcGljdHVyZQ==;
@@ -135,13 +135,13 @@ HTTP 422
 [Asserts]
 jsonpath "$.detail" == "The banner must be a JPG or PNG picture."
 
-PUT {{base_url}}/admin/competitions/{{grand}}/banner
+PUT {{base_url}}/admin/competitions/{{grand}}/pictures/banner
 Authorization: {{auth_sheets_quiz}}
 Content-Type: application/octet-stream
 base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAIAAAB2XpiaAAAADUlEQVR4nGNYZ+QERwAfMQSJrHH31AAAAABJRU5ErkJggg==;
 HTTP 200
 [Captures]
-banner: jsonpath "$.banner_url"
+banner: jsonpath "$.url"
 
 GET {{base_url}}{{banner}}
 HTTP 200
@@ -157,13 +157,73 @@ HTTP 200
 [Asserts]
 jsonpath "$.banner_url" == "{{banner}}"
 
-DELETE {{base_url}}/admin/competitions/{{grand}}/banner
+DELETE {{base_url}}/admin/competitions/{{grand}}/pictures/banner
 Authorization: {{auth_sheets_quiz}}
 HTTP 200
 [Asserts]
-jsonpath "$.banner_url" == null
+jsonpath "$.url" == null
 
 GET {{base_url}}{{banner}}
+HTTP 404
+
+# 5b. Themes: quiz:admin only; a quiz that picks one takes copies, and is asked before anything of its own is replaced
+GET {{base_url}}/admin/competition-themes
+Authorization: {{auth_sheets_plain}}
+HTTP 403
+
+POST {{base_url}}/admin/competition-themes
+Authorization: {{auth_sheets_quiz}}
+{"name": "Synthetic theme {{grand}}", "rules_text": "Theme rules."}
+HTTP 200
+[Captures]
+theme: jsonpath "$.id"
+[Asserts]
+jsonpath "$.version" == 1
+jsonpath "$.banner_url" == null
+jsonpath "$.frame_url" == null
+
+PUT {{base_url}}/admin/competition-themes/{{theme}}/pictures/frame
+Authorization: {{auth_sheets_quiz}}
+Content-Type: application/octet-stream
+base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAIAAAB2XpiaAAAADUlEQVR4nGNYZ+QERwAfMQSJrHH31AAAAABJRU5ErkJggg==;
+HTTP 200
+[Captures]
+theme_frame: jsonpath "$.url"
+
+GET {{base_url}}{{theme_frame}}
+HTTP 200
+[Asserts]
+header "Content-Type" == "image/png"
+
+POST {{base_url}}/admin/competitions/{{grand}}/theme
+Authorization: {{auth_sheets_quiz}}
+{"version": 3, "theme_id": {{theme}}}
+HTTP 200
+[Asserts]
+jsonpath "$.version" == 4
+jsonpath "$.series" == "Synthetic theme {{grand}}"
+jsonpath "$.rules_text" == "Theme rules."
+jsonpath "$.winners_frame_url" contains "/competitions/{{grand}}/pictures/frame/"
+jsonpath "$.banner_url" == null
+
+POST {{base_url}}/admin/competitions/{{grand}}/theme
+Authorization: {{auth_sheets_quiz}}
+{"version": 4, "theme_id": {{theme}}}
+HTTP 409
+
+POST {{base_url}}/admin/competitions/{{grand}}/theme
+Authorization: {{auth_sheets_quiz}}
+{"version": 4, "theme_id": null}
+HTTP 200
+[Asserts]
+jsonpath "$.series" == ""
+jsonpath "$.rules_text" == "Theme rules."
+
+DELETE {{base_url}}/admin/competition-themes/{{theme}}
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+
+GET {{base_url}}{{theme_frame}}
 HTTP 404
 
 # 6. A Mega quiz takes several episodes; a copy has the settings and no dates

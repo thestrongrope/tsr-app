@@ -888,14 +888,15 @@ paths:
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
-  /admin/competitions/{id}/banner:
+  /admin/competitions/{id}/pictures/{slot}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: slot, in: path, required: true, schema: {type: string, enum: [banner, frame]}}
     put:
-      operationId: saveCompetitionBanner
-      summary: Put or replace a quiz's banner
+      operationId: saveCompetitionPicture
+      summary: Put or replace a quiz's banner or winners frame
       description: |
-        Permission quiz:admin (401, 403), before the body is read; then the body: the picture's bytes, a JPG or PNG told by its content, at most 2 MB (413) and 4000 pixels on each side (422); then the quiz (404). The quiz's version stays. Answers {banner_url}. Slice: features/admin-competition-banner/AdminCompetitionBanner.cs.
+        Permission quiz:admin (401, 403), before the body is read; an unknown slot is 404; then the body: the picture's bytes, a JPG or PNG told by its content, at most 2 MB (413) and 4000 pixels on each side (422); then the quiz (404). The quiz's version stays. Answers {url}. Slice: features/admin-competition-pictures/AdminCompetitionPictures.cs.
       security:
         - memberToken: []
       requestBody:
@@ -912,10 +913,10 @@ paths:
         "413": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
     delete:
-      operationId: removeCompetitionBanner
-      summary: Remove a quiz's banner
+      operationId: removeCompetitionPicture
+      summary: Remove a quiz's banner or winners frame
       description: |
-        Permission quiz:admin (401, 403), then 404. Answers {banner_url: null}, also when there was none.
+        Permission quiz:admin (401, 403), then 404. Answers {url: null}, also when there was none.
       security:
         - memberToken: []
       responses:
@@ -924,22 +925,166 @@ paths:
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
-  /competitions/{id}/banner/{key}:
+  /competitions/{id}/pictures/{slot}/{key}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: slot, in: path, required: true, schema: {type: string, enum: [banner, frame]}}
       - {name: key, in: path, required: true, schema: {type: string}}
     get:
-      operationId: competitionBanner
-      summary: The banner's picture
+      operationId: competitionPicture
+      summary: A quiz's picture
       description: |
-        Public, no sign-in: the key is new and unguessable for each upload. Answers the bytes as image/png or image/jpeg with X-Content-Type-Options nosniff and a year's cache; an old or wrong key is 404. Slice: features/competition-banner/CompetitionBanner.cs.
+        Public, no sign-in: the key is new and unguessable for each upload. Answers the bytes as image/png or image/jpeg with X-Content-Type-Options nosniff and a year's cache; an old or wrong key is 404. Slice: features/competition-pictures/CompetitionPictures.cs.
       security: []
       responses:
         "200":
-          description: The picture
-          content:
-            image/png: {schema: {type: string, format: binary}}
-            image/jpeg: {schema: {type: string, format: binary}}
+          description: See the description
+        "404": {$ref: "#/components/responses/Problem"}
+  /admin/competitions/{id}/theme:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      operationId: pickCompetitionTheme
+      summary: Copy a theme into a quiz
+      description: |
+        Permission quiz:admin (401, 403), body (413, 422: version is required), the quiz (404), the version (409), the theme (404), and 409 when the quiz has a banner, winners frame or rules text and replace is not true. The theme's name becomes the quiz's series, its rules text and both pictures the quiz's own; an empty part empties the quiz's. theme_id null empties only the series. Answers the quiz as it reads. Slice: features/admin-competition-theme-pick/AdminCompetitionThemePick.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CompetitionThemePick"}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /admin/competition-themes:
+    get:
+      operationId: competitionThemes
+      summary: The quiz themes by name
+      description: |
+        Permission quiz:admin (401, 403). Answers {items[{id, version, name, rules_text, banner_url, frame_url}]}. Slice: features/admin-competition-themes/AdminCompetitionThemes.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: createCompetitionTheme
+      summary: Add a theme
+      description: |
+        Permission quiz:admin (401, 403), body (413, 422: a name of 1 to 100 characters, rules text of at most 5000), at most 100 themes (422), a name in use (409). Answers the theme.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CompetitionTheme"}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /admin/competition-themes/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    put:
+      operationId: saveCompetitionTheme
+      summary: Change a theme
+      description: |
+        As a new theme, with the version it was read at (422 without one); then the theme (404), an old version (409), a name in use (409). No quiz changes. Answers the theme.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CompetitionTheme"}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: removeCompetitionTheme
+      summary: Remove a theme
+      description: |
+        Permission quiz:admin (401, 403), then 404. Removes the theme and its pictures; no quiz changes. Answers {items} with the themes left.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /admin/competition-themes/{id}/pictures/{slot}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: slot, in: path, required: true, schema: {type: string, enum: [banner, frame]}}
+    put:
+      operationId: saveCompetitionThemePicture
+      summary: Put or replace a theme's banner or winners frame
+      description: |
+        As a quiz's picture, for a theme. Answers {url}. Slice: features/admin-competition-theme-pictures/AdminCompetitionThemePictures.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary, maxLength: 2097152}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: removeCompetitionThemePicture
+      summary: Remove a theme's banner or winners frame
+      description: |
+        Permission quiz:admin (401, 403), then 404. Answers {url: null}, also when there was none.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /competition-themes/{id}/pictures/{slot}/{key}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: slot, in: path, required: true, schema: {type: string, enum: [banner, frame]}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: competitionThemePicture
+      summary: A theme's picture
+      description: |
+        Public, as a quiz's picture.
+      security: []
+      responses:
+        "200":
+          description: See the description
         "404": {$ref: "#/components/responses/Problem"}
   /admin/competitions/{id}/episodes/{number}/questions:
     parameters:
@@ -1209,13 +1354,25 @@ components:
       properties:
         label: {type: string, minLength: 1, maxLength: 60}
         winners: {type: [integer, "null"], minimum: 1, maximum: 1000}
+    CompetitionTheme:
+      type: object
+      required: [name]
+      properties:
+        version: {type: integer, description: "required for a change"}
+        name: {type: string, minLength: 1, maxLength: 100}
+        rules_text: {type: string, maxLength: 5000}
+    CompetitionThemePick:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer}
+        theme_id: {type: [integer, "null"]}
+        replace: {type: boolean}
     CompetitionSettings:
       type: object
       required: [passing_percent, recent_winner_episodes]
       properties:
         title: {type: string, maxLength: 200}
-        series: {type: string, maxLength: 100}
-        winners_frame_url: {type: [string, "null"], maxLength: 2000, description: an https address}
         registration_at: {type: [string, "null"], description: "date and time with its offset, as every date here between the years 2000 and 2100; answered in India time (+05:30)"}
         ends_at: {type: [string, "null"], description: "a Grand quiz's end; a Mega quiz's winner announcement"}
         leaves_home_at: {type: [string, "null"]}
@@ -1264,6 +1421,9 @@ components:
                   starts_at: {type: [string, "null"]}
                   question_count: {type: integer}
             missing: {type: array, items: {type: string}, description: what is still needed before the quiz could go live}
+            series: {type: string, description: "the name of the picked theme; empty without one"}
+            banner_url: {type: [string, "null"], description: the quiz's banner on this API}
+            winners_frame_url: {type: [string, "null"], description: the quiz's winners frame on this API}
     CompetitionQuestion:
       type: object
       required: [text, options, correct_option]

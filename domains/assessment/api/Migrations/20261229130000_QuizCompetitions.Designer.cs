@@ -176,10 +176,6 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("version");
 
-                    b.Property<string>("WinnersFrameUrl")
-                        .HasColumnType("citext")
-                        .HasColumnName("winners_frame_url");
-
                     b.HasKey("Id");
 
                     b.ToTable("competitions", "assessment");

@@ -47,7 +47,11 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<CompetitionLeftOutRow> CompetitionLeftOut => Set<CompetitionLeftOutRow>();
 
-    public DbSet<CompetitionBannerRow> CompetitionBanners => Set<CompetitionBannerRow>();
+    public DbSet<CompetitionPictureRow> CompetitionPictures => Set<CompetitionPictureRow>();
+
+    public DbSet<CompetitionThemeRow> CompetitionThemes => Set<CompetitionThemeRow>();
+
+    public DbSet<CompetitionThemePictureRow> CompetitionThemePictures => Set<CompetitionThemePictureRow>();
 
     protected override void Configure(ModelBuilder modelBuilder)
     {
@@ -81,6 +85,8 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             response.Property(r => r.QuestionId).HasColumnName("questionid");
         });
     }
+
+    private const string SlotCheck = "slot in ('banner', 'frame')";
 
     private static void ConfigureCompetitions(ModelBuilder modelBuilder)
     {
@@ -128,12 +134,24 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             member.HasOne<CompetitionRow>().WithMany().HasForeignKey(m => m.CompetitionId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<CompetitionBannerRow>(banner =>
+        modelBuilder.Entity<CompetitionPictureRow>(picture =>
         {
-            banner.ToTable("competition_banners");
-            banner.HasKey(b => b.CompetitionId);
-            banner.Property(b => b.CompetitionId).ValueGeneratedNever();
-            banner.HasOne<CompetitionRow>().WithOne().HasForeignKey<CompetitionBannerRow>(b => b.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+            picture.ToTable("competition_pictures", table => table.HasCheckConstraint("competition_pictures_slot", SlotCheck));
+            picture.HasKey(p => new { p.CompetitionId, p.Slot });
+            picture.HasOne<CompetitionRow>().WithMany().HasForeignKey(p => p.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompetitionThemeRow>(theme =>
+        {
+            theme.ToTable("competition_themes");
+            theme.HasIndex(t => t.Name).IsUnique().HasDatabaseName("competition_themes_name");
+        });
+
+        modelBuilder.Entity<CompetitionThemePictureRow>(picture =>
+        {
+            picture.ToTable("competition_theme_pictures", table => table.HasCheckConstraint("competition_theme_pictures_slot", SlotCheck));
+            picture.HasKey(p => new { p.ThemeId, p.Slot });
+            picture.HasOne<CompetitionThemeRow>().WithMany().HasForeignKey(p => p.ThemeId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

@@ -30,8 +30,6 @@ class CompetitionPrizeForm {
 class CompetitionForm {
   CompetitionForm(this.quiz)
     : title = _filled(quiz.title),
-      series = _filled(quiz.series),
-      frame = _filled(quiz.winnersFrameUrl),
       recent = _filled('${quiz.recentWinnerEpisodes}'),
       rules = _filled(quiz.rulesText),
       registration = _filled(indiaText(quiz.registrationAt)),
@@ -62,10 +60,8 @@ class CompetitionForm {
             ];
 
   /// The quiz as the server last answered it.
-  final Competition quiz;
+  Competition quiz;
   final TextEditingController title;
-  final TextEditingController series;
-  final TextEditingController frame;
   final TextEditingController recent;
   final TextEditingController rules;
   final TextEditingController registration;
@@ -82,6 +78,13 @@ class CompetitionForm {
 
   /// Set once the admin agreed that a removed episode's questions go too.
   bool _removeQuestions = false;
+
+  /// Takes what a picked theme gave the quiz: everything typed stays, but for
+  /// the rules text when the theme brought its own.
+  void tookTheme(Competition picked, {required bool rulesText}) {
+    quiz = picked;
+    if (rulesText) rules.text = picked.rulesText;
+  }
 
   void addEpisode() => episodes.add(CompetitionEpisodeForm());
 
@@ -119,18 +122,11 @@ class CompetitionForm {
     return number;
   }
 
-  static String? _textOrNull(TextEditingController field) {
-    final text = field.text.trim();
-    return text.isEmpty ? null : text;
-  }
-
   /// The whole quiz as a save sends it. Throws [FormatException], in words for
   /// the admin, when a date or a number cannot be read.
   Map<String, dynamic> body() => {
     'version': quiz.version,
     'title': title.text,
-    'series': series.text,
-    'winners_frame_url': _textOrNull(frame),
     'registration_at': _time(registration, 'Registration opens'),
     'ends_at': _time(
       ends,
@@ -182,8 +178,6 @@ class CompetitionForm {
   void dispose() {
     for (final field in [
       title,
-      series,
-      frame,
       recent,
       rules,
       registration,

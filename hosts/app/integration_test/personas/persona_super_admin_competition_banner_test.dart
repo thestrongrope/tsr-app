@@ -84,7 +84,7 @@ void main() {
     await _openEditor($);
     await tapKey($, 'competition-banner-remove');
     expect(_preview, findsNothing);
-    await still($, find.text('Choose picture'));
+    await still($, find.byKey(const Key('competition-banner-choose')));
     await goBack($);
     await signOut($);
 
@@ -123,7 +123,8 @@ Future<void> _chooserOpensAndCancels(PatrolIntegrationTester $) async {
   );
   await settle($);
   expect(_preview, findsNothing);
-  expect(find.text('Choose picture'), findsOneWidget);
+  // The banner's button and the winners frame's.
+  expect(find.text('Choose picture'), findsNWidgets(2));
 }
 
 Future<void> _openEditor(PatrolIntegrationTester $) async {
