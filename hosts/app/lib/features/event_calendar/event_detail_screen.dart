@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/content_width_cap.dart';
+import '../../core/widgets/tab_bar_inset.dart';
 import 'calendar_view_data.dart';
 import 'day_entries.dart';
 import 'event_calendar_models.dart';
@@ -34,7 +35,10 @@ class EventDetailScreen extends ConsumerWidget {
               )
             : SingleChildScrollView(
                 key: const ValueKey('event_calendar_detail'),
-                padding: const EdgeInsets.all(AppTheme.spacingLG),
+                padding: withTabBarInset(
+                  context,
+                  const EdgeInsets.all(AppTheme.spacingLG),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: _lines(context, data, shown),

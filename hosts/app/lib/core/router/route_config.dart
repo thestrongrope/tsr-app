@@ -383,12 +383,16 @@ abstract class AppRoutes {
     myFeedback,
   };
 
-  /// A person card (#557) sits outside the tab shell; every other screen search
-  /// can open is inside it. A route in the shell cannot be pushed from one
-  /// outside it: go_router adds a second copy of the shell to the root
-  /// navigator and Flutter asserts on the duplicate key. Open those with `go`.
-  static bool isPersonCard(String path) =>
-      path.startsWith('/students/') || path.startsWith('/subscribers/');
+  /// The person cards (#557), the calendar and the class alerts sit outside the
+  /// tab shell, so they open over search; every other screen search can open is
+  /// inside it. A route in the shell cannot be pushed from one outside it:
+  /// go_router adds a second copy of the shell to the root navigator and Flutter
+  /// asserts on the duplicate key. Open those with `go`.
+  static bool isOutsideTabs(String path) =>
+      path.startsWith('/students/') ||
+      path.startsWith('/subscribers/') ||
+      path == eventCalendar ||
+      path == myClassAlerts;
 
   /// Check if a route path is public (no auth required).
   static bool isPublicRoute(String path) {

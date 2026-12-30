@@ -43,6 +43,7 @@ class DayEntries extends StatelessWidget {
     required this.events,
     required this.classes,
     required this.onEventTap,
+    required this.onClassTap,
     this.onDayTap,
     this.selected,
   });
@@ -52,6 +53,7 @@ class DayEntries extends StatelessWidget {
   final List<ShownEvent> events;
   final List<ClassTime> classes;
   final void Function(ShownEvent shown) onEventTap;
+  final void Function(int classId) onClassTap;
 
   /// Makes the heading a button.
   final VoidCallback? onDayTap;
@@ -107,6 +109,7 @@ class DayEntries extends StatelessWidget {
             look: classLook,
             title: time.code,
             details: [DateFormat('h:mm a').format(time.at)],
+            onTap: () => onClassTap(time.classId),
           ),
       ],
     );
@@ -119,13 +122,13 @@ class _Entry extends StatelessWidget {
     required this.look,
     required this.title,
     required this.details,
-    this.onTap,
+    required this.onTap,
   });
 
   final EntryLook look;
   final String title;
   final List<String> details;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
