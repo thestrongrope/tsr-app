@@ -566,6 +566,7 @@ public sealed class AppConnectionTests
     [TestCase("""{"redirect_uris":[7]}""", "invalid_redirect_uri")]
     [TestCase("""{"client_name":"ChatGPT"}""", "invalid_redirect_uri")]
     [TestCase("""["https://claude.ai/api/mcp/auth_callback"]""", "invalid_client_metadata")]
+    [TestCase("""{"redirect_uris":["\ud800"]}""", "invalid_redirect_uri")]
     [TestCase("not json", "invalid_client_metadata")]
     [TestCase("", "invalid_client_metadata")]
     public async Task TC_REP_R148_02_An_app_with_an_address_off_the_list_is_not_registered(string body, string error)

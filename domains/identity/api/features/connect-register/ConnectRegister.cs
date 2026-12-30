@@ -76,11 +76,23 @@ internal static partial class ConnectRegisterSlice
     }
 
     // Empty when there is none, or one of them is no text.
-    private static string[] Addresses(JsonElement sent) =>
-        sent.TryGetProperty("redirect_uris", out var list) && list.ValueKind == JsonValueKind.Array
-        && list.EnumerateArray().All(address => address.ValueKind == JsonValueKind.String)
-            ? [.. list.EnumerateArray().Select(address => address.GetString()!)]
-            : [];
+    private static string[] Addresses(JsonElement sent)
+    {
+        if (!sent.TryGetProperty("redirect_uris", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        try
+        {
+            return [.. list.EnumerateArray().Select(address => address.GetString() ?? string.Empty)];
+        }
+        catch (InvalidOperationException)
+        {
+            // Not a string, or half of a surrogate pair.
+            return [];
+        }
+    }
 
     private static IResult Refuse(string error, int status = StatusCodes.Status400BadRequest) =>
         Results.Json(new ConnectorAnswers.Refused(error), IdentityJson.Answers.Refused, statusCode: status);

@@ -59,7 +59,7 @@ void main() {
       'see; TSR keeps what was asked, not the answers. It cannot send '
       'messages.';
   const warning =
-      'Only allow this if you just started it yourself in that app. Never '
+      'Only allow this if you were just adding TSR to that app yourself. Never '
       'send anyone the address of the page that opens next.';
 
   testWidgets('TC-REP-R83-01 TC-REP-R131-01 shows the binding words and who '

@@ -165,7 +165,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         // Someone else's request looks the same, and the next page's address
         // holds the code that lets its sender in.
         Text(
-          'Only allow this if you just started it yourself in that app. Never '
+          'Only allow this if you were just adding TSR to that app yourself. Never '
           'send anyone the address of the page that opens next.',
           style: text.bodyMedium,
         ),
