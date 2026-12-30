@@ -164,6 +164,38 @@ internal sealed class MembershipTestKit : IDisposable
             await response.Content.ReadAsByteArrayAsync());
     }
 
+    /// <summary>A request as one member (null: nobody) whose body is raw bytes, with the answer's bytes and the headers a file is served with.</summary>
+    public async Task<BytesReply> SendBytesAsync(int? token, HttpMethod method, string path, byte[]? body = null)
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(method, path);
+        if (token is null)
+        {
+            request.Headers.Add(TestApi.Outcome, "missing");
+        }
+        else
+        {
+            foreach (var (name, value) in TestApi.SignedInAs("uid-" + token, EmailOf(token.Value)))
+            {
+                request.Headers.Add(name, value);
+            }
+        }
+
+        if (body is not null)
+        {
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        }
+
+        using var response = await client.SendAsync(request);
+        return new BytesReply(
+            response.StatusCode,
+            response.Content.Headers.ContentType?.ToString(),
+            response.Headers.CacheControl?.ToString(),
+            response.Headers.TryGetValues("X-Content-Type-Options", out var sniff) ? string.Join(",", sniff) : null,
+            await response.Content.ReadAsByteArrayAsync());
+    }
+
     public void Dispose() => _factory.Dispose();
 
     /// <summary>One download answer. <see cref="Text"/> is the body read as UTF-8 (for a JSON refusal); <see cref="Cells"/> every non-empty cell of a workbook, as text.</summary>
@@ -178,6 +210,11 @@ internal sealed class MembershipTestKit : IDisposable
             using var book = Workbook();
             return [.. book.Worksheets.SelectMany(sheet => sheet.CellsUsed()).Select(cell => cell.GetString())];
         }
+    }
+
+    internal sealed record BytesReply(HttpStatusCode Status, string? ContentType, string? CacheControl, string? NoSniff, byte[] Bytes)
+    {
+        public string Text => Encoding.UTF8.GetString(Bytes);
     }
 
     internal sealed record RawReply(HttpStatusCode Status, string Body, string? CacheControl);

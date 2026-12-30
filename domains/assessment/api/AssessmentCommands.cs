@@ -28,5 +28,29 @@ public static class AssessmentCommands
         await tx.ExecuteAsync($"delete from assessment.spot_quiz_responses where token = {toToken} and spot_quiz_id = any({dropTo})", ct);
         await tx.ExecuteAsync($"update assessment.spot_quiz_submissions set token = {toToken} where token = {fromToken}", ct);
         await tx.ExecuteAsync($"update assessment.spot_quiz_responses set token = {toToken} where token = {fromToken}", ct);
+        await MoveCompetitionRecordsAsync(tx, fromToken, toToken, ct);
+    }
+
+    /// <summary>
+    /// Account deletion, the quiz step: every winner row of <paramref name="token"/>, replaced ones too, loses its name and city and keeps the number. Entries, scores and the left out rows hold only
+    /// the number and stay. Run inside the caller's transaction.
+    /// </summary>
+    public static async Task EraseWinnerDetailsAsync(DbTx tx, int token, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(token);
+        await tx.ExecuteAsync($"update assessment.competition_winners set name = '', city = '' where token = {token}", ct);
+    }
+
+    /// <summary>A quiz of our own: the entries, winners and left out rows follow the kept number. Where both entered an episode, or both are on a quiz's list, the kept number's row stays.</summary>
+    private static async Task MoveCompetitionRecordsAsync(DbTx tx, int fromToken, int toToken, CancellationToken ct)
+    {
+        await tx.ExecuteAsync(
+            $"delete from assessment.competition_entries where token = {fromToken} and episode_id in (select episode_id from assessment.competition_entries where token = {toToken})", ct);
+        await tx.ExecuteAsync($"update assessment.competition_entries set token = {toToken} where token = {fromToken}", ct);
+        await tx.ExecuteAsync($"update assessment.competition_winners set token = {toToken} where token = {fromToken}", ct);
+        await tx.ExecuteAsync(
+            $"delete from assessment.competition_left_out where token = {fromToken} and competition_id in (select competition_id from assessment.competition_left_out where token = {toToken})", ct);
+        await tx.ExecuteAsync($"update assessment.competition_left_out set token = {toToken} where token = {fromToken}", ct);
     }
 }

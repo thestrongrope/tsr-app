@@ -14,6 +14,9 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/auth/models/auth_state.dart';
+import '../../features/grand_quiz/screens/competition_overview_screen.dart';
+import '../../features/grand_quiz/screens/competition_quiz_screen.dart';
+import '../../features/grand_quiz/screens/competition_rules_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/providers/recent_actions_provider.dart';
 import '../../features/home/services/recent_actions_observer.dart';
@@ -316,13 +319,18 @@ String? _handleRedirect(
         return AppRoutes.home;
       }
 
-      // A claim link opened with the app already running by a member who has
-      // not finished registering: the server turns such a member away, so
-      // finish registering first and return to the link after (#1136).
-      if (AppRoutes.isClaimLink(currentLocation) &&
+      // A claim link or a quiz of our own opened with the app already running
+      // by a member who has not finished registering: the server turns such a
+      // member away, so finish registering first and return to the link after
+      // (#1136). A quiz's rules stay open.
+      final needsProfile =
+          AppRoutes.isClaimLink(currentLocation) ||
+          AppRoutes.isQuizLink(currentLocation) &&
+              !AppRoutes.isQuizRulesLink(currentLocation);
+      if (needsProfile &&
           currentUser != null &&
           !currentUser.isProfileComplete) {
-        debugPrint('⚠️ Profile incomplete, finishing it before the claim link');
+        debugPrint('⚠️ Profile incomplete, finishing it before the link');
         ref
             .read(pendingDeepLinkProvider.notifier)
             .setPendingLink(currentLocation);
@@ -624,7 +632,9 @@ String? _handleRedirect(
       // The app was opened by a join or article link: show it, which needs
       // no account to look at.
       if (pending != null &&
-          (AppRoutes.isJoinLink(pending) || AppRoutes.isArticleLink(pending))) {
+          (AppRoutes.isJoinLink(pending) ||
+              AppRoutes.isArticleLink(pending) ||
+              AppRoutes.isQuizRulesLink(pending))) {
         debugPrint('🔗 Guest opened a public link, showing it');
         return _takePendingLink(ref, permsState);
       }
@@ -633,6 +643,7 @@ String? _handleRedirect(
       if (pending != null &&
           (AppRoutes.isClassesLink(Uri.parse(pending).path) ||
               AppRoutes.isMcqLink(pending) ||
+              AppRoutes.isQuizLink(pending) ||
               AppRoutes.isParentInviteLink(pending) ||
               AppRoutes.isClaimLink(pending) ||
               AppRoutes.isGuideLink(pending) ||
@@ -843,6 +854,28 @@ List<RouteBase> buildRoutes(
       name: RouteNames.mcqLink,
       builder: (context, state) =>
           McqLinkScreen(code: state.pathParameters['code']!),
+    ),
+
+    // A quiz of our own: its episodes, its rules (public) and one episode. The
+    // rules come first, or "rules" would be read as an episode.
+    GoRoute(
+      path: AppRoutes.competitionOverview,
+      builder: (context, state) => CompetitionOverviewScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.competitionRules,
+      builder: (context, state) => CompetitionRulesScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.competitionQuiz,
+      builder: (context, state) => CompetitionQuizScreen(
+        id: int.tryParse(state.pathParameters['id']!) ?? 0,
+        episode: int.tryParse(state.pathParameters['episode']!) ?? 0,
+      ),
     ),
 
     // A join link (#815-#817): shows the class the link names.

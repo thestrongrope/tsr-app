@@ -30,11 +30,11 @@ namespace Tsr.Identity.Api;
 public static class IdentityModule
 {
     /// <summary>
-    /// Other domain modules this one may use (domains/CLAUDE.md rule 7): access (permissions of the deletion routes), platform and notifications (the erasure commands
+    /// Other domain modules this one may use (domains/CLAUDE.md rule 7): access (permissions of the deletion routes), platform, notifications and assessment (the erasure commands
     /// of account deletion). It also reads <c>membership.v_members</c> (a published view, no reference): membership references identity, so membership is not listed;
     /// it supplies <see cref="IMemberErasure"/> instead.
     /// </summary>
-    public static readonly IReadOnlyList<string> Dependencies = ["access", "platform", "notifications"];
+    public static readonly IReadOnlyList<string> Dependencies = ["access", "platform", "notifications", "assessment"];
 
     /// <summary>
     /// Registers only identity's tables, for the one-off migrate job, which serves no requests and

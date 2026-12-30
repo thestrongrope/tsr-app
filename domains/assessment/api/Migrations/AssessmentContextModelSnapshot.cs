@@ -24,6 +24,439 @@ namespace Tsr.Assessment.Api.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEntryRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answers")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("answers");
+
+                    b.Property<int>("Correct")
+                        .HasColumnType("integer")
+                        .HasColumnName("correct");
+
+                    b.Property<DateTimeOffset>("EnteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_at");
+
+                    b.Property<int>("EpisodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("episode_id");
+
+                    b.Property<int>("Questions")
+                        .HasColumnType("integer")
+                        .HasColumnName("questions");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EpisodeId", "Token")
+                        .IsUnique()
+                        .HasDatabaseName("competition_entries_member");
+
+                    b.ToTable("competition_entries", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEpisodeRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset?>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<DateTimeOffset?>("WarnedFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("warned_for");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitionId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("competition_episodes_number");
+
+                    b.ToTable("competition_episodes", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionLeftOutRow", b =>
+                {
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<bool>("LeftOut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("left_out");
+
+                    b.HasKey("CompetitionId", "Token");
+
+                    b.ToTable("competition_left_out", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionPictureRow", b =>
+                {
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<string>("Slot")
+                        .HasColumnType("citext")
+                        .HasColumnName("slot");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("content_type");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("image");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("key");
+
+                    b.HasKey("CompetitionId", "Slot");
+
+                    b.ToTable("competition_pictures", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("competition_pictures_slot", "slot in ('banner', 'frame')");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionQuestionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CorrectOption")
+                        .HasColumnType("integer")
+                        .HasColumnName("correct_option");
+
+                    b.Property<int>("EpisodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("episode_id");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("options");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EpisodeId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("competition_questions_position");
+
+                    b.ToTable("competition_questions", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("AnnouncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("announced_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<DateTimeOffset?>("EntriesClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entries_closed_at");
+
+                    b.PrimitiveCollection<string[]>("ExcludedCountries")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("excluded_countries");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("LeavesHomeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("leaves_home_at");
+
+                    b.Property<int?>("MinimumEpisodes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minimum_episodes");
+
+                    b.Property<int>("PassingPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("passing_percent");
+
+                    b.Property<string>("Prizes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("prizes");
+
+                    b.Property<int>("RecentWinnerEpisodes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2)
+                        .HasColumnName("recent_winner_episodes");
+
+                    b.Property<DateTimeOffset?>("RegistrationAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_at");
+
+                    b.Property<string>("RulesText")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("citext")
+                        .HasDefaultValue("")
+                        .HasColumnName("rules_text");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("series");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UpdatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("competitions", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionThemePictureRow", b =>
+                {
+                    b.Property<int>("ThemeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("theme_id");
+
+                    b.Property<string>("Slot")
+                        .HasColumnType("citext")
+                        .HasColumnName("slot");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("content_type");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("image");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("key");
+
+                    b.HasKey("ThemeId", "Slot");
+
+                    b.ToTable("competition_theme_pictures", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("competition_theme_pictures_slot", "slot in ('banner', 'frame')");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionThemeRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<string>("RulesText")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("rules_text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UpdatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("competition_themes_name");
+
+                    b.ToTable("competition_themes", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionWinnerRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("city");
+
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<DateTimeOffset>("DrawnAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("drawn_at");
+
+                    b.Property<int>("DrawnBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("drawn_by");
+
+                    b.Property<int?>("EpisodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("episode_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Place")
+                        .HasColumnType("integer")
+                        .HasColumnName("place");
+
+                    b.Property<int>("Prize")
+                        .HasColumnType("integer")
+                        .HasColumnName("prize");
+
+                    b.Property<DateTimeOffset?>("ReplacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replaced_at");
+
+                    b.Property<int?>("ReplacedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("replaced_by");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitionId");
+
+                    b.ToTable("competition_winners", "assessment");
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.QuizCampaign", b =>
                 {
                     b.Property<int>("Id")
@@ -678,6 +1111,69 @@ namespace Tsr.Assessment.Api.Migrations
 
                             t.HasCheckConstraint("ck_standard_mcq_questions_reason_option3_length", "char_length(\"reason_option3\") <= 500");
                         });
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEntryRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionEpisodeRow", null)
+                        .WithMany()
+                        .HasForeignKey("EpisodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEpisodeRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionLeftOutRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionPictureRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionQuestionRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionEpisodeRow", null)
+                        .WithMany()
+                        .HasForeignKey("EpisodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionThemePictureRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionThemeRow", null)
+                        .WithMany()
+                        .HasForeignKey("ThemeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionWinnerRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

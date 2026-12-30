@@ -16,6 +16,9 @@ INSERT INTO membership.member_profiles (user_id, name, gender, mobile)
 SELECT u.id, 'Sh Member ' || u.token, '1', '+910000' || u.token FROM identity.users u WHERE u.token BETWEEN 923001 AND 923008
 ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile;
 
+-- 923005 takes part in a quiz of our own, which needs a name and a country in the profile.
+UPDATE membership.member_profiles p SET country = 'India' FROM identity.users u WHERE u.id = p.user_id AND u.token = 923005;
+
 DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 923001 AND 923008);
 INSERT INTO access.user_roles (user_id, roleid) SELECT id, 1 FROM identity.users WHERE token = 923002;
 INSERT INTO access.user_roles (user_id, roleid) SELECT id, 3 FROM identity.users WHERE token = 923003;

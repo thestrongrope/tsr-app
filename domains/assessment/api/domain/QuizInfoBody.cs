@@ -26,7 +26,7 @@ internal sealed record InfoCaller(int Token, string? Name, bool IsSuperuser, boo
 /// </summary>
 internal static class QuizInfoBody
 {
-    private const string EndedMessage = "The quiz has ended. Winners will be announced on our YouTube channel.";
+    internal const string EndedMessage = "The quiz has ended. Winners will be announced on our YouTube channel.";
     private const string SignInToTakePart = "Sign in to take part in the quiz.";
     private const string NotAvailable = "Quiz settings not available";
     private const string NoneActive = "No quiz is currently active";

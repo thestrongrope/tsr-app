@@ -9,12 +9,14 @@ import '../../../core/utils/api_datetime.dart';
 import '../models/quiz_admin.dart';
 import '../providers/quiz_admin_provider.dart';
 import '../repositories/quiz_admin_repository.dart';
+import '../widgets/competition_list.dart';
 import '../widgets/sheet_link.dart';
 import 'quiz_stats_screen.dart';
 import 'quiz_winners_reveal_screen.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 
-/// Runs the Grand and Mega quizzes (#673), the mobile counterpart of the web's
+/// Prepares quizzes on our own platform ([CompetitionList]), and below them
+/// runs the Grand and Mega quizzes set up on Google (#673), the mobile counterpart of the web's
 /// quiz admin page: settings, the scoreboard download and who is eligible, the
 /// draws, and the push to the public sheet.
 ///
@@ -726,6 +728,7 @@ class _QuizAdminScreenState extends ConsumerState<QuizAdminScreen> {
               ),
             ),
           _outcomeBanner(),
+          const CompetitionList(),
           _settings(state),
           _scoreboard(state),
           _winners(state),

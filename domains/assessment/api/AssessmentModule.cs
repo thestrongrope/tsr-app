@@ -3,6 +3,14 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Tsr.Assessment.Api.Domain;
+using Tsr.Assessment.Api.Features.AdminCompetition;
+using Tsr.Assessment.Api.Features.AdminCompetitionPictures;
+using Tsr.Assessment.Api.Features.AdminCompetitionThemePick;
+using Tsr.Assessment.Api.Features.AdminCompetitionThemePictures;
+using Tsr.Assessment.Api.Features.AdminCompetitionThemes;
+using Tsr.Assessment.Api.Features.AdminCompetitionCopy;
+using Tsr.Assessment.Api.Features.AdminCompetitionQuestions;
+using Tsr.Assessment.Api.Features.AdminCompetitions;
 using Tsr.Assessment.Api.Features.AdminQuiz;
 using Tsr.Assessment.Api.Features.AdminQuizDownload;
 using Tsr.Assessment.Api.Features.AdminQuizPublish;
@@ -13,6 +21,7 @@ using Tsr.Assessment.Api.Features.AdminQuizStatsMembers;
 using Tsr.Assessment.Api.Features.AdminQuizWinnersGenerate;
 using Tsr.Assessment.Api.Features.AdminQuizWinnersRegenerate;
 using Tsr.Assessment.Api.Features.ChildScores;
+using Tsr.Assessment.Api.Features.CompetitionPictures;
 using Tsr.Assessment.Api.Features.ClassMyScores;
 using Tsr.Assessment.Api.Features.ClassQuizzes;
 using Tsr.Assessment.Api.Features.CopyClasses;
@@ -42,6 +51,12 @@ using Tsr.Assessment.Api.Features.QuizQuestions;
 using Tsr.Assessment.Api.Features.QuizSubmit;
 using Tsr.Assessment.Api.Features.StandardMcqSources;
 using Tsr.Assessment.Api.Features.StandardMcqUpdate;
+using Tsr.Assessment.Api.Features.AdminCompetitionDraw;
+using Tsr.Assessment.Api.Features.AdminCompetitionRun;
+using Tsr.Assessment.Api.Features.AdminCompetitionState;
+using Tsr.Assessment.Api.Features.CompetitionEpisodes;
+using Tsr.Assessment.Api.Features.CompetitionRulesPage;
+using Tsr.Assessment.Api.Workers;
 using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api;
@@ -89,6 +104,21 @@ public static class AssessmentModule
         return services;
     }
 
+    /// <summary>The background workers this domain owns, by the name written in <c>TSR_WORKERS</c>.</summary>
+    public static readonly IReadOnlyList<string> WorkerNames = [QuizReminderWorker.WorkerName];
+
+    /// <summary>Registers the workers named in <paramref name="enabled"/> (the host has already refused unknown names). Called only in the run mode <c>--workers</c>.</summary>
+    public static IServiceCollection AddAssessmentWorkers(this IServiceCollection services, IReadOnlySet<string> enabled)
+    {
+        ArgumentNullException.ThrowIfNull(enabled);
+        if (enabled.Contains(QuizReminderWorker.WorkerName))
+        {
+            services.AddHostedService<QuizReminderWorker>();
+        }
+
+        return services;
+    }
+
     public static IEndpointRouteBuilder MapAssessment(this IEndpointRouteBuilder routes)
     {
         routes.MapQuizDetail();
@@ -103,6 +133,20 @@ public static class AssessmentModule
         routes.MapQuizSubmit();
         routes.MapStandardMcqSources();
         routes.MapStandardMcqUpdate();
+        routes.MapAdminCompetitions();
+        routes.MapAdminCompetition();
+        routes.MapAdminCompetitionCopy();
+        routes.MapAdminCompetitionPictures();
+        routes.MapAdminCompetitionThemes();
+        routes.MapAdminCompetitionThemePictures();
+        routes.MapAdminCompetitionThemePick();
+        routes.MapAdminCompetitionQuestions();
+        routes.MapAdminCompetitionState();
+        routes.MapAdminCompetitionRun();
+        routes.MapAdminCompetitionDraw();
+        routes.MapCompetitionEpisode();
+        routes.MapCompetitionRules();
+        routes.MapCompetitionPictures();
         routes.MapAdminQuiz();
         routes.MapAdminQuizDownload();
         routes.MapAdminQuizPublish();

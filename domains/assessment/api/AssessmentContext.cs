@@ -35,8 +35,27 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<QuizResponse> QuizResponses => Set<QuizResponse>();
 
+    public DbSet<CompetitionRow> Competitions => Set<CompetitionRow>();
+
+    public DbSet<CompetitionEpisodeRow> CompetitionEpisodes => Set<CompetitionEpisodeRow>();
+
+    public DbSet<CompetitionQuestionRow> CompetitionQuestions => Set<CompetitionQuestionRow>();
+
+    public DbSet<CompetitionEntryRow> CompetitionEntries => Set<CompetitionEntryRow>();
+
+    public DbSet<CompetitionWinnerRow> CompetitionWinners => Set<CompetitionWinnerRow>();
+
+    public DbSet<CompetitionLeftOutRow> CompetitionLeftOut => Set<CompetitionLeftOutRow>();
+
+    public DbSet<CompetitionPictureRow> CompetitionPictures => Set<CompetitionPictureRow>();
+
+    public DbSet<CompetitionThemeRow> CompetitionThemes => Set<CompetitionThemeRow>();
+
+    public DbSet<CompetitionThemePictureRow> CompetitionThemePictures => Set<CompetitionThemePictureRow>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
+        ConfigureCompetitions(modelBuilder);
         ConfigureSpotQuizzes(modelBuilder);
         ConfigureStandardMcqs(modelBuilder);
 
@@ -64,6 +83,75 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             response.Property(r => r.QuizId).HasColumnName("quizid");
             response.Property(r => r.UserId).HasColumnName("userid");
             response.Property(r => r.QuestionId).HasColumnName("questionid");
+        });
+    }
+
+    private const string SlotCheck = "slot in ('banner', 'frame')";
+
+    private static void ConfigureCompetitions(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CompetitionRow>(competition =>
+        {
+            competition.ToTable("competitions");
+            competition.Property(c => c.Prizes).HasColumnType("jsonb");
+            competition.Property(c => c.RecentWinnerEpisodes).HasDefaultValue(2);
+            competition.Property(c => c.RulesText).HasDefaultValue(string.Empty);
+        });
+
+        modelBuilder.Entity<CompetitionEpisodeRow>(episode =>
+        {
+            episode.ToTable("competition_episodes");
+            episode.HasOne<CompetitionRow>().WithMany().HasForeignKey(e => e.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+            episode.HasIndex(e => new { e.CompetitionId, e.Number }).IsUnique().HasDatabaseName("competition_episodes_number");
+        });
+
+        modelBuilder.Entity<CompetitionQuestionRow>(question =>
+        {
+            question.ToTable("competition_questions");
+            question.Property(q => q.Options).HasColumnType("jsonb");
+            question.HasOne<CompetitionEpisodeRow>().WithMany().HasForeignKey(q => q.EpisodeId).OnDelete(DeleteBehavior.Cascade);
+            question.HasIndex(q => new { q.EpisodeId, q.Position }).IsUnique().HasDatabaseName("competition_questions_position");
+        });
+
+        modelBuilder.Entity<CompetitionEntryRow>(entry =>
+        {
+            entry.ToTable("competition_entries");
+            entry.Property(e => e.Answers).HasColumnType("jsonb");
+            entry.HasOne<CompetitionEpisodeRow>().WithMany().HasForeignKey(e => e.EpisodeId).OnDelete(DeleteBehavior.Cascade);
+            entry.HasIndex(e => new { e.EpisodeId, e.Token }).IsUnique().HasDatabaseName("competition_entries_member");
+        });
+
+        modelBuilder.Entity<CompetitionWinnerRow>(winner =>
+        {
+            winner.ToTable("competition_winners");
+            winner.HasOne<CompetitionRow>().WithMany().HasForeignKey(w => w.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompetitionLeftOutRow>(member =>
+        {
+            member.ToTable("competition_left_out");
+            member.HasKey(m => new { m.CompetitionId, m.Token });
+            member.HasOne<CompetitionRow>().WithMany().HasForeignKey(m => m.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompetitionPictureRow>(picture =>
+        {
+            picture.ToTable("competition_pictures", table => table.HasCheckConstraint("competition_pictures_slot", SlotCheck));
+            picture.HasKey(p => new { p.CompetitionId, p.Slot });
+            picture.HasOne<CompetitionRow>().WithMany().HasForeignKey(p => p.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompetitionThemeRow>(theme =>
+        {
+            theme.ToTable("competition_themes");
+            theme.HasIndex(t => t.Name).IsUnique().HasDatabaseName("competition_themes_name");
+        });
+
+        modelBuilder.Entity<CompetitionThemePictureRow>(picture =>
+        {
+            picture.ToTable("competition_theme_pictures", table => table.HasCheckConstraint("competition_theme_pictures_slot", SlotCheck));
+            picture.HasKey(p => new { p.ThemeId, p.Slot });
+            picture.HasOne<CompetitionThemeRow>().WithMany().HasForeignKey(p => p.ThemeId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
