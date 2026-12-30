@@ -211,7 +211,9 @@ internal static class AdminCompetitionDrawSlice
     {
         var profile = draw.Field.Profiles[place.Token];
         var city = QuizEligibility.NormalizeCityAndCountry(profile.City.UpperWords(), profile.Country.UpperWords()) ?? string.Empty;
-        var winner = new StoredWinner(place.Prize, place.Number, place.Token, profile.Name.UpperWords(), city, episodeId);
+        var overall = draw.Quiz.Settings.Kind == Competition.Mega && episodeId is null;
+        var label = overall ? string.Empty : draw.Quiz.Settings.Prizes[place.Prize - 1].Label!;
+        var winner = new StoredWinner(place.Prize, place.Number, place.Token, profile.Name.UpperWords(), city, episodeId, label);
         return CompetitionEntryStore.InsertWinnerAsync(draw.Tx, draw.Quiz.Id, winner, draw.By, draw.Clock.GetUtcNow(), ct);
     }
 }

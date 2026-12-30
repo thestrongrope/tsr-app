@@ -183,6 +183,16 @@ void main() {
     },
   );
 
+  test('the fresh copy keeps the address of the winners page', () async {
+    const winners = 'https://app.example.invalid/quiz/3/winners';
+    repository.next = _liveGrand()..['winners_url'] = winners;
+    await repository.getQuizInfo();
+    final copy = await repository.getQuizInfo();
+
+    expect(repository.fetches, 1);
+    expect(copy.data!.winnersUrl, winners);
+  });
+
   test('the fresh copy keeps the prefilled form of an episode', () async {
     const prefilled = 'https://forms.invalid/f?t=900001';
     repository.next = _liveGrand()

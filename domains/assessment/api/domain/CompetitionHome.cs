@@ -5,7 +5,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>
-/// A quiz of our own as GET /quiz/info answers it: the same fields as a Google quiz of its kind, so an installed app shows it and its button opens <c>/quiz/{id}/{episode}</c>, plus <c>competition_id</c> and <c>rules_url</c>.
+/// A quiz of our own as GET /quiz/info answers it: the same fields as a Google quiz of its kind, so an installed app shows it and its button opens <c>/quiz/{id}/{episode}</c>, plus <c>competition_id</c>, <c>rules_url</c> and, once winners are published, <c>winners_url</c>.
 /// A Mega quiz sends a form only for an episode the caller can answer now; each episode is "live" until the next one starts, the last until the announcement. Closed entries read as ended, with no form.
 /// A quiz of our own has one fixed look: no colour and no banner is sent to <see cref="QuizInfoBody"/>, so it answers its own default colours and a null banner.
 /// </summary>
@@ -28,7 +28,7 @@ internal static class CompetitionHome
     /// <summary>
     /// The answer. <paramref name="appBase"/> is the app's web address, empty when none is configured: then there is no address to open. <paramref name="open"/> are the numbers of a Mega quiz's episodes the caller can answer now.
     /// </summary>
-    public static JsonObject Answer(StoredCompetition quiz, string appBase, TimeProvider clock, InfoCaller? caller, IReadOnlySet<int> open)
+    public static JsonObject Answer(StoredCompetition quiz, string appBase, TimeProvider clock, InfoCaller? caller, IReadOnlySet<int> open, bool published)
     {
         var settings = quiz.Settings;
         var mega = settings.Kind == Competition.Mega;
@@ -58,12 +58,14 @@ internal static class CompetitionHome
 
         answer["competition_id"] = quiz.Id;
         answer["rules_url"] = appBase.Length > 0 ? $"{appBase}/quiz/{quiz.Id}/rules" : null;
+        published = published && appBase.Length > 0;
+        answer["winners_url"] = published ? $"{appBase}/quiz/{quiz.Id}/winners" : null;
         answer["admin_url"] = null;
-        Message(answer, quiz, start, caller, clock);
+        Message(answer, quiz, start, caller, clock, published ? new Uri(appBase).Host : null);
         return answer;
     }
 
-    private static void Message(JsonObject answer, StoredCompetition quiz, DateTimeOffset start, InfoCaller? caller, TimeProvider clock)
+    private static void Message(JsonObject answer, StoredCompetition quiz, DateTimeOffset start, InfoCaller? caller, TimeProvider clock, string? winnersOn)
     {
         var starts = $"The quiz starts on {CompetitionRules.When(start)} (India time).";
         answer["message"] = answer["status"]!.GetValue<string>() switch
@@ -78,7 +80,7 @@ internal static class CompetitionHome
         }
         else if (CompetitionRun.HasEnded(quiz, clock))
         {
-            (answer["status"], answer["message"]) = ("ended", QuizInfoBody.EndedMessage);
+            (answer["status"], answer["message"]) = ("ended", winnersOn is null ? QuizInfoBody.EndedMessage : $"The quiz has ended. See the winners on {winnersOn}.");
         }
         else if (caller?.CanTakePart == false)
         {

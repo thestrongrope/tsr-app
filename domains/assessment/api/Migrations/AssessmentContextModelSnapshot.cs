@@ -438,6 +438,15 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("prize");
 
+                    b.Property<string>("PrizeLabel")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("prize_label");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
                     b.Property<DateTimeOffset?>("ReplacedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("replaced_at");

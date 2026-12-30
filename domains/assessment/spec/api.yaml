@@ -1131,7 +1131,7 @@ paths:
       operationId: competitionRun
       summary: How a quiz is running
       description: |
-        quiz:admin (401, 403), then 404. Answers {id, kind, state, version, ends_at, entries, passed, can_win, draw_offered, can_reset, undrawn, no_longer_pass, message, prizes[{prize, label, count, winners[{place, token, name, city, passes}]}], left_out[{token, name, reason: recent_winner|by_hand}], entries_closed, warnings[], episodes[{number, starts_at, questions, entries, passed, winners[]}], mega, mega_student (a winner or null), shortage (started episodes that lack enough different members, or null), again_episode, overall_offered}. A Mega quiz answers no prizes; its winners are under episodes, mega and mega_student. draw_offered: a Grand quiz that has ended or has closed entries, a Mega quiz with a started episode. Slice: features/admin-competition-run/AdminCompetitionRun.cs.
+        quiz:admin (401, 403), then 404. Answers {id, kind, state, version, ends_at, entries, passed, can_win, draw_offered, can_reset, undrawn, no_longer_pass, message, prizes[{prize, label, count, winners[{place, token, name, city, passes}]}], left_out[{token, name, reason: recent_winner|by_hand}], entries_closed, warnings[], episodes[{number, starts_at, questions, entries, passed, winners[]}], mega, mega_student (a winner or null), shortage (started episodes that lack enough different members, or null), again_episode, overall_offered, unpublished (drawn winners not yet on the public page)}. A Mega quiz answers no prizes; its winners are under episodes, mega and mega_student. draw_offered: a Grand quiz that has ended or has closed entries, a Mega quiz with a started episode. Slice: features/admin-competition-run/AdminCompetitionRun.cs.
       security:
         - memberToken: []
       responses:
@@ -1229,6 +1229,33 @@ paths:
         "409": {$ref: "#/components/responses/Problem"}
         "413": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+  /admin/competitions/{id}/publish:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      operationId: publishCompetitionWinners
+      summary: Publish the drawn winners
+      description: |
+        quiz:admin (401, 403), then the body {latest_winner} (the number in the run report the admin checked, 422 without it), then 404. Puts every drawn, unpublished winner on the public page; 409 when there is none, or when winners were drawn since that report. There is no way back: winners drawn again replace them and wait for the next publish. Answers the run report. Slice: features/admin-competition-run/AdminCompetitionRun.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                latest_winner: {type: integer}
+      responses:
+        "200":
+          description: See the description
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
   /admin/competitions/{id}/left-out/{token}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: integer}}
@@ -1260,7 +1287,7 @@ paths:
       operationId: competitionOverview
       summary: A quiz's episodes as the signed-in member sees them
       description: |
-        Sign-in (401). A quiz in testing is 404 for anyone but a quiz admin. Answers {id, kind, title, ends_at, server_time, can_win, reason, banner_url, passed, minimum (episodes to pass for the overall prizes; null for a Grand quiz), can_answer, episodes[{number, starts_at, state, correct, questions, passed}]}. Slice: features/competition-episode/CompetitionEpisode.cs.
+        Sign-in (401). A quiz in testing is 404 for anyone but a quiz admin. Answers {id, kind, title, ends_at, server_time, can_win, reason, banner_url, passed, minimum (episodes to pass for the overall prizes; null for a Grand quiz), can_answer, episodes[{number, starts_at, state, correct, questions, passed}], winners_published (the winners page has someone on it)}. Slice: features/competition-episode/CompetitionEpisode.cs.
       security:
         - memberToken: []
       responses:
@@ -1276,7 +1303,7 @@ paths:
       operationId: competitionEpisode
       summary: An episode as the signed-in member sees it
       description: |
-        Sign-in (401). A quiz in testing is 404 for anyone but a quiz admin. Answers {competition_id, episode, title, starts_at, ends_at, server_time, state: upcoming|not_ready (started, no questions yet)|open|entered|closed (ended, or entries closed)|excluded, can_win, reason, questions[{id, text, options}] only while open, result{correct, questions, passed, answers[{id, text, options, your_option, correct_option}]} once entered, banner_url (the banner's public address, or null), kind: grand|mega}. Slice: features/competition-episode/CompetitionEpisode.cs.
+        Sign-in (401). A quiz in testing is 404 for anyone but a quiz admin. Answers {competition_id, episode, title, starts_at, ends_at, server_time, state: upcoming|not_ready (started, no questions yet)|open|entered|closed (ended, or entries closed)|excluded, can_win, reason, questions[{id, text, options}] only while open, result{correct, questions, passed, answers[{id, text, options, your_option, correct_option}]} once entered, banner_url (the banner's public address, or null), kind: grand|mega, winners_published}. Slice: features/competition-episode/CompetitionEpisode.cs.
       security:
         - memberToken: []
       responses:
@@ -1317,6 +1344,21 @@ paths:
       summary: The rules of one quiz
       description: |
         Public. A quiz in testing is 404 for anyone but a quiz admin. Answers {title, intro, sections[{heading, lines[]}], added_text, banner_url (the banner's public address, or null)}. Slice: features/competition-rules/CompetitionRules.cs.
+      security:
+        - {}
+        - memberToken: []
+      responses:
+        "200":
+          description: See the description
+        "404": {$ref: "#/components/responses/Problem"}
+  /competitions/{id}/winners:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: competitionWinners
+      summary: The published winners of one quiz
+      description: |
+        Public. A quiz in testing is 404 for anyone but a quiz admin. Answers {title, series, kind, banner_url, mega_winner, student_winner (a winner or null), episodes[{number, winners[]}] (Mega, those with published winners, latest first), prizes[{label, winners[]}] (Grand, first first)}; a winner is {name, city}, never a number; a winner whose account was deleted is left out. Empty lists until something is published. Slice: features/competition-winners/CompetitionWinners.cs.
       security:
         - {}
         - memberToken: []

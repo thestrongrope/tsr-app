@@ -275,6 +275,45 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
     return '$who${winner.passes ? '' : ', no longer passes'}';
   }
 
+  /// Publishing the drawn winners, and the page they are then on.
+  List<Widget> _publishing(CompetitionRun run) {
+    final drawn = [
+      for (final prize in run.prizes) ...prize.winners,
+      for (final episode in run.episodes) ...episode.winners,
+      ?run.mega,
+      ?run.megaStudent,
+    ].length;
+    final waiting = run.unpublished;
+    return [
+      if (drawn > 0) ...[
+        _heading('Winners page'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (waiting > 0)
+              _button(
+                'run-publish',
+                'Publish winners',
+                () => _ask(
+                  'Publish winners?',
+                  'Publish $waiting ${waiting == 1 ? 'winner' : 'winners'}? '
+                      'Everyone can see their names and cities.',
+                  () => _repository.publish(_id, run.latestWinner),
+                ),
+              ),
+            if (drawn > waiting)
+              _button(
+                'run-winners-page',
+                'See the winners page',
+                () => context.push('/quiz/$_id/winners'),
+              ),
+          ],
+        ),
+      ],
+    ];
+  }
+
   List<Widget> _message(CompetitionRun run) => [
     if (run.message case final message?)
       Text(message, key: const Key('run-message')),
@@ -513,6 +552,7 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
               ..._overall(run),
             ] else
               ..._winners(run),
+            ..._publishing(run),
           ],
         ),
       );

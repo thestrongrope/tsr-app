@@ -112,7 +112,11 @@ class QuizOverview {
     this.minimum,
     this.reason,
     this.bannerUrl,
+    this.winnersPublished = false,
   });
+
+  /// The winners page has someone on it.
+  final bool winnersPublished;
 
   final String kind;
   final String title;
@@ -141,6 +145,7 @@ class QuizOverview {
       canAnswer: map['can_answer'] as int,
       reason: map['reason'] as String?,
       bannerUrl: map['banner_url'] as String?,
+      winnersPublished: map['winners_published'] as bool? ?? false,
       episodes: [
         for (final episode in _list(map['episodes']).map(_map))
           QuizOverviewEpisode(
@@ -170,7 +175,11 @@ class QuizEpisodeView {
     this.result,
     this.bannerUrl,
     this.kind = 'grand',
+    this.winnersPublished = false,
   });
+
+  /// The winners page has someone on it.
+  final bool winnersPublished;
 
   /// `grand` or `mega`.
   final String kind;
@@ -204,6 +213,7 @@ class QuizEpisodeView {
       result: map['result'] == null ? null : QuizResult.fromJson(map['result']),
       bannerUrl: map['banner_url'] as String?,
       kind: map['kind'] as String? ?? 'grand',
+      winnersPublished: map['winners_published'] as bool? ?? false,
     );
   }
 }
@@ -244,6 +254,77 @@ class QuizRules {
       ],
       addedText: map['added_text'] as String,
       bannerUrl: map['banner_url'] as String?,
+    );
+  }
+}
+
+/// A winner as the public page names them: never a member number.
+class PublicWinner {
+  const PublicWinner({required this.name, required this.city});
+
+  final String name;
+  final String city;
+
+  factory PublicWinner.fromJson(Object? json) {
+    final map = _map(json);
+    return PublicWinner(
+      name: map['name'] as String,
+      city: map['city'] as String,
+    );
+  }
+}
+
+/// The winners under one heading: a prize, or a Mega quiz's episode.
+class PublicWinnerGroup {
+  const PublicWinnerGroup({required this.heading, required this.winners});
+
+  final String heading;
+  final List<PublicWinner> winners;
+}
+
+/// A quiz's published winners, `/competitions/{id}/winners`. [groups] are a
+/// Grand quiz's prizes, or a Mega quiz's episodes, latest first.
+class QuizWinnersPage {
+  const QuizWinnersPage({
+    required this.title,
+    required this.groups,
+    this.megaWinner,
+    this.studentWinner,
+    this.bannerUrl,
+  });
+
+  final String title;
+  final PublicWinner? megaWinner;
+  final PublicWinner? studentWinner;
+  final List<PublicWinnerGroup> groups;
+  final String? bannerUrl;
+
+  bool get isEmpty =>
+      groups.isEmpty && megaWinner == null && studentWinner == null;
+
+  factory QuizWinnersPage.fromJson(Object? json) {
+    final map = _map(json);
+    PublicWinner? one(Object? winner) =>
+        winner == null ? null : PublicWinner.fromJson(winner);
+    PublicWinnerGroup group(String heading, Map<String, dynamic> of) =>
+        PublicWinnerGroup(
+          heading: heading,
+          winners: [
+            for (final winner in _list(of['winners']))
+              PublicWinner.fromJson(winner),
+          ],
+        );
+    return QuizWinnersPage(
+      title: map['title'] as String,
+      megaWinner: one(map['mega_winner']),
+      studentWinner: one(map['student_winner']),
+      bannerUrl: map['banner_url'] as String?,
+      groups: [
+        for (final episode in _list(map['episodes']).map(_map))
+          group('Episode ${episode['number'] as int}', episode),
+        for (final prize in _list(map['prizes']).map(_map))
+          group(prize['label'] as String, prize),
+      ],
     );
   }
 }

@@ -100,7 +100,15 @@ class CompetitionRun {
     this.shortage,
     this.againEpisode,
     this.overallOffered = false,
+    this.unpublished = 0,
+    this.latestWinner = 0,
   });
+
+  /// The drawn winners that are not on the public page yet.
+  final int unpublished;
+
+  /// Which winners this report shows; sent back when they are published.
+  final int latestWinner;
 
   final String state;
   final int version;
@@ -169,6 +177,8 @@ class CompetitionRun {
       shortage: map['shortage'] as String?,
       againEpisode: map['again_episode'] as int?,
       overallOffered: map['overall_offered'] as bool,
+      unpublished: map['unpublished'] as int? ?? 0,
+      latestWinner: map['latest_winner'] as int? ?? 0,
       prizes: [
         for (final prize in _list(map['prizes']).map(_map))
           CompetitionRunPrize(

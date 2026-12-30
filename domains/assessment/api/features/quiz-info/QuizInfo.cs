@@ -72,7 +72,8 @@ internal static class QuizInfoSlice
         var canTakePart = !CompetitionPlay.IsExcluded(quiz.Settings.ExcludedCountries, caller?.Country)
             && CompetitionPlay.HasNameAndCountry(caller?.Name, caller?.Country);
         var open = caller is not null && canTakePart && quiz.Settings.Kind == Competition.Mega ? await OpenAsync(tx, quiz, caller.Token, clock, ct) : [];
-        return CompetitionHome.Answer(quiz, appBase, clock, caller is null ? null : caller with { CanTakePart = canTakePart }, open);
+        var published = await CompetitionEntryStore.AnyPublishedAsync(tx, quiz.Id, ct);
+        return CompetitionHome.Answer(quiz, appBase, clock, caller is null ? null : caller with { CanTakePart = canTakePart }, open, published);
     }
 
     /// <summary>The episodes of a Mega quiz this member can answer now.</summary>
