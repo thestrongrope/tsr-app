@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../../core/network/api_client.dart';
 import '../../core/utils/user_message.dart';
+import '../../core/widgets/tab_bar_inset.dart';
 import '../classes/providers/class_scheduled_notifications_provider.dart';
 import 'calendar_models.dart';
 
@@ -263,7 +264,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: withTabBarInset(context, const EdgeInsets.all(16)),
           children: [
             TextFormField(
               controller: _message,

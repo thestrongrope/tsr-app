@@ -8,7 +8,8 @@ import 'package:the_strong_rope/features/search/providers/search_provider.dart';
 // A search result opened from /search (#557). /search is a root route; the class
 // dashboard lives in the Classes branch of the tab shell, so pushing it from
 // there adds a second copy of the shell to the root navigator and Flutter
-// asserts on the duplicate key. The person cards are root routes, so they push.
+// asserts on the duplicate key. The person cards and the calendar are root
+// routes, so they push.
 // This mirrors app_router.dart's shape, because the real route tree cannot be
 // built in a test.
 
@@ -42,6 +43,7 @@ GoRouter _router(void Function(BuildContext, WidgetRef) onSearchBuilt) =>
           builder: (_, state) =>
               Text('student ${state.pathParameters['token']}'),
         ),
+        GoRoute(path: '/calendar', builder: (_, _) => const Text('calendar')),
         StatefulShellRoute.indexedStack(
           builder: (_, _, shell) => Scaffold(body: shell),
           branches: [
@@ -124,6 +126,22 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('me'), findsOneWidget);
     expect(find.text('about'), findsNothing);
+  });
+
+  testWidgets('the calendar opens over search and back returns to it', (
+    tester,
+  ) async {
+    final (router, context, ref) = await _onSearch(tester);
+
+    await ref.read(searchOpenProvider)(context, _result('/calendar'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('calendar'), findsOneWidget);
+
+    expect(router.canPop(), isTrue);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('search'), findsOneWidget);
   });
 
   testWidgets('a person card opens over search and back returns to it', (

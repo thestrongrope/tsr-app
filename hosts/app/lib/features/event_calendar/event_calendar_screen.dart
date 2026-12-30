@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/router/route_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_error_view.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/content_width_cap.dart';
 import '../../core/widgets/refreshable_content.dart';
 import '../../core/widgets/sign_in_invite.dart';
+import '../../core/widgets/tab_bar_inset.dart';
 import 'calendar_choices_store.dart';
 import 'calendar_view_data.dart';
 import 'class_times.dart';
@@ -112,7 +115,10 @@ class _CalendarState extends ConsumerState<_Calendar> {
       child: SingleChildScrollView(
         key: const ValueKey('event_calendar_screen_list'),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppTheme.spacingLG),
+        padding: withTabBarInset(
+          context,
+          const EdgeInsets.all(AppTheme.spacingLG),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -149,6 +155,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
           events: events[date] ?? const [],
           classes: classes[date] ?? const [],
           onEventTap: _openEvent,
+          onClassTap: _openClass,
           onDayTap: onDayTap,
           selected: selected,
         );
@@ -446,6 +453,12 @@ class _CalendarState extends ConsumerState<_Calendar> {
       ],
     );
   }
+
+  /// The class page is inside the tabs and the calendar is not, so `go`; see
+  /// [AppRoutes.isOutsideTabs].
+  void _openClass(int classId) => context.go(
+    AppRoutes.classDashboardDetail.replaceFirst(':classId', '$classId'),
+  );
 
   void _openEvent(ShownEvent shown) {
     Navigator.of(context).push(

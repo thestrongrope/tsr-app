@@ -177,9 +177,9 @@ final searchOpenProvider = Provider<OpenTarget>((ref) {
         );
       }
     } else if (result.target.isNotEmpty) {
-      // A person card is outside the tab shell, so it opens over search. Anything
-      // else is inside it and cannot be pushed from here; see isPersonCard.
-      if (AppRoutes.isPersonCard(result.target)) {
+      // A page outside the tab shell opens over search. Anything else is inside
+      // it and cannot be pushed from here; see isOutsideTabs.
+      if (AppRoutes.isOutsideTabs(result.target)) {
         context.push(result.target);
       } else if (AppRoutes.meScreens.contains(result.target)) {
         _openOverMe(GoRouter.of(context), result.target);
