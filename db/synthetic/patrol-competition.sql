@@ -82,7 +82,8 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
        :'journey' = 'persona_super_admin_competition_mega_draw_test.dart' AS megadraw,
        :'journey' = 'persona_member_competition_mega_catch_up_test.dart' AS catchup,
        :'journey' = 'persona_super_admin_competition_close_entries_test.dart' AS closing,
-       :'journey' = 'persona_super_admin_competition_themes_test.dart' AS themes
+       :'journey' = 'persona_super_admin_competition_themes_test.dart' AS themes,
+       :'journey' = 'persona_super_admin_competition_publish_test.dart' AS publishing
 \gset
 
 \if :whole
@@ -170,4 +171,12 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
   DELETE FROM assessment.competition_themes;
   SELECT pg_temp.quiz(9030, 'Patrol themed quiz', 'live', '-1 hour', '1 day', '[{"label":"First","winners":1}]', '{}', 0);
   SELECT pg_temp.entry(9030, token, 3) FROM others WHERE n <= 3;
+\endif
+
+\if :publishing
+  -- An ended Grand quiz and a Mega quiz with three started episodes, neither drawn: the journey draws and publishes.
+  SELECT pg_temp.quiz(9040, 'Patrol publish Grand quiz', 'live', '-3 hours', '-1 hour', '[{"label":"First","winners":1},{"label":"Second","winners":1}]', '{}', 0);
+  SELECT pg_temp.entry(9040, token, 3) FROM others WHERE n <= 6;
+  SELECT pg_temp.mega(9041, 'Patrol publish Mega quiz', 'live', ARRAY['-3 days', '-2 days', '-1 day']::interval[], 3, 2);
+  SELECT pg_temp.passed(9041, episode, token) FROM others, generate_series(1, 3) AS episode WHERE n <= 8;
 \endif

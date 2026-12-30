@@ -33,7 +33,8 @@ internal sealed record EpisodeView(
     IReadOnlyList<QuestionView>? Questions,
     ResultView? Result,
     string? BannerUrl,
-    string Kind);
+    string Kind,
+    bool WinnersPublished);
 
 /// <summary>One episode on a member's list of them; the score only once entered.</summary>
 internal sealed record OverviewEpisode(int Number, string? StartsAt, string State, int? Correct, int? Questions, bool? Passed);
@@ -51,7 +52,8 @@ internal sealed record OverviewView(
     int Passed,
     int? Minimum,
     int CanAnswer,
-    IReadOnlyList<OverviewEpisode> Episodes);
+    IReadOnlyList<OverviewEpisode> Episodes,
+    bool WinnersPublished);
 
 /// <summary>The answer of an upload or a removal: the picture's address now, or null.</summary>
 internal sealed record PictureBody(string? Url);
@@ -89,4 +91,5 @@ internal sealed record RunBody(
     RunWinner? MegaStudent,
     string? Shortage,
     int? AgainEpisode,
-    bool OverallOffered);
+    bool OverallOffered,
+    int Unpublished);

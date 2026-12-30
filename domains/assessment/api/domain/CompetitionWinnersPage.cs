@@ -1,0 +1,51 @@
+namespace Tsr.Assessment.Api.Domain;
+
+/// <summary>A winner as anyone sees them: never a member number.</summary>
+internal sealed record PublicWinner(string Name, string City);
+
+internal sealed record PublicEpisode(int Number, IReadOnlyList<PublicWinner> Winners);
+
+internal sealed record PublicPrize(string Label, IReadOnlyList<PublicWinner> Winners);
+
+/// <summary>A quiz's public winners page. A Grand quiz's winners are under <c>prizes</c>; a Mega quiz's daily ones under <c>episodes</c>, latest first, its overall ones under <c>mega_winner</c> and <c>student_winner</c>.</summary>
+internal sealed record WinnersBody(
+    string Title,
+    string Series,
+    string Kind,
+    string? BannerUrl,
+    PublicWinner? MegaWinner,
+    PublicWinner? StudentWinner,
+    IReadOnlyList<PublicEpisode> Episodes,
+    IReadOnlyList<PublicPrize> Prizes);
+
+/// <summary>What the public page shows (pure): the published winners that stand, without those whose name was erased with their account.</summary>
+internal static class CompetitionWinnersPage
+{
+    public static WinnersBody Build(StoredCompetition quiz, IReadOnlyList<StoredWinner> standing)
+    {
+        var shown = standing.Where(w => w.Published && w.Name.Length > 0).ToList();
+        var mega = quiz.Settings.Kind == Competition.Mega;
+        return new WinnersBody(
+            quiz.Settings.Title,
+            quiz.Settings.Series,
+            quiz.Settings.Kind,
+            quiz.BannerUrl,
+            Overall(shown, mega, CompetitionMega.MegaPrize),
+            Overall(shown, mega, CompetitionMega.StudentPrize),
+            mega
+                ? [.. quiz.Episodes.OrderByDescending(e => e.Number)
+                    .Select(e => new PublicEpisode(e.Number, Public(shown.Where(w => w.EpisodeId == e.Id))))
+                    .Where(e => e.Winners.Count > 0)]
+                : [],
+            mega
+                ? []
+                : [.. quiz.Settings.Prizes
+                    .Select((prize, i) => new PublicPrize(prize.Label!, Public(shown.Where(w => w.Prize == i + 1))))
+                    .Where(p => p.Winners.Count > 0)]);
+    }
+
+    private static PublicWinner? Overall(List<StoredWinner> shown, bool mega, int prize) =>
+        mega ? Public(shown.Where(w => w.EpisodeId is null && w.Prize == prize)).FirstOrDefault() : null;
+
+    private static List<PublicWinner> Public(IEnumerable<StoredWinner> winners) => [.. winners.Select(w => new PublicWinner(w.Name, w.City))];
+}

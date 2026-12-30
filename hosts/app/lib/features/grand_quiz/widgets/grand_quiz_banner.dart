@@ -105,6 +105,9 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
         onRules: quizInfo.competitionId == null
             ? null
             : () => context.push('/quiz/${quizInfo.competitionId}/rules'),
+        onWinners: quizInfo.competitionId == null || quizInfo.winnersUrl == null
+            ? null
+            : () => context.push('/quiz/${quizInfo.competitionId}/winners'),
       ),
     );
   }
@@ -240,6 +243,9 @@ class _QuizBannerCard extends StatelessWidget {
   /// Set for a quiz of our own, which has a rules page in the app.
   final VoidCallback? onRules;
 
+  /// Set once that quiz's winners are published.
+  final VoidCallback? onWinners;
+
   const _QuizBannerCard({
     required this.quizInfo,
     required this.shimmerController,
@@ -249,7 +255,16 @@ class _QuizBannerCard extends StatelessWidget {
     required this.actionText,
     required this.actionIcon,
     this.onRules,
+    this.onWinners,
   });
+
+  static Widget _link(String key, String label, VoidCallback onPressed) =>
+      TextButton(
+        key: Key(key),
+        onPressed: onPressed,
+        style: TextButton.styleFrom(foregroundColor: Colors.white),
+        child: Text(label),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -342,15 +357,15 @@ class _QuizBannerCard extends StatelessWidget {
                       actionIcon: actionIcon,
                       actionText: actionText,
                     ),
-                    if (onRules case final rules?)
+                    if (onRules != null || onWinners != null)
                       Center(
-                        child: TextButton(
-                          key: const Key('quiz-banner-rules'),
-                          onPressed: rules,
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Rules'),
+                        child: Wrap(
+                          children: [
+                            if (onRules case final rules?)
+                              _link('quiz-banner-rules', 'Rules', rules),
+                            if (onWinners case final winners?)
+                              _link('quiz-banner-winners', 'Winners', winners),
+                          ],
                         ),
                       ),
                   ],

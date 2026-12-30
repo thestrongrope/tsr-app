@@ -83,7 +83,8 @@ internal static class CompetitionEpisodeSlice
             episodes.Count(e => e.Passed == true),
             quiz.Settings.Kind == Competition.Mega ? CompetitionMegaReport.Minimum(quiz) : null,
             episodes.Count(e => e.State is CompetitionPlay.Upcoming or CompetitionPlay.NotReady or CompetitionPlay.Open),
-            episodes);
+            episodes,
+            await CompetitionEntryStore.AnyPublishedAsync(tx, quiz.Id, ct));
         return Results.Json(view, AssessmentJson.Competitions.OverviewView);
     }
 
@@ -221,7 +222,8 @@ internal static class CompetitionEpisodeSlice
             state == CompetitionPlay.Open ? [.. questions.Select(q => new QuestionView(q.Id!.Value, q.Text!, [.. q.Options!.Select(o => o!)]))] : null,
             entry is null ? null : Result(entry, questions, quiz.Settings.PassingPercent),
             quiz.BannerUrl,
-            quiz.Settings.Kind);
+            quiz.Settings.Kind,
+            await CompetitionEntryStore.AnyPublishedAsync(tx, quiz.Id, ct));
         return Results.Json(view, AssessmentJson.Competitions.EpisodeView);
     }
 

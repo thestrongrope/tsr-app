@@ -15,6 +15,7 @@ import 'package:the_strong_rope/features/grand_quiz/repositories/grand_quiz_repo
 import 'package:the_strong_rope/features/grand_quiz/screens/competition_overview_screen.dart';
 import 'package:the_strong_rope/features/grand_quiz/screens/competition_quiz_screen.dart';
 import 'package:the_strong_rope/features/grand_quiz/screens/competition_rules_screen.dart';
+import 'package:the_strong_rope/features/grand_quiz/screens/competition_winners_screen.dart';
 import 'package:the_strong_rope/features/grand_quiz/widgets/grand_quiz_banner.dart';
 
 Map<String, dynamic> _episode({
@@ -76,12 +77,24 @@ final _entered = _episode(
   },
 );
 
+const _noWinners = <String, dynamic>{
+  'title': 'Synthetic quiz',
+  'series': '',
+  'kind': 'mega',
+  'banner_url': null,
+  'mega_winner': null,
+  'student_winner': null,
+  'episodes': <Object?>[],
+  'prizes': <Object?>[],
+};
+
 class _Quiz implements CompetitionQuizRepository {
   _Quiz(this.view);
 
   Map<String, dynamic> view;
   Object? failure;
   String? rulesBanner;
+  Map<String, dynamic> published = _noWinners;
   int reads = 0;
   final sent = <Map<int, int>>[];
 
@@ -106,6 +119,10 @@ class _Quiz implements CompetitionQuizRepository {
     if (failure case final failed?) throw failed;
     return QuizEpisodeView.fromJson(view = _entered);
   }
+
+  @override
+  Future<QuizWinnersPage> winners(int id) async =>
+      QuizWinnersPage.fromJson(published);
 
   @override
   Future<QuizRules> rules(int id) async => QuizRules.fromJson({
@@ -448,12 +465,13 @@ void main() {
     );
   });
 
-  test('the quiz links are app links and only the rules are public', () {
+  test('the quiz links are app links; the rules and winners are public', () {
     expect(AppRoutes.isAppLink('/quiz/3'), isTrue);
     expect(AppRoutes.isAppLink('/quiz/3/1'), isTrue);
     expect(AppRoutes.isAppLink('/quiz/3/rules'), isTrue);
     expect(AppRoutes.isAppLink('/quizzes/3'), isFalse);
     expect(AppRoutes.isPublicRoute('/quiz/3/rules'), isTrue);
+    expect(AppRoutes.isPublicRoute('/quiz/3/winners'), isTrue);
     expect(AppRoutes.isPublicRoute('/quiz/3/1'), isFalse);
   });
 
@@ -577,6 +595,152 @@ void main() {
     await _tap(tester, 'quiz-banner-action');
 
     expect(opened, ['https://app.example.invalid/quiz/3/1']);
+  });
+
+  group('the winners page', () {
+    const page = CompetitionWinnersScreen(id: 3);
+
+    testWidgets('the overall winners stand above the episodes', (tester) async {
+      final quiz = _Quiz(_episode())
+        ..published = {
+          ..._noWinners,
+          'mega_winner': {'name': 'Member One', 'city': 'Mumbai, India'},
+          'student_winner': {'name': 'Member Two', 'city': 'Pune, India'},
+          'episodes': [
+            for (final n in [2, 1])
+              {
+                'number': n,
+                'winners': [
+                  {'name': 'Daily $n', 'city': 'Surat, India'},
+                ],
+              },
+          ],
+        };
+
+      await _show(tester, quiz, page);
+
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      final order = [
+        'Mega winner',
+        'Member One, Mumbai, India',
+        'TSR student winner',
+        'Member Two, Pune, India',
+        'Episode 2',
+        'Daily 2, Surat, India',
+        'Episode 1',
+        'Daily 1, Surat, India',
+      ].map(top).toList();
+      expect(order, [...order]..sort());
+    });
+
+    testWidgets('a Grand quiz lists its winners by prize', (tester) async {
+      final quiz = _Quiz(_episode())
+        ..published = {
+          ..._noWinners,
+          'kind': 'grand',
+          'prizes': [
+            {
+              'label': 'First',
+              'winners': [
+                {'name': 'Member One', 'city': 'Mumbai, India'},
+              ],
+            },
+          ],
+        };
+
+      await _show(tester, quiz, page);
+
+      expect(find.text('First'), findsOneWidget);
+      expect(find.text('Member One, Mumbai, India'), findsOneWidget);
+      expect(find.text('Mega winner'), findsNothing);
+    });
+
+    testWidgets('before anything is published it says so', (tester) async {
+      await _show(tester, _Quiz(_episode()), page);
+
+      expect(
+        find.text('The winners have not been announced yet.'),
+        findsOneWidget,
+      );
+    });
+
+    final link = find.byKey(const Key('quiz-winners'));
+
+    for (final (name, view) in [
+      ('the first screen', _episode()),
+      ('the result', _entered),
+    ]) {
+      testWidgets('$name links to it once winners are published', (
+        tester,
+      ) async {
+        await _show(tester, _Quiz(view), _screen);
+        expect(link, findsNothing);
+
+        await _show(tester, _Quiz(view), const Placeholder());
+        await _show(
+          tester,
+          _Quiz({...view, 'winners_published': true}),
+          _screen,
+        );
+        expect(link, findsOneWidget);
+      });
+    }
+
+    testWidgets('the list of episodes links to it once winners are published', (
+      tester,
+    ) async {
+      final list = <String, dynamic>{
+        'kind': 'mega',
+        'title': 'Synthetic Mega',
+        'passed': 0,
+        'minimum': 1,
+        'can_answer': 0,
+        'episodes': <Object?>[],
+      };
+      const screen = CompetitionOverviewScreen(id: 3);
+      await _show(tester, _Quiz(_episode())..list = list, screen);
+      expect(link, findsNothing);
+
+      await _show(tester, _Quiz(_episode()), const Placeholder());
+      await _show(
+        tester,
+        _Quiz(_episode())..list = {...list, 'winners_published': true},
+        screen,
+      );
+      expect(link, findsOneWidget);
+    });
+
+    testWidgets('Home offers it while the answer names it', (tester) async {
+      Future<void> home(Map<String, dynamic> answer) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              currentUserProvider.overrideWithValue(null),
+              grandQuizRepositoryProvider.overrideWithValue(_Home(answer)),
+            ],
+            child: const MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: MaterialApp(
+                home: Scaffold(
+                  body: SingleChildScrollView(child: GrandQuizBanner()),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final button = find.byKey(const Key('quiz-banner-winners'));
+      await home(_home);
+      expect(button, findsNothing);
+      await home({
+        ..._home,
+        'winners_url': 'https://app.example.invalid/quiz/3/winners',
+      });
+      expect(button, findsOneWidget);
+    });
   });
 
   group('the banner', () {

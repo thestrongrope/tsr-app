@@ -232,6 +232,12 @@ class _FakeRepository implements CompetitionRepository {
   }
 
   @override
+  Future<CompetitionRun> publish(int id) async {
+    calls.add('publish $id');
+    return running = _run(ended: true, winners: true);
+  }
+
+  @override
   Future<CompetitionRun> draw(
     int id, {
     required bool again,
@@ -266,11 +272,13 @@ CompetitionRun _run({
   bool winners = false,
   String? message,
   bool closed = false,
+  int unpublished = 0,
   List<Map<String, dynamic>> episodes = const [],
   bool overall = false,
   List<String> warnings = const [],
 }) => CompetitionRun.fromJson({
   'entries_closed': closed,
+  'unpublished': unpublished,
   'warnings': warnings,
   'episodes': episodes,
   'mega': null,
@@ -662,6 +670,25 @@ void main() {
     expect(find.text('This quiz is live.'), findsOneWidget);
     expect(_key('run-back'), findsOneWidget);
     expect(_key('run-clear'), findsNothing);
+  });
+
+  testWidgets('winners are published after asking, and then their page is '
+      'offered', (tester) async {
+    final repo = _FakeRepository()
+      ..running = _run(ended: true, winners: true, unpublished: 1);
+    await _open(tester, repo, runScreen());
+    expect(_key('run-winners-page'), findsNothing);
+
+    await _tap(tester, 'run-publish');
+    expect(
+      find.text('Publish 1 winner? Everyone can see their names and cities.'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'run-confirm');
+
+    expect(repo.calls, ['publish 7']);
+    expect(_key('run-publish'), findsNothing);
+    expect(_key('run-winners-page'), findsOneWidget);
   });
 
   testWidgets('the draw, a second draw, the left out list and the winners', (

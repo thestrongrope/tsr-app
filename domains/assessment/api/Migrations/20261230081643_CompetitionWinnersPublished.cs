@@ -1,0 +1,31 @@
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Tsr.Assessment.Api.Migrations
+{
+    /// <inheritdoc />
+    public partial class CompetitionWinnersPublished : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<DateTimeOffset>(
+                name: "published_at",
+                schema: "assessment",
+                table: "competition_winners",
+                type: "timestamp with time zone",
+                nullable: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "published_at",
+                schema: "assessment",
+                table: "competition_winners");
+        }
+    }
+}

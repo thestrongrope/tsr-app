@@ -14,7 +14,7 @@ One folder per route under `api/features/`; each slice's header comment names it
 | Standard MCQs from Google Sheets | 2: `standard-mcq-sources`, `standard-mcq-update` |
 | Quiz competition admin | 9: `admin-quiz*` (the last two, `admin-quiz-stats` and `admin-quiz-stats-members`, are the participation statistics by city; `capabilities/quiz-city-stats.md`) |
 | Quiz competition status for the app's home banner | 1: `quiz-info` (public, optional bearer) |
-| A quiz of our own, not on Google (`capabilities/quiz-competition.md`) | admin (`quiz:admin`): `admin-competitions`, `admin-competition`, `admin-competition-copy`, `admin-competition-pictures`, `admin-competition-themes`, `admin-competition-theme-pictures`, `admin-competition-theme-pick`, `admin-competition-questions`, `admin-competition-state`, `admin-competition-run` (also closes and opens all entries), `admin-competition-draw`; worker `quiz-reminders` (`api/workers/`); members: `competition-episode` (also a quiz's list of episodes), `competition-rules`; public, no sign-in: `competition-pictures`. Correct options leave only `admin-competition-questions` and, to who has entered, `competition-episode` |
+| A quiz of our own, not on Google (`capabilities/quiz-competition.md`) | admin (`quiz:admin`): `admin-competitions`, `admin-competition`, `admin-competition-copy`, `admin-competition-pictures`, `admin-competition-themes`, `admin-competition-theme-pictures`, `admin-competition-theme-pick`, `admin-competition-questions`, `admin-competition-state`, `admin-competition-run` (also closes and opens all entries, and publishes winners), `admin-competition-draw`; worker `quiz-reminders` (`api/workers/`); members: `competition-episode` (also a quiz's list of episodes), `competition-rules`, `competition-winners` (public); public, no sign-in: `competition-pictures`. Correct options leave only `admin-competition-questions` and, to who has entered, `competition-episode` |
 
 Not verified against a real service: the Google client. The sheet routes are proven up to the Google boundary (Hurl on PHP and the new API, database tests with a fake Sheets client; `docs/specs/initial-build/test-sheets-notes.md`).
 
@@ -87,7 +87,7 @@ tools/contract-sheets.sh test              # standard MCQs and the quiz admin (a
 | `assessment.offline_answers_recorded` | quizId, classId, token, count (students saved; no names, answers or scores) | POST /mcq/manage/{quiz_id}/offline (none for a refusal or a rolled back batch) |
 | `assessment.quiz_published` | quizId, classId, token | POST /mcq/manage/{quiz_id}/publish |
 | `assessment.standard_mcqs_updated` | languageId, levelId, quizzes | POST /standard-mcqs/update (one per updated pair) |
-| `assessment.competition_changed` | competitionId, action: created, saved, copied, banner_saved, banner_removed, questions_saved, state_changed, left_out_changed, test_entries_cleared, drawn or drawn_again (never a question, an answer or a member) | the quiz of our own writes |
+| `assessment.competition_changed` | competitionId, action: created, saved, copied, banner_saved, banner_removed, questions_saved, state_changed, left_out_changed, test_entries_cleared, winners_published, drawn or drawn_again (never a question, an answer or a member) | the quiz of our own writes |
 | `assessment.competition_entered` | competitionId, episode, token (never an answer or a score) | `competition-episode` |
 | `assessment.quiz_state_changed` | action: settings_refresh, download, generate, regenerate, publish or reset | the quiz admin writes |
 

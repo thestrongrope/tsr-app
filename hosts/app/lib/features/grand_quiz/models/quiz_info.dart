@@ -41,16 +41,21 @@ class QuizInfo {
     this.canTakePart = true,
     this.competitionId,
     this.rulesUrl,
+    this.winnersUrl,
   });
 
   /// Set for a quiz of our own, which is taken inside the app.
   final int? competitionId;
   final String? rulesUrl;
 
+  /// Set once winners of our quiz are published.
+  final String? winnersUrl;
+
   factory QuizInfo.fromJson(Map<String, dynamic> json) {
     return QuizInfo(
       competitionId: json['competition_id'] as int?,
       rulesUrl: json['rules_url'] as String?,
+      winnersUrl: json['winners_url'] as String?,
       type: json['type'] as String? ?? 'grand',
       name: json['name'] as String? ?? '',
       series: json['series'] as String? ?? '',
