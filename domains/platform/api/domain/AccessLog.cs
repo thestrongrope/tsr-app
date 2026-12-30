@@ -56,7 +56,7 @@ internal static class AccessLog
 
     public static DateTimeOffset WindowStart(TimeProvider clock) => clock.GetUtcNow().AddDays(-WindowDays);
 
-    /// <summary>PHP ROLE_NAMES: an unknown role reads "Role n", none reads "".</summary>
+    /// <summary>The role names of the access log (PHP ROLE_NAMES, but role 5 reads "CC admin", as the app calls it): an unknown role reads "Role n", none reads "".</summary>
     public static string RoleName(int? roleId) => roleId switch
     {
         null => string.Empty,
@@ -64,7 +64,7 @@ internal static class AccessLog
         1 => "Admin",
         3 => "Gents admin",
         4 => "Ladies admin",
-        5 => "Class admin",
+        5 => "CC admin",
         6 => "Class teacher",
         7 => "Finance",
         var other => "Role " + other.Value.ToString(CultureInfo.InvariantCulture),

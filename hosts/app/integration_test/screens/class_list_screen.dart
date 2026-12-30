@@ -66,6 +66,9 @@ class ClassListScreenObject {
       $('How to fill class forms (Video)');
   PatrolFinder get mcqVideoButton => $('How to conduct MCQs (Video)');
 
+  /// The third video, for a class admin and a super admin.
+  PatrolFinder get classAdminTourButton => $('Class admin tour (Video)');
+
   /// The empty state of My Classes, for a user with no classes.
   PatrolFinder get noClassesYet => $('No Classes Yet');
 

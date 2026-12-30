@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/legacy.dart';
 import 'package:the_strong_rope/core/constants/app_constants.dart';
+import 'package:the_strong_rope/core/models/permissions_payload.dart';
+import 'package:the_strong_rope/core/permissions/capabilities.dart';
 import 'package:the_strong_rope/features/classes/models/class_model.dart';
 import 'package:the_strong_rope/features/classes/providers/classes_provider.dart';
 import 'package:the_strong_rope/features/home/presentation/widgets/my_classes_widget.dart';
@@ -34,13 +36,27 @@ const _tourLabel = 'Class admin tour (Video)';
 /// them: above "Classes (Conducting)" for a conductor, and above "Classes
 /// (Attending)" for a member who is MCQ admin of an attended class.
 void main() {
-  Future<List<Uri>> pump(WidgetTester tester, List<ClassModel> classes) async {
+  Future<List<Uri>> pump(
+    WidgetTester tester,
+    List<ClassModel> classes, {
+    List<String> permissions = const [],
+  }) async {
     final launched = <Uri>[];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           classesProvider.overrideWith(
             (ref) => _FixedClasses(ClassesState(classes: classes)),
+          ),
+          capabilitiesProvider.overrideWithValue(
+            Capabilities.of(
+              payload: PermissionsPayload(
+                version: 5,
+                permissions: permissions,
+                issuedAt: '',
+              ),
+              classes: classes,
+            ),
           ),
         ],
         child: MaterialApp(
@@ -198,6 +214,31 @@ void main() {
     tester,
   ) async {
     await pump(tester, [_class(1, 'conducting')]);
+
+    expect(find.text(_formsLabel), findsOneWidget);
+    expect(find.text(_tourLabel), findsNothing);
+  });
+
+  for (final role in ['conducting', 'managing']) {
+    testWidgets('a super admin $role a class sees all three', (tester) async {
+      await pump(
+        tester,
+        [_class(1, role)],
+        permissions: ['permissions:manage:all'],
+      );
+
+      expect(find.text(_formsLabel), findsOneWidget);
+      expect(find.text(_mcqLabel), findsOneWidget);
+      expect(find.text(_tourLabel), findsOneWidget);
+    });
+  }
+
+  testWidgets('a gents admin who only teaches sees no tour', (tester) async {
+    await pump(
+      tester,
+      [_class(1, 'conducting')],
+      permissions: ['class-access:manage:gender'],
+    );
 
     expect(find.text(_formsLabel), findsOneWidget);
     expect(find.text(_tourLabel), findsNothing);

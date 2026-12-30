@@ -362,7 +362,7 @@ paths:
         Stricter than PHP (new API only): 403 when the operator is not a super admin and the member is a super admin or a gender admin.
         `version` is the one the member view gave; `previewHash` the one the preview gave. 409 with `code` member_changed (someone else changed the member), already_has_access,
         or preview_changed (the body then lists the classes now reached, `classCount` and the new `previewHash`). 422: no reason, no condition, a Finance member, own access, a rule that reaches no class.
-        A member with no role becomes a class admin (role 5).
+        A member with no role becomes a CC admin (role 5).
       security:
         - memberToken: []
       parameters:
@@ -394,7 +394,7 @@ paths:
       summary: Remove a class access rule (it stays, with who, when and why)
       description: |
         Needs class-access:manage, the rule's gender and the member's gender; never the operator's own access. Stricter than PHP (new API only): 403 unless the operator granted the rule or is a super admin, and 403 when the operator is not a super admin and the member is a super admin or a gender admin. 404 unknown rule, 409 already removed or `code` member_changed.
-        A class admin whose last live rule this was returns to no role.
+        A CC admin whose last live rule this was returns to no role.
       security:
         - memberToken: []
       parameters:

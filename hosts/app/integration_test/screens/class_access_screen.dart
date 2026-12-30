@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:patrol/patrol.dart';
 
-/// Finders for Class admins (#1034): the Manage card, the member search, the
+/// Finders for CC admins (#1034): the Manage card, the member search, the
 /// member's rules, the add sheet and the remove dialog.
 ///
 /// Finders only, no assertions — see [LoginScreenObject] for why.
@@ -12,10 +12,10 @@ class ClassAccessScreenObject {
 
   /// The card on Manage; the screens it opens carry the same words in the
   /// AppBar, so tap this one before navigating.
-  PatrolFinder get card => $('Class admins');
+  PatrolFinder get card => $('CC admins');
 
   /// Both screens' title, scoped to the AppBar.
-  PatrolFinder get title => $(AppBar).$('Class admins');
+  PatrolFinder get title => $(AppBar).$('CC admins');
 
   /// The member search field and its button.
   PatrolFinder get searchField => $(TextField);
