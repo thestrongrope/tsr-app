@@ -209,7 +209,7 @@ namespace Tsr.Identity.Api.Migrations
                         .HasColumnName("redirect_uri");
 
                     b.Property<string>("State")
-                        .HasMaxLength(1000)
+                        .HasMaxLength(8000)
                         .HasColumnType("citext")
                         .HasColumnName("state");
 
@@ -239,7 +239,7 @@ namespace Tsr.Identity.Api.Migrations
 
                             t.HasCheckConstraint("ck_app_connection_keys_redirect_uri_length", "char_length(\"redirect_uri\") <= 200");
 
-                            t.HasCheckConstraint("ck_app_connection_keys_state_length", "char_length(\"state\") <= 1000");
+                            t.HasCheckConstraint("ck_app_connection_keys_state_length", "char_length(\"state\") <= 8000");
                         });
                 });
 
