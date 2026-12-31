@@ -46,6 +46,8 @@ paths:
                               shortName: {type: string, description: "Made reports only; left out when it has none"}
                               madeWith: {type: string, description: "The AI app it was saved through, such as Claude Code; for its maker only, left out otherwise"}
                               mine: {type: boolean, description: "Made reports only: whether the reader made it"}
+                              lastRunAt: {type: [string, "null"], format: date-time, description: "The reader's own made reports only; null when never run"}
+                              times: {type: integer, description: "The reader's own made reports only: how often they ran it, 0 when never"}
                               layout: {type: string, description: '"table" is rows and columns (a row is a class, a class and week, or a teacher); "weeks" is that with a column of kind week for each week, for a grid or one week at a time. A new way of drawing gets a new word.'}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
@@ -407,6 +409,108 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+  /report-history:
+    get:
+      operationId: reportHistoryList
+      summary: The reader's own history, one entry for each report or question run, the latest first
+      description: |
+        Runs made in TSR (an answered GET /saved-reports/{key}; the query opened=1 says the page was opened, so the run is never merged) and through a connected AI app. A kept question is an entry also without a run.
+        A report that is gone, or no longer the reader's to open, is titled "A report that is no longer there" with canOpen false. Guards: sign-in (401), reports:read (403), count (422 "Count must be a number from 1 to 200"). Slice: features/report-history/ReportHistory.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: count, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 20}}
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, title, description, app, lastRunAt, times, canOpen, canSave, needsDays, last]
+                      properties:
+                        key: {type: string, description: "A ready-made key, made-{id} or asked-{id}"}
+                        title: {type: string}
+                        description: {type: string}
+                        app: {type: [string, "null"], description: "The AI app of the last run; null for TSR"}
+                        lastRunAt: {type: string, format: date-time}
+                        times: {type: integer}
+                        canOpen: {type: boolean, description: "False for a question about a student, and for a report that cannot be prepared or opened"}
+                        canSave: {type: boolean, description: "A question that POST /report-questions/{key}/save takes"}
+                        needsDays: {type: boolean, description: "It has fixed dates: saving it needs days"}
+                        last:
+                          oneOf:
+                            - {$ref: "#/components/schemas/HistoryRun"}
+                            - {type: "null"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /report-history/{key}:
+    get:
+      operationId: reportHistoryRuns
+      summary: The reader's runs of one entry, the latest first
+      description: |
+        Guards: sign-in (401), reports:read (403), the entry (404 "Report not found": the reader has no run and no question of that key), count (422). A question without a run answers an empty list.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: count, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 20}}
+      responses:
+        "200":
+          description: The runs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, title, canOpen, runs]
+                properties:
+                  key: {type: string}
+                  title: {type: string}
+                  canOpen: {type: boolean}
+                  runs:
+                    type: array
+                    items: {$ref: "#/components/schemas/HistoryRun"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+    delete:
+      operationId: reportHistoryRemove
+      summary: Remove an entry, with the question of an asked- key
+      description: |
+        Guards: sign-in (401), reports:read (403), the entry (404 "Report not found"; only the reader's own).
+      security:
+        - memberToken: []
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: Removed}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /report-history/{key}/runs/{id}:
+    delete:
+      operationId: reportHistoryRemoveRun
+      summary: Remove one run
+      description: |
+        Guards: sign-in (401), reports:read (403), the run (404 "Run not found"; only the reader's own, of that entry). Removing the last run of an entry that is no question removes the entry.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "204": {description: Removed}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
   /report-questions:
     get:
       operationId: reportQuestionList
@@ -637,6 +741,22 @@ components:
     From: {name: from, in: query, required: false, description: "The first day of a choosable period, given together with to", schema: {type: string, format: date}}
     To: {name: to, in: query, required: false, description: "The last day of a choosable period, given together with from", schema: {type: string, format: date}}
   schemas:
+    HistoryRun:
+      type: object
+      required: [id, ranAt, app, gender, level, country, city, search, from, to, datesChosen, rows]
+      properties:
+        id: {type: [integer, "null"], description: "Null for what a question kept without a run holds"}
+        ranAt: {type: string, format: date-time}
+        app: {type: [string, "null"], description: "The AI app, such as Claude Code; null for TSR"}
+        gender: {type: [integer, "null"], description: "1 gents, 2 ladies; null only for a kept question without a run and without a gender of its own"}
+        level: {type: [string, "null"]}
+        country: {type: [string, "null"]}
+        city: {type: [string, "null"]}
+        search: {type: [string, "null"]}
+        from: {type: [string, "null"], format: date}
+        to: {type: [string, "null"], format: date}
+        datesChosen: {type: boolean, description: "True: give from and to when running it again; false: the usual period"}
+        rows: {type: [integer, "null"], description: "Null for what a question kept without a run holds"}
     RowMessage:
       type: object
       description: The WhatsApp button of a row; only in the six reports of the weekly check.

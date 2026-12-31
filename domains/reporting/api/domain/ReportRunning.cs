@@ -52,12 +52,13 @@ internal static class ReportRunning
         return limits.AllowsScreen(definition, report.Lines.Count) ? (report, null) : (null, ReportOpening.TooLarge());
     }
 
-    /// <summary>Runs the definition with the filters of the request, and records the run. <paramref name="made"/> and <paramref name="canCopy"/> go into the answer as they are.</summary>
+    /// <summary>Runs the definition with the filters of the request, and records the run, in the reader's history too unless it is a preview. <paramref name="made"/> and <paramref name="canCopy"/> go into the answer as they are.</summary>
     public static async Task<IResult> AnswerAsync(
         HttpContext context, Caller caller, ReportDefinition definition, ClassReports reports, ReportLimits limits, NpgsqlDataSource db, CancellationToken ct,
         MadeBy? made = null, bool canCopy = false)
     {
-        var (report, refusal) = await OpenAsync(context, reports, caller, definition, ReportFilters.Of(context), limits, ct);
+        var sent = ReportFilters.Of(context);
+        var (report, refusal) = await OpenAsync(context, reports, caller, definition, sent, limits, ct);
         if (report is null)
         {
             return refusal!;
@@ -78,6 +79,11 @@ internal static class ReportRunning
             definition.Key, definition.Version, definition.Title, definition.Description, definition.ScopeNote, filters,
             [.. report.Definition.Columns.Select(ColumnAnswer.Of)], rows, made, canCopy);
         await ReportOpening.RecordAsync(context, caller, definition, "view", report.Data.Gender, by.Level, by.Search is not null, report.Lines.Count, ct);
+        if (definition.Key != ReportFinder.PreviewKey)
+        {
+            await ReportOpening.KeepRunAsync(context, caller, definition.Key, report, sent, ct);
+        }
+
         return Results.Json(answer, ReportingJson.Answers.RunAnswer);
     }
 

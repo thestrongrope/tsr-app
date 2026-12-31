@@ -708,6 +708,93 @@ namespace Tsr.Platform.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Platform.Api.ReportHistoryEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("App")
+                        .HasMaxLength(50)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(255)
+                        .HasColumnType("citext")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(255)
+                        .HasColumnType("citext")
+                        .HasColumnName("country");
+
+                    b.Property<bool>("DatesChosen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("dates_chosen");
+
+                    b.Property<DateOnly?>("FromDate")
+                        .HasColumnType("date")
+                        .HasColumnName("from_date");
+
+                    b.Property<short>("Gender")
+                        .HasColumnType("smallint")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("level");
+
+                    b.Property<DateTimeOffset>("RanAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ran_at");
+
+                    b.Property<string>("ReportKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("report_key");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("integer")
+                        .HasColumnName("rows");
+
+                    b.Property<string>("Search")
+                        .HasColumnType("citext")
+                        .HasColumnName("search");
+
+                    b.Property<DateOnly?>("ToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("to_date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ReportKey", "RanAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("idx_report_history_user");
+
+                    b.ToTable("report_history", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_history_app_length", "char_length(\"app\") <= 50");
+
+                            t.HasCheckConstraint("ck_report_history_city_length", "char_length(\"city\") <= 255");
+
+                            t.HasCheckConstraint("ck_report_history_country_length", "char_length(\"country\") <= 255");
+
+                            t.HasCheckConstraint("ck_report_history_level_length", "char_length(\"level\") <= 100");
+
+                            t.HasCheckConstraint("ck_report_history_report_key_length", "char_length(\"report_key\") <= 100");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Platform.Api.ReportMessageEntry", b =>
                 {
                     b.Property<long>("Id")

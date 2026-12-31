@@ -64,6 +64,7 @@ import '../../features/reports/screens/class_sessions_screen.dart';
 import '../../features/reports/screens/conduction_report_screen.dart';
 import '../../features/saved_reports/screens/my_queries_screen.dart';
 import '../../features/saved_reports/screens/report_make_screen.dart';
+import '../../features/saved_reports/screens/report_runs_screen.dart';
 import '../../features/saved_reports/screens/saved_report_rows_screen.dart';
 import '../../features/saved_reports/screens/saved_report_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
@@ -488,7 +489,7 @@ String? _handleRedirect(
             currentLocation.startsWith(AppRoutes.adminMcqAdherence) ||
             currentLocation.startsWith(AppRoutes.adminSavedReports) ||
             currentLocation == AppRoutes.adminMakeReport ||
-            currentLocation == AppRoutes.adminMyQueries ||
+            _isAtOrUnder(currentLocation, AppRoutes.adminMyQueries) ||
             currentLocation == AppRoutes.adminActiveTeachers ||
             currentLocation == AppRoutes.adminQuranLeaderboard ||
             currentLocation == AppRoutes.adminRegistrations ||
@@ -1592,13 +1593,28 @@ List<RouteBase> buildRoutes(
                   path: 'reports/queries',
                   name: RouteNames.adminMyQueries,
                   builder: (context, state) => const MyQueriesScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':key',
+                      name: RouteNames.adminReportRuns,
+                      builder: (context, state) => ReportRunsScreen(
+                        reportKey: state.pathParameters['key']!,
+                      ),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'reports/saved/:key',
                   name: RouteNames.adminSavedReport,
                   builder: (context, state) => SavedReportScreen(
                     reportKey: state.pathParameters['key']!,
-                    search: state.uri.queryParameters['search'],
+                    gender: int.tryParse(
+                      state.uri.queryParameters['gender'] ?? '',
+                    ),
+                    level: state.uri.queryParameters['level'],
+                    country: state.uri.queryParameters['country'],
+                    city: state.uri.queryParameters['city'],
+                    search: state.extra is String ? state.extra! as String : null,
                     from: state.uri.queryParameters['from'],
                     to: state.uri.queryParameters['to'],
                   ),

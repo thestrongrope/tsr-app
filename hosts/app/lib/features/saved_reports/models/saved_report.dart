@@ -73,6 +73,9 @@ class SavedColumn {
   }
 }
 
+/// As the server reads it: 2 is ladies, anything else gents.
+String savedGenderName(int gender) => gender == 2 ? 'Ladies' : 'Gents';
+
 /// A day of a saved report as "3 Dec 2026"; one that cannot be read is left
 /// as sent. With the year: a period may run across New Year.
 String formatSavedDay(String value) {

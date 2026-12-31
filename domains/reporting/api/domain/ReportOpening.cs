@@ -136,6 +136,30 @@ internal static partial class ReportOpening
         HttpContext context, Caller caller, ReportDefinition definition, string kind, int gender, string? level, bool searched, int rows, CancellationToken ct) =>
         PlatformCommands.RecordReportRunAsync(context, new ReportRun(caller.UserId, definition.Key, definition.Version, kind, gender, level, searched, rows, context.GetConnectedApp()), ct);
 
+    /// <summary>Adds an answered run to the reader's history under <paramref name="key"/>. <paramref name="sent"/> says whether dates were chosen; <paramref name="counted"/>: its question was just counted as asked.</summary>
+    public static Task KeepRunAsync(
+        HttpContext context, Caller caller, string key, FilteredReport report, ReportFilters sent, CancellationToken ct, bool counted = false)
+    {
+        var (definition, data, by) = (report.Definition, report.Data, report.By);
+        var chosen = definition.PeriodCanChange && definition.Made is not { HasPeriod: false } && (sent.From ?? sent.To) is not null;
+        var run = new ReportHistoryRun(
+            key, data.Gender, by.Level, by.Country, by.City, by.Search, data.From is { } from ? ReportRunner.Day(from) : null, data.To is { } to ? ReportRunner.Day(to) : null,
+            chosen, report.Lines.Count, context.GetConnectedApp(), Opened: Query(context, "opened") == "1", counted);
+        return ReportHistory.RecordAsync(context, caller.UserId, run, context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow(), ct);
+    }
+
+    /// <summary>The signed-in reader of reports: 401 without one, 403 without access.</summary>
+    public static async Task<(Caller? Caller, IResult? Refusal)> ReaderAsync(HttpContext context, ClassReports reports, CancellationToken ct)
+    {
+        var caller = context.GetCaller();
+        if (caller is null)
+        {
+            return (null, Problem.Unauthenticated());
+        }
+
+        return await reports.MayReadAsync(caller, ct) ? (caller, null) : (null, Refused(noAccess: true, invalid: null));
+    }
+
     /// <summary>403 without access, else the 422 of refused dates.</summary>
     public static IResult Refused(bool noAccess, string? invalid) => noAccess
         ? Problem.Detail(StatusCodes.Status403Forbidden, "You do not have permission to do that")

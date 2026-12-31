@@ -5,6 +5,7 @@ using Tsr.Reporting.Api.Domain;
 using Tsr.Reporting.Api.Features.Connector;
 using Tsr.Reporting.Api.Features.ReportDetail;
 using Tsr.Reporting.Api.Features.ReportDownload;
+using Tsr.Reporting.Api.Features.ReportHistory;
 using Tsr.Reporting.Api.Features.ReportList;
 using Tsr.Reporting.Api.Features.ReportMake;
 using Tsr.Reporting.Api.Features.ReportMessage;
@@ -40,6 +41,7 @@ public static class ReportingModule
         routes.MapReportPreview();
         routes.MapReportMake();
         routes.MapReportQuestions();
+        routes.MapReportHistory();
         routes.MapConnector();
         return routes;
     }

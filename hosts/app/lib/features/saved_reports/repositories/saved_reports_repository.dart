@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/report_draft.dart';
-import '../models/saved_question.dart';
+import '../models/report_history.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 
@@ -20,6 +20,9 @@ class SavedReportsRepository {
 
   String _questionPath(String key) =>
       '${AppConstants.reportQuestionsEndpoint}/${Uri.encodeComponent(key)}';
+
+  String _historyPath(String key) =>
+      '${AppConstants.reportHistoryEndpoint}/${Uri.encodeComponent(key)}';
 
   Map<String, dynamic> _filters({
     int? gender,
@@ -44,8 +47,10 @@ class SavedReportsRepository {
     await _apiClient.get<dynamic>(AppConstants.savedReportsEndpoint),
   );
 
+  /// With [opened], the server keeps this as a run of its own (621).
   Future<SavedReport> run(
     String key, {
+    bool opened = false,
     int? gender,
     String? level,
     String? search,
@@ -56,15 +61,18 @@ class SavedReportsRepository {
   }) async {
     final body = await _apiClient.get<dynamic>(
       _path(key),
-      queryParameters: _filters(
-        gender: gender,
-        level: level,
-        search: search,
-        country: country,
-        city: city,
-        from: from,
-        to: to,
-      ),
+      queryParameters: {
+        ..._filters(
+          gender: gender,
+          level: level,
+          search: search,
+          country: country,
+          city: city,
+          from: from,
+          to: to,
+        ),
+        if (opened) 'opened': 1,
+      },
     );
     return SavedReport.fromJson(body);
   }
@@ -143,14 +151,29 @@ class SavedReportsRepository {
 
   Future<void> remove(String key) => _apiClient.delete<dynamic>(_path(key));
 
-  /// The latest [count] queries, newest first.
-  Future<List<SavedQuestion>> questions(int count) async =>
-      SavedQuestion.listFromJson(
+  /// The latest [count] entries of the history, newest first.
+  Future<List<HistoryEntry>> history(int count) async =>
+      HistoryEntry.listFromJson(
         await _apiClient.get<dynamic>(
-          AppConstants.reportQuestionsEndpoint,
+          AppConstants.reportHistoryEndpoint,
           queryParameters: {'count': count},
         ),
       );
+
+  /// The latest [count] runs of one entry.
+  Future<ReportRuns> runs(String key, int count) async => ReportRuns.fromJson(
+    await _apiClient.get<dynamic>(
+      _historyPath(key),
+      queryParameters: {'count': count},
+    ),
+  );
+
+  /// Removes an entry with all its runs; a question goes with it.
+  Future<void> removeHistory(String key) =>
+      _apiClient.delete<dynamic>(_historyPath(key));
+
+  Future<void> removeRun(String key, int id) =>
+      _apiClient.delete<dynamic>('${_historyPath(key)}/runs/$id');
 
   /// Saves a latest query as a report of one's own. Answers its key. [days] is
   /// for one with fixed days.
@@ -164,9 +187,6 @@ class SavedReportsRepository {
       data: {'shortName': shortName, 'days': ?days},
     ),
   );
-
-  Future<void> removeQuestion(String key) =>
-      _apiClient.delete<dynamic>(_questionPath(key));
 
   /// A null [shortName] clears it.
   Future<void> setShortName(String key, String? shortName) => _apiClient
