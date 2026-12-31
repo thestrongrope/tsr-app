@@ -8,7 +8,7 @@ internal sealed record PermissionInfo(string Name, string? Description);
 /// <summary>
 /// What may be granted to a member and why a grant or revoke is refused (PHP PermissionGrantsModel), with no database.
 /// Only catalog permissions of scope <c>all</c> are grantable: <c>own</c>, <c>assigned</c> and <c>gender</c> are computed from teaching,
-/// class access rules or the role, so a stored grant of them would do nothing. The one exception is <see cref="GrantableForAssigned"/>. Four permissions are never grantable.
+/// class access rules or the role, so a stored grant of them would do nothing. The exceptions are <see cref="GrantableByName"/>. Four permissions are never grantable.
 /// </summary>
 internal static class GrantRules
 {
@@ -18,13 +18,19 @@ internal static class GrantRules
     private static readonly HashSet<string> NotGrantable =
         new(["permissions:manage:all", "class-access:manage:all", "members:enrol-by-token:all", "students:link:all"], StringComparer.Ordinal);
 
-    /// <summary>Hard copies for the classes the member is assigned (issue 400): no role holds it, so a grant is the only way to give it, and the class access rules give it its reach.</summary>
-    private const string GrantableForAssigned = "syllabus-copies:manage:assigned";
+    /// <summary>
+    /// No role holds these, so a grant is the only way to give them: hard copies for the classes the member is assigned (issue 400; the class access rules give the reach),
+    /// and one side's teams (issue 200; the scope is the reach).
+    /// </summary>
+    private static readonly HashSet<string> GrantableByName =
+        new(["syllabus-copies:manage:assigned", "teams:manage:gents", "teams:manage:ladies"], StringComparer.Ordinal);
 
     private static readonly Dictionary<string, string> Reaches = new(StringComparer.Ordinal)
     {
         ["all"] = "In every class and for every member",
         ["gender"] = "In classes of their own gender",
+        ["gents"] = "Gents teams only",
+        ["ladies"] = "Ladies teams only",
         ["assigned"] = "In the classes they are assigned",
         ["own"] = "In classes they teach or are MCQ admin of",
         ["taught"] = "In classes they teach",
@@ -38,10 +44,10 @@ internal static class GrantRules
     /// <summary>The plain-language reach of a permission, by its scope; an unknown scope has none.</summary>
     public static string ReachOf(string name) => Reaches.GetValueOrDefault(ScopeOf(name), string.Empty);
 
-    /// <summary>The permissions that may still be granted: scope all or <see cref="GrantableForAssigned"/>, not held in any way (role, grant, or every member's own set) and not on the exclusion list.</summary>
+    /// <summary>The permissions that may still be granted: scope all or <see cref="GrantableByName"/>, not held in any way (role, grant, or every member's own set) and not on the exclusion list.</summary>
     public static IReadOnlyList<PermissionInfo> Grantable(IEnumerable<PermissionInfo> catalog, IReadOnlyCollection<string> held) =>
         catalog
-            .Where(p => (ScopeOf(p.Name) == "all" || p.Name == GrantableForAssigned) && !held.Contains(p.Name, StringComparer.Ordinal) && !NotGrantable.Contains(p.Name))
+            .Where(p => (ScopeOf(p.Name) == "all" || GrantableByName.Contains(p.Name)) && !held.Contains(p.Name, StringComparer.Ordinal) && !NotGrantable.Contains(p.Name))
             .ToList();
 
     /// <summary>

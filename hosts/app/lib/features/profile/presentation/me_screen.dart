@@ -15,6 +15,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../connected_apps/providers/connected_apps_provider.dart';
 import '../../notifications/providers/user_notifications_provider.dart';
+import '../../teams/providers/teams_provider.dart';
 import '../../video_guides/providers/video_guides_provider.dart';
 import '../widgets/profile_widgets.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
@@ -96,6 +97,16 @@ class MeScreen extends ConsumerWidget {
               badge: unreadCount,
               onTap: () => context.push(AppRoutes.notifications),
             ),
+            if (ref.watch(hasMyTeamsProvider))
+              _MeTile(
+                key: const ValueKey('my-teams'),
+                icon: Icons.diversity_3_outlined,
+                label: 'My teams',
+                onTap: () {
+                  ref.invalidate(myTeamsProvider);
+                  context.push(AppRoutes.myTeams);
+                },
+              ),
             if (ref.watch(hasVideoGuidesProvider))
               _MeTile(
                 icon: Icons.play_circle_outline_rounded,

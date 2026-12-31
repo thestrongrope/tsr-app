@@ -1,5 +1,5 @@
 # GET /me/permissions for the super admin on the new API: the number of permissions and the end of the list, with saved-reports:create:all (issue 526) and
-# search-report:read:all (the search report, issue 159), which PHP does not have. The rest of the answer is asserted in me-permissions.hurl. Runs on the new API only
+# search-report:read:all (the search report, issue 159) and teams:manage:all (issue 200), which PHP does not have. The rest of the answer is asserted in me-permissions.hurl. Runs on the new API only
 # (tools/access-contract.sh dev|test). Variables as me-permissions.hurl.
 POST {{emulator_url}}/projects/{{project_id}}/accounts
 Authorization: Bearer owner
@@ -18,7 +18,7 @@ GET {{base_url}}/me/permissions
 Authorization: Bearer {{superadmin_token}}
 HTTP 200
 [Asserts]
-jsonpath "$.permissions" count == 65
+jsonpath "$.permissions" count == 66
 jsonpath "$.permissions[49]" == "saved-reports:create:all"
 jsonpath "$.permissions[50]" == "search-report:read:all"
 jsonpath "$.permissions[51]" == "sessions:create:all"
@@ -34,4 +34,5 @@ jsonpath "$.permissions[60]" == "syllabus:read:all"
 jsonpath "$.permissions[61]" == "syllabus:update:all"
 jsonpath "$.permissions[62]" == "teachers:lookup:all"
 jsonpath "$.permissions[63]" == "teachers:read:all"
-jsonpath "$.permissions[64]" == "whatsapp:manage:all"
+jsonpath "$.permissions[64]" == "teams:manage:all"
+jsonpath "$.permissions[65]" == "whatsapp:manage:all"

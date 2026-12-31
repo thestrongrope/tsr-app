@@ -204,6 +204,424 @@ namespace Tsr.Access.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Access.Api.Team", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<int?>("ClosedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("closed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("teams", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_teams_gender", "gender in (1, 2)");
+
+                            t.HasCheckConstraint("ck_teams_name_filled", "name <> ''");
+
+                            t.HasCheckConstraint("ck_teams_name_length", "char_length(\"name\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Change")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("change");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<int?>("ForToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("for_token");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("old_value");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.Property<int?>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ForToken")
+                        .HasDatabaseName("idx_team_changes_for_token");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("idx_team_changes_team");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_team_changes_token");
+
+                    b.ToTable("team_changes", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_changes_change", "change in ('created', 'renamed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed', 'stand_in_set', 'stand_in_removed')");
+
+                            t.HasCheckConstraint("ck_team_changes_change_length", "char_length(\"change\") <= 20");
+
+                            t.HasCheckConstraint("ck_team_changes_new_value_length", "char_length(\"new_value\") <= 100");
+
+                            t.HasCheckConstraint("ck_team_changes_old_value_length", "char_length(\"old_value\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<int?>("ClosedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("closed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("integer")
+                        .HasColumnName("gender");
+
+                    b.Property<int?>("LeadToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("lead_token");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadToken")
+                        .HasDatabaseName("idx_team_groups_lead");
+
+                    b.ToTable("team_groups", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_groups_gender", "gender in (1, 2)");
+
+                            t.HasCheckConstraint("ck_team_groups_name_filled", "name <> ''");
+
+                            t.HasCheckConstraint("ck_team_groups_name_length", "char_length(\"name\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamGroupChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Change")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("change");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("old_value");
+
+                    b.Property<int?>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.Property<int?>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("idx_team_group_changes_group");
+
+                    b.HasIndex("TeamId");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_team_group_changes_token");
+
+                    b.ToTable("team_group_changes", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_group_changes_change", "change in ('created', 'renamed', 'team_added', 'team_removed', 'lead_set', 'lead_removed', 'closed')");
+
+                            t.HasCheckConstraint("ck_team_group_changes_change_length", "char_length(\"change\") <= 20");
+
+                            t.HasCheckConstraint("ck_team_group_changes_new_value_length", "char_length(\"new_value\") <= 100");
+
+                            t.HasCheckConstraint("ck_team_group_changes_old_value_length", "char_length(\"old_value\") <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamGroupTeam", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("AddedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("added_by");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int?>("EndedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("ended_by");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer")
+                        .HasColumnName("group_id");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("idx_team_group_teams_group");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("idx_team_group_teams_team");
+
+                    b.HasIndex("GroupId", "TeamId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_team_group_teams_live")
+                        .HasFilter("ended_at is null");
+
+                    b.ToTable("team_group_teams", "access");
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("AddedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("added_by");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int?>("EndedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("ended_by");
+
+                    b.Property<string>("Position")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("position");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("idx_team_members_team");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_team_members_token");
+
+                    b.HasIndex("TeamId", "Token")
+                        .IsUnique()
+                        .HasDatabaseName("uq_team_members_live")
+                        .HasFilter("ended_at is null");
+
+                    b.ToTable("team_members", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_members_position", "position in ('coordinator', 'data_administrator', 'member')");
+
+                            t.HasCheckConstraint("ck_team_members_position_length", "char_length(\"position\") <= 20");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamStandIn", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("AddedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("added_by");
+
+                    b.Property<int>("CoordinatorToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("coordinator_token");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int?>("EndedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("ended_by");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoordinatorToken")
+                        .HasDatabaseName("idx_team_stand_ins_coordinator");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("idx_team_stand_ins_team");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_team_stand_ins_token");
+
+                    b.HasIndex("TeamId", "CoordinatorToken")
+                        .IsUnique()
+                        .HasDatabaseName("uq_team_stand_ins_live")
+                        .HasFilter("ended_at is null");
+
+                    b.ToTable("team_stand_ins", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_team_stand_ins_other", "token <> coordinator_token");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Access.Api.UserPermission", b =>
                 {
                     b.Property<int>("Id")
@@ -305,6 +723,62 @@ namespace Tsr.Access.Api.Migrations
                     b.HasOne("Tsr.Access.Api.Role", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamChange", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamGroupChange", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.TeamGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Tsr.Access.Api.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamGroupTeam", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.TeamGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Tsr.Access.Api.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamMember", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.TeamStandIn", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

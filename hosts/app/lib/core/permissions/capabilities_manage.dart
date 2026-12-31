@@ -51,6 +51,7 @@ extension ManageCapabilities on Capabilities {
   bool get canManageParentLinks => payload?.canManageParentLinks ?? false;
   bool get canReadSearchReport => payload?.canReadSearchReport ?? false;
   bool get canManageSyllabusCopies => payload?.canManageSyllabusCopies ?? false;
+  bool get canManageTeams => payload?.canManageTeams ?? false;
 
   /// The "Syllabus hard copies" tile on the page of class [classId].
   bool canRequestSyllabusCopiesOf(int classId) =>
