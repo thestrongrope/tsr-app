@@ -5,7 +5,8 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+# npm is needed for this step only; its own packages are not patched with ours, so it does not stay in the image.
+RUN npm ci --omit=dev --no-audit --no-fund && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 COPY . ./
 

@@ -46,7 +46,9 @@ RUN test -n "$TSR_API_BASE_URL" || { echo "TSR_API_BASE_URL is required (--build
 # The compiled app gets a name of its own content, so a browser may keep it (web-build-version.sh says why).
 RUN ./web-build-version.sh build/web
 
-FROM nginx:1.27-alpine AS server
+FROM nginx:1.30-alpine AS server
+# Alpine's fixes since the base image was made.
+RUN apk upgrade --no-cache
 COPY hosts/app/nginx.conf /etc/nginx/conf.d/default.conf
 RUN nginx -t
 

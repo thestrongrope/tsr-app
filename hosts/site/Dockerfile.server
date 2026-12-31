@@ -6,7 +6,9 @@
 # Prove it without starting the stack (docs/testing.md):
 #   docker build -f hosts/site/Dockerfile.server --target selftest hosts/site
 
-FROM nginx:1.27-alpine AS server
+FROM nginx:1.30-alpine AS server
+# Alpine's fixes since the base image was made.
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 RUN nginx -t
 
