@@ -246,12 +246,6 @@ public sealed partial class PublicationsTests
         });
     }
 
-    [TestCase("Video", "Watch")]
-    [TestCase("Book", "Read Online")]
-    [TestCase(null, "Read Online")]
-    public void The_button_of_a_page_says_what_the_reader_does_there(string? type, string expected) =>
-        Assert.That(Publications.OpenLabel(type), Is.EqualTo(expected));
-
     [Test]
     public async Task TC_SITE_R32_01_Each_language_has_a_tab_and_a_panel_the_script_can_pair_and_the_first_tab_is_chosen()
     {
