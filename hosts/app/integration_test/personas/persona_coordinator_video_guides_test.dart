@@ -5,7 +5,7 @@ import '../harness/persona_session.dart';
 import '../screens/video_guides_screen.dart';
 
 /// Persona journey: a CC admin, whose guides come from the role and not from a
-/// class of their own, opens all three from Home (#612, TC-VID-R6-01).
+/// class of their own, finds the guides from Home (#612, TC-VID-R6-01).
 void main() {
   patrolAppTest('a CC admin finds the video guides', ($) async {
     await signInAs($, Persona.coordinator);
