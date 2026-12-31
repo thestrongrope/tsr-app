@@ -30,3 +30,6 @@ __pycache__/
 
 # Node (hosts/notifier)
 node_modules/
+
+# Working drafts: they may name real people, so they never go to GitHub. An approved spec goes on its issue.
+docs/specs/drafts/
