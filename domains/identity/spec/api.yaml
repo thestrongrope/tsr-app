@@ -213,7 +213,7 @@ paths:
     post:
       operationId: connectorToken
       summary: A code or a renewal key for a new pair of keys (RFC 6749)
-      description: "Public client, limited by address, always Cache-Control no-store. Errors are {\"error\": \"...\"}."
+      description: "Public client, limited by address, always Cache-Control no-store. Without client_id in the form, the name in a Basic header is read, never its secret. Errors are {\"error\": \"...\"}."
       security: []
       requestBody:
         required: true
@@ -221,7 +221,7 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [grant_type, client_id]
+              required: [grant_type]
               properties:
                 grant_type: {type: string, enum: [authorization_code, refresh_token]}
                 client_id: {type: string}
