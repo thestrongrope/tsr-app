@@ -22,7 +22,7 @@ internal static partial class ReadingTools
     public static async Task<ToolOutcome> ListReportsAsync(ToolCall call)
     {
         var services = call.Context.RequestServices;
-        var groups = await ReportShelves.ListAsync(services.GetRequiredService<NpgsqlDataSource>(), call.Caller, ReportShelves.Entry.ForTool, call.Ct);
+        var groups = await ReportShelves.ListAsync(services.GetRequiredService<NpgsqlDataSource>(), call.Caller, ReportShelves.Entry.ForTool, withRuns: false, call.Ct);
         // Who may open reports may ask, and a call gets here only then.
         return new ToolOutcome(JsonSerializer.Serialize(new ReportsAnswer(groups, CanAsk: true), ReportingJson.Answers.ReportsAnswer), false, Rows: groups.Sum(g => g.Reports.Count));
     }

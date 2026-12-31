@@ -29,14 +29,21 @@ public sealed record ReportHistoryItem(string Key, DateTimeOffset LastRunAt, int
 /// </summary>
 public static partial class ReportHistory
 {
+    private const int LongestSearch = 100;
+
     /// <summary>
     /// Records a run of the person at <paramref name="now"/>. In TSR, a change of filters within a minute of the last run of the same report replaces that run, unless the report was opened anew.
-    /// Nothing is written for a deleted account or a question that is gone. A write that fails is logged and never fails the report.
+    /// Nothing is written for a deleted account, a report or question that is gone, or a search longer than a class or a name (the connector takes no longer one). A write that fails is logged and never fails the report.
     /// </summary>
     public static async Task RecordAsync(HttpContext context, int userId, ReportHistoryRun run, DateTimeOffset now, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(run);
+        if (run.Search?.Length > LongestSearch)
+        {
+            return;
+        }
+
         var source = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
         try
         {
@@ -77,6 +84,21 @@ public static partial class ReportHistory
             """,
             ItemOf,
             ct);
+
+    /// <summary>When each report the person made was last run by them and how often, by its key; one never run is left out.</summary>
+    public static async Task<Dictionary<string, (DateTimeOffset LastRunAt, int Times)>> OfMadeAsync(NpgsqlDataSource source, int userId, CancellationToken ct)
+    {
+        var made = await source.ListAsync(
+            $"""
+            select h.report_key::text as "Key", max(h.ran_at) as "LastAt", count(*)::int as "Total"
+            from platform.made_reports r join platform.report_history h on h.user_id = r.user_id and h.report_key = ('made-' || r.id)::citext
+            where r.user_id = {userId}
+            group by h.report_key::text
+            """,
+            r => (Key: r.Text("Key"), LastAt: r.Instant("LastAt"), Times: r.Int("Total")),
+            ct);
+        return made.ToDictionary(m => m.Key, m => (m.LastAt, m.Times));
+    }
 
     /// <summary>The person's runs of one report, the latest first, at most <paramref name="count"/>.</summary>
     public static Task<List<ReportHistoryRow>> RunsAsync(NpgsqlDataSource source, int userId, string key, int count, CancellationToken ct) =>
@@ -138,9 +160,13 @@ public static partial class ReportHistory
         await tx.ExecuteAsync($"set local lock_timeout = '2s'", ct);
         await MadeReports.LockAsync(tx, userId, ct);
 
-        // Looked at under the lock, so that a run cannot outlive the removal of its question.
+        // Looked at under the lock, so that a run cannot outlive the removal of its question or report.
         var gone = await tx.ScalarAsync<bool>(
-            $"select starts_with({run.Key}, 'asked-') and not exists (select 1 from platform.report_questions where user_id = {userId} and 'asked-' || id = {run.Key})", ct);
+            $"""
+            select (starts_with({run.Key}, 'asked-') and not exists (select 1 from platform.report_questions where user_id = {userId} and 'asked-' || id = {run.Key}))
+                or (starts_with({run.Key}, 'made-') and not exists (select 1 from platform.made_reports where 'made-' || id = {run.Key}))
+            """,
+            ct);
         if (gone == true)
         {
             return;

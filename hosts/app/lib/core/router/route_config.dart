@@ -237,15 +237,16 @@ abstract class AppRoutes {
         : {'change': ?change, 'copy': ?copy},
   ).toString();
 
-  /// A saved report. The filters and days of a run to open again (621) go in
-  /// the address, so a reload in the browser keeps them.
+  /// A saved report. The chosen filters and days of a run to open again (621)
+  /// go in the address, so a reload in the browser keeps them. Its search does
+  /// not: it was typed and can be a name, and an address can reach analytics.
+  /// Pass it as the `extra` of the push.
   static String adminSavedReportPath(
     String key, {
     int? gender,
     String? level,
     String? country,
     String? city,
-    String? search,
     String? from,
     String? to,
   }) {
@@ -255,7 +256,6 @@ abstract class AppRoutes {
       'level': ?level,
       'country': ?country,
       'city': ?city,
-      'search': ?search,
       'from': ?from,
       'to': ?to,
     };

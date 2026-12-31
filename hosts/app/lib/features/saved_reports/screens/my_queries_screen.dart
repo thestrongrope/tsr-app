@@ -31,8 +31,8 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
   }
 
   /// Running or removing changes both lists.
-  Future<void> _go(String address) async {
-    await context.push(address);
+  Future<void> _go(String address, {String? search}) async {
+    await context.push(address, extra: search);
     if (mounted) _reload();
   }
 
@@ -230,6 +230,7 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
           'It has a search, so it cannot be saved.',
       ],
       open: entry.canOpen ? runAddress(entry.key, last) : null,
+      search: last?.search,
       actions: [
         if (entry.hasRuns) _runsButton(entry.key),
         if (entry.canSave)
@@ -255,15 +256,16 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
   );
 
   /// One report or query: tapping it or Open runs it on today's figures. A
-  /// null [open] cannot be opened here.
+  /// null [open] cannot be opened here; [search] is kept out of the address.
   Widget _card({
     required String key,
     required String title,
     required List<String> lines,
     required String? open,
     required List<Widget> actions,
+    String? search,
   }) {
-    final run = open == null ? null : () => _go(open);
+    final run = open == null ? null : () => _go(open, search: search);
     return Card(
       key: ValueKey(key),
       elevation: 0,
@@ -319,8 +321,8 @@ bool _askedWithSearch(HistoryEntry entry) =>
     entry.key.startsWith('asked-') && entry.last?.search != null;
 
 /// A question without runs is about one student, or can no longer be prepared,
-/// and the server does not say which; anything else that does
-/// not open is gone or no longer the person's.
+/// and the server does not say which; anything else that does not open is gone
+/// or no longer the person's.
 String _whyClosed(HistoryEntry entry) =>
     entry.key.startsWith('asked-') && !entry.hasRuns
     ? 'It does not open here. A question about one student is run again '

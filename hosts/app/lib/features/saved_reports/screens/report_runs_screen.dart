@@ -27,7 +27,7 @@ class _ReportRunsScreenState extends ConsumerState<ReportRunsScreen> {
   void _reload() => ref.invalidate(reportRunsProvider(widget.reportKey));
 
   Future<void> _open(ReportRun run) async {
-    await context.push(runAddress(widget.reportKey, run));
+    await context.push(runAddress(widget.reportKey, run), extra: run.search);
     // Opening it added a run.
     if (mounted) _reload();
   }

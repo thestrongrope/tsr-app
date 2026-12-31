@@ -34,14 +34,14 @@ String? runDatesText(ReportRun run) {
 String runSource(String? app) => app ?? 'TSR';
 
 /// The report with the run's filters. Days are passed only where they were
-/// chosen: the usual period is counted from today again.
+/// chosen: the usual period is counted from today again. The run's search is
+/// not in it: push it as `extra`.
 String runAddress(String key, ReportRun? run) => AppRoutes.adminSavedReportPath(
   key,
   gender: run?.gender,
   level: run?.level,
   country: run?.country,
   city: run?.city,
-  search: run?.search,
   from: run?.datesChosen == true ? run?.from : null,
   to: run?.datesChosen == true ? run?.to : null,
 );

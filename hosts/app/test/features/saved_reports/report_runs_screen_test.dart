@@ -88,8 +88,10 @@ Future<_Reports> _pump(
       ),
       GoRoute(
         path: '${AppRoutes.adminSavedReports}/:key',
-        builder: (_, state) =>
-            Scaffold(appBar: AppBar(), body: Text('opened ${state.uri}')),
+        builder: (_, state) => Scaffold(
+          appBar: AppBar(),
+          body: Text('opened ${state.uri} ${state.extra ?? ''}'.trim()),
+        ),
       ),
     ],
   );
@@ -158,7 +160,7 @@ void main() {
     expect(
       find.text(
         'opened /admin/reports/saved/forms-late?gender=2&level=BILAL'
-        '&country=India&city=Mumbai&search=SM&from=2026-12-01&to=2026-12-10',
+        '&country=India&city=Mumbai&from=2026-12-01&to=2026-12-10 SM',
       ),
       findsOneWidget,
     );

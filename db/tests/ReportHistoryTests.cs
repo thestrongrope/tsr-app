@@ -285,6 +285,29 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
+    public async Task TC_REP_R168_04_a_run_still_being_written_does_not_outlive_its_report()
+    {
+        var made = await MadeAsync(shared: false);
+        await DoneAsync(Super, HttpMethod.Delete, "/saved-reports/" + made);
+
+        await using var source = NpgsqlDataSource.Create(TestDatabase.OwnerConnection);
+        await ReportHistory.RecordAsync(
+            Context(source), await UserIdAsync(Super), new ReportHistoryRun(made, 1, null, null, null, "sm", null, null, false, 1, null), clock.Now, CancellationToken.None);
+
+        Assert.That(await RowsKeptAsync(), Is.Zero);
+    }
+
+    [Test]
+    public async Task TC_REP_R163_02_a_search_longer_than_100_letters_is_answered_and_not_kept()
+    {
+        await OpenedAsync(Super, "class-summary", "&search=" + new string('a', 101));
+        Assert.That(await RowsKeptAsync(), Is.Zero);
+
+        await OpenedAsync(Super, "class-summary", "&search=" + new string('a', 100));
+        Assert.That(await RowsKeptAsync(), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task TC_REP_R168_03_account_deletion_removes_the_persons_history_and_no_others()
     {
         await TestDeletionKit.ResetAsync();

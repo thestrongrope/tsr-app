@@ -1614,7 +1614,7 @@ List<RouteBase> buildRoutes(
                     level: state.uri.queryParameters['level'],
                     country: state.uri.queryParameters['country'],
                     city: state.uri.queryParameters['city'],
-                    search: state.uri.queryParameters['search'],
+                    search: state.extra is String ? state.extra! as String : null,
                     from: state.uri.queryParameters['from'],
                     to: state.uri.queryParameters['to'],
                   ),

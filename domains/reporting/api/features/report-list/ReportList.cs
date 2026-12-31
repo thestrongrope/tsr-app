@@ -34,7 +34,7 @@ internal static class ReportListSlice
             return ReportOpening.Refused(noAccess: true, invalid: null);
         }
 
-        var groups = await ReportShelves.ListAsync(db, caller, (entry, _) => entry, ct);
+        var groups = await ReportShelves.ListAsync(db, caller, (entry, _) => entry, withRuns: true, ct);
         return Results.Json(new Answer(groups), ReportingJson.Answers.ListAnswer);
     }
 }

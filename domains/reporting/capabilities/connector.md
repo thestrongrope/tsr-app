@@ -64,7 +64,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R128 | WHEN a student was found THEN the attendance question SHALL take that student exactly, by member number | Two of one name are told apart | Must | Test: DB `TC_REP_R128_01...`, `_02` |
 | REP-R129 | IF a lookup's answer is longer than 200 rows THEN the system SHALL say how many there are and where the next part starts | Never cut silently | Must | Test: DB `TC_REP_R129_01...` |
 | REP-R130 | The system SHALL record who looked up, from which app, which kind, when and how many were found; never what was typed or who was found | To see what left | Must | Test: DB `TC_REP_R130_01...`, `_02` |
-| REP-R131 | The page where an app is allowed SHALL say that names, contact details, attendance, MCQ results and recitation of members, children too, go to the company behind the app | The person decides knowing it | Must | Test: `connect_screen_test.dart` `TC-REP-R131-01` |
+| REP-R131 | The page where an app is allowed SHALL say that names, contact details, attendance, MCQ results and recitation of members, children too, go to the company behind the app, and that the app can read the person's own history of reports with what they searched for | The person decides knowing it | Must | Test: `connect_screen_test.dart` `TC-REP-R131-01` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |

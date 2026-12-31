@@ -146,6 +146,9 @@ public static partial class MadeReports
     {
         ArgumentNullException.ThrowIfNull(source);
         await using var tx = await source.BeginAsync(ct);
+        // The maker's lock first, as an erasure takes it: a run being written then finds the report gone.
+        await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
+        await tx.ExecuteAsync($"select pg_advisory_xact_lock({MakerLock}, user_id) from platform.made_reports where id = {id} and user_id is not null", ct);
         var makers = await tx.ListAsync(
             $"delete from platform.made_reports where id = {id} and (user_id = {userId} or ({anyShared} and shared)) returning user_id", r => r.IntOrNull("user_id"), ct);
         if (makers.Count == 0)

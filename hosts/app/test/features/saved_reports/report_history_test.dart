@@ -276,7 +276,8 @@ void main() {
     expect(api.calls[2].$3, {'shortName': null});
   });
 
-  test('the address of a report carries the filters of a run', () {
+  test('the address of a report carries the chosen filters of a run, never '
+      'its search', () {
     expect(
       AppRoutes.adminSavedReportPath('asked-12'),
       '/admin/reports/saved/asked-12',
@@ -288,7 +289,6 @@ void main() {
         level: 'BILAL',
         country: 'India',
         city: 'Mumbai',
-        search: 'sm & co',
         from: '2026-12-01',
         to: '2026-12-10',
       ),
@@ -299,7 +299,6 @@ void main() {
       'level': 'BILAL',
       'country': 'India',
       'city': 'Mumbai',
-      'search': 'sm & co',
       'from': '2026-12-01',
       'to': '2026-12-10',
     });

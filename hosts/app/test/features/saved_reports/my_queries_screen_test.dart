@@ -158,8 +158,10 @@ Future<_Reports> _pump(
       GoRoute(path: '/', builder: (_, _) => const MyQueriesScreen()),
       GoRoute(
         path: '${AppRoutes.adminSavedReports}/:key',
-        builder: (_, state) =>
-            Scaffold(appBar: AppBar(), body: Text('opened ${state.uri}')),
+        builder: (_, state) => Scaffold(
+          appBar: AppBar(),
+          body: Text('opened ${state.uri} ${state.extra ?? ''}'.trim()),
+        ),
       ),
       GoRoute(
         path: '${AppRoutes.adminMyQueries}/:key',
@@ -258,9 +260,9 @@ void main() {
 
   for (final (title, address) in const [
     ('Held by level', 'asked-12?gender=2&level=BILAL&city=Mumbai'),
-    ('Attendance of SM2', 'asked-13?search=SM2&from=2026-12-01&to=2026-12-10'),
+    ('Attendance of SM2', 'asked-13?from=2026-12-01&to=2026-12-10 SM2'),
     // The usual period is counted from today again, so no dates are passed.
-    ('Forms filled late', 'forms-late?gender=1&country=India&search=SM'),
+    ('Forms filled late', 'forms-late?gender=1&country=India SM'),
   ]) {
     testWidgets(
       'TC-REP-R164-01 $title opens with the filters of its last run',
