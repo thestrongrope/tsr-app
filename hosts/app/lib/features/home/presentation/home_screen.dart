@@ -16,6 +16,7 @@ import '../../event_calendar/event_calendar_provider.dart';
 import '../../grand_quiz/providers/grand_quiz_provider.dart';
 import '../../grand_quiz/widgets/grand_quiz_banner.dart';
 import '../providers/pending_forms_provider.dart';
+import '../../video_guides/providers/video_guides_provider.dart';
 import '../../notifications/providers/user_notifications_provider.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_banner.dart';
@@ -99,6 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
 
       // The reminder asks again; a failure of it shows nothing (HOME-R10).
       ref.invalidate(pendingFormsProvider);
+      ref.invalidate(videoGuidesProvider);
 
       if (!mounted) return;
 
@@ -184,6 +186,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                                 icon: Icons.event_note,
                                 title: 'My class alerts',
                                 path: AppRoutes.myClassAlerts,
+                              ),
+                            if (ref.watch(hasVideoGuidesProvider))
+                              const _HomeLink(
+                                icon: Icons.play_circle_outline_rounded,
+                                title: 'Video guides',
+                                path: AppRoutes.videoGuides,
                               ),
                             const JumpBackInCard(),
                             const TeachingShortcuts(),

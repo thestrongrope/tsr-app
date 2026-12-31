@@ -30,6 +30,7 @@ abstract class AppRoutes {
   static const contact = '/contact';
   static const sendFeedback = '/send-feedback';
   static const myFeedback = '/my-feedback';
+  static const videoGuides = '/video-guides';
 
   // Tab starting screens. Library is public; Classes and Me invite a guest to
   // sign in in place of a member's content.
@@ -597,6 +598,7 @@ abstract class RouteNames {
   static const contact = 'contact';
   static const sendFeedback = 'sendFeedback';
   static const myFeedback = 'myFeedback';
+  static const videoGuides = 'videoGuides';
   static const library = 'library';
   static const me = 'me';
   static const profile = 'profile';

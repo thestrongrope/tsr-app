@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Tsr.Content.Api.Features.HolyQuran;
 using Tsr.Content.Api.Features.ListPublishedArticles;
+using Tsr.Content.Api.Features.VideoGuides;
 
 namespace Tsr.Content.Api.Domain;
 
@@ -66,6 +67,16 @@ public sealed class ContentJsonTests
         var answered = await ExecuteAsync(Results.Json(calendar, ContentJson.Answers.EventCalendar));
 
         Assert.That(stored, Is.EqualTo(list.Replace("\"version\":1,", string.Empty, StringComparison.Ordinal)));
+        Assert.That(answered.Body, Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task The_video_guides_are_answered_with_reflection_off()
+    {
+        List<VideoGuidesSlice.VideoGuideItem> guides = [new(Awkward, "d", "https://media.example.invalid/a.mp4")];
+
+        var answered = await ExecuteAsync(Results.Json(guides, ContentJson.Answers.VideoGuideAnswer));
+
         Assert.That(answered.Body, Is.Not.Empty);
     }
 

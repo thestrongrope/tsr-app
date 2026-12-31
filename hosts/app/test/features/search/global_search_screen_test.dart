@@ -14,8 +14,10 @@ import 'package:the_strong_rope/features/search/models/search_result.dart';
 import 'package:the_strong_rope/features/search/providers/search_provider.dart';
 import 'package:the_strong_rope/features/search/repositories/search_repository.dart';
 import 'package:the_strong_rope/features/search/screens/global_search_screen.dart';
+import 'package:the_strong_rope/features/video_guides/providers/video_guides_provider.dart';
 
 import '../../support/saved_report_list.dart';
+import '../../support/video_guides.dart';
 
 // The global search screen (#557): one field, results grouped by kind with
 // counts, honest about what could not be searched.
@@ -112,12 +114,16 @@ Widget _wrap(
   List<String> permissions = const [],
   bool signedIn = true,
   List<Override> more = const [],
+  FakeVideoGuides? guides,
 }) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: <Override>[
       ...more,
       searchRepositoryProvider.overrideWithValue(repo),
+      videoGuidesRepositoryProvider.overrideWithValue(
+        guides ?? FakeVideoGuides(),
+      ),
       currentUserProvider.overrideWithValue(
         signedIn
             ? const User(
@@ -145,6 +151,66 @@ Future<void> _type(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('a member finds a video guide of theirs by name or description', (
+    tester,
+  ) async {
+    final opened = <SearchResult>[];
+    await tester.pumpWidget(
+      _wrap(
+        _Repo(),
+        guides: FakeVideoGuides([classFormsGuide, mcqGuide]),
+        opened: opened,
+      ),
+    );
+
+    await _type(tester, 'class forms');
+
+    expect(find.text('Video guides (1)'), findsOneWidget);
+    expect(find.text(mcqGuide.title), findsNothing);
+    await tester.tap(find.text(classFormsGuide.title));
+    expect(opened.single.target, classFormsGuide.url);
+
+    await _type(tester, 'with your class');
+    expect(find.text(mcqGuide.title), findsOneWidget);
+
+    await _type(tester, 'video guides');
+    expect(find.text('Video guides (2)'), findsOneWidget);
+  });
+
+  testWidgets('a member with no guide, or signed out, sees no such group', (
+    tester,
+  ) async {
+    for (final signedIn in [true, false]) {
+      final guides = FakeVideoGuides(signedIn ? const [] : [classFormsGuide]);
+      await tester.pumpWidget(
+        _wrap(_Repo(), guides: guides, signedIn: signedIn),
+      );
+
+      await _type(tester, 'class forms');
+
+      expect(find.textContaining('Video guides'), findsNothing);
+      expect(guides.asked, signedIn ? 1 : 0);
+    }
+  });
+
+  testWidgets('names the video guides as not searched and tries again', (
+    tester,
+  ) async {
+    final guides = FakeVideoGuides([classFormsGuide])..down = true;
+    await tester.pumpWidget(_wrap(_Repo(), guides: guides));
+    await _type(tester, 'class forms');
+
+    expect(
+      find.textContaining('Video guides could not be searched'),
+      findsOneWidget,
+    );
+    guides.down = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(classFormsGuide.title), findsOneWidget);
+  });
+
   testWidgets('a visit that searches is counted once, without what was typed', (
     tester,
   ) async {

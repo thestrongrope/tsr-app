@@ -1,0 +1,20 @@
+[
+  {
+    "title": "How to fill class forms",
+    "description": "Filling in the class form after a class.",
+    "url": "https://content.thestrongrope.com/video-guides/class-form-guide.mp4",
+    "audiences": ["teachers", "class-admins", "cc-admins"]
+  },
+  {
+    "title": "How to conduct MCQs",
+    "description": "Running an MCQ with your class.",
+    "url": "https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4",
+    "audiences": ["teachers", "class-admins", "cc-admins"]
+  },
+  {
+    "title": "Class admin tour",
+    "description": "A walk through what a class admin can do.",
+    "url": "https://content.thestrongrope.com/video-guides/class-admin-tour.mp4",
+    "audiences": ["teachers", "class-admins", "cc-admins"]
+  }
+]

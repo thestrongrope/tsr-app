@@ -31,12 +31,8 @@ void main() {
 
     await classes.demoClassCard.scrollTo();
 
-    // The conducting teacher is offered the two how-to videos on Home. Only
-    // looked at: a tap leaves the app.
-    await classes.classFormsVideoButton.scrollTo(
-      scrollDirection: AxisDirection.up,
-    );
-    await classes.mcqVideoButton.waitUntilExists();
+    // The conducting teacher is offered the video guides on Home.
+    await classes.videoGuidesButton.scrollTo(scrollDirection: AxisDirection.up);
     await classes.demoClassCard.scrollTo();
 
     // Pull to refresh before opening the class. The list is fetched from the
@@ -68,12 +64,20 @@ void main() {
     // off the top. Come back up before the visits start with the first tile.
     await teacher.conductionTile.scrollTo(scrollDirection: AxisDirection.up);
 
-    expect(teacher.takeQuizTile, findsNothing,
-        reason: 'Take Quiz is a student action, hidden for the conducting '
-            'teacher who manages quizzes instead');
-    expect(teacher.performanceSection, findsNothing,
-        reason: 'Performance Overview is a student metric; the conducting '
-            'teacher has no attendance or quiz rows of their own here');
+    expect(
+      teacher.takeQuizTile,
+      findsNothing,
+      reason:
+          'Take Quiz is a student action, hidden for the conducting '
+          'teacher who manages quizzes instead',
+    );
+    expect(
+      teacher.performanceSection,
+      findsNothing,
+      reason:
+          'Performance Overview is a student metric; the conducting '
+          'teacher has no attendance or quiz rows of their own here',
+    );
 
     await _visit($, teacher.conductionTile, teacher.conductionTitle, teacher);
     await _visit($, teacher.mcqManageTile, teacher.mcqManageTitle, teacher);

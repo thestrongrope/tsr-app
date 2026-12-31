@@ -32,11 +32,13 @@ import 'package:the_strong_rope/features/home/services/recent_actions_store.dart
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/reports/models/this_week.dart';
 import 'package:the_strong_rope/features/reports/providers/reports_provider.dart';
+import 'package:the_strong_rope/features/video_guides/providers/video_guides_provider.dart';
 import 'package:the_strong_rope/features/wordpress/models/tsr_article.dart';
 import 'package:the_strong_rope/features/wordpress/providers/tsr_providers.dart';
 import 'package:the_strong_rope/features/wordpress/services/tsr_web_service.dart';
 
 import '../../support/content_width.dart';
+import '../../support/video_guides.dart';
 import '../event_calendar/screen_harness.dart'
     show FakeChoices, FakeRepository, exampleClass;
 
@@ -290,6 +292,7 @@ Widget _home({
             '/classes/2/conduction',
             '/classes/1/mcq/manage/77/scores',
             '/calendar',
+            '/video-guides',
           ])
             GoRoute(
               path: path,
@@ -470,6 +473,39 @@ void main() {
 
       expect(left(tester, 'Latest Articles'), left(tester, 'My Classes'));
       expectContentCapped(tester);
+    });
+  });
+
+  group('the video guides (issue 612)', () {
+    Widget home(FakeVideoGuides guides) => _home(
+      extraOverrides: [videoGuidesRepositoryProvider.overrideWithValue(guides)],
+    );
+
+    testWidgets('a person with a guide and no class is offered the page', (
+      tester,
+    ) async {
+      await _pump(tester, home(FakeVideoGuides([classFormsGuide])));
+
+      expect(find.text('My Classes'), findsNothing);
+      await tester.tap(find.text('Video guides'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('screen /video-guides'), findsOneWidget);
+    });
+
+    testWidgets('no guide, or a failed list, shows no link and no error', (
+      tester,
+    ) async {
+      for (final guides in [
+        FakeVideoGuides(),
+        FakeVideoGuides([classFormsGuide])..down = true,
+      ]) {
+        await _pump(tester, home(guides));
+
+        expect(guides.asked, 1);
+        expect(find.text('Video guides'), findsNothing);
+        expect(find.textContaining('went wrong'), findsNothing);
+      }
     });
   });
 

@@ -13,6 +13,7 @@ class AppErrorView extends StatelessWidget {
     required this.error,
     this.onRetry,
     this.compact = false,
+    this.retryLabel = 'Retry',
   });
 
   final Object error;
@@ -22,6 +23,8 @@ class AppErrorView extends StatelessWidget {
 
   /// For a short strip on a busy screen: the message and Retry, no icon.
   final bool compact;
+
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class AppErrorView extends StatelessWidget {
             children: [
               message,
               if (onRetry != null)
-                TextButton(onPressed: onRetry, child: const Text('Retry')),
+                TextButton(onPressed: onRetry, child: Text(retryLabel)),
             ],
           ),
         ),
@@ -62,7 +65,7 @@ class AppErrorView extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(retryLabel),
               ),
             ],
           ],

@@ -3,6 +3,7 @@
 Quran, recitation, articles, lectures, books. **Status: partial (2026-11-13).** Built: the app's Library reads (six public
 routes under `/api/v1/`, the `content-refresh` worker; capability `capabilities/library-reads.md`), `GET /holy-quran`,
 the event calendar (`GET /calendar`, the `event-calendar-import` worker; capability `capabilities/event-calendar.md`),
+the video guides (`GET /video-guides`; capability `capabilities/video-guides.md`),
 and the stub `GET /articles`, which nothing reads any more (the static site reads the `/api/v1/` routes; removing the stub is a separate change). Lectures, books and search of the
 content are planned (`domains/CLAUDE.md`).
 
@@ -19,6 +20,7 @@ content are planned (`domains/CLAUDE.md`).
 | `v1-videos` | `GET /api/v1/youtube` | built; public; the channel's latest videos, kept in memory, the last list also saved |
 | `holy-quran` | `GET /holy-quran` | built; sign-in only |
 | `calendar` | `GET /calendar` | built; sign-in only; the last accepted event calendar, the same for every member |
+| `video-guides` | `GET /video-guides` | built; sign-in only; the guides of `api/video-guides.json` meant for the caller's groups |
 | `list-published-articles` | `GET /articles` | stub (site spike); public; reads `content.articles` |
 
 **The stub is separate from the Library reads.** `GET /articles` and its table `content.articles` (seeded rows, the
@@ -27,8 +29,8 @@ read `published_articles`, `categories` and `publications`. Do not join the two 
 
 ## Dependencies
 
-None (`ContentModule.Dependencies` is empty). The public reads have no caller, and `GET /holy-quran` and `GET /calendar` need only a
-sign-in, so nothing calls `access`.
+`access` only (`ContentModule.Dependencies`): `GET /video-guides` asks `Permissions` for the caller's role and class scopes. The public reads
+have no caller, and `GET /holy-quran` and `GET /calendar` need only a sign-in.
 
 ## Public reads (rule 4 of `domains/CLAUDE.md`)
 
@@ -87,9 +89,10 @@ None is required: the API starts without them.
 |---|---|
 | What the Library reads do today (requirements, decisions) | `capabilities/library-reads.md` |
 | What the event calendar does today, app screens included | `capabilities/event-calendar.md`; the rows: `content.event_calendar` |
+| Who sees which video guide; how one is added | `capabilities/video-guides.md`; the list: `api/video-guides.json`; the rule: `api/domain/VideoGuides.cs` |
 | Words to use (Article, Slug, Published, Category, Tag ...) | `spec/glossary.md` |
 | The HTTP contract, field shapes and limits | `spec/api.yaml` |
-| Behaviour over HTTP | `spec/tests/v1-*.hurl` (test stack; `tools/contract-website.sh test`), `list-published-articles.hurl`, `holy-quran.hurl`, `calendar.hurl` (`tools/contract-edge.sh`) |
+| Behaviour over HTTP | `spec/tests/v1-*.hurl` (test stack; `tools/contract-website.sh test`), `list-published-articles.hurl`, `holy-quran.hurl`, `calendar.hurl`, `video-guides.hurl` (`tools/contract-edge.sh`) |
 | Module: registration, routes, workers, dependencies | `api/ContentModule.cs` |
 | One Library slice end to end | `api/features/v1-articles/V1Articles.cs` (the others: `v1-article`, `v1-categories`, `v1-category-articles`, `v1-tags`, `v1-publications`, `v1-videos`) |
 | The `/api/v1/` answer shape, ETag, 304, number clamps | `shared/api/WebsiteV1.cs` (shared with search) |
