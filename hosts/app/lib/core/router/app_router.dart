@@ -91,6 +91,7 @@ import '../permissions/capabilities_manage.dart';
 import '../permissions/capabilities_router.dart';
 import '../providers/permissions_provider.dart';
 import '../../features/auth/presentation/register_screen.dart';
+import '../../features/video_guides/screens/video_guides_screen.dart';
 import '../widgets/bottom_nav_scaffold.dart';
 import '../widgets/sign_in_invite.dart';
 import '../version/release_notes_screen.dart';
@@ -1684,6 +1685,15 @@ List<RouteBase> buildRoutes(
                 title: 'My feedback',
                 message: 'Sign in to see your feedback.',
                 child: MyFeedbackScreen(),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.videoGuides,
+              name: RouteNames.videoGuides,
+              builder: (context, state) => const SignedInOnly(
+                title: 'Video guides',
+                message: 'Sign in to see the video guides.',
+                child: VideoGuidesScreen(),
               ),
             ),
             // === PROFILE ROUTES (Nested for back-stack) ===

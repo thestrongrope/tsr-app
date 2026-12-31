@@ -8,7 +8,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../classes/models/class_model.dart';
 import '../../../classes/providers/classes_provider.dart';
-import 'class_video_guides.dart';
 
 /// How many classes Home shows besides the ones the person teaches or is
 /// class admin of, which always show; the Classes tab holds the rest.
@@ -43,13 +42,7 @@ String _kindLabel(ClassModel c) {
 }
 
 class MyClassesWidget extends ConsumerWidget {
-  const MyClassesWidget({
-    super.key,
-    this.launch = ClassVideoGuides.openInBrowser,
-  });
-
-  /// Opens a how-to video outside the app; false when it could not be opened.
-  final Future<bool> Function(Uri) launch;
+  const MyClassesWidget({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +50,6 @@ class MyClassesWidget extends ConsumerWidget {
     final capabilities = ref.watch(capabilitiesProvider);
     // Do not link to a Classes tab that is not there.
     final linksToClasses = capabilities.showClassesLinks;
-    final seesAllVideos = capabilities.seesAllClassVideos;
     final ordered = orderForHome(classesState.classes ?? const []);
     final shown = classesOnHome(ordered);
 
@@ -76,25 +68,6 @@ class MyClassesWidget extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        // The videos go to whoever conducts a class, to an attendee who is MCQ
-        // admin of one, and to a super admin.
-        if (seesAllVideos ||
-            ordered.any((c) => c.isConducting || c.mcqAdmin)) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.screenPadding,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: ClassVideoGuides(
-                launch: launch,
-                showClassAdminTour:
-                    seesAllVideos || ordered.any((c) => c.mcqAdmin),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         if (classesState.isLoading)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: AppTheme.screenPadding),

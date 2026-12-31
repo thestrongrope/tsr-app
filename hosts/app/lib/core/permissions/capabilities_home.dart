@@ -17,10 +17,6 @@ extension HomeCapabilities on Capabilities {
   /// when that tab does.
   bool get showClassesLinks => showClassesTab;
 
-  /// Every how-to video on Home, whatever the member's own classes: a super
-  /// admin, who helps the teachers and class admins the videos are for.
-  bool get seesAllClassVideos => payload?.canManagePermissions ?? false;
-
   /// The This week card on Home, and a remembered visit to This week.
   bool get mayOpenThisWeek => payload?.canReadReports ?? false;
 
