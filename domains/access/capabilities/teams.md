@@ -62,6 +62,7 @@ Kept without a limit; on account deletion: TEAM-R40. A row in `team_members`, en
 | TEAM-D3 | A coordinator cannot change their own team | Only HR adds and removes (owner, 20 Dec 2026) |
 | TEAM-D4 | Today's roles, named grants and class access rules stay beside teams | Nobody loses access on the day teams arrive |
 | TEAM-D5 | A member sees names and positions of the others, not member numbers | Enough to know who is in the team |
+| TEAM-D6 | People are searched across the whole membership, with no limit on the number of searches | Managing teams is an HR role, and HR works with every member (owner, 31 Dec 2026) |
 
 ## 9. Known limitations, gaps and open questions
 - **Phones:** the screens reach phones with the first store build after 2.1.0; until then a holder of only `teams:manage` sees Manage without a Teams tile there. The web app has them with the server release.
