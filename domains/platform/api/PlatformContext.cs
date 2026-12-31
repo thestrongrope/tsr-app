@@ -42,6 +42,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<ReportQuestionEntry> ReportQuestions => Set<ReportQuestionEntry>();
 
+    public DbSet<ReportHistoryEntry> ReportHistory => Set<ReportHistoryEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -120,6 +122,17 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             // A person's names are their own; made_reports has its own index, and MadeReports keeps the two apart.
             question.HasIndex(q => new { q.UserId, q.ShortName }).IsUnique().HasDatabaseName("uq_report_questions_user_short_name");
             question.HasIndex(q => new { q.UserId, q.LastAskedAt }).HasDatabaseName("idx_report_questions_user");
+        });
+
+        modelBuilder.Entity<ReportHistoryEntry>(history =>
+        {
+            history.ToTable("report_history");
+            history.Property(h => h.ReportKey).HasMaxLength(100);
+            history.Property(h => h.Level).HasMaxLength(100);
+            history.Property(h => h.Country).HasMaxLength(255);
+            history.Property(h => h.City).HasMaxLength(255);
+            history.Property(h => h.App).HasMaxLength(50);
+            history.HasIndex(h => new { h.UserId, h.ReportKey, h.RanAt }).IsDescending(false, false, true).HasDatabaseName("idx_report_history_user");
         });
 
         modelBuilder.Entity<MadeReportVersionEntry>(version =>
@@ -368,6 +381,38 @@ internal sealed class ReportQuestionEntry
     public string? ShortName { get; set; }
 
     public int? Days { get; set; }
+}
+
+/// <summary>One run in a person's history (issue 621): which report and with which filters, never the rows. Its owner alone reads it.</summary>
+internal sealed class ReportHistoryEntry
+{
+    public long Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string ReportKey { get; set; } = string.Empty;
+
+    public short Gender { get; set; }
+
+    public string? Level { get; set; }
+
+    public string? Country { get; set; }
+
+    public string? City { get; set; }
+
+    public string? Search { get; set; }
+
+    public DateOnly? FromDate { get; set; }
+
+    public DateOnly? ToDate { get; set; }
+
+    public bool DatesChosen { get; set; }
+
+    public int Rows { get; set; }
+
+    public string? App { get; set; }
+
+    public DateTimeOffset RanAt { get; set; }
 }
 
 /// <summary>One version of a made report, append only: what it was called, what it showed, and who changed it (null once their account is deleted).</summary>

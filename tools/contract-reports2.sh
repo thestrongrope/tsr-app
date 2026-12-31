@@ -56,8 +56,8 @@ case "$SIDE" in
     test_sql < db/synthetic/saved-reports-fixtures.sql
     MINT="tools/dev-auth/mint-token.sh"
     # The saved reports are not in PHP. A teacher and a student with the MCQ flag, whom they refuse.
-    for f in domains/reporting/spec/tests/*.hurl; do case "$f" in */report-make.hurl | */connector.hurl) ;; *) FILES+=("$f") ;; esac; done
-    LAST=(domains/reporting/spec/tests/connector.hurl domains/reporting/spec/tests/report-make.hurl)
+    for f in domains/reporting/spec/tests/*.hurl; do case "$f" in */report-make.hurl | */connector.hurl | */report-history.hurl) ;; *) FILES+=("$f") ;; esac; done
+    LAST=(domains/reporting/spec/tests/connector.hurl domains/reporting/spec/tests/report-history.hurl domains/reporting/spec/tests/report-make.hurl)
     MEMBERS+=("r2_teacher=r2.921011@example.invalid" "r2_mcq=r2.921036@example.invalid" "r2_week=r2.921009@example.invalid")
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/reports2.vars" ;;

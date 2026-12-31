@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,26 +28,24 @@ internal static class ReportQuestionsSlice
 
     private static async Task<IResult> ListAsync(HttpContext context, ClassReports reports, NpgsqlDataSource db, CancellationToken ct)
     {
-        var (caller, refusal) = await OpenAsync(context, reports, ct);
+        var (caller, refusal) = await ReportOpening.ReaderAsync(context, reports, ct);
         if (caller is null)
         {
             return refusal!;
         }
 
-        var asked = ReportOpening.Query(context, "count");
-        var count = SavedQuestions.LatestShown;
-        if (asked is not null && !(int.TryParse(asked, NumberStyles.None, CultureInfo.InvariantCulture, out count) && count is >= 1 and <= SavedQuestions.MostShown))
+        if (SavedQuestions.CountOf(ReportOpening.Query(context, "count")) is not { } count)
         {
             return Invalid(SavedQuestions.BadCount);
         }
 
-        var questions = await SavedQuestions.LatestAsync(db, reports, caller, count, numbered: false, ct);
+        var questions = await SavedQuestions.LatestAsync(db, reports, caller, count, ct);
         return Results.Json(new QuestionsAnswer(questions), ReportingJson.Answers.QuestionsAnswer);
     }
 
     private static async Task<IResult> SaveAsync(string key, HttpContext context, ClassReports reports, NpgsqlDataSource db, CancellationToken ct)
     {
-        var (caller, refusal) = await OpenAsync(context, reports, ct);
+        var (caller, refusal) = await ReportOpening.ReaderAsync(context, reports, ct);
         if (caller is null)
         {
             return refusal!;
@@ -116,7 +113,7 @@ internal static class ReportQuestionsSlice
 
     private static async Task<IResult> DeleteAsync(string key, HttpContext context, ClassReports reports, NpgsqlDataSource db, CancellationToken ct)
     {
-        var (caller, refusal) = await OpenAsync(context, reports, ct);
+        var (caller, refusal) = await ReportOpening.ReaderAsync(context, reports, ct);
         if (caller is null)
         {
             return refusal!;
@@ -124,17 +121,6 @@ internal static class ReportQuestionsSlice
 
         var question = await ReportFinder.QuestionAsync(db, caller, key, ct);
         return question is not null && await MadeReports.DeleteQuestionAsync(db, question.Id, caller.UserId, ct) ? Results.NoContent() : NotFound();
-    }
-
-    private static async Task<(Caller? Caller, IResult? Refusal)> OpenAsync(HttpContext context, ClassReports reports, CancellationToken ct)
-    {
-        var caller = context.GetCaller();
-        if (caller is null)
-        {
-            return (null, Problem.Unauthenticated());
-        }
-
-        return await reports.MayReadAsync(caller, ct) ? (caller, null) : (null, ReportOpening.Refused(noAccess: true, invalid: null));
     }
 
     private static IResult NotFound() => Problem.Detail(StatusCodes.Status404NotFound, SavedQuestions.Unknown);

@@ -1,6 +1,6 @@
 # Saved reports
 
-Owner domain: `reporting` · Status: live on the server and in the web app since 0.15.39; on phones with app 2.1.0, not yet released; saved and latest questions are not yet released; a member's own AI app reads them through the [connector](connector.md)
+Owner domain: `reporting` · Status: live on the server and in the web app since 0.15.39; on phones with app 2.1.0, not yet released; saved questions and the history of runs are not yet released; a member's own AI app reads them through the [connector](connector.md)
 
 ## 1. Purpose
 An administrator or coordinator opens a report that is described once, always asks the same question and shows only what they may see. Six reports are the weekly class check: which classes need attention, what is behind each figure, and a WhatsApp message to the class's teacher from the row. The others are Class summary, Conduction, MCQ adherence, the Weekly report, Class sessions, Subjects taught and Active teachers.
@@ -8,8 +8,8 @@ An administrator or coordinator opens a report that is described once, always as
 ## 2. Actors and scope
 - **Actors:** holders of `reports:read` (super admin, gender administrators, coordinators).
 - **In scope:** running a report, the rows behind a figure, Excel and PDF, the run log, the message to one teacher and the record of its opening.
-- **In scope:** making a report of any figures, saving it under a short name, changing, copying and deleting it, for everyone who may open reports; sharing it, for those who may share; the latest questions asked through an AI app ([connector.md](connector.md)).
-- **Out of scope:** an assistant inside TSR (a member's own AI app: [connector.md](connector.md)); showing earlier versions; sharing with chosen people only; sending without a person, free text or several teachers at once; reports that name students; named regions.
+- **In scope:** making a report of any figures, saving it under a short name, changing, copying and deleting it, for everyone who may open reports; sharing it, for those who may share; the person's own history of runs, to open and run again; the latest questions asked through an AI app ([connector.md](connector.md)).
+- **Out of scope:** the figures as they were on the day of a run (Excel and PDF keep a copy); the words typed to an AI app and its reply, which TSR does not receive; lookups of people, classes and MCQs, which have no report page; an assistant inside TSR (a member's own AI app: [connector.md](connector.md)); showing earlier versions; sharing with chosen people only; sending without a person, free text or several teachers at once; reports that name students; named regions.
 
 The reports, in the order of the weekly check. All start Class, Level, Teacher, except Active teachers, whose row is a teacher; all are version 1.
 
@@ -32,7 +32,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 "Class order" is gender, level order, class id. The last completed week is Sunday to Saturday, of the UTC day.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB list" is `db/tests/SavedClassListTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`, "DB made" is `db/tests/MadeReportTests.cs`, "DB connector" is `db/tests/ConnectorSavedTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
+"DB" is `db/tests/SavedReportTests.cs`, "DB limits" is `db/tests/SavedReportLimitTests.cs`, "DB week" is `db/tests/SavedWeeklyReportTests.cs`, "DB class" is `db/tests/SavedClassReportTests.cs`, "DB list" is `db/tests/SavedClassListTests.cs`, "DB message" is `db/tests/ReportMessageTests.cs`, "DB made" is `db/tests/MadeReportTests.cs`, "DB connector" is `db/tests/ConnectorSavedTests.cs`, "DB history" is `db/tests/ReportHistoryTests.cs`; "Hurl" is `domains/reporting/spec/tests/`; "App" is `hosts/app/test/features/saved_reports/`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -52,7 +52,7 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R28 | IF the reader may not see the teacher's number THEN the system SHALL NOT offer the button | As today | Must | Test: DB message `TC_REP_R28_01...` to `_04`; App `TC-REP-R28-01` |
 | REP-R29 | The system SHALL record who opened which message, for which class, when and from which report, without the number or the text; IF a reader has opened 60 in an hour THEN it SHALL refuse the next one and say why; IF the record cannot be written THEN it SHALL give no number | | Must | Test: DB message `TC_REP_R29_01...` to `_03` |
 | REP-R30 | The system SHALL show on the row that a message was opened, by whom and when, and SHALL NOT call it sent | Two people do not write twice | Should | Test: DB message `TC_REP_R30_01...`; App `TC-REP-R30-01` |
-| REP-R35 | The system SHALL record each run and download with its reader, gender, level, whether a search was used, time and number of rows; neither the search text, the period, the place nor the rows | To see what is used; a search can hold a name | Must | Test: DB `TC_REP_R35_01...`, `_02`, `_03`; DB week `..._R35_04...` |
+| REP-R35 | The usage record SHALL hold each run and download with its reader, gender, level, whether a search was used, time and number of rows; neither the search text, the period, the place nor the rows. Only the person's own history holds those filters (REP-R163) | To see what is used; a search can hold a name | Must | Test: DB `TC_REP_R35_01...`, `_02`, `_03`; DB week `..._R35_04...` |
 | REP-R38 | An old report SHALL stay visible and unchanged until the owner approves hiding it; those replaced are listed in `AppRoutes.replacedReports` | Nobody loses a working report | Must | Test: App `TC-REP-R38-01` (`reports_screen_test.dart`) |
 | REP-R39 | The old reports' addresses SHALL keep answering while a supported app version calls them | Apps already installed | Must | Test: `domains/classes/spec/tests/report-*.hurl` |
 | REP-R40 | Every difference from an old number SHALL be written down and approved by the owner | | Must | Test: DB `TC_REP_R40_01...`; DB week `TC_REP_R41_01...`, `TC_REP_R42_01...`; DB class `TC_REP_R51_01...`, `TC_REP_R52_01...`; DB list `TC_REP_R54_01...`, `TC_REP_R55_01...`, `TC_REP_R56_01...`; differences in section 9 |
@@ -95,11 +95,21 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 | REP-R70 | The maker SHALL be able to stop sharing or delete their report; a super admin SHALL be able to do so for any that is shared | | Must | Test: DB saving `TC_REP_R70_01...`; Hurl `report-make.hurl` |
 | REP-R23 | The system SHALL NOT save a search text or a member number in a report, and SHALL ask the maker to leave people's names out of the title | A shared title reaches every reader | Must | Test: DB saving `TC_REP_R23_01...`; App `TC-REP-R23-01` |
 | REP-R72 | WHEN a maker's account is deleted THEN the system SHALL remove their private reports and their name from the shared ones | | Must | Test: DB saving `TC_REP_R72_01...` |
+| REP-R161 | WHEN a person runs a custom query or a ready-made report, in TSR or through an AI app, THEN the system SHALL add the run to that person's history | Nothing asked is lost track of | Must | Test: DB history `TC_REP_R161_01...`, `_02`; Hurl `report-history.hurl` |
+| REP-R162 | WHEN a run is started from the history or from a saved report THEN the system SHALL add it to the history of the same query, however many times it is repeated | One entry for one question | Must | Test: DB history `TC_REP_R162_01...` |
+| REP-R163 | A run SHALL hold its time, filters, search, dates, number of rows, and where it was run from; never the rows | What was asked, not the answer | Must | Test: DB history `TC_REP_R163_01...`, `TC_REP_R161_01...`; App `TC-REP-R163-01` |
+| REP-R164 | WHEN a person opens a past run THEN the system SHALL run it with the same filters on today's figures, within what the person may see today, and SHALL say so on the page | Reach and figures change | Must | Test: DB history `TC_REP_R164_01...`; App `TC-REP-R164-01`, `-02` |
+| REP-R165 | WHERE a run used the report's usual period, running it again SHALL use that period counted from today; WHERE dates were chosen, those dates | The same question again | Must | Test: DB history `TC_REP_R165_01...`, `_02`; App `TC-REP-R165-01` |
+| REP-R166 | The page SHALL list every custom report the person made, with its short name, when it was last run and how often | One place for what they made | Must | Test: DB history `TC_REP_R166_01...`; App `TC-REP-R166-01` |
+| REP-R167 | WHILE a person is still changing the filters or typing a search on an open report, the system SHALL keep one run, the last one, not one for each change | A history of questions, not of keystrokes | Should | Test: DB history `TC_REP_R167_01...` to `_04`; App `TC-REP-R167-01` |
+| REP-R168 | Only the person SHALL see their history; they SHALL be able to remove a run or an entry; it SHALL be deleted with the account | A search can hold a name | Must | Test: DB history `TC_REP_R168_01...` to `_03`; App `TC-REP-R168-01` to `-03` |
+| REP-R170 | IF a report in the history no longer exists, or the person may no longer open it, THEN the system SHALL say so and give no figures | No title or figure after access ends | Must | Test: DB history `TC_REP_R170_01...`, `_02`; App `TC-REP-R170-01`, `-02` |
+| REP-R171 | IF the history cannot be written THEN the report SHALL still answer | The history is a help, not a gate | Must | Test: DB history `TC_REP_R171_01...` to `_03` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|---|
-| REP-Q1 | Security | The run log holds no search text, no row and no member number besides the reader's user id | No member data in logs | Must | Test: DB `TC_REP_R35_01...` |
+| REP-Q1 | Security | The usage record holds no search text, no row and no member number besides the reader's user id; no log holds a search, a place or a date of the history | No member data in logs | Must | Test: DB `TC_REP_R35_01...` |
 | REP-Q3 | Security | The teacher's number is in no report answer, preview, log, error or record: only in the answer to an opening, after the record | No member data beyond the need | Must | Test: DB message `TC_REP_R28_02...`, `TC_REP_R29_03...` |
 | REP-Q2 | Performance | At 700 active classes and 60,000 sessions a report answers within 2 seconds, one class within half a second | It is used for a weekly round | Should | Analysis: `db/tests/SavedWeeklyReportTimingTests.cs`, run by name |
 
@@ -120,11 +130,18 @@ The reports, in the order of the weekly check. All start Class, Level, Teacher, 
 - **A made report** is found like a ready-made one, by its key, so an app that knows no made reports lists, opens and downloads a shared one. It opens with the gender and the days (7, 28, 90 or 365, up to yesterday) it was saved with; the reader may ask for others. Another's private report answers as one that does not exist. The app asks for the list again when another person signs in on the same device (App `saved_report_list_person_test.dart`). A maker who may no longer share still changes and deletes theirs, and may stop sharing them. At most 100 a person. A report may have a short name: a maker's own are unique, across their reports and their saved questions about students, and so are the shared ones, ignoring case; a report saved through an AI app shows that app to its maker only.
 - **A latest question** is a report by the key `asked-{number}`, for its owner only: it runs, opens, downloads and is copied like a made one, and cannot be changed or shared. Its search text and fixed dates are not part of the key: whoever runs it gives them as filters. Saved under a short name (in TSR or in the AI app) it becomes a private report with a period in days; one with a search cannot be saved. A question about one student is different: it is listed by member number, is opened and saved only in the AI app, and stays a question ([connector.md](connector.md)).
 - **A copy** of a ready-made report is offered for Class summary and MCQ adherence, whose every column is a figure of the engine.
+- **History** ([connector.md](connector.md) for what an AI app reads of it): a run is an answered `GET /saved-reports/{key}`, or `run_report`, `run_saved` or `ask` at offset 0. Previews, downloads, opened figures, refusals, lookups and runs of a question about one student are not runs. An entry is one report key: a ready-made one, `made-{id}` or `asked-{id}`; saving a question as a report starts a new `made-` entry.
+- **Still changing filters:** a run in TSR without `opened=1`, of the same report as the person's last run of it, replaces that run when that one was made in TSR at most 1 minute before with other filters (a search counts with its capitals, dates only when chosen). The app sends `opened=1` on the first request of a page, so opening a past run is always a new one. Runs through an AI app are never merged.
+- **Dates:** a run keeps the dates it used and whether they were chosen; only chosen dates are given again.
+- **Count and last date** of an `asked-` entry are those of its question, which every new run raises (a replaced one does not); of another entry, those of its runs. A question kept before there was a history has no run; its `last` still holds its search and dates.
+- **A report that is gone**, or no longer the reader's to open, is listed as "A report that is no longer there", never by its old title. One that uses a figure there no longer is keeps its title and does not open.
+- **Removal:** by the owner, one run or an entry; an `asked-` entry takes its question with it. Deleting a question or a made report removes its owner's runs of it. No end date.
+- A run that cannot be written (also when the person's lock is not free within 2 seconds) is logged without values; the report answers.
 - **"Opened by"** is the latest opening of the last 7 days of the same report, for the class's present teacher.
 
 ## 6. Interfaces
 - **Screens** (`hosts/app/lib/features/saved_reports/`): the report, opened from Reports (also found by app search), the rows behind a figure, and the form that makes a report. They draw the columns the server describes, as cards, or as a table on a wide window; the filters are applied by the server.
-- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}`; for made reports `POST /saved-reports`, `PUT` and `DELETE /{key}`, `PUT /{key}/sharing`, `PUT /{key}/short-name`, `GET /{key}/definition`, `GET /saved-reports/figures`; for latest questions `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` (`spec/api.yaml`). Country, city, the period, the date column and the row's message are additions; an older app ignores them.
+- **API:** `GET /saved-reports` (the list), `GET /saved-reports/{key}`, `/rows/{id}`, `/download`, `POST /rows/{id}/message`, `POST /saved-reports/preview` and `/preview/rows/{id}`; for made reports `POST /saved-reports`, `PUT` and `DELETE /{key}`, `PUT /{key}/sharing`, `PUT /{key}/short-name`, `GET /{key}/definition`, `GET /saved-reports/figures`; for latest questions `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}`; for the history `GET /report-history`, `GET /report-history/{key}`, `DELETE /report-history/{key}` and `/report-history/{key}/runs/{id}` (`spec/api.yaml`). `GET /saved-reports` gives the reader's own made reports `lastRunAt` and `times`. Country, city, the period, the date column and the row's message are additions; an older app ignores them.
 - **Events:** none.
 
 ## 7. Data
@@ -133,6 +150,8 @@ No tables of its own. `platform.report_runs` (user id, report, version, kind, ge
 `platform.report_messages` (opener's user id, teacher's member number, class, report, time): never the number or the text; a member's rows, as opener or teacher, are deleted when their account deletion is completed. No retention limit yet.
 
 `platform.made_reports` (maker's user id, shared, short name, app, version, times) and `platform.made_report_versions` (title, definition, who changed it, time): append only until the report is deleted. When the maker's account deletion is completed the private ones are deleted and the shared ones name nobody. `platform.report_questions`: see [connector.md](connector.md).
+
+`platform.report_history` (user id, report key, gender, level, country, city, search, dates, whether they were chosen, number of rows, app, time): the runs of each person, never the rows; read by its owner only; no end date; removed by its owner, with the question or report, and with the account.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |
