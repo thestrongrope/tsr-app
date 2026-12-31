@@ -24,7 +24,7 @@ commands the server's SSH key. No password or key is written in any file here.
 ## Is it working? (read-only, any time)
 
 1. `https://api.thestrongrope.com/health` answers `{"status":"ok"}`.
-2. `https://api.thestrongrope.com/app-version` answers `minimumBuild` 27 for `android` and `ios`.
+2. `https://api.thestrongrope.com/app-version` answers `minimumBuild` 31 for `android` and `ios`.
 3. `https://app.thestrongrope.com/` and `https://thestrongrope.com/` open.
 4. GitHub, Actions, **outside-check**: it asks 1 and 3 every 15 minutes and mails the owner when one fails.
 5. Dokploy, stack `app`, **Containers**: `api`, `workers`, `app`, `site`, `db`, `notifier`, `elasticsearch`, `embeddings`,
@@ -84,7 +84,7 @@ The API is replaced in about a minute. Then:
 | What you see | Look at | Do |
 |---|---|---|
 | The app or web app says it cannot reach the server | `/health`; Dokploy, stack `app`, Containers | A stopped `api` or `db`: press **Deploy** on the `app` stack (not Rebuild). Still down: read the `api` and `migrate` logs and call the owner |
-| Members on an old build see no update screen | `/app-version` on `mobile-api.thestrongrope.com` | It must answer 27. The number is in `domains/platform/app_versions.json` and changes only by a release |
+| Members on an old build see no update screen | `/app-version` on `mobile-api.thestrongrope.com` | It must answer 31. The number is in `domains/platform/app_versions.json` and changes only by a release |
 | Search in the app finds no class, person or guide | the `workers` log line | `search-feed` missing from `TSR_WORKERS`: "The workers" above |
 | No push notifications | the `workers` log for `PushDrain` warnings | A warning that the sender is not configured means the Firebase service account setting is missing: the owner's to set |
 | WhatsApp reminders stopped | the `notifier` log; the WhatsApp admin screen of the app | Disconnected: the owner or a super admin links the device again by QR code in the app (`docs/deployment.md`, "The WhatsApp device") |
