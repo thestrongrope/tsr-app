@@ -26,7 +26,7 @@ member site. The sections after them apply to all three.
   collect your email, name and the profile details you choose to give us.
 - The website and the member site use Google Analytics; the app uses Firebase
   Crashlytics and Firebase Analytics to see when it crashes and how it is used.
-- We are a voluntary organisation and use AI to help run it. Some staff may also
+- We use AI to help run our classes, quizzes and programmes. Some staff may also
   connect their own AI app, such as ChatGPT or Gemini, to the class reports and
   records they can already open. What an AI app reads goes to the company behind
   it. See section 3.
@@ -273,13 +273,12 @@ respond to a lawful request, or to protect our rights.
 We do not share your data with advertisers or data brokers, and we do not sell
 or rent your personal data to anyone.
 
-### 3. How we use AI
+### <a id="ai" style="scroll-margin-top: 6rem"></a>3. How we use AI
 
-**Why we use it.** The Strong Rope is run by volunteers. We do not have enough
-people to handle by hand all the information we receive about participation,
-quizzes, prizes and coordination, so we use AI to help with it. The AI service we
-use ourselves is listed in section 2. The rest of this section is about the AI
-apps our staff connect.
+**Why we use it.** AI helps us look after participation, quizzes, prizes and
+coordination promptly, so that our teachers and coordinators can give more of
+their time to our students. The AI service we use ourselves is listed in
+section 2. The rest of this section is about the AI apps our staff connect.
 
 **Who can connect one.** Some of our staff, such as administrators and class
 coordinators, can open class reports. Those we have allowed may connect their

@@ -45,6 +45,7 @@ public sealed partial class FixedPageTests
             Assert.That(html, Does.Contain("content=\"How The Strong Rope website, member site and mobile app collect, use and share your information.\""));
             Assert.That(html, Does.Match(@"<h1 class=""[^""]*"">\s*Privacy Policy\s*</h1>"));
             Assert.That(html, Does.Contain("<strong>Last updated: "));
+            Assert.That(html, Does.Match(@"id=""ai""[^>]*>(</a>)?\s*3\. How we use AI"), "the home page links to it");
             Assert.That(html, Does.Contain("max-w-4xl"));
         });
     }
