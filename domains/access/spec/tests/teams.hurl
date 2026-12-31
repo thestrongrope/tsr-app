@@ -172,7 +172,7 @@ jsonpath "$.group.name" == "Hurl Group"
 jsonpath "$.group.teams" count == 2
 jsonpath "$.group.people" count == 1
 jsonpath "$.group.people[0].token" == 932004
-jsonpath "$.group.people[0].named" == false
+jsonpath "$.group.people[0].stands_in" count == 0
 jsonpath "$.group.people[0].lead" == false
 
 # TC-R43-01: a team of the other side is refused; a team is in two groups.
