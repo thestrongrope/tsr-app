@@ -18,18 +18,30 @@ typedef ChosenMember = ({int token, String name, TeamPosition position});
 
 const _debounce = Duration(milliseconds: 350);
 
-/// Search for a member by name or member number and choose their position.
-/// Pops a [ChosenMember]; the team's screen sends it.
-class AddMemberScreen extends ConsumerStatefulWidget {
-  const AddMemberScreen({super.key, required this.team});
+/// Search for a member by name or member number. Pops what [choose] makes of
+/// the person tapped (nothing when it answers null); the caller's screen sends
+/// it.
+class AddMemberScreen<R> extends ConsumerStatefulWidget {
+  const AddMemberScreen({
+    super.key,
+    required this.title,
+    required this.taken,
+    required this.takenText,
+    required this.choose,
+  });
 
-  final Team team;
+  final String title;
+
+  /// Members who cannot be chosen, marked with [takenText].
+  final Set<int> taken;
+  final String takenText;
+  final Future<R?> Function(BuildContext, Person) choose;
 
   @override
-  ConsumerState<AddMemberScreen> createState() => _AddMemberScreenState();
+  ConsumerState<AddMemberScreen<R>> createState() => _AddMemberScreenState<R>();
 }
 
-class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
+class _AddMemberScreenState<R> extends ConsumerState<AddMemberScreen<R>> {
   Timer? _timer;
 
   /// Counts searches, so that a late answer to an older one is dropped.
@@ -78,16 +90,9 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
   }
 
   Future<void> _choose(Person person) async {
-    final position = await choosePosition(
-      context,
-      title: 'Add ${person.name} as',
-    );
-    if (position == null || !mounted) return;
-    Navigator.of(context).pop<ChosenMember>((
-      token: person.token,
-      name: person.name,
-      position: position,
-    ));
+    final chosen = await widget.choose(context, person);
+    if (chosen == null || !mounted) return;
+    Navigator.of(context).pop<R>(chosen);
   }
 
   @override
@@ -95,7 +100,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final people = _people;
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(title: Text('Add to ${widget.team.name}')),
+      appBar: AppBar(title: Text(widget.title)),
       body: ContentWidthCap(
         child: ListView(
           padding: withTabBarInset(
@@ -127,12 +132,12 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
   }
 
   Widget _row(Person person) {
-    final inTeam = widget.team.members.any((m) => m.token == person.token);
+    final taken = widget.taken.contains(person.token);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppTheme.spacingSM),
       child: AppSurfaceCard(
         key: ValueKey('person-${person.token}'),
-        onTap: inTeam ? null : () => _choose(person),
+        onTap: taken ? null : () => _choose(person),
         child: SizedBox(
           width: double.infinity,
           child: Column(
@@ -141,9 +146,9 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
               PersonFacts(person: person),
               for (final team in person.teams)
                 Text('${team.teamName}: ${team.position.label}'),
-              if (inTeam)
+              if (taken)
                 Text(
-                  'Already in this team',
+                  widget.takenText,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
             ],

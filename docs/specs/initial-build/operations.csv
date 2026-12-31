@@ -198,6 +198,13 @@ POST,/admin/teams/{id}/members,access,create,built
 PATCH,/admin/teams/{id}/members/{token},access,create,built
 POST,/admin/teams/{id}/members/{token}/remove,access,create,built
 GET,/me/teams,access,create,built
+POST,/admin/team-groups,access,create,built
+PATCH,/admin/team-groups/{id},access,create,built
+POST,/admin/team-groups/{id}/close,access,create,built
+POST,/admin/teams/{id}/members/{token}/stand-in,access,create,built
+POST,/admin/teams/{id}/members/{token}/stand-in/remove,access,create,built
+POST,/me/teams/{id}/stand-in,access,create,built
+POST,/me/teams/{id}/stand-in/remove,access,create,built
 GET,/admin/members/{token},classes,create,built
 POST,/admin/members/{token}/enrolments,classes,create,built
 GET,/admin/extra-students/{token}/link/{member_token},classes,create,built

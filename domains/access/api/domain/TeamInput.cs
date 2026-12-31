@@ -8,9 +8,8 @@ internal static class TeamInput
 {
     private const string BadName = "The name must be 1 to 100 characters.";
     private const string BadGender = "Choose Gents or Ladies.";
-    private const string BadParent = "parent_id must be a team or empty.";
+    private const string BadTeams = "team_ids must be a list of teams.";
     private const string BadPosition = "The position must be Coordinator, Data administrator or Member.";
-    private const string BadToken = "token must be a member number.";
     private const string GuestToken = "The guest number is shared and cannot be in a team.";
 
     public static Outcome<string> Name(JsonBody body)
@@ -23,15 +22,27 @@ internal static class TeamInput
     public static Outcome<int> Gender(JsonBody body) =>
         Number(body, "gender") is int gender and (AccessEngine.GenderGents or AccessEngine.GenderLadies) ? Outcome<int>.Ok(gender) : Invalid<int>(BadGender);
 
-    /// <summary>The parent: null when the field is absent or null.</summary>
-    public static Outcome<int?> Parent(JsonBody body)
+    /// <summary>A group's teams, each once.</summary>
+    public static Outcome<int[]> TeamIds(JsonBody body)
     {
-        if (body.Get("parent_id").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        var value = body.Get("team_ids");
+        if (value.ValueKind != JsonValueKind.Array)
         {
-            return Outcome<int?>.Ok(null);
+            return Invalid<int[]>(BadTeams);
         }
 
-        return Number(body, "parent_id") is int id ? Outcome<int?>.Ok(id) : Invalid<int?>(BadParent);
+        var ids = new HashSet<int>();
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var id))
+            {
+                return Invalid<int[]>(BadTeams);
+            }
+
+            ids.Add(id);
+        }
+
+        return Outcome<int[]>.Ok([.. ids.Order()]);
     }
 
     public static Outcome<string> Position(JsonBody body)
@@ -41,11 +52,11 @@ internal static class TeamInput
         return TeamRules.IsPosition(position) ? Outcome<string>.Ok(position) : Invalid<string>(BadPosition);
     }
 
-    public static Outcome<int> Token(JsonBody body) => Number(body, "token") switch
+    public static Outcome<int> Token(JsonBody body, string field = "token") => Number(body, field) switch
     {
         0 => Invalid<int>(GuestToken),
         int token and > 0 => Outcome<int>.Ok(token),
-        _ => Invalid<int>(BadToken),
+        _ => Invalid<int>($"{field} must be a member number."),
     };
 
     private static int? Number(JsonBody body, string field)

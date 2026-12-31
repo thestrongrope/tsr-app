@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_snackbar.dart';
@@ -12,12 +11,15 @@ import '../../../core/widgets/tab_bar_inset.dart';
 import '../models/teams.dart';
 import '../providers/teams_provider.dart';
 import '../repositories/teams_repository.dart';
+import '../widgets/busy_writes.dart';
 import '../widgets/team_dialogs.dart';
 import '../widgets/teams_widgets.dart';
 import 'add_member_screen.dart';
 import 'person_screen.dart';
 
-/// One team: its members by position, and the changes HR may make.
+typedef _Chosen = ({int token, String name, TeamPosition position});
+
+/// One team: its members by position, its groups, and the changes HR may make.
 class TeamScreen extends ConsumerStatefulWidget {
   const TeamScreen({super.key, required this.teamId});
 
@@ -27,42 +29,38 @@ class TeamScreen extends ConsumerStatefulWidget {
   ConsumerState<TeamScreen> createState() => _TeamScreenState();
 }
 
-class _TeamScreenState extends ConsumerState<TeamScreen> {
-  /// True while a change is being sent: every button waits for its answer.
-  bool _busy = false;
-
-  /// Sends a change and shows the team as the server answers it, or the
-  /// server's reason for refusing.
+class _TeamScreenState extends ConsumerState<TeamScreen> with BusyWrites {
+  /// Sends a change and shows the team as the server answers it. The groups'
+  /// people follow the teams, so the list is then asked for again.
   Future<void> _write(
     Future<Team> Function(TeamsRepository) send,
     String done,
-  ) async {
-    await _run(() async {
-      final teams = ref.read(adminTeamsProvider.notifier);
-      teams.put(await send(ref.read(teamsRepositoryProvider)));
-      if (mounted) AppSnackBar.showSuccess(context, message: done);
-    });
-  }
-
-  Future<void> _run(Future<void> Function() change) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await change();
-    } catch (e) {
-      if (mounted) {
-        AppSnackBar.showError(context, message: userMessage(e));
-        // Someone else may have changed it: show it as the server has it now.
-        ref.invalidate(adminTeamsProvider);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  ) => write(() async {
+    final teams = ref.read(adminTeamsProvider.notifier);
+    teams.put(await send(ref.read(teamsRepositoryProvider)));
+    if (!mounted) return;
+    ref.invalidate(adminTeamsProvider);
+    AppSnackBar.showSuccess(context, message: done);
+  });
 
   Future<void> _add(Team team) async {
-    final chosen = await Navigator.of(context).push<ChosenMember>(
-      MaterialPageRoute(builder: (_) => AddMemberScreen(team: team)),
+    final chosen = await Navigator.of(context).push<_Chosen>(
+      MaterialPageRoute(
+        builder: (_) => AddMemberScreen<_Chosen>(
+          title: 'Add to ${team.name}',
+          taken: {for (final m in team.members) m.token},
+          takenText: 'Already in this team',
+          choose: (context, person) async {
+            final position = await choosePosition(
+              context,
+              title: 'Add ${person.name} as',
+            );
+            return position == null
+                ? null
+                : (token: person.token, name: person.name, position: position);
+          },
+        ),
+      ),
     );
     if (chosen == null || !mounted) return;
     await _write(
@@ -100,39 +98,41 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     );
   }
 
+  Future<void> _chooseStandIn(Team team, TeamMember coordinator) async {
+    final chosen = await chooseStandIn(context, [
+      for (final m in team.members)
+        if (m.position != TeamPosition.coordinator) (m, m.name),
+    ]);
+    if (chosen == null || !mounted) return;
+    await _write(
+      (r) => r.setStandIn(team.id, coordinator.token, chosen.token),
+      '${chosen.name} stands in for ${coordinator.name}',
+    );
+  }
+
+  Future<void> _removeStandIn(Team team, TeamMember coordinator) async {
+    final yes = await confirmTeamChange(
+      context,
+      title: 'Remove the stand-in?',
+      body:
+          '${coordinator.standIn?.name} no longer stands in for '
+          '${coordinator.name}.',
+      action: 'Remove stand-in',
+    );
+    if (!yes || !mounted) return;
+    await _write(
+      (r) => r.removeStandIn(team.id, coordinator.token),
+      'Stand-in removed',
+    );
+  }
+
   Future<void> _rename(Team team) async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => RenameTeamDialog(name: team.name),
+      builder: (_) => RenameDialog(name: team.name),
     );
     if (name == null || !mounted) return;
     await _write((r) => r.update(team.id, {'name': name}), 'Renamed to $name');
-  }
-
-  Future<void> _changeParent(TeamsList list, Team team) async {
-    // 0 stands for no parent; null is "gone back".
-    final chosen = await showDialog<int>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Parent team'),
-        children: [
-          for (final (id, name) in [
-            (0, 'No parent team'),
-            for (final t in list.parentsFor(team)) (t.id, t.name),
-          ])
-            SimpleDialogOption(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              onPressed: () => Navigator.pop(context, id),
-              child: Text(name),
-            ),
-        ],
-      ),
-    );
-    if (chosen == null || chosen == (team.parent?.id ?? 0) || !mounted) return;
-    await _write(
-      (r) => r.update(team.id, {'parent_id': chosen == 0 ? null : chosen}),
-      'Parent team changed',
-    );
   }
 
   Future<void> _changeSide(Team team) async {
@@ -153,16 +153,17 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       context,
       title: 'Close ${team.name}?',
       body:
-          'This ends every membership and takes the team off the lists. '
-          'Its history is kept. It cannot be opened again.',
+          'This ends every membership and takes the team off the lists and '
+          'out of its groups. Its history is kept. It cannot be opened again.',
       action: 'Close team',
     );
     if (!yes || !mounted) return;
-    await _run(() async {
+    await write(() async {
       final teams = ref.read(adminTeamsProvider.notifier);
       await ref.read(teamsRepositoryProvider).close(team.id);
       teams.drop(team.id);
       if (!mounted) return;
+      ref.invalidate(adminTeamsProvider);
       AppSnackBar.showSuccess(context, message: 'Closed ${team.name}');
       Navigator.of(context).pop();
     });
@@ -202,13 +203,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
   }
 
   List<Widget> _content(TeamsList list, Team team) {
-    final parent = team.parent;
     final bothSides = list.genders.length > 1;
     return [
-      Text(
-        '${sideLabel(team.gender)} · '
-        '${parent == null ? 'No parent team' : 'Under ${parent.name}'}',
-      ),
+      Text(sideLabel(team.gender)),
       const SizedBox(height: AppTheme.spacingMD),
       Wrap(
         spacing: 8,
@@ -216,29 +213,24 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
         children: [
           FilledButton.icon(
             key: const ValueKey('add-member'),
-            onPressed: _busy ? null : () => _add(team),
+            onPressed: busy ? null : () => _add(team),
             icon: const Icon(Icons.person_add_alt_1_outlined),
             label: const Text('Add a person'),
           ),
           OutlinedButton(
             key: const ValueKey('rename-team'),
-            onPressed: _busy ? null : () => _rename(team),
+            onPressed: busy ? null : () => _rename(team),
             child: const Text('Rename'),
-          ),
-          OutlinedButton(
-            key: const ValueKey('change-parent'),
-            onPressed: _busy ? null : () => _changeParent(list, team),
-            child: const Text('Change parent'),
           ),
           if (bothSides && !team.hasHadMembers)
             OutlinedButton(
               key: const ValueKey('change-side'),
-              onPressed: _busy ? null : () => _changeSide(team),
+              onPressed: busy ? null : () => _changeSide(team),
               child: const Text('Change side'),
             ),
           OutlinedButton(
             key: const ValueKey('close-team'),
-            onPressed: _busy ? null : () => _close(team),
+            onPressed: busy ? null : () => _close(team),
             child: const Text('Close team'),
           ),
         ],
@@ -249,6 +241,13 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
           child: Text('The side cannot change once the team has had members.'),
         ),
       const SizedBox(height: AppTheme.spacingLG),
+      if (list.groups.any((g) => g.holds(team.id))) ...[
+        const AppSectionHeader(title: 'In groups'),
+        const SizedBox(height: AppTheme.spacingSM),
+        for (final group in list.groups)
+          if (group.holds(team.id)) Text(group.name),
+        const SizedBox(height: AppTheme.spacingLG),
+      ],
       if (team.members.isEmpty) const Text('No one is in this team yet.'),
       for (final position in TeamPosition.values)
         if (team.members.any((m) => m.position == position)) ...[
@@ -267,7 +266,14 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       child: ListTile(
         key: ValueKey('member-${member.token}'),
         title: Text(member.name),
-        subtitle: Text('Member number ${member.token}'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Member number ${member.token}'),
+            if (member.standIn case final standIn?)
+              Text('Stand-in: ${standIn.name}'),
+          ],
+        ),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => PersonScreen(token: member.token),
@@ -275,14 +281,28 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
         ),
         trailing: PopupMenuButton<Future<void> Function(Team, TeamMember)>(
           key: ValueKey('member-menu-${member.token}'),
-          enabled: !_busy,
-          tooltip: 'Change or remove',
+          enabled: !busy,
+          tooltip: 'Actions',
           onSelected: (act) => act(team, member),
           itemBuilder: (context) => [
             PopupMenuItem(
               value: _changePosition,
               child: const Text('Change position'),
             ),
+            if (member.position == TeamPosition.coordinator)
+              PopupMenuItem(
+                value: _chooseStandIn,
+                child: Text(
+                  member.standIn == null
+                      ? 'Choose stand-in'
+                      : 'Change stand-in',
+                ),
+              ),
+            if (member.standIn != null)
+              PopupMenuItem(
+                value: _removeStandIn,
+                child: const Text('Remove stand-in'),
+              ),
             PopupMenuItem(value: _remove, child: const Text('Remove')),
           ],
         ),

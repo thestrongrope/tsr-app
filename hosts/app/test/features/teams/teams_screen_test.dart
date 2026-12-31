@@ -57,6 +57,14 @@ Future<void> _search(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _groupsTab(WidgetTester tester) =>
+    _tap(tester, find.widgetWithText(Tab, 'Groups'));
+
+Future<void> _openGroup(WidgetTester tester) async {
+  await _groupsTab(tester);
+  await _tap(tester, _key('group-21'));
+}
+
 Future<void> _openPicker(WidgetTester tester) async {
   await _open(tester, 1);
   await _tap(tester, _key('add-member'));
@@ -64,12 +72,11 @@ Future<void> _openPicker(WidgetTester tester) async {
 
 void main() {
   testWidgets('TC-R15-01 a holder of both sides sees each team under its side '
-      'with its parent, coordinators and number of members', (tester) async {
+      'with its coordinators and number of members', (tester) async {
     await _pump(tester, FakeTeamsRepository());
 
     expect(find.text('Gents'), findsOneWidget);
     expect(find.text('Ladies'), findsOneWidget);
-    expect(find.text('Under Alpha Desk'), findsOneWidget);
     expect(find.text('Coordinator: Demo Lead'), findsOneWidget);
     expect(find.text('2 members'), findsOneWidget);
     expect(find.text('Cedar Desk'), findsOneWidget);
@@ -103,20 +110,16 @@ void main() {
     expect(find.text('Alpha Desk'), findsNothing);
   });
 
-  testWidgets('a new team is sent with its name, side and parent', (
-    tester,
-  ) async {
+  testWidgets('a new team is sent with its name and side', (tester) async {
     final repository = FakeTeamsRepository();
     await _pump(tester, repository);
 
     await _tap(tester, _key('new-team'));
     await tester.enterText(_key('team-name'), ' Delta Desk ');
     await _tap(tester, find.widgetWithText(ChoiceChip, 'Ladies'));
-    await _tap(tester, find.byType(DropdownButtonFormField<int>));
-    await _tap(tester, find.text('Cedar Desk').last);
     await _tap(tester, find.text('Create'));
 
-    expect(repository.sent, ['create "Delta Desk" 2 3']);
+    expect(repository.sent, ['create "Delta Desk" 2']);
     expect(find.text('Delta Desk'), findsOneWidget);
   });
 
@@ -175,8 +178,8 @@ void main() {
 
     expect(
       find.text(
-        'This ends every membership and takes the team off the lists. '
-        'Its history is kept. It cannot be opened again.',
+        'This ends every membership and takes the team off the lists and out '
+        'of its groups. Its history is kept. It cannot be opened again.',
       ),
       findsOneWidget,
     );
@@ -186,7 +189,6 @@ void main() {
     expect(repository.sent, ['close 1']);
     expect(find.text('Alpha Desk'), findsNothing);
     expect(find.text('Bravo Desk'), findsOneWidget);
-    expect(find.text('Under Alpha Desk'), findsNothing);
   });
 
   testWidgets("the server's reason is shown when it refuses", (tester) async {
@@ -219,36 +221,6 @@ void main() {
       'update 1 {name: Echo Desk}',
     ]);
     expect(find.text('Echo Desk'), findsOneWidget);
-  });
-
-  testWidgets('the parent choices leave out the team itself, one below it and '
-      'the other side', (tester) async {
-    const under = Team(
-      id: 4,
-      name: 'Fir Desk',
-      gender: 1,
-      parent: TeamRef(id: 2, name: 'Bravo Desk'),
-    );
-    const other = Team(id: 5, name: 'Elm Desk', gender: 1);
-    final repository = FakeTeamsRepository(
-      teams: const [alpha, bravo, under, other, cedar],
-    );
-    await _pump(tester, repository);
-    await _open(tester, 2);
-    await _tap(tester, _key('change-parent'));
-
-    final choices = find.byType(SimpleDialogOption);
-    Finder choice(String name) =>
-        find.descendant(of: choices, matching: find.text(name));
-    expect(choice('No parent team'), findsOneWidget);
-    expect(choice('Alpha Desk'), findsOneWidget);
-    expect(choice('Elm Desk'), findsOneWidget);
-    expect(choice('Bravo Desk'), findsNothing);
-    expect(choice('Fir Desk'), findsNothing);
-    expect(choice('Cedar Desk'), findsNothing);
-
-    await _tap(tester, choice('No parent team'));
-    expect(repository.sent, ['update 2 {parent_id: null}']);
   });
 
   testWidgets('the side changes only while the team has had no member', (
@@ -359,6 +331,326 @@ void main() {
     expect(find.text('Member number 900003'), findsOneWidget);
   });
 
+  testWidgets('TC-R41-01 a group is made from the teams chosen on its side', (
+    tester,
+  ) async {
+    final repository = FakeTeamsRepository(groups: const []);
+    await _pump(tester, repository);
+    await _groupsTab(tester);
+    expect(find.text('No groups yet.'), findsOneWidget);
+
+    await _tap(tester, _key('new-group'));
+    await tester.enterText(_key('team-name'), ' Echo Circle ');
+    await tester.pumpAndSettle();
+    expect(_key('pick-team-3'), findsNothing, reason: 'a ladies team');
+    await _tap(tester, _key('pick-team-1'));
+    await tester.enterText(_key('pick-filter'), 'bra');
+    await tester.pumpAndSettle();
+    expect(_key('pick-team-1'), findsNothing);
+    await _tap(tester, _key('pick-team-2'));
+    await _tap(tester, _key('group-form-save'));
+
+    expect(repository.sent, ['group "Echo Circle" 1 [1, 2]']);
+    expect(find.text('Echo Circle'), findsOneWidget);
+  });
+
+  testWidgets('TC-R41-01 an answer without groups lists none', (tester) async {
+    final list = TeamsList.fromJson(const {
+      'genders': [1],
+      'teams': [],
+    });
+
+    expect(list.groups, isEmpty);
+  });
+
+  testWidgets('a group shows a stand-in as for their coordinator, and names '
+      'and removes no one', (tester) async {
+    await _pump(tester, FakeTeamsRepository());
+    await _openGroup(tester);
+
+    expect(find.text('Coordinator of Alpha Desk'), findsOneWidget);
+    expect(find.text('Demo Twin, for Demo Lead'), findsOneWidget);
+    expect(find.text('Add a person'), findsNothing);
+    expect(find.byTooltip('Remove'), findsNothing);
+  });
+
+  const duo = Team(
+    id: 6,
+    name: 'Duo Desk',
+    gender: 1,
+    hasHadMembers: true,
+    members: [
+      TeamMember(
+        token: 900005,
+        name: 'Demo Chief',
+        position: TeamPosition.coordinator,
+      ),
+      TeamMember(
+        token: 900001,
+        name: 'Demo Lead',
+        position: TeamPosition.coordinator,
+      ),
+      TeamMember(
+        token: 900002,
+        name: 'Demo Twin',
+        position: TeamPosition.member,
+      ),
+      TeamMember(
+        token: 900006,
+        name: 'Demo Scribe',
+        position: TeamPosition.dataAdministrator,
+      ),
+    ],
+  );
+
+  Finder option(String name) => find.descendant(
+    of: find.byType(SimpleDialogOption),
+    matching: find.text(name),
+  );
+
+  testWidgets("TC-R50-01 HR chooses, changes and removes a coordinator's "
+      'stand-in from the members who are not coordinators', (tester) async {
+    final repository = FakeTeamsRepository(teams: const [duo]);
+    await _pump(tester, repository);
+    await _open(tester, 6);
+    Finder under(int token, String text) =>
+        find.descendant(of: _key('member-$token'), matching: find.text(text));
+
+    await _tap(tester, _key('member-menu-900001'));
+    await _tap(tester, find.text('Choose stand-in'));
+    expect(option('Demo Twin'), findsOneWidget);
+    expect(option('Demo Scribe'), findsOneWidget);
+    expect(option('Demo Chief'), findsNothing);
+    expect(option('Demo Lead'), findsNothing);
+    await _tap(tester, option('Demo Twin'));
+    expect(under(900001, 'Stand-in: Demo Twin'), findsOneWidget);
+    expect(find.textContaining('Stand-in:'), findsOneWidget);
+
+    await _tap(tester, _key('member-menu-900001'));
+    await _tap(tester, find.text('Change stand-in'));
+    await _tap(tester, option('Demo Scribe'));
+    expect(under(900001, 'Stand-in: Demo Scribe'), findsOneWidget);
+
+    await _tap(tester, _key('member-menu-900001'));
+    await _tap(tester, find.text('Remove stand-in'));
+    await _tap(tester, find.widgetWithText(TextButton, 'Remove stand-in'));
+    expect(find.textContaining('Stand-in:'), findsNothing);
+
+    await _tap(tester, _key('member-menu-900002'));
+    expect(find.text('Choose stand-in'), findsNothing);
+    expect(repository.sent, [
+      'stand-in 6 900001 900002',
+      'stand-in 6 900001 900006',
+      'no stand-in 6 900001',
+    ]);
+  });
+
+  testWidgets('with only coordinators, HR is told to add a member first', (
+    tester,
+  ) async {
+    const alone = Team(
+      id: 7,
+      name: 'Solo Desk',
+      gender: 1,
+      members: [
+        TeamMember(
+          token: 900005,
+          name: 'Demo Chief',
+          position: TeamPosition.coordinator,
+        ),
+      ],
+    );
+    final repository = FakeTeamsRepository(teams: const [alone]);
+    await _pump(tester, repository);
+    await _open(tester, 7);
+    await _tap(tester, _key('member-menu-900005'));
+    await _tap(tester, find.text('Choose stand-in'));
+
+    expect(find.text('Add a member first.'), findsOneWidget);
+    expect(repository.sent, isEmpty);
+  });
+
+  testWidgets("the server's reason is shown when it refuses a stand-in", (
+    tester,
+  ) async {
+    final repository = FakeTeamsRepository(teams: const [duo])
+      ..refusal = const ApiException('This team is closed', 409);
+    await _pump(tester, repository);
+    await _open(tester, 6);
+    await _tap(tester, _key('member-menu-900001'));
+    await _tap(tester, find.text('Choose stand-in'));
+    await _tap(tester, option('Demo Twin'));
+
+    expect(find.text('This team is closed'), findsOneWidget);
+    expect(find.textContaining('Stand-in:'), findsNothing);
+  });
+
+  testWidgets('a rename and a new set of teams of a group are sent', (
+    tester,
+  ) async {
+    final repository = FakeTeamsRepository();
+    await _pump(tester, repository);
+    await _openGroup(tester);
+
+    await _tap(tester, _key('rename-group'));
+    await tester.enterText(_key('team-name'), 'Echo Circle');
+    await _tap(tester, find.text('Save'));
+    await _tap(tester, _key('choose-teams'));
+    await _tap(tester, _key('pick-team-2'));
+    await _tap(tester, _key('group-form-save'));
+
+    expect(repository.sent, [
+      'update group 21 {name: Echo Circle}',
+      'update group 21 {team_ids: [1]}',
+    ]);
+    expect(find.text('Echo Circle'), findsOneWidget);
+  });
+
+  testWidgets('closing a group asks first, says its teams stay, and takes it '
+      'off the list', (tester) async {
+    final repository = FakeTeamsRepository();
+    await _pump(tester, repository);
+    await _openGroup(tester);
+    await _tap(tester, _key('close-group'));
+
+    expect(
+      find.text(
+        'The group is taken off the lists; its teams stay as they are. '
+        'Its history is kept. It cannot be opened again.',
+      ),
+      findsOneWidget,
+    );
+    expect(repository.sent, isEmpty);
+    await _tap(tester, find.widgetWithText(TextButton, 'Close group'));
+
+    expect(repository.sent, ['close group 21']);
+    expect(find.text('Delta Circle'), findsNothing);
+  });
+
+  testWidgets("the server's reason is shown when it refuses a group", (
+    tester,
+  ) async {
+    final repository = FakeTeamsRepository()
+      ..refusal = const ApiException('This group is closed', 409);
+    await _pump(tester, repository);
+    await _openGroup(tester);
+    await _tap(tester, _key('rename-group'));
+    await tester.enterText(_key('team-name'), 'Echo Circle');
+    await _tap(tester, find.text('Save'));
+
+    expect(find.text('This group is closed'), findsOneWidget);
+    expect(find.text('Echo Circle'), findsNothing);
+  });
+
+  testWidgets('TC-R49-01 a lead is chosen, shown first with a mark, changed '
+      'and removed', (tester) async {
+    final repository = FakeTeamsRepository();
+    await _pump(tester, repository);
+    await _openGroup(tester);
+    Finder mark(int token) => find.descendant(
+      of: _key('group-person-$token'),
+      matching: find.text('Lead'),
+    );
+    expect(find.text('Lead'), findsNothing);
+    expect(_key('remove-lead'), findsNothing);
+
+    await _tap(tester, find.text('Choose lead'));
+    await _search(tester, 'demo twin');
+    await _tap(tester, _key('person-900003'));
+    expect(mark(900003), findsOneWidget);
+    expect(
+      tester.getTopLeft(_key('group-person-900003')).dy,
+      lessThan(tester.getTopLeft(_key('group-person-900001')).dy),
+    );
+
+    await _tap(tester, find.text('Change lead'));
+    await _search(tester, 'demo');
+    expect(find.text('Already the lead'), findsOneWidget);
+    await _tap(tester, _key('person-900002'));
+
+    await _tap(tester, _key('remove-lead'));
+    expect(find.text('Remove the lead?'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(TextButton, 'Remove lead'));
+
+    expect(repository.sent.where((s) => s.startsWith('update')), [
+      'update group 21 {lead_token: 900003}',
+      'update group 21 {lead_token: 900002}',
+      'update group 21 {lead_token: null}',
+    ]);
+    expect(find.text('Lead'), findsNothing);
+  });
+
+  testWidgets('a double tap on a group sends one request', (tester) async {
+    final repository = FakeTeamsRepository()..hold = Completer<void>();
+    await _pump(tester, repository);
+    await _openGroup(tester);
+    await _tap(tester, _key('choose-lead'));
+    await _search(tester, 'demo twin');
+    await tester.tap(_key('person-900003'));
+    await tester.tap(_key('person-900003'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(repository.sent, [
+      'search demo twin',
+      'update group 21 {lead_token: 900003}',
+    ]);
+    for (final key in [
+      'choose-lead',
+      'rename-group',
+      'choose-teams',
+      'close-group',
+    ]) {
+      expect(
+        tester.widget<ButtonStyleButton>(_key(key)).onPressed,
+        isNull,
+        reason: key,
+      );
+    }
+    repository.hold!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets("a team's page lists the groups it is in", (tester) async {
+    await _pump(tester, FakeTeamsRepository());
+    await _open(tester, 1);
+
+    expect(find.text('In groups'), findsOneWidget);
+    expect(find.text('Delta Circle'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _open(tester, 3);
+    expect(find.text('In groups'), findsNothing);
+  });
+
+  testWidgets('the groups are fresh after a coordinator changes', (
+    tester,
+  ) async {
+    final repository = FakeTeamsRepository()
+      ..groupsAfterTeamWrite = const [
+        TeamGroup(
+          id: 21,
+          name: 'Delta Circle',
+          gender: 1,
+          teams: [(id: 1, name: 'Alpha Desk')],
+          people: [
+            GroupPerson(token: 900002, name: 'Demo Twin', coordinates: [1]),
+          ],
+        ),
+      ];
+    await _pump(tester, repository);
+    await _open(tester, 1);
+    await _tap(tester, _key('member-menu-900002'));
+    await _tap(tester, find.text('Change position'));
+    await _tap(tester, find.text('Coordinator'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _groupsTab(tester);
+    await _tap(tester, _key('group-21'));
+
+    expect(_key('group-person-900002'), findsOneWidget);
+    expect(_key('group-person-900001'), findsNothing);
+  });
+
   for (final (size, scale) in const [
     (Size(360, 800), 1.0),
     (Size(360, 800), 2.0),
@@ -373,6 +665,13 @@ void main() {
       expect(tester.takeException(), isNull);
       await _tap(tester, _key('person-900003'));
       await _tap(tester, find.text('Member').last);
+      expect(tester.takeException(), isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _groupsTab(tester);
+      await _tap(tester, _key('group-21'));
+      expect(tester.takeException(), isNull);
+      await _tap(tester, _key('choose-teams'));
       expect(tester.takeException(), isNull);
     });
   }

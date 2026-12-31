@@ -7,11 +7,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Features.AdminTeams;
 
-// Slice: GET /admin/teams -> {genders, teams}: the genders the caller reaches and their present teams with members, by gender, name, id. Sign-in (401), teams:manage (403). Contract: spec/api.yaml.
+// Slice: GET /admin/teams -> {genders, teams, groups}: the genders the caller reaches, their present teams with members and their present groups with teams and people, by gender, name, id. Sign-in (401), teams:manage (403). Contract: spec/api.yaml.
 
 internal static class AdminTeamsSlice
 {
-    internal sealed record TeamsAnswer(IReadOnlyList<int> Genders, IReadOnlyList<TeamView> Teams);
+    internal sealed record TeamsAnswer(IReadOnlyList<int> Genders, IReadOnlyList<TeamView> Teams, IReadOnlyList<GroupView> Groups);
 
     public static IEndpointRouteBuilder MapAdminTeams(this IEndpointRouteBuilder routes)
     {
@@ -29,6 +29,7 @@ internal static class AdminTeamsSlice
 
         await using var read = await source.BeginAsync(ct);
         var teams = await TeamStore.ViewsAsync(read, genders!, null, ct);
-        return Results.Json(new TeamsAnswer(genders!, teams), AccessJson.Answers.TeamsAnswer);
+        var groups = await GroupStore.ViewsAsync(read, genders!, null, null, ct);
+        return Results.Json(new TeamsAnswer(genders!, teams, groups), AccessJson.Answers.TeamsAnswer);
     }
 }

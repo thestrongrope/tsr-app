@@ -18,6 +18,8 @@ public sealed partial class TeamsTests
         (HttpMethod.Post, $"{Teams}/{team}/members", $$"""{"token":{{token}},"position":"member"}"""),
         (HttpMethod.Patch, $"{Teams}/{team}/members/{token}", """{"position":"member"}"""),
         (HttpMethod.Post, $"{Teams}/{team}/members/{token}/remove", "{}"),
+        (HttpMethod.Post, $"{Teams}/{team}/members/{token}/stand-in", """{"token":930014}"""),
+        (HttpMethod.Post, $"{Teams}/{team}/members/{token}/stand-in/remove", "{}"),
     ];
 
     [Test]
@@ -53,7 +55,7 @@ public sealed partial class TeamsTests
         {
             var routes = AdminRoutes(hidden, Ann);
             var unknown = AdminRoutes(999999, Ann);
-            foreach (var index in new[] { 2, 3, 6, 7, 8 })
+            foreach (var index in new[] { 2, 3, 6, 7, 8, 9, 10 })
             {
                 var reply = await kit.SendAsync(holder, routes[index].Method, routes[index].Path, routes[index].Json);
                 var reference = await kit.SendAsync(holder, unknown[index].Method, unknown[index].Path, unknown[index].Json);
@@ -63,10 +65,8 @@ public sealed partial class TeamsTests
             }
         }
 
-        Refused(await CreateAsync("T", theirs, null, holder), HttpStatusCode.Forbidden, NotThatSide);
+        Refused(await CreateAsync("T", theirs, holder), HttpStatusCode.Forbidden, NotThatSide);
         Refused(await PatchAsync($"{Teams}/{own}", $$"""{"gender":{{theirs}}}""", holder), HttpStatusCode.Forbidden, NotThatSide);
-        Assert.That((await CreateAsync("T", mine, other, holder)).Body, Is.EqualTo((await CreateAsync("T", mine, 999999, holder)).Body), "a parent on the other side reads as unknown");
-        Assert.That((await PatchAsync($"{Teams}/{own}", $$"""{"parent_id":{{other}}}""", holder)).Body, Is.EqualTo((await PatchAsync($"{Teams}/{own}", """{"parent_id":999999}""", holder)).Body));
         Assert.That(await WrittenAsync(), Is.EqualTo(before));
     }
 

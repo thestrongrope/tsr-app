@@ -420,23 +420,50 @@ paths:
   /me/teams:
     get:
       operationId: getMyTeams
-      summary: The caller's present teams, their position, and the other members' names and positions (no member number)
+      summary: The caller's present teams and groups; names only, no member number
       security:
         - memberToken: []
       responses:
         "200":
-          description: Teams by gender, then name; empty when the caller is in none
+          description: Teams and groups by gender, then name; empty lists when the caller is in none. Groups are those the caller is among the people of (coordinator or stand-in of one of its teams, or its lead)
           content:
             application/json:
               schema:
                 type: object
-                required: [teams]
+                required: [teams, groups]
                 properties:
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, gender, teams, people, you_lead]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        gender: { $ref: "#/components/schemas/Gender" }
+                        teams:
+                          type: array
+                          items:
+                            type: object
+                            required: [name]
+                            properties:
+                              name: { type: string }
+                        people:
+                          type: array
+                          description: The other people, the lead first
+                          items:
+                            type: object
+                            required: [name, lead, for]
+                            properties:
+                              name: { type: string }
+                              lead: { type: boolean }
+                              for: { type: array, items: { type: string }, description: The coordinators they stand in for }
+                        you_lead: { type: boolean }
                   teams:
                     type: array
                     items:
                       type: object
-                      required: [id, name, gender, position, members]
+                      required: [id, name, gender, position, members, my_stand_in, you_stand_in_for]
                       properties:
                         id: { type: integer }
                         name: { type: string }
@@ -447,15 +474,18 @@ paths:
                           description: The other members
                           items:
                             type: object
-                            required: [name, position]
+                            required: [name, position, member_id]
                             properties:
                               name: { type: string }
                               position: { $ref: "#/components/schemas/Position" }
+                              member_id: { type: [integer, "null"], description: "The membership's id (not a member number), in teams the caller coordinates" }
+                        my_stand_in: { type: [string, "null"] }
+                        you_stand_in_for: { type: array, items: { type: string } }
         "401": { $ref: "#/components/responses/Problem" }
   /admin/teams:
     get:
       operationId: listTeams
-      summary: The genders the caller reaches and their present teams
+      summary: The genders the caller reaches, their present teams and their present groups
       description: |
         Needs teams:manage (403 "You cannot manage teams"), at scope all (both sides), gents or ladies. Every /admin/teams route answers for the caller's sides only:
         a team on the other side answers exactly as an unknown one (404 "Team not found").
@@ -468,16 +498,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [genders, teams]
+                required: [genders, teams, groups]
                 properties:
                   genders: { type: array, items: { $ref: "#/components/schemas/Gender" } }
                   teams: { type: array, items: { $ref: "#/components/schemas/Team" } }
+                  groups: { type: array, items: { $ref: "#/components/schemas/TeamGroup" } }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
     post:
       operationId: createTeam
       summary: Make a team
-      description: 403 "You cannot manage teams on that side" for a gender outside the reach; 422 for a bad name, gender or parent (a present team of the same gender).
+      description: 403 "You cannot manage teams on that side" for a gender outside the reach; 422 for a bad name or gender.
       security:
         - memberToken: []
       requestBody:
@@ -490,7 +521,6 @@ paths:
               properties:
                 name: { type: string, description: "Trimmed, 1 to 100 code points" }
                 gender: { $ref: "#/components/schemas/Gender" }
-                parent_id: { type: [integer, "null"] }
       responses:
         "200": { $ref: "#/components/responses/Team" }
         "401": { $ref: "#/components/responses/Problem" }
@@ -499,10 +529,10 @@ paths:
   /admin/teams/{id}:
     patch:
       operationId: updateTeam
-      summary: Rename, change the parent or the side
+      summary: Rename or change the side
       description: |
-        parent_id null clears it; an absent field is unchanged; none of the three is 422. A gender change needs the new side in the reach (403), a team that never had a member
-        (409 "The side cannot change once the team has had members"), and no parent or child of the other gender (422). A parent cannot be the team or one below it (422). 409 "This team is closed".
+        An absent field is unchanged; neither is 422. A gender change needs the new side in the reach (403), a team that never had a member
+        (409 "The side cannot change once the team has had members") and no group (422). 409 "This team is closed".
       security:
         - memberToken: []
       parameters:
@@ -516,7 +546,6 @@ paths:
               properties:
                 name: { type: string }
                 gender: { $ref: "#/components/schemas/Gender" }
-                parent_id: { type: [integer, "null"] }
       responses:
         "200": { $ref: "#/components/responses/Team" }
         "401": { $ref: "#/components/responses/Problem" }
@@ -527,7 +556,7 @@ paths:
   /admin/teams/{id}/close:
     post:
       operationId: closeTeam
-      summary: End every membership and close the team (it is not opened again); teams below it show no parent
+      summary: End every membership, take the team out of every group and close it (it is not opened again)
       security:
         - memberToken: []
       parameters:
@@ -669,6 +698,158 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /admin/team-groups:
+    post:
+      operationId: createTeamGroup
+      summary: Make a group of teams
+      description: '403 "You cannot manage teams on that side"; 422 for a bad name, gender or list, and "Choose present teams on the same side."'
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, gender]
+              properties:
+                name: { type: string, description: "Trimmed, 1 to 100 code points" }
+                gender: { $ref: "#/components/schemas/Gender" }
+                team_ids: { type: array, items: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/TeamGroup" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/team-groups/{id}:
+    patch:
+      operationId: updateTeamGroup
+      summary: Rename, choose the teams, or set the lead
+      description: 'team_ids is the whole new set ([] empties); lead_token null clears the lead; an absent field is unchanged; none is 422. 404 "Group not found" for unknown or outside the reach, and "Member not found"; 409 "This group is closed".'
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                team_ids: { type: array, items: { type: integer } }
+                lead_token: { type: [integer, "null"] }
+      responses:
+        "200": { $ref: "#/components/responses/TeamGroup" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/team-groups/{id}/close:
+    post:
+      operationId: closeTeamGroup
+      summary: Close a group; its teams stand unchanged
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Closed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: { type: boolean }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/teams/{id}/stand-in:
+    post:
+      operationId: setMyStandIn
+      summary: Choose or change your own stand-in
+      description: '404 "Team not found" (unknown, closed, or not yours); 403 "Only a coordinator of the team can choose a stand-in."; 422 "Choose a member of this team who is not a coordinator.". member_id is from GET /me/teams.'
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_id]
+              properties:
+                member_id: { type: integer }
+      responses:
+        "200": { description: What GET /me/teams answers }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /me/teams/{id}/stand-in/remove:
+    post:
+      operationId: removeMyStandIn
+      summary: End your own stand-in
+      description: '404 "Team not found" or "You have no stand-in in this team."; 403 for a member who does not coordinate it.'
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: What GET /me/teams answers }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}/members/{token}/stand-in:
+    post:
+      operationId: setStandIn
+      summary: Choose or change the stand-in of a coordinator ({token} in the path)
+      description: '404 "They are not in this team"; 422 "They are not a coordinator of this team." and "Choose a member of this team who is not a coordinator.".'
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: token, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}/members/{token}/stand-in/remove:
+    post:
+      operationId: removeStandIn
+      summary: End a coordinator's stand-in
+      description: '404 "They are not in this team" or "They have no stand-in."; 422 "They are not a coordinator of this team.".'
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: token, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   headers:
     PermissionsRevision:
@@ -691,6 +872,15 @@ components:
             required: [team]
             properties:
               team: { $ref: "#/components/schemas/Team" }
+    TeamGroup:
+      description: The group as the list shows it
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [group]
+            properties:
+              group: { $ref: "#/components/schemas/TeamGroup" }
     Problem:
       description: "{\"detail\": \"...\"}; 403 may add deletion_status"
       content:
@@ -762,27 +952,61 @@ components:
     Position: { type: string, enum: [coordinator, data_administrator, member] }
     Team:
       type: object
-      required: [id, name, gender, parent, has_had_members, members]
+      required: [id, name, gender, has_had_members, members]
       properties:
         id: { type: integer }
         name: { type: string }
         gender: { $ref: "#/components/schemas/Gender" }
-        parent:
-          type: [object, "null"]
-          description: Null when there is none or it is closed
-          properties:
-            id: { type: integer }
-            name: { type: string }
         has_had_members: { type: boolean, description: "Any membership ever: the side can then not change" }
         members:
           type: array
           items:
             type: object
-            required: [token, name, position]
+            required: [token, name, position, stand_in]
             properties:
               token: { type: integer }
               name: { type: string }
               position: { $ref: "#/components/schemas/Position" }
+              stand_in:
+                type: [object, "null"]
+                description: Only a coordinator can have one
+                properties:
+                  token: { type: integer }
+                  name: { type: string }
+    TeamGroup:
+      type: object
+      required: [id, name, gender, teams, people]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        gender: { $ref: "#/components/schemas/Gender" }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: integer }
+              name: { type: string }
+        people:
+          type: array
+          description: Present coordinators of its teams, their stand-ins and the lead, each once; the lead first, then by name
+          items:
+            type: object
+            required: [token, name, lead, coordinates, stands_in]
+            properties:
+              token: { type: integer }
+              name: { type: string }
+              coordinates: { type: array, items: { type: integer }, description: Ids of the group's teams they coordinate now }
+              lead: { type: boolean }
+              stands_in:
+                type: array
+                items:
+                  type: object
+                  required: [team_id, for]
+                  properties:
+                    team_id: { type: integer }
+                    for: { type: string, description: The coordinator's name }
     TeamPerson:
       type: object
       required: [token, name, city, attends, teaches, teams]

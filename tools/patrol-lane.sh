@@ -222,7 +222,7 @@ load_patrol_syllabus_copies() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_SYLLABUS_COPIES" > /dev/null
 }
 
-# One invented team, for the My teams journey only (issue 200): the persona member and coordinator are in it.
+# Two invented teams and a group of them, for the My teams journey only (issue 200): the persona member is in them, and stands in for one coordinator.
 load_patrol_teams() {
   [ "${TSR_PATROL_JOURNEY:-}" = persona_member_my_teams_test.dart ] || return 0
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEAMS" > /dev/null

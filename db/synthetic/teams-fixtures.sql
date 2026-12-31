@@ -12,8 +12,11 @@ INSERT INTO membership.member_profiles (user_id, name, gender)
 SELECT u.id, 'Hurl Team Person ' || u.token, '1' FROM identity.users u WHERE u.token BETWEEN 932001 AND 932005
 ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender;
 
--- The teams of an earlier run: whatever a fixture operator created. Parents first let go, as the key is checked row by row.
-UPDATE access.teams SET parent_id = NULL WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005);
+-- The groups and teams of an earlier run: whatever a fixture operator created.
+DELETE FROM access.team_group_changes WHERE group_id IN (SELECT id FROM access.team_groups WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005));
+DELETE FROM access.team_group_teams WHERE group_id IN (SELECT id FROM access.team_groups WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005));
+DELETE FROM access.team_groups WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005);
+DELETE FROM access.team_stand_ins WHERE team_id IN (SELECT id FROM access.teams WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005));
 DELETE FROM access.team_changes WHERE team_id IN (SELECT id FROM access.teams WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005));
 DELETE FROM access.team_members WHERE team_id IN (SELECT id FROM access.teams WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005));
 DELETE FROM access.teams WHERE created_by IN (SELECT id FROM identity.users WHERE token BETWEEN 932001 AND 932005);

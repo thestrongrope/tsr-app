@@ -7,7 +7,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Features.AdminTeamMemberRemove;
 
-// Slice: POST /admin/teams/{id}/members/{token}/remove -> {team}. The membership ends (when, and by whom); the row stays. Sign-in (401), teams:manage (403), 404 outside the reach,
+// Slice: POST /admin/teams/{id}/members/{token}/remove -> {team}. The membership ends (when, and by whom), and with it any standing in by or for them; the row stays. Sign-in (401), teams:manage (403), 404 outside the reach,
 // 409 closed, 404 "They are not in this team". Contract: spec/api.yaml.
 
 internal static class AdminTeamMemberRemoveSlice
@@ -49,6 +49,7 @@ internal static class AdminTeamMemberRemoveSlice
         }
 
         await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_removed", member, operatorId), ended[0], null, ct);
+        await StandInStore.EndAsync(tx, clock, team.Id, member, member, operatorId, ct);
         return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
     }
 }

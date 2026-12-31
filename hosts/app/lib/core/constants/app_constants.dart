@@ -240,7 +240,10 @@ class AppConstants {
   static const String adminTeamsEndpoint = '/admin/teams';
   static const String adminTeamPeopleEndpoint = '/admin/teams/people';
   static String adminTeamEndpoint(int id) => '/admin/teams/$id';
+  static const String adminTeamGroupsEndpoint = '/admin/team-groups';
+  static String adminTeamGroupEndpoint(int id) => '/admin/team-groups/$id';
   static const String myTeamsEndpoint = '/me/teams';
+  static String myStandInEndpoint(int teamId) => '/me/teams/$teamId/stand-in';
   // Class conduction (teacher/admin)
   static String classConductionEndpoint(int classId) =>
       '/classes/$classId/conduction';

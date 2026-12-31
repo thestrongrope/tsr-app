@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 using Tsr.Access.Api.Features.AdminPermissionGrant;
 using Tsr.Access.Api.Features.AdminPermissionMembers;
 using Tsr.Access.Api.Features.AdminPermissionRevoke;
-using Tsr.Access.Api.Features.AdminTeamClose;
 using Tsr.Access.Api.Features.AdminTeamPeople;
 using Tsr.Access.Api.Features.AdminTeamPerson;
 using Tsr.Access.Api.Features.AdminTeams;
@@ -15,7 +14,6 @@ using Tsr.Access.Api.Features.ClassAccessPreview;
 using Tsr.Access.Api.Features.ClassAccessRevoke;
 using Tsr.Access.Api.Features.MePermission;
 using Tsr.Access.Api.Features.MePermissions;
-using Tsr.Access.Api.Features.MeTeams;
 using Tsr.Access.Api.Features.UserPermissions;
 
 namespace Tsr.Access.Api.Domain;
@@ -42,10 +40,12 @@ namespace Tsr.Access.Api.Domain;
 [JsonSerializable(typeof(ClassAccessPreviewSlice.PreviewAnswer))]
 [JsonSerializable(typeof(AdminTeamsSlice.TeamsAnswer))]
 [JsonSerializable(typeof(TeamAnswer))]
-[JsonSerializable(typeof(AdminTeamCloseSlice.ClosedAnswer))]
+[JsonSerializable(typeof(ClosedAnswer))]
+[JsonSerializable(typeof(GroupAnswer))]
+[JsonSerializable(typeof(TeamGroupChanged))]
 [JsonSerializable(typeof(AdminTeamPeopleSlice.PeopleAnswer))]
 [JsonSerializable(typeof(AdminTeamPersonSlice.PersonAnswer))]
-[JsonSerializable(typeof(MeTeamsSlice.MyTeamsAnswer))]
+[JsonSerializable(typeof(MyTeamsAnswer))]
 [JsonSerializable(typeof(TeamChanged))]
 [JsonSerializable(typeof(Dictionary<string, object?>))]
 [JsonSerializable(typeof(int))]

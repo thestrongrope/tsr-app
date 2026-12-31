@@ -17,14 +17,14 @@ Every operation is built (no `api/Planned.cs`). Each slice's header comment name
 | Port `IClassScopes` (default `NoClasses`) | built; `classes` supplies the real one (`ClassFacts` also carries code and name, for the class access screens) |
 | Read routes `GET /me/permissions` (PHP's version 5), `GET /me/permissions/{permission}`, `GET /user/permissions` | built (slices `me-permissions`, `me-permission`, `user-permissions`) |
 | Grant routes (`permissions:manage`): member search, member view, grant, revoke; class access routes (`class-access:manage`): member search, member view, options, preview, grant a rule, revoke a rule | built (slices `admin-permission-*`, `class-access-*`); notes `docs/specs/initial-build/lane-access-notes.md`, `test-grants-notes.md` |
-| Teams, release 1 (issue 200): HR defines teams and their members, members read their own (nine `/admin/teams` routes, `teams:manage`; `GET /me/teams`, no permission). A team gives nobody any right | built (slices `admin-team*`, `me-teams`; rules `TeamRules`, `TeamStore`, `TeamPeople`); tests `db/tests/TeamsTests*.cs`, `spec/tests/teams.hurl` |
+| Teams and groups, release 1 (issue 200): HR defines teams, their members and groups of teams, members read their own, and a coordinator chooses a stand-in (eleven `/admin/teams` and three `/admin/team-groups` routes, `teams:manage`; `GET /me/teams` and two own stand-in routes, no permission). Nothing here gives anybody any right | built (slices `admin-team*`, `me-team*`; rules `TeamRules`, `TeamStore`, `StandInStore`, `GroupStore`, `TeamPeople`, `MyTeams`); tests `db/tests/TeamsTests*.cs`, `spec/tests/teams.hurl` |
 | Header `X-Permissions-Revision` on signed-in responses | built, database tested, Hurl cases not yet run |
 | Data access | converted (issue 99): plain SQL through the data source (`Sql`, `DbTx`, `DbRow`, `shared/api`), no Entity Framework call at run time; `AccessContext` and `Migrations/` stay for the migrate job (`AccessModule.AddAccessMigrations`, called by the host in migrate mode only) |
 
 ## Owns
 
 - Schema `access`: `roles`, `permissions`, `role_permissions`, `user_permissions` (named grants), `user_roles` (one row per
-  user whose role is not 0; `user_id` is a plain id, no foreign key to identity), `class_access_rules` and `class_access_rule_conditions`; `teams`, `team_members` (a row ends, never deleted but with the account) and `team_changes` (one row per changed fact).
+  user whose role is not 0; `user_id` is a plain id, no foreign key to identity), `class_access_rules` and `class_access_rule_conditions`; `teams`, `team_members` (a row ends, never deleted but with the account) and `team_changes` (one row per changed fact); `team_stand_ins`, `team_groups` (with `lead_token`), `team_group_teams` (rows end as memberships do) and `team_group_changes`.
 - The three constant sets (`api/domain/PermissionSets.cs`: member 21, own 8, taught 4: `class-students:update:taught`, `parents:add-direct:taught`, and this side's own `student-matrix:read:taught` (migration `StudentMatrixTaughtPermission`; it opens the Student Matrix and no other report) and `syllabus-copies:request:taught`). `class-students:enrol:taught` is in the catalog and in no set: teachers adding and removing students is switched off (`domains/classes/capabilities/teacher-enrol.md`).
 
 ## Dependencies
@@ -91,15 +91,19 @@ also treats `Zürich` and `Zurich` as equal. Not built; settle it when `classes`
 
 `RemoveRoleAsync(tx, userId, ct)` deletes a user's `user_roles` row on the caller's `DbTx`. Used by `classes` (the extra-student link: PHP's `users` delete took the role with it); proved by `db/tests/LinkCommandsTests.cs`. `Permissions` is scoped per request and the person removed is never the caller, so nothing is cleared from it.
 
-`EraseTeamsAsync(tx, token, ct)` takes the member's lock and deletes their team memberships and the change rows about them; the teams stay. Used by `identity` (the completion of an account deletion); proved by `db/tests/TeamsTests.Records.cs`.
+`EraseTeamsAsync(tx, token, ct)` takes the member's lock, deletes their team memberships, the standing in by or for them and the change rows about them (`token` or `for_token`), and clears `lead_token` where it is theirs; the teams and groups stay. Used by `identity` (the completion of an account deletion); proved by `db/tests/TeamsTests.Records.cs`.
 
 `LockMemberAsync(tx, token, ct)` takes class 6001 for the member on the caller's `DbTx` (below), so the caller runs after any write to that member's grants, role or class access rules that has begun, and before the next. Used by `classes` (the extra-student link: its blocker check must not be overtaken by a grant); proved by `db/tests/LinkRaceTests.cs`. Lock several members lowest number first.
 
-## Teams (issue 200)
+## Teams and groups (issue 200)
 
-Order in a write: sign-in, right, body, then in ONE transaction: the team's row `for update`, reach (404 `Team not found`, the same answer for an unknown team and one on the other side), closed (409), the rest.
-A write that sets a parent or a gender takes the parents' lock (below) BEFORE any team row. Each changed fact writes one `team_changes` row and one `access.team_changed` event; a refusal and a change to the same value write nothing.
-A parent is present, of the same gender, and not the team or one below it; a closed parent shows as none. The gender is fixed once the team has had a membership row. An account deletion removes the person's memberships and the change rows about them.
+Order in a write: sign-in, right, body, then in ONE transaction: the groups' lock where the table below says so, the team's row `for update` (or the group, read), reach (404 `Team not found` / `Group not found`, the same answer for an unknown one and one on the other side), closed (409), the rest.
+Each changed fact writes one change row (`team_changes` or `team_group_changes`) and one event; a refusal and a change to the same value write nothing. A member number is only ever in a change row's `token` or `for_token`, so that an account deletion finds it.
+A team's gender is fixed once it has had a membership row (409), and cannot change while it is in a group (422). Closing a team ends its memberships and takes it out of every group (one `team_removed` each).
+A group's gender is fixed at creation; its teams are present teams of that gender (422, one sentence). Its people are never stored: present coordinators of its present teams, their stand-ins and the lead, each once, the lead first. Closing a group ends its team rows; `lead_token` stays as history.
+A group's row is not locked when it is read: the groups' lock serialises the writes, and the row is locked only as it is written, after any member's lock. An account deletion holds the member's lock and then updates that row, so a lock taken earlier could deadlock with it.
+
+A stand-in is a present member of the team who is not one of its coordinators, chosen by that coordinator or by a holder of the team's side, under the team's row and both members' locks (lowest number first). It ends with its cause, in the same transaction: either person removed, the coordinator stops being one, the stand-in becomes one (`stand_in_removed`), or the team is closed (only `closed` is written). An own route answers 404 `Team not found` for a team that is unknown, closed or not the caller's, and 403 to a member who does not coordinate it.
 
 ## Where things are
 
@@ -130,8 +134,8 @@ tools/contract-grants.sh test              # the grant, class access and team ro
 
 | Lock | Use |
 |---|---|
-| class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules, the add of a member to a team (taken after the team's row) and the erasure of their memberships; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001; another domain takes it only through `AccessCommands.LockMemberAsync`. |
-| class 6002 (`pg_advisory_xact_lock(6002, 0)`, `TeamStore.LockTreeAsync`) | every team write that sets a parent or a gender (create, and such a change), so that two cannot make a cycle together. Taken before any team row. |
+| class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules, the add of a member to a team and the choice of a stand-in (taken after the team's row), naming a group's lead, and the erasure of their memberships, standing in and lead; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001; another domain takes it only through `AccessCommands.LockMemberAsync`. |
+| class 6002 (`pg_advisory_xact_lock(6002, 0)`, `GroupStore.LockAsync`), the groups' lock | every group write, closing a team and a change of a team's gender, so that no closed or other-side team can end up in a group. Taken before any row. |
 
 ## Events
 
@@ -141,7 +145,8 @@ tools/contract-grants.sh test              # the grant, class access and team ro
 | `access.permission_revoked` | grantId, token, permission, revokedBy | POST /admin/permissions/grants/{id}/revoke |
 | `access.class_access_rule_created` | ruleId, token, gender, grantedBy | POST /admin/class-access/members/{token}/rules |
 | `access.class_access_rule_revoked` | ruleId, token, revokedBy | POST /admin/class-access/rules/{id}/revoke |
-| `access.team_changed` | teamId, change (`created`, `renamed`, `parent_changed`, `gender_changed`, `closed`, `member_added`, `position_changed`, `member_removed`), by; no member number, because an account deletion erases the change rows and the outbox keeps its events | every `/admin/teams` write, one per changed fact |
+| `access.team_changed` | teamId, change (`created`, `renamed`, `gender_changed`, `closed`, `member_added`, `position_changed`, `member_removed`, `stand_in_set`, `stand_in_removed`), by; no member number, because an account deletion erases the change rows and the outbox keeps its events | every `/admin/teams` write and the own stand-in routes, one per changed fact |
+| `access.team_group_changed` | groupId, change (`created`, `renamed`, `team_added`, `team_removed`, `lead_set`, `lead_removed`, `closed`), by; no member number | every `/admin/team-groups` write, and closing a team that is in a group, one per changed fact |
 
 Consumed: none. A write drops the member's cached answers (`Permissions.Forget`) before it answers with their refreshed view; the class access version is not stored (the member's role id and a fingerprint of their live rule ids).
 
@@ -149,4 +154,4 @@ Consumed: none. A write drops the member's cached answers (`Permissions.Forget`)
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token` and `team_members.token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule and an ended membership count: PHP refuses the link on any row | classes (the extra-student link, issue 169) |
+| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token`, `team_members.token` and `team_groups.lead_token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule, an ended membership and a closed group's lead count: PHP refuses the link on any row | classes (the extra-student link, issue 169) |

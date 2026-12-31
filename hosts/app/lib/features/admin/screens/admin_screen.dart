@@ -198,7 +198,7 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
           const _AdminTool(
             keyName: 'teams',
             title: 'Teams',
-            description: 'Teams and who belongs to them',
+            description: 'Teams, groups and who belongs to them',
             icon: Icons.diversity_3_outlined,
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminTeams,

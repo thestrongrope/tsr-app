@@ -30,29 +30,32 @@ List<T> _list<T>(Object? value, T Function(Json) read) => [
   for (final item in value as List) read(item as Json),
 ];
 
-class TeamRef {
-  const TeamRef({required this.id, required this.name});
-
-  final int id;
-  final String name;
-}
-
 class TeamMember {
   const TeamMember({
     required this.token,
     required this.name,
     required this.position,
+    this.standIn,
   });
 
-  factory TeamMember.fromJson(Json json) => TeamMember(
-    token: json['token'] as int,
-    name: json['name'] as String,
-    position: TeamPosition.fromWire(json['position']),
-  );
+  factory TeamMember.fromJson(Json json) {
+    final standIn = json['stand_in'] as Json?;
+    return TeamMember(
+      token: json['token'] as int,
+      name: json['name'] as String,
+      position: TeamPosition.fromWire(json['position']),
+      standIn: standIn == null
+          ? null
+          : (token: standIn['token'] as int, name: standIn['name'] as String),
+    );
+  }
 
   final int token;
   final String name;
   final TeamPosition position;
+
+  /// Who acts for them in this team; only a coordinator can have one.
+  final ({int token, String name})? standIn;
 }
 
 class Team {
@@ -60,58 +63,120 @@ class Team {
     required this.id,
     required this.name,
     required this.gender,
-    this.parent,
     this.hasHadMembers = false,
     this.members = const [],
   });
 
-  factory Team.fromJson(Json json) {
-    final parent = json['parent'] as Json?;
-    return Team(
-      id: json['id'] as int,
-      name: json['name'] as String,
-      gender: json['gender'] as int,
-      parent: parent == null
-          ? null
-          : TeamRef(id: parent['id'] as int, name: parent['name'] as String),
-      hasHadMembers: json['has_had_members'] as bool,
-      members: _list(json['members'], TeamMember.fromJson),
-    );
-  }
+  factory Team.fromJson(Json json) => Team(
+    id: json['id'] as int,
+    name: json['name'] as String,
+    gender: json['gender'] as int,
+    hasHadMembers: json['has_had_members'] as bool,
+    members: _list(json['members'], TeamMember.fromJson),
+  );
 
   final int id;
   final String name;
   final int gender;
-  final TeamRef? parent;
 
   /// Any membership ever, ended ones included: the side is then fixed.
   final bool hasHadMembers;
   final List<TeamMember> members;
-
-  Team withParent(TeamRef? parent) => Team(
-    id: id,
-    name: name,
-    gender: gender,
-    parent: parent,
-    hasHadMembers: hasHadMembers,
-    members: members,
-  );
 }
 
-/// The present teams of the sides the caller reaches.
+/// A person of a group: its lead, a present coordinator of one of its teams,
+/// a coordinator's stand-in, or more than one of these.
+class GroupPerson {
+  const GroupPerson({
+    required this.token,
+    required this.name,
+    this.coordinates = const [],
+    this.lead = false,
+    this.standsIn = const [],
+  });
+
+  factory GroupPerson.fromJson(Json json) => GroupPerson(
+    token: json['token'] as int,
+    name: json['name'] as String,
+    coordinates: List<int>.from(json['coordinates'] as List),
+    lead: json['lead'] == true,
+    standsIn: _list(
+      json['stands_in'] ?? const [],
+      (s) => (teamId: s['team_id'] as int, coordinator: s['for'] as String),
+    ),
+  );
+
+  final int token;
+  final String name;
+
+  /// Ids of the group's teams they coordinate now.
+  final List<int> coordinates;
+
+  /// The one person HR names to lead the group.
+  final bool lead;
+
+  /// The coordinators of the group's teams they stand in for.
+  final List<({int teamId, String coordinator})> standsIn;
+}
+
+/// Teams HR put together, and the people the server works out from them.
+class TeamGroup {
+  const TeamGroup({
+    required this.id,
+    required this.name,
+    required this.gender,
+    this.teams = const [],
+    this.people = const [],
+  });
+
+  factory TeamGroup.fromJson(Json json) => TeamGroup(
+    id: json['id'] as int,
+    name: json['name'] as String,
+    gender: json['gender'] as int,
+    teams: _list(
+      json['teams'],
+      (t) => (id: t['id'] as int, name: t['name'] as String),
+    ),
+    people: _list(json['people'], GroupPerson.fromJson),
+  );
+
+  final int id;
+  final String name;
+  final int gender;
+  final List<({int id, String name})> teams;
+  final List<GroupPerson> people;
+
+  bool holds(int teamId) => teams.any((t) => t.id == teamId);
+}
+
+/// The server's order: by side, then name, then id.
+int _order((int, String, int) a, (int, String, int) b) {
+  if (a.$1 != b.$1) return a.$1 - b.$1;
+  final byName = a.$2.toLowerCase().compareTo(b.$2.toLowerCase());
+  return byName != 0 ? byName : a.$3 - b.$3;
+}
+
+/// The present teams and groups of the sides the caller reaches.
 class TeamsList {
-  const TeamsList({required this.genders, required this.teams});
+  const TeamsList({
+    required this.genders,
+    required this.teams,
+    this.groups = const [],
+  });
 
   factory TeamsList.fromJson(Object? body) {
     final json = body as Json;
     return TeamsList(
       genders: List<int>.from(json['genders'] as List),
       teams: _list(json['teams'], Team.fromJson),
+      // An older server sends none.
+      groups: _list(json['groups'] ?? const [], TeamGroup.fromJson),
     );
   }
 
   final List<int> genders;
   final List<Team> teams;
+  final List<TeamGroup> groups;
 
   Team? find(int id) {
     for (final team in teams) {
@@ -120,51 +185,55 @@ class TeamsList {
     return null;
   }
 
-  /// With [team] as a write answered it: added or replaced, in the server's
-  /// order, and its child teams showing its name.
-  TeamsList put(Team team) {
-    final next = [
-      for (final t in teams)
-        if (t.id != team.id)
-          t.parent?.id == team.id
-              ? t.withParent(TeamRef(id: team.id, name: team.name))
-              : t,
-      team,
-    ];
-    next.sort((a, b) {
-      if (a.gender != b.gender) return a.gender - b.gender;
-      final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      return byName != 0 ? byName : a.id - b.id;
-    });
-    return TeamsList(genders: genders, teams: next);
+  TeamGroup? findGroup(int id) {
+    for (final group in groups) {
+      if (group.id == id) return group;
+    }
+    return null;
   }
 
-  /// Without a closed team; its child teams stay, shown without a parent.
-  TeamsList without(int id) => TeamsList(
-    genders: genders,
+  /// With [team] as a write answered it, added or replaced.
+  TeamsList put(Team team) => _with(
+    teams:
+        [
+          for (final t in teams)
+            if (t.id != team.id) t,
+          team,
+        ]..sort(
+          (a, b) => _order((a.gender, a.name, a.id), (b.gender, b.name, b.id)),
+        ),
+  );
+
+  TeamsList without(int id) => _with(
     teams: [
       for (final t in teams)
-        if (t.id != id) t.parent?.id == id ? t.withParent(null) : t,
+        if (t.id != id) t,
     ],
   );
 
-  /// The teams [team] may sit under: present, of its side, and neither itself
-  /// nor one below it.
-  List<Team> parentsFor(Team team) => [
-    for (final t in teams)
-      if (t.gender == team.gender && !_isAtOrBelow(t, team.id)) t,
-  ];
+  TeamsList putGroup(TeamGroup group) => _with(
+    groups:
+        [
+          for (final g in groups)
+            if (g.id != group.id) g,
+          group,
+        ]..sort(
+          (a, b) => _order((a.gender, a.name, a.id), (b.gender, b.name, b.id)),
+        ),
+  );
 
-  bool _isAtOrBelow(Team start, int id) {
-    final seen = <int>{};
-    Team? at = start;
-    while (at != null && seen.add(at.id)) {
-      if (at.id == id) return true;
-      final parent = at.parent;
-      at = parent == null ? null : find(parent.id);
-    }
-    return false;
-  }
+  TeamsList withoutGroup(int id) => _with(
+    groups: [
+      for (final g in groups)
+        if (g.id != id) g,
+    ],
+  );
+
+  TeamsList _with({List<Team>? teams, List<TeamGroup>? groups}) => TeamsList(
+    genders: genders,
+    teams: teams ?? this.teams,
+    groups: groups ?? this.groups,
+  );
 }
 
 /// A present team of a person, as the picker shows it.
@@ -275,6 +344,8 @@ class MyTeam {
     required this.gender,
     required this.position,
     this.others = const [],
+    this.myStandIn,
+    this.youStandInFor = const [],
   });
 
   factory MyTeam.fromJson(Json json) => MyTeam(
@@ -287,7 +358,12 @@ class MyTeam {
       (m) => (
         name: m['name'] as String,
         position: TeamPosition.fromWire(m['position']),
+        memberId: m['member_id'] as int?,
       ),
+    ),
+    myStandIn: json['my_stand_in'] as String?,
+    youStandInFor: List<String>.from(
+      json['you_stand_in_for'] as List? ?? const [],
     ),
   );
 
@@ -295,5 +371,68 @@ class MyTeam {
   final String name;
   final int gender;
   final TeamPosition position;
-  final List<({String name, TeamPosition position})> others;
+
+  /// `memberId` names a membership, not a member; sent only in a team the
+  /// caller coordinates.
+  final List<({String name, TeamPosition position, int? memberId})> others;
+
+  /// Their own stand-in, when they coordinate the team.
+  final String? myStandIn;
+
+  /// The coordinators the caller stands in for.
+  final List<String> youStandInFor;
+}
+
+/// One of the groups the signed-in member is among the people of.
+class MyGroup {
+  const MyGroup({
+    required this.id,
+    required this.name,
+    required this.gender,
+    this.teams = const [],
+    this.others = const [],
+    this.youLead = false,
+  });
+
+  factory MyGroup.fromJson(Json json) => MyGroup(
+    id: json['id'] as int,
+    name: json['name'] as String,
+    gender: json['gender'] as int,
+    teams: _list(json['teams'], (t) => t['name'] as String),
+    others: _list(
+      json['people'],
+      (p) => (
+        name: p['name'] as String,
+        lead: p['lead'] == true,
+        standsInFor: List<String>.from(p['for'] as List? ?? const []),
+      ),
+    ),
+    youLead: json['you_lead'] == true,
+  );
+
+  final int id;
+  final String name;
+  final int gender;
+  final List<String> teams;
+  final List<({String name, bool lead, List<String> standsInFor})> others;
+  final bool youLead;
+}
+
+/// `/me/teams`: the member's teams and groups.
+class MyTeams {
+  const MyTeams({this.teams = const [], this.groups = const []});
+
+  factory MyTeams.fromJson(Object? body) {
+    final json = body as Json;
+    return MyTeams(
+      teams: _list(json['teams'], MyTeam.fromJson),
+      // An older server sends none.
+      groups: _list(json['groups'] ?? const [], MyGroup.fromJson),
+    );
+  }
+
+  final List<MyTeam> teams;
+  final List<MyGroup> groups;
+
+  bool get isEmpty => teams.isEmpty && groups.isEmpty;
 }

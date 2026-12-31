@@ -7,12 +7,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Features.AdminTeamCreate;
 
-// Slice: POST /admin/teams {name, gender, parent_id?} -> {team}. Sign-in (401), teams:manage (403), the body (422), the gender in the reach (403), then in one transaction
-// the parent (422) and the insert. Change "created" and event access.team_changed. Contract: spec/api.yaml.
+// Slice: POST /admin/teams {name, gender} -> {team}. Sign-in (401), teams:manage (403), the body (422), the gender in the reach (403), then the insert. Change "created" and event access.team_changed. Contract: spec/api.yaml.
 
 internal static class AdminTeamCreateSlice
 {
-    private sealed record NewTeam(string Name, int Gender, int? ParentId);
+    private sealed record NewTeam(string Name, int Gender);
 
     public static IEndpointRouteBuilder MapAdminTeamCreate(this IEndpointRouteBuilder routes)
     {
@@ -36,8 +35,7 @@ internal static class AdminTeamCreateSlice
 
         var name = TeamInput.Name(body!);
         var gender = TeamInput.Gender(body!);
-        var parent = TeamInput.Parent(body!);
-        var invalid = name.Refusal ?? gender.Refusal ?? parent.Refusal;
+        var invalid = name.Refusal ?? gender.Refusal;
         if (invalid is not null)
         {
             return invalid.ToResult();
@@ -48,21 +46,15 @@ internal static class AdminTeamCreateSlice
             return Problem.Detail(StatusCodes.Status403Forbidden, TeamGuard.NotThatSide);
         }
 
-        var team = new NewTeam(name.Value!, gender.Value, parent.Value);
+        var team = new NewTeam(name.Value!, gender.Value);
         return await InsertAsync(source, clock, team, context.GetCaller()!.UserId, genders!, ct);
     }
 
     private static async Task<IResult> InsertAsync(NpgsqlDataSource source, TimeProvider clock, NewTeam team, int operatorId, int[] genders, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
-        await TeamStore.LockTreeAsync(tx, ct);
-        if (team.ParentId is int parentId && await TeamStore.RefuseParentAsync(tx, parentId, team.Gender, null, ct) is { } badParent)
-        {
-            return badParent.ToResult();
-        }
-
         var id = await tx.ScalarAsync<int>(
-            $"insert into access.teams (name, gender, parent_id, created_by, created_at) values ({team.Name}, {team.Gender}, {team.ParentId}, {operatorId}, {clock.GetUtcNow()}) returning id",
+            $"insert into access.teams (name, gender, created_by, created_at) values ({team.Name}, {team.Gender}, {operatorId}, {clock.GetUtcNow()}) returning id",
             ct);
         await TeamStore.RecordAsync(tx, clock, new ChangedFact(id!.Value, "created", null, operatorId), null, team.Name, ct);
         return await TeamStore.CommitAsync(tx, id.Value, genders, ct);

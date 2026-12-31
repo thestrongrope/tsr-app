@@ -31,6 +31,14 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
 
     public DbSet<TeamChange> TeamChanges => Set<TeamChange>();
 
+    public DbSet<TeamGroup> TeamGroups => Set<TeamGroup>();
+
+    public DbSet<TeamGroupTeam> TeamGroupTeams => Set<TeamGroupTeam>();
+
+    public DbSet<TeamStandIn> TeamStandIns => Set<TeamStandIn>();
+
+    public DbSet<TeamGroupChange> TeamGroupChanges => Set<TeamGroupChange>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureTeams(modelBuilder);
@@ -111,7 +119,6 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
         {
             team.Property(t => t.Name).HasMaxLength(100);
             team.Property(t => t.CreatedAt).HasDefaultValueSql("now()");
-            team.HasOne<Team>().WithMany().HasForeignKey(t => t.ParentId).OnDelete(DeleteBehavior.Restrict);
             team.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_teams_gender", "gender in (1, 2)");
@@ -140,9 +147,65 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
             change.HasOne<Team>().WithMany().HasForeignKey(c => c.TeamId).OnDelete(DeleteBehavior.Restrict);
             change.HasIndex(c => c.TeamId).HasDatabaseName("idx_team_changes_team");
             change.HasIndex(c => c.Token).HasDatabaseName("idx_team_changes_token");
+            change.HasIndex(c => c.ForToken).HasDatabaseName("idx_team_changes_for_token");
             change.ToTable(t => t.HasCheckConstraint(
                 "ck_team_changes_change",
-                "change in ('created', 'renamed', 'parent_changed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed')"));
+                "change in ('created', 'renamed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed', 'stand_in_set', 'stand_in_removed')"));
+        });
+
+        // A coordinator has at most one stand-in in a team at a time.
+        modelBuilder.Entity<TeamStandIn>(standIn =>
+        {
+            standIn.Property(s => s.AddedAt).HasDefaultValueSql("now()");
+            standIn.HasOne<Team>().WithMany().HasForeignKey(s => s.TeamId).OnDelete(DeleteBehavior.Restrict);
+            standIn.HasIndex(s => new { s.TeamId, s.CoordinatorToken }).IsUnique().HasFilter("ended_at is null").HasDatabaseName("uq_team_stand_ins_live");
+            standIn.HasIndex(s => s.TeamId).HasDatabaseName("idx_team_stand_ins_team");
+            standIn.HasIndex(s => s.Token).HasDatabaseName("idx_team_stand_ins_token");
+            standIn.HasIndex(s => s.CoordinatorToken).HasDatabaseName("idx_team_stand_ins_coordinator");
+            standIn.ToTable(t => t.HasCheckConstraint("ck_team_stand_ins_other", "token <> coordinator_token"));
+        });
+
+        ConfigureTeamGroups(modelBuilder);
+    }
+
+    // A group's rows of teams end as memberships do. Its people are not stored, but for the lead.
+    private static void ConfigureTeamGroups(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TeamGroup>(group =>
+        {
+            group.Property(g => g.Name).HasMaxLength(100);
+            group.Property(g => g.CreatedAt).HasDefaultValueSql("now()");
+            group.HasIndex(g => g.LeadToken).HasDatabaseName("idx_team_groups_lead");
+            group.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_team_groups_gender", "gender in (1, 2)");
+                t.HasCheckConstraint("ck_team_groups_name_filled", "name <> ''");
+            });
+        });
+
+        modelBuilder.Entity<TeamGroupTeam>(team =>
+        {
+            team.Property(t => t.AddedAt).HasDefaultValueSql("now()");
+            team.HasOne<TeamGroup>().WithMany().HasForeignKey(t => t.GroupId).OnDelete(DeleteBehavior.Restrict);
+            team.HasOne<Team>().WithMany().HasForeignKey(t => t.TeamId).OnDelete(DeleteBehavior.Restrict);
+            team.HasIndex(t => new { t.GroupId, t.TeamId }).IsUnique().HasFilter("ended_at is null").HasDatabaseName("uq_team_group_teams_live");
+            team.HasIndex(t => t.GroupId).HasDatabaseName("idx_team_group_teams_group");
+            team.HasIndex(t => t.TeamId).HasDatabaseName("idx_team_group_teams_team");
+        });
+
+        modelBuilder.Entity<TeamGroupChange>(change =>
+        {
+            change.Property(c => c.Change).HasMaxLength(20);
+            change.Property(c => c.OldValue).HasMaxLength(100);
+            change.Property(c => c.NewValue).HasMaxLength(100);
+            change.Property(c => c.ChangedAt).HasDefaultValueSql("now()");
+            change.HasOne<TeamGroup>().WithMany().HasForeignKey(c => c.GroupId).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne<Team>().WithMany().HasForeignKey(c => c.TeamId).OnDelete(DeleteBehavior.Restrict);
+            change.HasIndex(c => c.GroupId).HasDatabaseName("idx_team_group_changes_group");
+            change.HasIndex(c => c.Token).HasDatabaseName("idx_team_group_changes_token");
+            change.ToTable(t => t.HasCheckConstraint(
+                "ck_team_group_changes_change",
+                "change in ('created', 'renamed', 'team_added', 'team_removed', 'lead_set', 'lead_removed', 'closed')"));
         });
     }
 }
@@ -154,8 +217,6 @@ internal sealed class Team
     public string Name { get; set; } = string.Empty;
 
     public int Gender { get; set; }
-
-    public int? ParentId { get; set; }
 
     public int CreatedBy { get; set; }
 
@@ -190,6 +251,84 @@ internal sealed class TeamChange
     public int Id { get; set; }
 
     public int TeamId { get; set; }
+
+    public int? Token { get; set; }
+
+    public int? ForToken { get; set; }
+
+    public string Change { get; set; } = string.Empty;
+
+    public string? OldValue { get; set; }
+
+    public string? NewValue { get; set; }
+
+    public int ChangedBy { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+}
+
+internal sealed class TeamStandIn
+{
+    public int Id { get; set; }
+
+    public int TeamId { get; set; }
+
+    public int CoordinatorToken { get; set; }
+
+    public int Token { get; set; }
+
+    public int AddedBy { get; set; }
+
+    public DateTimeOffset AddedAt { get; set; }
+
+    public int? EndedBy { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+}
+
+internal sealed class TeamGroup
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public int Gender { get; set; }
+
+    public int? LeadToken { get; set; }
+
+    public int CreatedBy { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int? ClosedBy { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
+internal sealed class TeamGroupTeam
+{
+    public int Id { get; set; }
+
+    public int GroupId { get; set; }
+
+    public int TeamId { get; set; }
+
+    public int AddedBy { get; set; }
+
+    public DateTimeOffset AddedAt { get; set; }
+
+    public int? EndedBy { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+}
+
+internal sealed class TeamGroupChange
+{
+    public int Id { get; set; }
+
+    public int GroupId { get; set; }
+
+    public int? TeamId { get; set; }
 
     public int? Token { get; set; }
 

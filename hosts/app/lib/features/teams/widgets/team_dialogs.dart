@@ -5,9 +5,9 @@ import '../models/teams.dart';
 const _maxName = 100;
 
 /// What "New team" collects.
-typedef NewTeam = ({String name, int gender, int? parentId});
+typedef NewTeam = ({String name, int gender});
 
-/// The name, the side (asked only when the caller reaches both) and the parent.
+/// The name and the side (asked only when the caller reaches both).
 class NewTeamDialog extends StatefulWidget {
   const NewTeamDialog({super.key, required this.list});
 
@@ -21,9 +21,6 @@ class _NewTeamDialogState extends State<NewTeamDialog> {
   final _name = TextEditingController();
   late int _gender = widget.list.genders.first;
 
-  /// 0 for none.
-  int _parent = 0;
-
   @override
   void dispose() {
     _name.dispose();
@@ -33,11 +30,7 @@ class _NewTeamDialogState extends State<NewTeamDialog> {
   void _create() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    Navigator.pop<NewTeam>(context, (
-      name: name,
-      gender: _gender,
-      parentId: _parent == 0 ? null : _parent,
-    ));
+    Navigator.pop<NewTeam>(context, (name: name, gender: _gender));
   }
 
   @override
@@ -49,7 +42,7 @@ class _NewTeamDialogState extends State<NewTeamDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _NameField(controller: _name, onChanged: () => setState(() {})),
+            TeamNameField(controller: _name, onChanged: () => setState(() {})),
             if (widget.list.genders.length > 1)
               Wrap(
                 spacing: 8,
@@ -58,26 +51,10 @@ class _NewTeamDialogState extends State<NewTeamDialog> {
                     ChoiceChip(
                       label: Text(sideLabel(gender)),
                       selected: _gender == gender,
-                      onSelected: (_) => setState(() {
-                        _gender = gender;
-                        _parent = 0;
-                      }),
+                      onSelected: (_) => setState(() => _gender = gender),
                     ),
                 ],
               ),
-            DropdownButtonFormField<int>(
-              key: ValueKey('parent-of-side-$_gender'),
-              initialValue: _parent,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Parent team'),
-              items: [
-                const DropdownMenuItem(value: 0, child: Text('None')),
-                for (final team in widget.list.teams)
-                  if (team.gender == _gender)
-                    DropdownMenuItem(value: team.id, child: Text(team.name)),
-              ],
-              onChanged: (value) => _parent = value ?? 0,
-            ),
           ],
         ),
       ),
@@ -96,16 +73,23 @@ class _NewTeamDialogState extends State<NewTeamDialog> {
 }
 
 /// Pops the new name, or null when nothing is to change.
-class RenameTeamDialog extends StatefulWidget {
-  const RenameTeamDialog({super.key, required this.name});
+class RenameDialog extends StatefulWidget {
+  const RenameDialog({
+    super.key,
+    required this.name,
+    this.title = 'Rename team',
+    this.label = 'Team name',
+  });
 
   final String name;
+  final String title;
+  final String label;
 
   @override
-  State<RenameTeamDialog> createState() => _RenameTeamDialogState();
+  State<RenameDialog> createState() => _RenameDialogState();
 }
 
-class _RenameTeamDialogState extends State<RenameTeamDialog> {
+class _RenameDialogState extends State<RenameDialog> {
   late final _name = TextEditingController(text: widget.name);
 
   @override
@@ -118,9 +102,13 @@ class _RenameTeamDialogState extends State<RenameTeamDialog> {
   Widget build(BuildContext context) {
     final name = _name.text.trim();
     return AlertDialog(
-      title: const Text('Rename team'),
+      title: Text(widget.title),
       content: SingleChildScrollView(
-        child: _NameField(controller: _name, onChanged: () => setState(() {})),
+        child: TeamNameField(
+          controller: _name,
+          label: widget.label,
+          onChanged: () => setState(() {}),
+        ),
       ),
       actions: [
         TextButton(
@@ -138,9 +126,16 @@ class _RenameTeamDialogState extends State<RenameTeamDialog> {
   }
 }
 
-class _NameField extends StatelessWidget {
-  const _NameField({required this.controller, required this.onChanged});
+/// The name of a team or a group.
+class TeamNameField extends StatelessWidget {
+  const TeamNameField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    this.label = 'Team name',
+  });
 
+  final String label;
   final TextEditingController controller;
   final VoidCallback onChanged;
 
@@ -150,7 +145,7 @@ class _NameField extends StatelessWidget {
     controller: controller,
     maxLength: _maxName,
     textCapitalization: TextCapitalization.words,
-    decoration: const InputDecoration(labelText: 'Team name'),
+    decoration: InputDecoration(labelText: label),
     onChanged: (_) => onChanged(),
   );
 }

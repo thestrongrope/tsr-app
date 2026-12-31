@@ -143,7 +143,7 @@ public sealed partial class TeamsTests
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(reply.Body, Is.EqualTo(
-            $$"""{"teams":[{"id":{{gents}},"name":"Gents team","gender":1,"position":"data_administrator","members":[{"name":"Tm Dee","position":"coordinator"},{"name":"Tm Cal","position":"member"}]},{"id":{{ladies}},"name":"Ladies team","gender":2,"position":"coordinator","members":[]}]}"""));
-        Assert.That((await GetAsync("/me/teams", Plain)).Body, Is.EqualTo("""{"teams":[]}"""));
+            $$"""{"teams":[{"id":{{gents}},"name":"Gents team","gender":1,"position":"data_administrator","members":[{"name":"Tm Dee","position":"coordinator","member_id":null},{"name":"Tm Cal","position":"member","member_id":null}],"my_stand_in":null,"you_stand_in_for":[]},{"id":{{ladies}},"name":"Ladies team","gender":2,"position":"coordinator","members":[],"my_stand_in":null,"you_stand_in_for":[]}],"groups":[]}"""));
+        Assert.That((await GetAsync("/me/teams", Plain)).Body, Is.EqualTo("""{"teams":[],"groups":[]}"""));
     }
 }

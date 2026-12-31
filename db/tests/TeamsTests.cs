@@ -8,7 +8,7 @@ namespace Tsr.Db.Tests;
 
 /// <summary>
 /// Teams, release 1 (issue 200): HR defines teams and their members, and a member reads their own. Each test names its case of the plan's verification table (TC-...).
-/// Synthetic people 930001 and up, emails on .invalid. Gender 1 is gents, 2 ladies. The files: this one (the world, defining and filling), .Reach, .People and .Records.
+/// Synthetic people 930001 and up, emails on .invalid. Gender 1 is gents, 2 ladies. The files: this one (the world, defining and filling), .Reach, .People .Records, .Groups and .StandIns.
 /// </summary>
 public sealed partial class TeamsTests
 {
@@ -17,8 +17,6 @@ public sealed partial class TeamsTests
     private const string NotThatSide = "You cannot manage teams on that side";
     private const string NotFound = "Team not found";
     private const string Closed = "This team is closed";
-    private const string BadParent = "The parent must be a present team on the same side.";
-    private const string BelowItself = "A team cannot be under itself or a team below it.";
     private const string AlreadyIn = "They are already in this team.";
     private const string SideFixed = "The side cannot change once the team has had members";
 
@@ -46,7 +44,7 @@ public sealed partial class TeamsTests
     {
         await MembershipTestKit.ResetAsync();
         await TestDatabase.ExecuteAsync(
-            "truncate access.teams, access.team_members, access.team_changes, access.user_permissions, access.class_access_rule_conditions, access.class_access_rules, "
+            "truncate access.teams, access.team_members, access.team_changes, access.team_groups, access.team_group_teams, access.team_group_changes, access.user_permissions, access.class_access_rule_conditions, access.class_access_rules, "
             + "platform.outbox, classes.class_students, classes.classes restart identity cascade");
         var super = await MembershipTestKit.AddMemberAsync(Super, "Tm Super", "1");
         var gents = await MembershipTestKit.AddMemberAsync(HrGents, "Tm Hr Gents", "1");
@@ -68,12 +66,12 @@ public sealed partial class TeamsTests
 
     private Task<MembershipTestKit.Reply> PatchAsync(string path, string json, int caller = Super) => kit.SendAsync(caller, HttpMethod.Patch, path, json);
 
-    private Task<MembershipTestKit.Reply> CreateAsync(string name, int gender, int? parent = null, int caller = Super) =>
-        PostAsync(Teams, new JsonObject { ["name"] = name, ["gender"] = gender, ["parent_id"] = parent }.ToJsonString(), caller);
+    private Task<MembershipTestKit.Reply> CreateAsync(string name, int gender, int caller = Super) =>
+        PostAsync(Teams, new JsonObject { ["name"] = name, ["gender"] = gender }.ToJsonString(), caller);
 
-    private async Task<int> TeamAsync(string name, int gender = 1, int? parent = null)
+    private async Task<int> TeamAsync(string name, int gender = 1)
     {
-        var reply = await CreateAsync(name, gender, parent);
+        var reply = await CreateAsync(name, gender);
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         return (int)reply.Json!["team"]!["id"]!;
     }
@@ -118,21 +116,13 @@ public sealed partial class TeamsTests
     private static string[] Of(params string[] values) => values;
 
     [Test]
-    public async Task TC_R1_01_a_team_with_a_parent_is_listed_with_its_name_gender_and_parent()
+    public async Task TC_R1_01_a_team_is_listed_with_its_name_and_gender()
     {
-        var parent = await TeamAsync("  Outer  ");
-        await TeamAsync("Inner", 1, parent);
+        var team = await TeamAsync("  Outer  ");
 
         var list = await GetAsync(Teams);
 
-        Assert.That(list.Json!["genders"]!.ToJsonString(), Is.EqualTo("[1,2]"));
-        var inner = list.Json["teams"]![0]!;
-        Assert.That((string)inner["name"]!, Is.EqualTo("Inner"));
-        Assert.That((int)inner["gender"]!, Is.EqualTo(1));
-        Assert.That(inner["parent"]!.ToJsonString(), Is.EqualTo($$"""{"id":{{parent}},"name":"Outer"}"""));
-        Assert.That((bool)inner["has_had_members"]!, Is.False);
-        Assert.That(inner["members"]!.AsArray(), Is.Empty);
-        Assert.That(list.Json["teams"]![1]!["parent"], Is.Null);
+        Assert.That(list.Body, Is.EqualTo($$"""{"genders":[1,2],"teams":[{"id":{{team}},"name":"Outer","gender":1,"has_had_members":false,"members":[]}],"groups":[]}"""));
     }
 
     [TestCase("""{"name":"   ","gender":1}""")]
@@ -142,15 +132,8 @@ public sealed partial class TeamsTests
     [TestCase("""{"name":"T","gender":3}""")]
     [TestCase("""{"name":"T","gender":"1"}""")]
     [TestCase("""{"name":"T"}""")]
-    [TestCase("""{"name":"T","gender":1,"parent_id":"2"}""")]
-    [TestCase("""{"name":"T","gender":1,"parent_id":999999}""")]
-    [TestCase("""{"name":"T","gender":2,"parent_id":1}""")]
-    [TestCase("""{"name":"T","gender":1,"parent_id":2}""")]
     public async Task TC_R1_02_a_bad_new_team_is_422_and_nothing_is_written(string body)
     {
-        await TeamAsync("Gents one");
-        var closed = await TeamAsync("Closed one");
-        await CloseAsync(closed);
         var before = await WrittenAsync();
 
         var reply = await PostAsync(Teams, body);
@@ -167,37 +150,17 @@ public sealed partial class TeamsTests
     }
 
     [Test]
-    public async Task TC_R1_02_a_parent_that_is_the_team_itself_or_below_it_or_of_the_other_gender_is_422_and_nothing_is_written()
+    public async Task TC_R1_02_a_change_that_names_nothing_to_change_is_422_and_nothing_is_written()
     {
-        var top = await TeamAsync("Top");
-        var middle = await TeamAsync("Middle", 1, top);
-        var bottom = await TeamAsync("Bottom", 1, middle);
-        var other = await TeamAsync("Other side", 2);
+        var team = await TeamAsync("Top");
         var before = await WrittenAsync();
 
-        Refused(await PatchAsync($"{Teams}/{top}", $$"""{"parent_id":{{top}}}"""), HttpStatusCode.UnprocessableEntity, BelowItself);
-        Refused(await PatchAsync($"{Teams}/{top}", $$"""{"parent_id":{{bottom}}}"""), HttpStatusCode.UnprocessableEntity, BelowItself);
-        Refused(await PatchAsync($"{Teams}/{top}", $$"""{"parent_id":{{other}}}"""), HttpStatusCode.UnprocessableEntity, BadParent);
-        Refused(await PatchAsync($"{Teams}/{top}", "{}"), HttpStatusCode.UnprocessableEntity);
-        Refused(await PatchAsync($"{Teams}/{top}", """{"name":null}"""), HttpStatusCode.UnprocessableEntity);
-        Refused(await PatchAsync($"{Teams}/{top}", """{"gender":null}"""), HttpStatusCode.UnprocessableEntity);
-        Assert.That(await WrittenAsync(), Is.EqualTo(before));
-    }
-
-    [Test]
-    public async Task TC_R1_02_two_parent_changes_at_once_cannot_make_a_cycle()
-    {
-        var one = await TeamAsync("One");
-        var two = await TeamAsync("Two");
-        for (var round = 0; round < 10; round++)
+        foreach (var body in Of("{}", """{"name":null}""", """{"gender":null}""", """{"parent_id":1}"""))
         {
-            var both = await Task.WhenAll(PatchAsync($"{Teams}/{one}", $$"""{"parent_id":{{two}}}"""), PatchAsync($"{Teams}/{two}", $$"""{"parent_id":{{one}}}"""));
-
-            Assert.That(both.Select(r => r.Status), Is.EquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity }), both[0].Body + both[1].Body);
-            Assert.That(await CountAsync("access.teams", "parent_id is not null"), Is.EqualTo(1));
-            await PatchAsync($"{Teams}/{one}", """{"parent_id":null}""");
-            await PatchAsync($"{Teams}/{two}", """{"parent_id":null}""");
+            Refused(await PatchAsync($"{Teams}/{team}", body), HttpStatusCode.UnprocessableEntity);
         }
+
+        Assert.That(await WrittenAsync(), Is.EqualTo(before));
     }
 
     [Test]
@@ -217,15 +180,16 @@ public sealed partial class TeamsTests
     }
 
     [Test]
-    public async Task TC_R2_01_the_gender_does_not_change_while_a_parent_or_a_child_is_of_the_other_gender()
+    public async Task TC_R2_01_the_gender_does_not_change_while_the_team_is_in_a_group()
     {
-        var parent = await TeamAsync("Parent");
-        var child = await TeamAsync("Child", 1, parent);
+        var team = await TeamAsync("Grouped");
+        var group = await GroupAsync("Holds", 1, team);
+        var before = await GroupsWrittenAsync();
 
-        Refused(await PatchAsync($"{Teams}/{parent}", """{"gender":2}"""), HttpStatusCode.UnprocessableEntity);
-        Refused(await PatchAsync($"{Teams}/{child}", """{"gender":2}"""), HttpStatusCode.UnprocessableEntity);
-        var alone = await PatchAsync($"{Teams}/{child}", """{"gender":2,"parent_id":null}""");
-        Assert.That(alone.Status, Is.EqualTo(HttpStatusCode.OK), alone.Body);
+        Refused(await PatchAsync($"{Teams}/{team}", """{"gender":2}"""), HttpStatusCode.UnprocessableEntity, "The side cannot change while the team is in a group.");
+        Assert.That(await GroupsWrittenAsync(), Is.EqualTo(before));
+        await PatchAsync($"{Groups}/{group}", """{"team_ids":[]}""");
+        Assert.That((await PatchAsync($"{Teams}/{team}", """{"gender":2}""")).Status, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [TestCase("coordinator")]

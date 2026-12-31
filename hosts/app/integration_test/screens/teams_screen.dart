@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
 /// Finders for HR's Teams screens and a member's My teams (issue 200).
@@ -24,6 +25,21 @@ class TeamsScreenObject {
   PatrolFinder memberMenu(String token) =>
       $(ValueKey<String>('member-menu-$token'));
   PatrolFinder get close => $(const ValueKey<String>('close-team'));
+
+  /// The page's own list: what to scroll, not the tabs or a text field.
+  Finder get page => find.byWidgetPredicate(
+    (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+  );
+
+  PatrolFinder get teamsTab => $(Tab).$('Teams');
+  PatrolFinder get groupsTab => $(Tab).$('Groups');
+  PatrolFinder get back => $(BackButton);
+  PatrolFinder get newGroup => $(const ValueKey<String>('new-group'));
+  PatrolFinder get saveGroup => $(const ValueKey<String>('group-form-save'));
+  PatrolFinder get chooseLead => $(const ValueKey<String>('choose-lead'));
+  PatrolFinder get closeGroup => $(const ValueKey<String>('close-group'));
+  PatrolFinder groupPerson(String token) =>
+      $(ValueKey<String>('group-person-$token'));
 
   /// The row on Me, and the screen behind it.
   PatrolFinder get myTeamsRow => $(const ValueKey<String>('my-teams'));

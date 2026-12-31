@@ -1,16 +1,42 @@
 /*
- * Fixture for the Patrol journey of a member's own teams (issue 200, persona_member_my_teams_test.dart), loaded by tools/patrol-lane.sh for that journey only.
- * One invented gents team, added by the persona super admin: the persona member as its data administrator and the persona coordinator as its coordinator. Every other persona,
- * finance among them, is in no team. Synthetic only; re-runnable: it replaces only the team it owns.
+ * Fixture for the Patrol journey of a member's own teams and groups (issue 200, persona_member_my_teams_test.dart), loaded by tools/patrol-lane.sh for that journey only.
+ * Two invented gents teams and one group of them, made by the persona super admin. Reading Desk: the persona coordinator as its coordinator, the persona member as its data
+ * administrator and the invented "Persona Link Member" as a member (the coordinator chooses a stand-in of these two). Writing Desk: the persona gents admin as its
+ * coordinator and the persona member as a member who stands in for them, so sees the group. The group Patrol Circle is led by the persona coordinator. Finance is in no team.
+ * Synthetic only (tokens 900000 and up); re-runnable: it replaces only the rows of the teams and group it owns.
  */
-DELETE FROM access.team_changes WHERE team_id IN (SELECT id FROM access.teams WHERE name = 'Patrol Reading Desk');
-DELETE FROM access.team_members WHERE team_id IN (SELECT id FROM access.teams WHERE name = 'Patrol Reading Desk');
-DELETE FROM access.teams WHERE name = 'Patrol Reading Desk';
+DELETE FROM access.team_group_changes WHERE group_id IN (SELECT id FROM access.team_groups WHERE name = 'Patrol Circle');
+DELETE FROM access.team_group_teams WHERE group_id IN (SELECT id FROM access.team_groups WHERE name = 'Patrol Circle');
+DELETE FROM access.team_groups WHERE name = 'Patrol Circle';
+DELETE FROM access.team_stand_ins WHERE team_id IN (SELECT id FROM access.teams WHERE name IN ('Patrol Reading Desk', 'Patrol Writing Desk'));
+DELETE FROM access.team_changes WHERE team_id IN (SELECT id FROM access.teams WHERE name IN ('Patrol Reading Desk', 'Patrol Writing Desk'));
+DELETE FROM access.team_members WHERE team_id IN (SELECT id FROM access.teams WHERE name IN ('Patrol Reading Desk', 'Patrol Writing Desk'));
+DELETE FROM access.teams WHERE name IN ('Patrol Reading Desk', 'Patrol Writing Desk');
 
 INSERT INTO access.teams (name, gender, created_by)
-SELECT 'Patrol Reading Desk', 1, id FROM identity.users WHERE email = 'persona.superadmin@demo.invalid';
+SELECT n.name, 1, u.id FROM identity.users u, (VALUES ('Patrol Reading Desk'), ('Patrol Writing Desk')) AS n(name)
+WHERE u.email = 'persona.superadmin@demo.invalid';
 
 INSERT INTO access.team_members (team_id, token, position, added_by)
-SELECT t.id, u.token, CASE u.email WHEN 'persona.coord@demo.invalid' THEN 'coordinator' ELSE 'data_administrator' END, t.created_by
-FROM access.teams t, identity.users u
-WHERE t.name = 'Patrol Reading Desk' AND u.email IN ('persona.member@demo.invalid', 'persona.coord@demo.invalid');
+SELECT t.id, u.token, m.position, t.created_by
+FROM (VALUES
+    ('Patrol Reading Desk', 'persona.coord@demo.invalid', 'coordinator'),
+    ('Patrol Reading Desk', 'persona.member@demo.invalid', 'data_administrator'),
+    ('Patrol Reading Desk', 'persona-link.member@demo.invalid', 'member'),
+    ('Patrol Writing Desk', 'persona.gentsadmin@demo.invalid', 'coordinator'),
+    ('Patrol Writing Desk', 'persona.member@demo.invalid', 'member')
+) AS m(team, email, position)
+JOIN access.teams t ON t.name = m.team
+JOIN identity.users u ON u.email = m.email;
+
+INSERT INTO access.team_groups (name, gender, created_by, lead_token)
+SELECT 'Patrol Circle', 1, a.id, c.token FROM identity.users a, identity.users c
+WHERE a.email = 'persona.superadmin@demo.invalid' AND c.email = 'persona.coord@demo.invalid';
+
+INSERT INTO access.team_group_teams (group_id, team_id, added_by)
+SELECT g.id, t.id, g.created_by FROM access.team_groups g, access.teams t
+WHERE g.name = 'Patrol Circle' AND t.name IN ('Patrol Reading Desk', 'Patrol Writing Desk');
+
+INSERT INTO access.team_stand_ins (team_id, coordinator_token, token, added_by)
+SELECT t.id, c.token, m.token, t.created_by FROM access.teams t, identity.users c, identity.users m
+WHERE t.name = 'Patrol Writing Desk' AND c.email = 'persona.gentsadmin@demo.invalid' AND m.email = 'persona.member@demo.invalid';

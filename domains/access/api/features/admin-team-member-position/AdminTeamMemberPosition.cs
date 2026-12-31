@@ -57,8 +57,12 @@ internal static class AdminTeamMemberPositionSlice
 
         if (held[0] != position.Value)
         {
+            var operatorId = context.GetCaller()!.UserId;
             await tx.ExecuteAsync($"update access.team_members set position = {position.Value} where team_id = {team.Id} and token = {member} and ended_at is null", ct);
-            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "position_changed", member, context.GetCaller()!.UserId), held[0], position.Value, ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "position_changed", member, operatorId), held[0], position.Value, ct);
+            // One who stops coordinating has no stand-in; one who becomes a coordinator stands in for nobody.
+            await StandInStore.EndAsync(
+                tx, clock, team.Id, held[0] == "coordinator" ? member : null, position.Value == "coordinator" ? member : null, operatorId, ct);
         }
 
         return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);

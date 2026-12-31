@@ -67,3 +67,26 @@ Future<TeamPosition?> choosePosition(
     ],
   ),
 );
+
+/// Who is to stand in, from a team's members who are not coordinators; null
+/// when the member goes back.
+Future<T?> chooseStandIn<T>(BuildContext context, List<(T, String)> members) =>
+    showDialog<T>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose a stand-in'),
+        children: [
+          if (members.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              child: Text('Add a member first.'),
+            ),
+          for (final (value, name) in members)
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              onPressed: () => Navigator.pop(context, value),
+              child: Text(name),
+            ),
+        ],
+      ),
+    );

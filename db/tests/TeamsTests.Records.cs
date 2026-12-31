@@ -21,11 +21,10 @@ public sealed partial class TeamsTests
     [Test]
     public async Task TC_R13_01_each_kind_of_change_is_kept_with_old_new_who_and_when_and_has_one_event()
     {
-        var parent = await TeamAsync("Parent");
         var team = await TeamAsync("First");
         await PatchAsync($"{Teams}/{team}", """{"gender":2}""");
         await PatchAsync($"{Teams}/{team}", """{"gender":1}""");
-        await PatchAsync($"{Teams}/{team}", $$"""{"name":"Second","parent_id":{{parent}}}""");
+        await PatchAsync($"{Teams}/{team}", """{"name":"Second"}""");
         await AddedAsync(team, Ann);
         await PatchAsync($"{Teams}/{team}/members/{Ann}", """{"position":"coordinator"}""");
         await RemoveAsync(team, Ann);
@@ -33,13 +32,13 @@ public sealed partial class TeamsTests
         await CloseAsync(team);
 
         Assert.That(await ChangesAsync(), Is.EqualTo(Of(
-            $"{parent}|-|created|-|Parent", $"{team}|-|created|-|First", $"{team}|-|gender_changed|1|2", $"{team}|-|gender_changed|2|1",
-            $"{team}|-|renamed|First|Second", $"{team}|-|parent_changed|-|{parent}", $"{team}|{Ann}|member_added|-|member",
+            $"{team}|-|created|-|First", $"{team}|-|gender_changed|1|2", $"{team}|-|gender_changed|2|1",
+            $"{team}|-|renamed|First|Second", $"{team}|{Ann}|member_added|-|member",
             $"{team}|{Ann}|position_changed|member|coordinator", $"{team}|{Ann}|member_removed|coordinator|-", $"{team}|{Cal}|member_added|-|member",
             $"{team}|{Cal}|member_removed|member|-", $"{team}|-|closed|-|-")));
         var by = await TestDatabase.ScalarAsync<int>($"select id from identity.users where token = {Super}", TestDatabase.OwnerConnection);
-        Assert.That(await CountAsync("access.team_changes", $"changed_by = {by} and changed_at > now() - interval '5 minutes'"), Is.EqualTo(12));
-        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed'"), Is.EqualTo(12));
+        Assert.That(await CountAsync("access.team_changes", $"changed_by = {by} and changed_at > now() - interval '5 minutes'"), Is.EqualTo(10));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed'"), Is.EqualTo(10));
         var payload = JsonNode.Parse(await TestDatabase.ScalarAsync<string>(
             "select payload::text from platform.outbox where event_type = 'access.team_changed' and payload->>'change' = 'position_changed'", TestDatabase.OwnerConnection))!.AsObject();
         Assert.That(payload.Select(p => p.Key), Is.EquivalentTo(Of("teamId", "change", "by")));
@@ -49,23 +48,24 @@ public sealed partial class TeamsTests
     [Test]
     public async Task TC_R13_01_a_refused_change_or_one_that_changes_nothing_writes_none()
     {
-        var parent = await TeamAsync("Parent");
-        var team = await TeamAsync("Still", 1, parent);
+        var team = await TeamAsync("Still");
         await AddedAsync(team, Ann);
         var before = await WrittenAsync();
 
         Refused(await PatchAsync($"{Teams}/{team}", """{"name":"New","gender":2}"""), HttpStatusCode.Conflict, SideFixed);
-        Assert.That((await PatchAsync($"{Teams}/{team}", $$"""{"name":" Still ","gender":1,"parent_id":{{parent}}}""")).Status, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await PatchAsync($"{Teams}/{team}", """{"name":" Still ","gender":1}""")).Status, Is.EqualTo(HttpStatusCode.OK));
         Assert.That((await PatchAsync($"{Teams}/{team}/members/{Ann}", """{"position":"member"}""")).Status, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await WrittenAsync(), Is.EqualTo(before));
         Assert.That(await CountAsync("access.teams", "name = 'Still'"), Is.EqualTo(1));
     }
 
     [Test]
-    public async Task TC_R18_01_closing_ends_every_membership_hides_the_team_keeps_its_history_and_leaves_the_child_without_a_parent()
+    public async Task TC_R18_01_closing_ends_every_membership_takes_the_team_out_of_every_group_and_keeps_its_history()
     {
         var team = await TeamAsync("Closing");
-        await TeamAsync("Child", 1, team);
+        var other = await TeamAsync("Staying");
+        var one = await GroupAsync("Group one", 1, team, other);
+        var two = await GroupAsync("Group two", 1, team);
         await AddedAsync(team, Ann, "coordinator");
         await AddedAsync(team, Cal);
 
@@ -73,13 +73,16 @@ public sealed partial class TeamsTests
 
         Assert.That(reply.Body, Is.EqualTo("""{"closed":true}"""));
         Assert.That(await CountAsync("access.team_members", "ended_at is not null and ended_by is not null"), Is.EqualTo(2));
-        Assert.That(await NamesAsync(), Is.EqualTo(Of("Child")));
-        Assert.That((await ListAsync())[0]["parent"], Is.Null);
-        Assert.That((await GetAsync("/me/teams", Ann)).Body, Is.EqualTo("""{"teams":[]}"""));
+        Assert.That(await NamesAsync(), Is.EqualTo(Of("Staying")));
+        Assert.That((await GroupsAsync()).Select(g => $"{g["name"]}|{string.Join(',', g["teams"]!.AsArray().Select(t => (string)t!["name"]!))}|{g["people"]!.AsArray().Count}"),
+            Is.EqualTo(Of("Group one|Staying|0", "Group two||0")));
+        Assert.That(await CountAsync("access.team_group_teams", $"team_id = {team} and ended_at is not null and ended_by is not null"), Is.EqualTo(2));
+        Assert.That(await CountAsync("access.team_group_changes", $"team_id = {team} and change = 'team_removed' and group_id in ({one}, {two})"), Is.EqualTo(2));
+        Assert.That((await GetAsync("/me/teams", Ann)).Body, Is.EqualTo("""{"teams":[],"groups":[]}"""));
         Assert.That((await GetAsync($"{Teams}/people/{Ann}")).Json!["history"]!.AsArray(), Has.Count.EqualTo(1));
         Assert.That(await CountAsync("access.team_changes", $"team_id = {team}"), Is.EqualTo(6));
         var before = await WrittenAsync();
-        foreach (var index in new[] { 2, 3, 6, 7, 8 })
+        foreach (var index in new[] { 2, 3, 6, 7, 8, 9, 10 })
         {
             var route = AdminRoutes(team, Ann)[index];
             Refused(await kit.SendAsync(Super, route.Method, route.Path, route.Json), HttpStatusCode.Conflict, Closed);
@@ -97,6 +100,8 @@ public sealed partial class TeamsTests
         await AddedAsync(past, Ann);
         await RemoveAsync(past, Ann);
         await AddedAsync(team, Cal);
+        var group = await GroupAsync("Group", 1, team);
+        await PatchAsync($"{Groups}/{group}", $$"""{"lead_token":{{Ann}}}""");
         var request = await TestDeletionKit.AddRequestAsync(Ann);
 
         var reply = await PostAsync($"/admin/deletion-requests/{request}/complete");
@@ -105,6 +110,9 @@ public sealed partial class TeamsTests
         Assert.That(await CountAsync("access.team_members", $"token = {Ann}"), Is.Zero);
         Assert.That(await CountAsync("access.team_changes", $"token = {Ann}"), Is.Zero);
         Assert.That(await CountAsync("access.team_members", $"token = {Cal}"), Is.EqualTo(1));
+        Assert.That(await CountAsync("access.team_group_changes", $"token = {Ann}"), Is.Zero);
+        Assert.That((await GroupsAsync())[0]["people"]!.AsArray(), Is.Empty);
+        Assert.That(await CountAsync("access.team_groups", "lead_token is not null"), Is.Zero);
         Assert.That(await NamesAsync(), Is.EqualTo(Of("Stays", "Also stays")));
         Refused(await AddAsync(team, Ann), HttpStatusCode.NotFound, "Member not found");
         Refused(await GetAsync($"{Teams}/people/{Ann}"), HttpStatusCode.NotFound, "Member not found");

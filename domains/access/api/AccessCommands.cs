@@ -30,14 +30,17 @@ public static class AccessCommands
     }
 
     /// <summary>
-    /// The erasure of a deleted account (issue 200): the member's memberships and the changes recorded about them are deleted, under the member's lock, so that an add cannot overlap it.
-    /// The teams themselves and the changes to them stay. Run inside the caller's transaction.
+    /// The erasure of a deleted account (issue 200): the member's memberships, standing in (by or for them), a group's lead and the changes recorded about them are deleted, under the member's lock, so that an add cannot overlap it.
+    /// The teams and groups themselves and the changes to them stay. Run inside the caller's transaction.
     /// </summary>
     public static async Task EraseTeamsAsync(DbTx tx, int token, CancellationToken ct)
     {
         await LockMemberAsync(tx, token, ct);
-        // Memberships first: a team being closed holds those rows, and its change rows are seen by the second statement.
+        // The rows before the changes: a write under way on one of them holds it, and its change row is then seen by the later statement.
         await tx.ExecuteAsync($"delete from access.team_members where token = {token}", ct);
-        await tx.ExecuteAsync($"delete from access.team_changes where token = {token}", ct);
+        await tx.ExecuteAsync($"delete from access.team_stand_ins where token = {token} or coordinator_token = {token}", ct);
+        await tx.ExecuteAsync($"delete from access.team_changes where token = {token} or for_token = {token}", ct);
+        await tx.ExecuteAsync($"update access.team_groups set lead_token = null where lead_token = {token}", ct);
+        await tx.ExecuteAsync($"delete from access.team_group_changes where token = {token}", ct);
     }
 }

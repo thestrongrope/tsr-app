@@ -7,13 +7,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Features.AdminTeamClose;
 
-// Slice: POST /admin/teams/{id}/close -> {closed: true}. Every live membership ends and the team is closed, in one transaction: a "member_removed" change for each, then "closed".
-// Sign-in (401), teams:manage (403), 404 outside the reach, 409 closed already. A closed team is not opened again. Teams below it stay, shown without a parent. Contract: spec/api.yaml.
+// Slice: POST /admin/teams/{id}/close -> {closed: true}. Every live membership ends, the team leaves every group and is closed, in one transaction: a "member_removed" change for each, then "closed".
+// Sign-in (401), teams:manage (403), 404 outside the reach, 409 closed already. A closed team is not opened again. Contract: spec/api.yaml.
 
 internal static class AdminTeamCloseSlice
 {
-    internal sealed record ClosedAnswer(bool Closed);
-
     public static IEndpointRouteBuilder MapAdminTeamClose(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/admin/teams/{id}/close", HandleAsync).RequireMember(createsMember: true);
@@ -29,6 +27,7 @@ internal static class AdminTeamCloseSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
+        await GroupStore.LockAsync(tx, ct);
         var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
         if (closedOrMissing is not null)
         {
@@ -48,6 +47,21 @@ internal static class AdminTeamCloseSlice
         foreach (var (token, position) in ended)
         {
             await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_removed", token, operatorId), position, null, ct);
+        }
+
+        // Ended with the team, after the memberships (the order an account deletion takes them in); only "closed" is recorded.
+        await tx.ExecuteAsync($"update access.team_stand_ins set ended_at = {now}, ended_by = {operatorId} where team_id = {team.Id} and ended_at is null", ct);
+        var groups = await tx.ListAsync(
+            $"""
+            update access.team_group_teams set ended_at = {now}, ended_by = {operatorId}
+            where team_id = {team.Id} and ended_at is null
+            returning group_id as "GroupId"
+            """,
+            row => row.Int("GroupId"),
+            ct);
+        foreach (var groupId in groups)
+        {
+            await GroupStore.RecordAsync(tx, clock, new GroupFact(groupId, "team_removed", operatorId, TeamId: team.Id), null, null, ct);
         }
 
         await tx.ExecuteAsync($"update access.teams set closed_at = {now}, closed_by = {operatorId} where id = {team.Id}", ct);
