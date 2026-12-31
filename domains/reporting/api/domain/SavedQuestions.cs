@@ -115,9 +115,16 @@ internal static class SavedQuestions
         return string.Join(". ", words.Where(w => !string.IsNullOrEmpty(w)));
     }
 
-    public static async Task<IReadOnlyList<AskedQuestion>> LatestAsync(NpgsqlDataSource db, ClassReports reports, Caller caller, int count, bool numbered, CancellationToken ct)
+    /// <summary>A count as a query sends it: 20 when not given, null when it is none from 1 to 200.</summary>
+    public static int? CountOf(string? asked) =>
+        asked is null ? LatestShown : int.TryParse(asked, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count is >= 1 and <= MostShown ? count : null;
+
+    public static async Task<IReadOnlyList<AskedQuestion>> LatestAsync(NpgsqlDataSource db, ClassReports reports, Caller caller, int count, CancellationToken ct) =>
+        await ListedAsync(reports, caller, await MadeReports.ListQuestionsAsync(db, caller.UserId, count, ct), numbered: false, ct);
+
+    /// <summary>The reader's questions in words, in the order given. <paramref name="numbered"/>: for the connector's tools, with their numbers.</summary>
+    public static async Task<IReadOnlyList<AskedQuestion>> ListedAsync(ClassReports reports, Caller caller, IReadOnlyList<ReportQuestion> questions, bool numbered, CancellationToken ct)
     {
-        var questions = await MadeReports.ListQuestionsAsync(db, caller.UserId, count, ct);
         var students = questions.Select(q => (q.Id, Asked: StudentQuestion.Parse(q.Definition))).Where(q => q.Asked is not null).ToDictionary(q => q.Id, q => q.Asked!);
         // A class is named only while it is in the reader's reach.
         var codes = students.Count == 0 ? null : await reports.ClassCodesAsync(caller, [.. students.Values.Select(s => s.ClassId)], ct);

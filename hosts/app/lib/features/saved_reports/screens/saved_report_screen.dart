@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/width_class.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/router/route_config.dart';
@@ -35,12 +36,24 @@ const _searchPause = Duration(milliseconds: 500);
 class SavedReportScreen extends ConsumerStatefulWidget {
   /// Keyed by the report, so that going from one to another starts afresh:
   /// their filters and dates are not each other's.
-  SavedReportScreen({required this.reportKey, this.search, this.from, this.to})
-    : super(key: ValueKey(reportKey));
+  SavedReportScreen({
+    required this.reportKey,
+    this.gender,
+    this.level,
+    this.country,
+    this.city,
+    this.search,
+    this.from,
+    this.to,
+  }) : super(key: ValueKey(reportKey));
 
   final String reportKey;
 
-  /// The search and days a latest query was asked with (535).
+  /// The filters and days of a run being opened again (621), to start with.
+  final int? gender;
+  final String? level;
+  final String? country;
+  final String? city;
   final String? search;
   final String? from;
   final String? to;
@@ -50,15 +63,21 @@ class SavedReportScreen extends ConsumerStatefulWidget {
 }
 
 class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
-  int? _gender;
-  String? _level;
-  String? _country;
-  String? _city;
+  late int? _gender = widget.gender;
+  late String? _level = widget.level;
+  late String? _country = widget.country;
+  late String? _city = widget.city;
   // The days chosen; none asks for the server's own.
   late String? _from = widget.from;
   late String? _to = widget.to;
   late String _search = widget.search ?? '';
   Timer? _typing;
+
+  /// False once a filter, a date or the search was changed here (621).
+  bool _opened = true;
+
+  /// How often the filters were cleared: it renews the search box.
+  int _cleared = 0;
   bool _sharing = false;
 
   /// The last answer's title and filters, so the choices stay on screen while
@@ -76,6 +95,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
     city: _city,
     from: _from,
     to: _to,
+    opened: _opened,
   );
 
   @override
@@ -86,13 +106,47 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
 
   void _onSearch(String value) {
     _typing?.cancel();
-    _typing = Timer(_searchPause, () => setState(() => _search = value.trim()));
+    _typing = Timer(_searchPause, () => _change(() => _search = value.trim()));
+  }
+
+  /// A filter the person set. One that leaves all as it was is no change.
+  void _change(VoidCallback apply) => setState(() {
+    final before = _query;
+    apply();
+    if (_query == before) return;
+    // An opening that was refused made no run: the next one still opens it.
+    final refused =
+        _choices == null && ref.read(savedReportProvider(before)).hasError;
+    if (!refused) _opened = false;
+  });
+
+  bool get _filtered =>
+      _gender != null ||
+      _level != null ||
+      _country != null ||
+      _city != null ||
+      _from != null ||
+      _to != null ||
+      _search.isNotEmpty;
+
+  void _clearFilters() {
+    _typing?.cancel();
+    _change(() {
+      _gender = null;
+      _level = null;
+      _country = null;
+      _city = null;
+      _from = null;
+      _to = null;
+      _search = '';
+      _cleared++;
+    });
   }
 
   Future<void> _pickDates(SavedPeriod shown) async {
     final days = await pickReportDates(context, shown.from, shown.to);
     if (days == null || !mounted) return;
-    setState(() {
+    _change(() {
       _from = days.from;
       _to = days.to;
     });
@@ -112,6 +166,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
           city: report.filters.city.value,
           from: _changeable(report.filters)?.from,
           to: _changeable(report.filters)?.to,
+          opened: false,
         ),
         report.title,
         format,
@@ -302,6 +357,15 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
                   fallback: 'The report could not be loaded.',
                   onRetry: () => ref.invalidate(savedReportProvider(_query)),
                 ),
+                // A run's filter may be one the reader may no longer ask.
+                if (_choices == null && _filtered && _isRefusedFilter(error))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _clearFilters,
+                      child: const Text('Clear the filters and run again'),
+                    ),
+                  ),
               ],
               data: _body,
             ),
@@ -346,11 +410,11 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
           child: SegmentedButton<int>(
             segments: [
               for (final g in choices.genderChoices)
-                ButtonSegment(value: g, label: Text(_genderName(g))),
+                ButtonSegment(value: g, label: Text(savedGenderName(g))),
             ],
             selected: {_gender ?? choices.gender},
             // The other gender may not have the chosen level.
-            onSelectionChanged: (choice) => setState(() {
+            onSelectionChanged: (choice) => _change(() {
               _gender = choice.first;
               _level = null;
               _country = null;
@@ -365,7 +429,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
           child: LevelFilter(
             levels: choices.levelChoices,
             selected: _level,
-            onChanged: (level) => setState(() => _level = level),
+            onChanged: (level) => _change(() => _level = level),
           ),
         ),
       if (period != null)
@@ -382,21 +446,22 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
           'Country',
           choices.country.choices,
           _country,
-          (country) => setState(() => _country = country),
+          (country) => _change(() => _country = country),
         ),
       if (choices != null && choices.city.choices.isNotEmpty)
         _placeFilter(
           'City',
           choices.city.choices,
           _city,
-          (city) => setState(() => _city = city),
+          (city) => _change(() => _city = city),
         ),
       Padding(
         key: const ValueKey('search'),
         padding: const EdgeInsets.only(bottom: 12),
         child: ReportSearchField(
+          key: ValueKey(_cleared),
           hint: 'Search classes',
-          initial: widget.search,
+          initial: _search,
           onChanged: _onSearch,
         ),
       ),
@@ -448,7 +513,7 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
         if (c.rule != null) c,
     ];
     final inForce = [
-      _genderName(filters.gender),
+      savedGenderName(filters.gender),
       filters.level ?? 'All levels',
       ?filters.country.value,
       ?filters.city.value,
@@ -576,11 +641,11 @@ class _SavedReportScreenState extends ConsumerState<SavedReportScreen> {
   }
 }
 
+bool _isRefusedFilter(Object error) =>
+    error is ApiException && error.statusCode == 422;
+
 /// The period to send with the rows and the file: none for a fixed one.
 SavedPeriod? _changeable(SavedFilters filters) {
   final period = filters.period;
   return period != null && period.canChange ? period : null;
 }
-
-/// As the server reads it: 2 is ladies, anything else gents.
-String _genderName(int gender) => gender == 2 ? 'Ladies' : 'Gents';

@@ -708,6 +708,7 @@ void main() {
         'not without it (535)', () {
       for (final path in [
         AppRoutes.adminMyQueries,
+        AppRoutes.adminReportRunsPath('made-7'),
         AppRoutes.adminMakeReport,
       ]) {
         expect(

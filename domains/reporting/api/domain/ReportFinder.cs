@@ -14,6 +14,9 @@ internal static class ReportFinder
     private const string Prefix = "made-";
     private const string AskedPrefix = "asked-";
 
+    /// <summary>A report being made, which has no key of its own.</summary>
+    public const string PreviewKey = "preview";
+
     public static string KeyOf(int id) => Prefix + id.ToString(CultureInfo.InvariantCulture);
 
     public static string AskedKeyOf(int id) => AskedPrefix + id.ToString(CultureInfo.InvariantCulture);

@@ -20,15 +20,24 @@ internal static class SavedTools
 
     public static async Task<ToolOutcome> LatestAsync(ToolCall call)
     {
-        var count = call.Arguments.Whole("count", SavedQuestions.BadCount, 1, SavedQuestions.MostShown);
+        var count = call.Arguments.Whole("count", SavedQuestions.BadCount, 1, SavedQuestions.MostShown) ?? SavedQuestions.LatestShown;
+        var key = call.Arguments.Text("key");
         if (call.Arguments.Refusal is { } bad)
         {
             return ToolOutcome.Refused(bad);
         }
 
-        var questions = await SavedQuestions.LatestAsync(
-            Db(call), call.Context.RequestServices.GetRequiredService<ClassReports>(), call.Caller, count ?? SavedQuestions.LatestShown, numbered: true, call.Ct);
-        return new ToolOutcome(JsonSerializer.Serialize(new QuestionsAnswer(questions), ReportingJson.Answers.QuestionsAnswer), false, Rows: questions.Count);
+        var reports = call.Context.RequestServices.GetRequiredService<ClassReports>();
+        if (key is not null)
+        {
+            var runs = await ReportRuns.OfAsync(Db(call), reports, call.Caller, key, count, forTool: true, call.Ct);
+            return runs is null
+                ? await call.RefuseAsync(ReportOpening.UnknownReport())
+                : new ToolOutcome(JsonSerializer.Serialize(runs, ReportingJson.Answers.RunsAnswer), false, Rows: runs.Runs.Count);
+        }
+
+        var latest = await ReportRuns.LatestAsync(Db(call), reports, call.Caller, count, call.Ct);
+        return new ToolOutcome(JsonSerializer.Serialize(new LatestAnswer(latest), ReportingJson.Answers.LatestAnswer), false, Rows: latest.Count);
     }
 
     public static async Task<ToolOutcome> SaveAsync(ToolCall call)
@@ -145,6 +154,11 @@ internal static class SavedTools
         if (report is null)
         {
             return refusal!;
+        }
+
+        if (offset == 0)
+        {
+            await ReportOpening.KeepRunAsync(call.Context, call.Caller, key, report, filters, call.Ct);
         }
 
         // A made report names its maker to the app's readers; an AI app is not told who.

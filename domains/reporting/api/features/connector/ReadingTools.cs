@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Classes.Api;
@@ -12,7 +13,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 /// <summary>The tools that read. Each runs the code behind the route of the same report, as the member. ConnectorSlice has checked the limits, the access and the argument names before.</summary>
-internal static class ReadingTools
+internal static partial class ReadingTools
 {
     private const int MostRows = 200;
     private const string OneClass = "A row of this report is one class: leave out level, country, city and search";
@@ -21,7 +22,7 @@ internal static class ReadingTools
     public static async Task<ToolOutcome> ListReportsAsync(ToolCall call)
     {
         var services = call.Context.RequestServices;
-        var groups = await ReportShelves.ListAsync(services.GetRequiredService<NpgsqlDataSource>(), call.Caller, ReportShelves.Entry.ForTool, call.Ct);
+        var groups = await ReportShelves.ListAsync(services.GetRequiredService<NpgsqlDataSource>(), call.Caller, ReportShelves.Entry.ForTool, withRuns: false, call.Ct);
         // Who may open reports may ask, and a call gets here only then.
         return new ToolOutcome(JsonSerializer.Serialize(new ReportsAnswer(groups, CanAsk: true), ReportingJson.Answers.ReportsAnswer), false, Rows: groups.Sum(g => g.Reports.Count));
     }
@@ -83,11 +84,36 @@ internal static class ReadingTools
 
         var services = call.Context.RequestServices;
         var (from, to) = (filters.From is null ? null : answer.Period?.From, filters.To is null ? null : answer.Period?.To);
-        var number = await MadeReports.KeepQuestionAsync(
-            services.GetRequiredService<NpgsqlDataSource>(), call.Caller.UserId, call.Context.GetConnectedApp(), narrowed.ToJson(), report.By.Search, from, to,
-            services.GetRequiredService<TimeProvider>().GetUtcNow(), call.Ct);
+        var number = await KeepAsync(call, narrowed, report.By.Search, from, to);
+        if (number is { } kept)
+        {
+            // The level, country and city are conditions of the question, so its run holds none.
+            var run = report with { By = report.By with { Level = null, Country = null, City = null } };
+            await ReportOpening.KeepRunAsync(call.Context, call.Caller, ReportFinder.AskedKeyOf(kept), run, filters, call.Ct, counted: true);
+        }
+
         return OutcomeOf(report, answer with { Question = number });
     }
+
+    // The figures are there already: a question that cannot be kept is answered without its number.
+    private static async Task<int?> KeepAsync(ToolCall call, MadeReport question, string? search, string? from, string? to)
+    {
+        var services = call.Context.RequestServices;
+        try
+        {
+            return await MadeReports.KeepQuestionAsync(
+                services.GetRequiredService<NpgsqlDataSource>(), call.Caller.UserId, call.Context.GetConnectedApp(), question.ToJson(), search, from, to,
+                services.GetRequiredService<TimeProvider>().GetUtcNow(), call.Ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LogNotKept(services.GetRequiredService<ILoggerFactory>().CreateLogger("Tsr.Reporting.Api.Features.Connector.ReadingTools"), e);
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A question could not be kept")]
+    private static partial void LogNotKept(ILogger logger, Exception error);
 
     /// <summary>The question the arguments ask, as the body of a preview holds it; else why it is refused.</summary>
     public static (MadeReport? Made, string? Refusal) QuestionOf(ToolCall call, ReportFilters filters)
@@ -113,7 +139,7 @@ internal static class ReadingTools
     }
 
     /// <summary>A question being asked, as a report to run. Its body holds the gender, as for a preview.</summary>
-    public static ReportDefinition PreviewOf(MadeReport made) => ReportFinder.DefinitionOf("preview", 1, "Preview", "A report being made; it is not saved.", made);
+    public static ReportDefinition PreviewOf(MadeReport made) => ReportFinder.DefinitionOf(ReportFinder.PreviewKey, 1, "Preview", "A report being made; it is not saved.", made);
 
     /// <summary>The question with the level, country and city it was narrowed to as conditions of it, so that keeping it needs nothing besides.</summary>
     public static (MadeReport? Made, string? Refusal) Narrowed(MadeReport made, ReportNarrowing by)
@@ -182,7 +208,17 @@ internal static class ReadingTools
     private static async Task<ToolOutcome> TableAsync(ToolCall call, ReportDefinition definition, string description, ReportFilters filters, int offset)
     {
         var (report, refusal) = await OpenAsync(call, definition, filters);
-        return report is null ? refusal! : OutcomeOf(report, AnswerOf(report, definition.Title, description, offset));
+        if (report is null)
+        {
+            return refusal!;
+        }
+
+        if (offset == 0)
+        {
+            await ReportOpening.KeepRunAsync(call.Context, call.Caller, definition.Key, report, filters, call.Ct);
+        }
+
+        return OutcomeOf(report, AnswerOf(report, definition.Title, description, offset));
     }
 
     /// <summary>The report run for the member with these filters, or why a tool does not answer it.</summary>

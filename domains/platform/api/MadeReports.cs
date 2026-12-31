@@ -145,7 +145,21 @@ public static partial class MadeReports
     public static async Task<bool> DeleteAsync(NpgsqlDataSource source, int id, int userId, bool anyShared, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return await source.ExecuteAsync($"delete from platform.made_reports where id = {id} and (user_id = {userId} or ({anyShared} and shared))", ct) > 0;
+        await using var tx = await source.BeginAsync(ct);
+        // The maker's lock first, as an erasure takes it: a run being written then finds the report gone.
+        await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
+        await tx.ExecuteAsync($"select pg_advisory_xact_lock({MakerLock}, user_id) from platform.made_reports where id = {id} and user_id is not null", ct);
+        var makers = await tx.ListAsync(
+            $"delete from platform.made_reports where id = {id} and (user_id = {userId} or ({anyShared} and shared)) returning user_id", r => r.IntOrNull("user_id"), ct);
+        if (makers.Count == 0)
+        {
+            return false;
+        }
+
+        // The maker's runs of it go; another reader's stay, without a title.
+        await tx.ExecuteAsync($"delete from platform.report_history where user_id = {makers[0]} and report_key = 'made-' || {id}", ct);
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     /// <summary>The report when it is the reader's own or shared, else null.</summary>
@@ -155,7 +169,7 @@ public static partial class MadeReports
     /// <summary>The reader's own reports and every shared one, by title.</summary>
     public static Task<List<MadeReportSaved>> ListAsync(NpgsqlDataSource source, int userId, CancellationToken ct) => ReadAsync(source, null, userId, ct);
 
-    /// <summary>Account deletion: the member's questions and private reports, and everyone's questions about the member as a student (<paramref name="token"/>), are deleted; the shared reports stay and name nobody. Run inside the caller's transaction; the locks last until it ends.</summary>
+    /// <summary>Account deletion: the member's history, questions and private reports, and everyone's questions about the member as a student (<paramref name="token"/>), are deleted; the shared reports stay and name nobody. Run inside the caller's transaction; the locks last until it ends.</summary>
     public static async Task EraseAsync(DbTx tx, IReadOnlyCollection<int> userIds, int token, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
@@ -166,6 +180,7 @@ public static partial class MadeReports
             await LockAsync(tx, id, ct);
         }
 
+        await tx.ExecuteAsync($"delete from platform.report_history where user_id = any({ids})", ct);
         await tx.ExecuteAsync($"delete from platform.report_questions where user_id = any({ids}) or definition @> jsonb_build_object('student', {token}::int)", ct);
         await tx.ExecuteAsync($"delete from platform.made_reports where user_id = any({ids}) and not shared", ct);
         await tx.ExecuteAsync($"update platform.made_reports set user_id = null where user_id = any({ids})", ct);
@@ -216,5 +231,5 @@ public static partial class MadeReports
     private static async Task<bool> NamesAQuestionAsync(DbTx tx, int userId, string shortName, CancellationToken ct) =>
         await tx.ScalarAsync<long>($"select count(*) from platform.report_questions where user_id = {userId} and short_name = {shortName}::citext", ct) > 0;
 
-    private static Task<int> LockAsync(DbTx tx, int userId, CancellationToken ct) => tx.ExecuteAsync($"select pg_advisory_xact_lock({MakerLock}, {userId})", ct);
+    internal static Task<int> LockAsync(DbTx tx, int userId, CancellationToken ct) => tx.ExecuteAsync($"select pg_advisory_xact_lock({MakerLock}, {userId})", ct);
 }

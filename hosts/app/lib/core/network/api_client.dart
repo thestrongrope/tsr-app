@@ -746,6 +746,8 @@ bool hasPrivateBody(String path) =>
     path == AppConstants.feedbackEndpoint ||
     // Its messages quote feedback.
     _isUnder(path, AppConstants.userNotificationsEndpoint) ||
+    // The searches the person typed (621).
+    _isUnder(path, AppConstants.reportHistoryEndpoint) ||
     // A teacher's number (458).
     (path.startsWith('${AppConstants.savedReportsEndpoint}/') &&
         path.endsWith('/message'));

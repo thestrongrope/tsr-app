@@ -1,6 +1,8 @@
 // `GET /saved-reports` (504): the saved reports the server names for this
 // reader, by group and in order.
 
+import '../../../core/utils/api_datetime.dart';
+
 /// The ways of drawing a report this app knows. A report drawn another way
 /// needs a newer app and is left out.
 const _knownLayouts = {'table', 'weeks'};
@@ -14,6 +16,8 @@ class SavedReportEntry {
     this.shortName,
     this.madeWith,
     this.mine = false,
+    this.lastRunAt,
+    this.times = 0,
   });
 
   final String key;
@@ -28,6 +32,10 @@ class SavedReportEntry {
 
   /// Whether the reader made it.
   final bool mine;
+
+  /// When the reader last ran their own report, and how often (621).
+  final DateTime? lastRunAt;
+  final int times;
 }
 
 /// Reports the server lists together under one heading.
@@ -79,6 +87,10 @@ class SavedReportGroup {
                   ? r['madeWith'] as String
                   : null,
               mine: r['mine'] == true,
+              lastRunAt: r['lastRunAt'] is String
+                  ? parseApiDateTime(r['lastRunAt'] as String)
+                  : null,
+              times: r['times'] is int ? r['times'] as int : 0,
             ),
       ],
     );
