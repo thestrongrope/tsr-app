@@ -341,7 +341,9 @@ namespace Tsr.Access.Api.Migrations
                 union all
                 select token, null::int, 'team_members.token'::citext from access.team_members
                 union all
-                select lead_token, null::int, 'team_groups.lead_token'::citext from access.team_groups where lead_token is not null;
+                select lead_token, null::int, 'team_groups.lead_token'::citext from access.team_groups where lead_token is not null
+                union all
+                select token, null::int, 'team_group_changes.token'::citext from access.team_group_changes where token is not null;
                 """);
         }
 

@@ -66,7 +66,7 @@ DB = `db/tests/TeamsTests*.cs`, unit = `domains/access/api/domain/TeamRules.Test
 
 ## 7. Data
 `access.teams`, `access.team_members` (a membership is a row that ends), `access.team_stand_ins` (rows end the same way) and `access.team_changes`; `access.team_groups` (with the lead), `access.team_group_teams` and `access.team_group_changes`. The people of a group are worked out at each read and stored nowhere else. They hold member numbers and user ids, no name, phone or email address; names are read from `membership.v_members`.
-Kept without a limit; on account deletion: TEAM-R40. A row in `team_members`, ended or not, and a place as a lead block the link of an extra student's account (`v_link_blockers`).
+Kept without a limit; on account deletion: TEAM-R40. A row in `team_members`, ended or not, and a place as a lead, present or past, block the link of an extra student's account (`v_link_blockers`).
 
 ## 8. Decisions in force
 | ID | Decision | Reason |

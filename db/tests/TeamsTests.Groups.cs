@@ -349,6 +349,32 @@ public sealed partial class TeamsTests
         Assert.That((await add).Status, Is.EqualTo(HttpStatusCode.OK));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TC_R49_01_naming_the_lead_with_a_change_of_teams_takes_the_teams_rows_before_their_lock(bool adding)
+    {
+        var team = await TeamAsync("Team");
+        var group = adding ? await GroupAsync("Race") : await GroupAsync("Race", 1, team);
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await connection.OpenAsync();
+        await using var write = await connection.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand($"select id from access.teams where id = {team} for update", connection, write))
+        {
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        var patch = PatchAsync($"{Groups}/{group}", $$"""{"team_ids":[{{(adding ? team : null)}}],"lead_token":{{Bea}}}""");
+        await Assert.ThatAsync(() => patch.WaitAsync(TimeSpan.FromSeconds(1.5)), Throws.InstanceOf<TimeoutException>());
+        await using (var member = new NpgsqlCommand($"set local lock_timeout = '1s'; select pg_advisory_xact_lock(6001, {Bea})", connection, write))
+        {
+            await member.ExecuteNonQueryAsync();
+        }
+
+        await write.CommitAsync();
+        var reply = await patch;
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+    }
+
     [TestCase(HrGents, 1, 2)]
     [TestCase(HrLadies, 2, 1)]
     public async Task TC_R48_01_the_other_sides_group_is_absent_answers_like_an_unknown_one_and_cannot_be_made(int holder, int mine, int theirs)

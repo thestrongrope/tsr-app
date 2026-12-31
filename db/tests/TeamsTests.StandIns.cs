@@ -99,7 +99,37 @@ public sealed partial class TeamsTests
         Assert.That(await CountAsync("access.team_stand_ins", "ended_at is not null and ended_by is not null"), Is.EqualTo(2));
         Assert.That(await StandInChangesAsync(), Is.EqualTo(Of(
             $"stand_in_set|{Dee}|{Ann}|{Ann}", $"stand_in_removed|{Dee}|{Ann}|{Ann}", $"stand_in_set|{Plain}|{Ann}|{Ann}", $"stand_in_removed|{Plain}|{Ann}|{Ann}")));
-        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed' and payload->>'change' like 'stand_in%' and payload - 'teamId' - 'change' - 'by' = '{}'::jsonb"), Is.EqualTo(4));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed' and payload->>'change' like 'stand_in%' and payload - 'teamId' - 'change' = '{}'::jsonb"), Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task TC_R50_01_the_stand_in_events_of_a_holders_route_name_only_the_team_and_the_change()
+    {
+        var team = await CoordinatedAsync();
+
+        await ChooseAsync(team, Cal, Dee, HrGents);
+        await RemoveAsync(team, Cal);
+
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed' and payload->>'change' like 'stand_in%'"), Is.EqualTo(2));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed' and payload->>'change' like 'stand_in%' and payload - 'teamId' - 'change' = '{}'::jsonb"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task TC_R50_01_someone_outside_the_team_is_answered_without_waiting_for_its_row()
+    {
+        var team = await CoordinatedAsync();
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await connection.OpenAsync();
+        await using var write = await connection.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand($"select id from access.teams where id = {team} for update", connection, write))
+        {
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        foreach (var (path, json) in new[] { (Own(team), """{"member_id":1}"""), ($"{Own(team)}/remove", "{}") })
+        {
+            Refused(await PostAsync(path, json, Bea).WaitAsync(TimeSpan.FromSeconds(1.5)), HttpStatusCode.NotFound, NotFound);
+        }
     }
 
     [Test]

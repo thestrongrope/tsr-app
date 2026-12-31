@@ -145,7 +145,7 @@ tools/contract-grants.sh test              # the grant, class access and team ro
 | `access.permission_revoked` | grantId, token, permission, revokedBy | POST /admin/permissions/grants/{id}/revoke |
 | `access.class_access_rule_created` | ruleId, token, gender, grantedBy | POST /admin/class-access/members/{token}/rules |
 | `access.class_access_rule_revoked` | ruleId, token, revokedBy | POST /admin/class-access/rules/{id}/revoke |
-| `access.team_changed` | teamId, change (`created`, `renamed`, `gender_changed`, `closed`, `member_added`, `position_changed`, `member_removed`, `stand_in_set`, `stand_in_removed`), by; no member number, because an account deletion erases the change rows and the outbox keeps its events | every `/admin/teams` write and the own stand-in routes, one per changed fact |
+| `access.team_changed` | teamId, change (`created`, `renamed`, `gender_changed`, `closed`, `member_added`, `position_changed`, `member_removed`, `stand_in_set`, `stand_in_removed`), by (absent on the two stand-in changes); no member number, because an account deletion erases the change rows and the outbox keeps its events | every `/admin/teams` write and the own stand-in routes, one per changed fact |
 | `access.team_group_changed` | groupId, change (`created`, `renamed`, `team_added`, `team_removed`, `lead_set`, `lead_removed`, `closed`), by; no member number | every `/admin/team-groups` write, and closing a team that is in a group, one per changed fact |
 
 Consumed: none. A write drops the member's cached answers (`Permissions.Forget`) before it answers with their refreshed view; the class access version is not stored (the member's role id and a fingerprint of their live rule ids).
@@ -154,4 +154,4 @@ Consumed: none. A write drops the member's cached answers (`Permissions.Forget`)
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token`, `team_members.token` and `team_groups.lead_token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule, an ended membership and a closed group's lead count: PHP refuses the link on any row | classes (the extra-student link, issue 169) |
+| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token`, `team_members.token`, `team_groups.lead_token` and `team_group_changes.token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule, an ended membership and a closed group's lead count: PHP refuses the link on any row | classes (the extra-student link, issue 169) |

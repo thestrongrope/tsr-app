@@ -76,6 +76,12 @@ internal static class AdminTeamGroupUpdateSlice
             return badTeams.ToResult();
         }
 
+        // The new rows below share-lock their teams' rows. Those are taken first, lowest id first, because a team write holds its team's row while it waits for a member's lock.
+        if (sent.TeamIds is not null)
+        {
+            await LockTeamsAsync(tx, group!.Id, sent.TeamIds, ct);
+        }
+
         // Before any write, so that the member's lock is taken while no row of the group is held.
         if (sent.LeadToken is int chosen && chosen != await LeadAsync(tx, group!.Id, ct))
         {
@@ -103,6 +109,19 @@ internal static class AdminTeamGroupUpdateSlice
         }
 
         return await GroupStore.CommitAsync(tx, group!.Id, genders, ct);
+    }
+
+    private static async Task LockTeamsAsync(DbTx tx, int groupId, int[] teamIds, CancellationToken ct)
+    {
+        await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
+        await tx.ListAsync(
+            $"""
+            select id as "Id" from access.teams
+            where id = any({teamIds}) or id in (select team_id from access.team_group_teams where group_id = {groupId} and ended_at is null)
+            order by id for key share
+            """,
+            row => row.Int("Id"),
+            ct);
     }
 
     private static async Task<int?> LeadAsync(DbTx tx, int groupId, CancellationToken ct) =>
