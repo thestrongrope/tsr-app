@@ -91,11 +91,21 @@ public static partial class MadeReports
         return result;
     }
 
-    /// <summary>Removes a question of the member; false when there is no such one of theirs.</summary>
+    /// <summary>Removes a question of the member and its runs; false when there is no such one of theirs.</summary>
     public static async Task<bool> DeleteQuestionAsync(NpgsqlDataSource source, int id, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return await source.ExecuteAsync($"delete from platform.report_questions where id = {id} and user_id = {userId}", ct) > 0;
+        await using var tx = await source.BeginAsync(ct);
+        await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
+        await LockAsync(tx, userId, ct);
+        if (await tx.ExecuteAsync($"delete from platform.report_questions where id = {id} and user_id = {userId}", ct) == 0)
+        {
+            return false;
+        }
+
+        await tx.ExecuteAsync($"delete from platform.report_history where user_id = {userId} and report_key = 'asked-' || {id}", ct);
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     private static Task<List<ReportQuestion>> ReadQuestionsAsync(NpgsqlDataSource source, int? id, int userId, int count, CancellationToken ct, bool named = false) =>

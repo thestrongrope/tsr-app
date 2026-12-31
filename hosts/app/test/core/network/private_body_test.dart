@@ -74,6 +74,13 @@ void main() {
     expect(hasPrivateBody('/reports/this-week'), isFalse);
   });
 
+  test('TC-REP-R168-03 the history, which holds typed searches, is never '
+      'logged', () {
+    expect(hasPrivateBody('/report-history'), isTrue);
+    expect(hasPrivateBody('/report-history/made-1'), isTrue);
+    expect(hasPrivateBody('/report-history/made-1/runs/4'), isTrue);
+  });
+
   test(
     'TC-REP-R28-02 a message answer, which holds a number, is never logged',
     () {

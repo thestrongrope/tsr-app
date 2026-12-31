@@ -13,6 +13,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-message` | `POST /saved-reports/{key}/rows/{id}/message` | built; the WhatsApp text, and with `open` the teacher's number after the record |
 | `report-make` | `POST /saved-reports`, `PUT` and `DELETE /saved-reports/{key}`, `PUT /{key}/sharing`, `PUT /{key}/short-name`, `GET /{key}/definition`, `GET /saved-reports/figures` | built; save, change, share, name, delete a report of one's own, and what the form starts from (issues 526 and 535) |
 | `report-questions` | `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` | built; the reader's latest questions (issue 535) |
+| `report-history` | `GET /report-history`, `GET /report-history/{key}`, `DELETE /report-history/{key}` and `/{key}/runs/{id}` | built; the reader's own history of runs (issue 621) |
 | `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `reports:read` |
 | `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups, student attendance and one student's record (issue 535); the sign-in is identity's. `capabilities/connector.md` |
 
@@ -20,7 +21,7 @@ Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`,
 
 ## Owns
 
-No tables. The reports people make (`platform.made_reports`, `made_report_versions`), the questions they asked (`report_questions`) and the record of openings `platform.report_messages` are platform's, as the run log. The definitions (`api/domain/ReportCatalog.cs`, data only; `ReportDefinition.cs`), running them (`ReportRunner.cs`, pure), what a person makes (`MadeReport.cs`, the columns there are: `FigureCatalog.cs`, running it: `MadeReportRunner.cs`, pure; the classes behind a group's figure: `GroupRows.cs`), a report by its key (`ReportFinder.cs`), who may do what with a made one (`ReportMakers.cs`), saving under a short name and the words of a latest question (`SavedQuestions.cs`), what a copy of a ready-made one starts from (`ReportCopies.cs`), the answer both share (`ReportRunning.cs`), the limits (`ReportLimits.cs`) and the downloads.
+No tables. The reports people make (`platform.made_reports`, `made_report_versions`), the questions they asked (`report_questions`), their history of runs (`report_history`) and the record of openings `platform.report_messages` are platform's, as the run log. The definitions (`api/domain/ReportCatalog.cs`, data only; `ReportDefinition.cs`), running them (`ReportRunner.cs`, pure), what a person makes (`MadeReport.cs`, the columns there are: `FigureCatalog.cs`, running it: `MadeReportRunner.cs`, pure; the classes behind a group's figure: `GroupRows.cs`), a report by its key (`ReportFinder.cs`), who may do what with a made one (`ReportMakers.cs`), the history in words (`ReportRuns.cs`), saving under a short name and the words of a latest question (`SavedQuestions.cs`), what a copy of a ready-made one starts from (`ReportCopies.cs`), the answer both share (`ReportRunning.cs`), the limits (`ReportLimits.cs`) and the downloads.
 The run log `platform.report_runs` is platform's: identity's account deletion must reach it and cannot reach this domain (a cycle).
 
 ## Dependencies
@@ -33,6 +34,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 | `ClassCounts` | classes | a group's counts added up, and the figures of counts |
 | `Permissions.CanAsync`, `RoleIdAsync` | access | who may share a report; the super admin, who may remove a shared one |
 | `MadeReports` | platform | keeps the reports people make and the questions they asked |
+| `ReportHistory` | platform | records each run of a person, and lists and removes them |
 | `ClassReports.AttendanceAsync` | classes | the attendance of one class or student for the connector: reach, figures and names stay in classes |
 | `ClassReports.RecordAsync`, `ClassCodesAsync` | classes | one student's record for the connector, and the class code of a kept question |
 | `ClassLookups.FindPeopleAsync`, `FindClassesAsync`, `FindMcqsAsync` | classes | the connector's lookups: what is found and which details are shown stay in classes |
@@ -53,8 +55,9 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 - What a made report does not know is refused by name, never left out.
 - A saved made report is found by `ReportFinder` and from there runs as any other, with the reader's access: a new route by key asks it, never `ReportCatalog`. It holds no class ids and no search text (a latest question keeps its search beside the definition, for its owner only); what is stored is `MadeReport.ToJson`, never the body as sent.
 - Renaming or removing a figure key breaks the reports that use it (REP-R71): keep the key, or change the saved definitions in a migration.
-- The run log never holds the search text or the rows.
-- A connector tool runs the code behind the route of the same report (what both need is in `api/domain/`), and its answer writes only the fields named in `features/connector/ToolAnswers.cs`: never `canOpen`, `openedBy`, a teacher's token or another maker's name. Only `student_attendance`, `student_record` (and `run_saved` of a question about a student), `find_people` and `find_classes` name members (they and `find_mcqs` answer only when their run-log row is written); a name, contact detail or anything typed into them goes to no log, run-log row, exception text or saved question.
+- The run log never holds the search text or the rows. The history holds a person's filters, search and dates for that person alone: never the rows, and never in a log.
+- Every way of answering a report to a person records the run (`ReportOpening.KeepRunAsync`): a new one must too.
+- A connector tool runs the code behind the route of the same report (what both need is in `api/domain/`), and its answer writes only the fields named in `features/connector/ToolAnswers.cs` (the history and latest_questions: `api/domain/ReportRuns.cs`): never a row's `canOpen`, `openedBy`, a teacher's token or another maker's name. Only `student_attendance`, `student_record` (and `run_saved` of a question about a student), `find_people` and `find_classes` name members (they and `find_mcqs` answer only when their run-log row is written); a name, contact detail or anything typed into them goes to no log, run-log row, exception text or saved question.
 - A teacher's number leaves only in the answer to `open: true`, after the record is committed; never log it, the text or a name.
 - A `Count` figure counts the items its `Behind` names, so never give a count its own source of truth.
 - A `Figure` is worked out by the source (`ClassFigures` in classes); one that opens must have as many items behind it (`SavedClassReportTests.cs` counts them). Class summary and Conduction answer as `GET /reports/summary` and `/conduction` do, and the Weekly report as `/weekly`, compared over HTTP there.

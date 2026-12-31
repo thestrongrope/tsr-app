@@ -319,6 +319,10 @@ PUT,/saved-reports/{key}/short-name,reporting,create,built
 GET,/report-questions,reporting,create,built
 POST,/report-questions/{key}/save,reporting,create,built
 DELETE,/report-questions/{key},reporting,create,built
+GET,/report-history,reporting,create,built
+GET,/report-history/{key},reporting,create,built
+DELETE,/report-history/{key},reporting,create,built
+DELETE,/report-history/{key}/runs/{id},reporting,create,built
 GET,/saved-reports/{key}/definition,reporting,create,built
 POST,/mcp,reporting,connection,built
 GET,/.well-known/oauth-protected-resource/mcp,identity,public,built

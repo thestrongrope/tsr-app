@@ -98,8 +98,12 @@ internal static class ConnectorTools
         new("ask", "ask", false,
             "Asks a new question over the classes this person may see: any fields and figures, conditions, grouping and order. What was asked is kept among their latest questions, without the answer, and its number is given as question." + Chart + Data,
             [.. Question, Gender, .. Narrowing, Offset], ["columns"], ReadingTools.AskAsync),
-        new("latest_questions", "questions", false, "The questions this person asked before, newest first, each with the number run_saved and save_question take." + Data,
-            [("count", """{"type":"integer","minimum":1,"maximum":200,"description":"How many; 20 when not given"}""")], [], SavedTools.LatestAsync),
+        new("latest_questions", "questions", false,
+            "The reports this person ran and the questions they asked before, in TSR or through an AI app, newest first. Run one again with run_report, its key and the filters of its last run (last) or of an earlier one, "
+            + "giving from and to only when datesChosen is true; run a question about a student with run_saved. An asked question has the number run_saved and save_question take, and holds its level, country and city itself. "
+            + "With key, the runs of that one." + Data,
+            [("count", """{"type":"integer","minimum":1,"maximum":200,"description":"How many; 20 when not given"}"""), ("key", """{"type":"string","description":"The key of an entry, to list its runs"}""")],
+            [], SavedTools.LatestAsync),
         new("save_question", "save", true,
             "Saves a question under a short name, private to this person: give the number of one they asked, or what to ask as for ask. A saved question holds a period in days, never dates or a search; one about a student takes no title and keeps its own period unless days is given." + Data,
             [

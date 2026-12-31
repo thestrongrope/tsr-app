@@ -223,8 +223,12 @@ abstract class AppRoutes {
   static const adminSavedReports = '/admin/reports/saved';
   static const adminMakeReport = '/admin/reports/make';
 
-  /// The person's saved and latest queries (535).
+  /// The person's reports and the history of what they ran (535, 621).
   static const adminMyQueries = '/admin/reports/queries';
+
+  /// The runs of one entry of the history.
+  static String adminReportRunsPath(String key) =>
+      '$adminMyQueries/${Uri.encodeComponent(key)}';
 
   /// The form that makes a report: a new one, a change of [change], or a copy
   /// of [copy].
@@ -235,21 +239,30 @@ abstract class AppRoutes {
         : {'change': ?change, 'copy': ?copy},
   ).toString();
 
-  ///
-  /// A latest query (535) keeps a search and fixed days beside its key; they go
-  /// in the address, so a reload in the browser keeps them.
+  /// A saved report. The chosen filters and days of a run to open again (621)
+  /// go in the address, so a reload in the browser keeps them. Its search does
+  /// not: it was typed and can be a name, and an address can reach analytics.
+  /// Pass it as the `extra` of the push.
   static String adminSavedReportPath(
     String key, {
-    String? search,
+    int? gender,
+    String? level,
+    String? country,
+    String? city,
     String? from,
     String? to,
   }) {
     final path = '$adminSavedReports/${Uri.encodeComponent(key)}';
-    if (search == null && from == null && to == null) return path;
-    return Uri(
-      path: path,
-      queryParameters: {'search': ?search, 'from': ?from, 'to': ?to},
-    ).toString();
+    final filters = {
+      'gender': ?gender?.toString(),
+      'level': ?level,
+      'country': ?country,
+      'city': ?city,
+      'from': ?from,
+      'to': ?to,
+    };
+    if (filters.isEmpty) return path;
+    return Uri(path: path, queryParameters: filters).toString();
   }
 
   /// The rows behind one figure, with the filters on screen: a figure of
@@ -691,6 +704,7 @@ abstract class RouteNames {
   static const adminSavedReport = 'adminSavedReport';
   static const adminMakeReport = 'adminMakeReport';
   static const adminMyQueries = 'adminMyQueries';
+  static const adminReportRuns = 'adminReportRuns';
   static const adminSavedReportRows = 'adminSavedReportRows';
   static const adminQuranLeaderboard = 'adminQuranLeaderboard';
   static const adminRegistrations = 'adminRegistrations';

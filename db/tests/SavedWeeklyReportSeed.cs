@@ -59,7 +59,7 @@ internal static class SavedWeeklyWorld
     {
         await MembershipTestKit.ResetAsync();
         await TestDatabase.ExecuteAsync(
-            "truncate platform.report_runs restart identity; truncate platform.outbox, assessment.spot_quiz_responses, assessment.spot_quiz_questions, assessment.spot_quizzes, assessment.standard_mcqs, "
+            "truncate platform.report_runs restart identity; truncate platform.report_history restart identity; truncate platform.outbox, assessment.spot_quiz_responses, assessment.spot_quiz_questions, assessment.spot_quizzes, assessment.standard_mcqs, "
             + "classes.class_attendance, classes.class_sessions, classes.class_schedules, classes.class_students, classes.classes restart identity cascade; "
             + "truncate access.class_access_rule_conditions, access.class_access_rules, access.user_permissions restart identity cascade");
         await SeedReadersAsync();
