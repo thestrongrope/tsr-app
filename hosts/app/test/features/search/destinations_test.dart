@@ -33,6 +33,14 @@ void main() {
   searchCoversTheLinkedScreens();
   quizAdminIsFoundOnlyByAQuizAdmin();
 
+  test('Teams is found only by whoever manages teams (issue 200)', () {
+    final may = _find('teams', _holds(['teams:manage:ladies']));
+
+    expect(_titles(may), ['Teams']);
+    expect(may.single.target, AppRoutes.adminTeams);
+    expect(_find('teams', _holds(['reports:read:all'])), isEmpty);
+  });
+
   test('registrations are found only by whoever may read them', () {
     final may = _find('regis', _holds(['registrations:read:gender']));
     final mayNot = _find('regis', _holds(['reports:read:gender']));
@@ -219,6 +227,7 @@ void main() {
       AppRoutes.adminQuiz,
       AppRoutes.adminClassAccess,
       AppRoutes.adminEnrolByToken,
+      AppRoutes.adminTeams,
       AppRoutes.adminStudentMatrix,
       AppRoutes.adminNotifications,
       AppRoutes.adminSyllabus,

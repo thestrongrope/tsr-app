@@ -194,6 +194,15 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminPlaceRegistrants,
           ),
+        if (capabilities.canManageTeams)
+          const _AdminTool(
+            keyName: 'teams',
+            title: 'Teams',
+            description: 'Teams and who belongs to them',
+            icon: Icons.diversity_3_outlined,
+            color: AppTheme.primaryGreen,
+            route: AppRoutes.adminTeams,
+          ),
         if (capabilities.canManageTeachers)
           const _AdminTool(
             title: 'Teachers',

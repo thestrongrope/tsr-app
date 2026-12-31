@@ -110,6 +110,8 @@ import '../../features/connected_apps/screens/connect_screen.dart';
 import '../../features/connected_apps/screens/connected_apps_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
+import '../../features/teams/screens/my_teams_screen.dart';
+import '../../features/teams/screens/teams_screen.dart';
 import '../services/app_analytics.dart';
 
 /// Navigator keys for managing navigation stack
@@ -423,6 +425,7 @@ String? _handleRedirect(
         final hasClassEvents = capabilities.canManageClassEvents;
         final hasSyllabus = capabilities.canUpdateSyllabus;
         final hasSyllabusCopies = capabilities.canManageSyllabusCopies;
+        final hasTeams = capabilities.canManageTeams;
         final hasReports = capabilities.canReadReports;
         final hasDeactivated = capabilities.canManageDeactivatedClasses;
         final hasMissingDetails = capabilities.canListClassesMissingDetails;
@@ -511,6 +514,11 @@ String? _handleRedirect(
         } else if (currentLocation == AppRoutes.adminDeactivatedClasses) {
           if (!hasDeactivated) {
             debugPrint('🚫 No deactivated-classes permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminTeams) {
+          if (!hasTeams) {
+            debugPrint('🚫 No teams:manage permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
         } else if (currentLocation == AppRoutes.adminSyllabusCopies) {
@@ -1341,6 +1349,11 @@ List<RouteBase> buildRoutes(
                       const SyllabusCopiesAdminScreen(),
                 ),
                 GoRoute(
+                  path: 'teams',
+                  name: RouteNames.adminTeams,
+                  builder: (context, state) => const TeamsScreen(),
+                ),
+                GoRoute(
                   path: 'deactivated-classes',
                   name: RouteNames.adminDeactivatedClasses,
                   builder: (context, state) => const DeactivatedClassesScreen(),
@@ -1763,6 +1776,11 @@ List<RouteBase> buildRoutes(
               path: AppRoutes.myParents,
               name: RouteNames.myParents,
               builder: (context, state) => const MyParentsScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.myTeams,
+              name: RouteNames.myTeams,
+              builder: (context, state) => const MyTeamsScreen(),
             ),
             GoRoute(
               path: AppRoutes.connectedApps,

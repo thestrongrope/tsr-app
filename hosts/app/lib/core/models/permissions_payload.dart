@@ -191,7 +191,8 @@ class PermissionsPayload {
       canReviewFeedback ||
       canManageParentLinks ||
       canReadSearchReport ||
-      canManageSyllabusCopies;
+      canManageSyllabusCopies ||
+      canManageTeams;
 
   bool get canBroadcast => can('notifications:broadcast');
 
@@ -228,6 +229,10 @@ class PermissionsPayload {
   /// may fulfil and decline hard copy requests. The server narrows which.
   bool get canManageSyllabusCopies =>
       _heldScopes('syllabus-copies:manage').isNotEmpty;
+
+  /// Holds `teams:manage` for any side: may manage teams and their members.
+  /// The server narrows which side.
+  bool get canManageTeams => _heldScopes('teams:manage').isNotEmpty;
 
   /// Holds `quran-leaderboard:read` in any scope (a gender admin holds it for
   /// their gender; the server narrows what they see).

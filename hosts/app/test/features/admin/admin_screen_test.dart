@@ -237,6 +237,30 @@ void main() {
     expect(find.byKey(const ValueKey('classes-missing-details')), findsNothing);
   });
 
+  testWidgets('only whoever manages teams sees the Teams card (issue 200)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const card = ValueKey('teams');
+    for (final scope in ['all', 'gents', 'ladies']) {
+      await _pump(
+        tester,
+        const AdminScreen(),
+        _FixedPermissions(['teams:manage:$scope']),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(card), findsOneWidget, reason: scope);
+      expect(find.text('People'), findsOneWidget, reason: scope);
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    await _pump(tester, const AdminScreen(), _FixedPermissions(superAdmin));
+    await tester.pumpAndSettle();
+    expect(find.byKey(card), findsNothing);
+  });
+
   testWidgets('only whoever handles hard copy requests sees that card', (
     tester,
   ) async {

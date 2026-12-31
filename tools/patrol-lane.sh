@@ -79,6 +79,7 @@ PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
 PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
 PATROL_TEACH_COORDINATOR="db/synthetic/patrol-teach-coordinator.sql"
 PATROL_MCQ_AFTER_FORM="db/synthetic/patrol-mcq-after-form.sql"
+PATROL_TEAMS="db/synthetic/patrol-teams.sql"
 FEED_WAIT_SECONDS=90
 
 # shellcheck disable=SC1091
@@ -221,6 +222,12 @@ load_patrol_syllabus_copies() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_SYLLABUS_COPIES" > /dev/null
 }
 
+# One invented team, for the My teams journey only (issue 200): the persona member and coordinator are in it.
+load_patrol_teams() {
+  [ "${TSR_PATROL_JOURNEY:-}" = persona_member_my_teams_test.dart ] || return 0
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEAMS" > /dev/null
+}
+
 # The invented event calendar, for the event calendar journey (issue 407).
 load_patrol_event_calendar() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_EVENT_CALENDAR" > /dev/null
@@ -327,6 +334,7 @@ YML
     load_patrol_dec21_pieces
     load_patrol_missing_details
     load_patrol_syllabus_copies
+    load_patrol_teams
     load_patrol_report_rows
     load_patrol_notification_history
     load_patrol_teach_coordinator

@@ -1,0 +1,69 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/skeleton_box.dart';
+import '../models/teams.dart';
+
+/// Where a list of cards will be, while it loads.
+class TeamsLoading extends StatelessWidget {
+  const TeamsLoading({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < 3; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppTheme.spacingMD),
+          child: SkeletonBox(height: 84, radius: AppTheme.radiusLG),
+        ),
+    ],
+  );
+}
+
+/// Asks before a change that ends something. True only for [action].
+Future<bool> confirmTeamChange(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(child: Text(body)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Back'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// One of the three positions, or null when the member goes back.
+Future<TeamPosition?> choosePosition(
+  BuildContext context, {
+  required String title,
+  TeamPosition? current,
+}) => showDialog<TeamPosition>(
+  context: context,
+  builder: (context) => SimpleDialog(
+    title: Text(title),
+    children: [
+      for (final position in TeamPosition.values)
+        SimpleDialogOption(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          onPressed: () => Navigator.pop(context, position),
+          child: Text(
+            position == current ? '${position.label} (now)' : position.label,
+          ),
+        ),
+    ],
+  ),
+);
