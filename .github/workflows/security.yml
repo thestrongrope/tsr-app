@@ -1,0 +1,114 @@
+# Checks a release for security faults before it is merged into main, and once a week what is already released.
+#
+# GitHub skips a pull request's workflows when its last commit says [skip ci], as the merges into develop do. So a release starts this one by hand
+# (docs/release.md, step 3): gh workflow run security.yml --ref develop. The result shows on the release pull request, whose last commit it ran on.
+#
+# It stops a release for two things only: a secret in the history that .gitleaksignore does not name, and a high or critical fault, with a fix available,
+# in a package or in one of our seven images. What Semgrep and zizmor find goes to the repository's Security tab, which only its maintainers see, and stops nothing.
+# Beside this, GitHub itself runs CodeQL, Dependabot alerts and secret scanning (the repository's settings).
+#
+# The weekly run (on develop, the default branch) also scans the published images, because a fault can be found in code that did not change;
+# a failed run is the notice (GitHub mails the owner). The repository is public, so its logs are too: Gitleaks hides the values it finds.
+# Every scanner is a container named by its digest and gets no secret; every action is pinned to a commit.
+name: security
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for secrets in the whole history
+        run: tools/security/gitleaks.sh
+
+  packages:
+    name: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the lock files (Flutter, npm, Python, iOS)
+        run: tools/security/trivy.sh "$PWD" fs /scan
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+      # .NET has no lock files here, so its own audit is asked: NU1903 is a high fault, NU1904 a critical one.
+      - name: Audit the .NET packages
+        run: dotnet restore TsrApp.slnx -p:NuGetAuditMode=all -p:NuGetAuditLevel=high -warnaserror:NU1903,NU1904
+
+  code:
+    name: code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the code (Semgrep) and the workflows (zizmor)
+        run: tools/security/code.sh "$RUNNER_TEMP"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/semgrep.sarif
+          category: semgrep
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/zizmor.sarif
+          category: zizmor
+
+  # Builds and scans the seven images of the release and publishes none (images.yml publishes on a push to main only). The write right is what that
+  # workflow's job asks for; without it GitHub refuses the call.
+  images:
+    name: images
+    if: github.event_name != 'schedule'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+
+  published:
+    name: published images
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the images production runs
+        run: |
+          failed=""
+          mapfile -t images < <(grep -oE 'ghcr\.io/thestrongrope/tsr-app/[a-z-]+' docker-compose.yml | sort -u)
+          test "${#images[@]}" -gt 0
+          for image in "${images[@]}"; do
+            echo "== $image"
+            tools/security/trivy.sh "$(mktemp -d)" image --image-src remote --platform linux/amd64 "$image:latest" || failed="$failed $image"
+          done
+          test -z "$failed" || { echo "Faults with a fix, or a scan that failed:$failed" >&2; exit 1; }

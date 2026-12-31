@@ -1,0 +1,14 @@
+# Findings of Gitleaks that are no secrets. One fingerprint a line; tools/security/gitleaks.sh says when to add one.
+# Firebase client keys: they ship inside the app and are public.
+ddecda70f0535cf19ce402bca0a410f3bee91e0b:hosts/app/android/app/google-services.json:gcp-api-key:31
+ddecda70f0535cf19ce402bca0a410f3bee91e0b:hosts/app/android/app/google-services.json:gcp-api-key:99
+ddecda70f0535cf19ce402bca0a410f3bee91e0b:hosts/app/lib/firebase_options.dart:gcp-api-key:52
+ddecda70f0535cf19ce402bca0a410f3bee91e0b:hosts/app/lib/firebase_options.dart:gcp-api-key:62
+ddecda70f0535cf19ce402bca0a410f3bee91e0b:hosts/app/lib/firebase_options.dart:gcp-api-key:69
+# Made-up test values.
+34646f4542af86f656336ee708c891762d2d8c98:tools/data-load/test/prove-quiz-state.sh:generic-api-key:18
+8d20d2291c4a157e11f5db3e1d89e8c75d856d81:domains/classes/api/domain/ReportApiKey.Tests.cs:generic-api-key:9
+e2fc8f318b171f89fd9722828a40b20d52c3d2c1:db/tests/AppConnectionTests.cs:jwt:252
+# Settings read from the environment, no value.
+3a5ac2f8e6604cc9adf686b5774d226b5c367368:docker-compose.dev.yml:curl-auth-user:135
+8421ae0151eefd1d62905a3a3174d0ce47ac30cf:docker-compose.yml:curl-auth-user:93
