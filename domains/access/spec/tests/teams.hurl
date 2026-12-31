@@ -119,6 +119,7 @@ jsonpath "$.detail" == "You cannot manage teams"
 
 POST {{base_url}}/admin/teams/{{inner}}/close
 Authorization: {{auth_grants_932004}}
+{}
 HTTP 403
 
 # TC-R7-01: a holder of one side does not see the other side's team, and cannot create one there.
@@ -166,18 +167,21 @@ HTTP 404
 # Remove and close.
 POST {{base_url}}/admin/teams/{{inner}}/members/932005/remove
 Authorization: {{auth_grants_932002}}
+{}
 HTTP 200
 [Asserts]
 jsonpath "$.team.members" count == 1
 
 POST {{base_url}}/admin/teams/{{inner}}/close
 Authorization: {{auth_grants_932002}}
+{}
 HTTP 200
 [Asserts]
 jsonpath "$.closed" == true
 
 POST {{base_url}}/admin/teams/{{inner}}/close
 Authorization: {{auth_grants_932002}}
+{}
 HTTP 409
 [Asserts]
 jsonpath "$.detail" == "This team is closed"
