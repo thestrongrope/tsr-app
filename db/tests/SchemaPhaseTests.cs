@@ -27,6 +27,7 @@ public sealed class SchemaPhaseTests
         "assessment.competitions", "assessment.competition_episodes", "assessment.competition_questions",
         "assessment.competition_entries", "assessment.competition_winners", "assessment.competition_left_out",
         "assessment.competition_pictures", "assessment.competition_themes", "assessment.competition_theme_pictures",
+        "access.teams", "access.team_members", "access.team_changes",
     ];
 
     private const string History = "__ef_migrations_history";

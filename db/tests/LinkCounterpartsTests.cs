@@ -104,6 +104,9 @@ public sealed class LinkCounterpartsTests
         // A revoked named grant still blocks.
         new("access.v_link_blockers", "user_permissions.user_id",
             $"insert into access.user_permissions (user_id, permission, granted_at, revoked_at) values ({MemberUserId}, (select name from access.permissions order by name limit 1), now(), now())"),
+        // TC-LINK-01. An ended team membership still blocks, as a revoked grant does.
+        new("access.v_link_blockers", "team_members.token",
+            $"with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id) insert into access.team_members (team_id, token, position, added_by, ended_at, ended_by) select id, {Member}, 'member', 1, now(), 1 from t"),
         new("notifications.v_link_blockers", "user_devices.token",
             $"insert into notifications.user_devices (token, device_id, last_accessed_at, registered_at) values ({Member}, 'link-test-device', now(), now())"),
         new("notifications.v_link_blockers", "member_event_settings.user_id",
@@ -132,6 +135,8 @@ public sealed class LinkCounterpartsTests
         delete from membership.students where token_no = {Member};
         delete from access.class_access_rules where token = {Member};
         delete from access.user_permissions where user_id = {MemberUserId};
+        delete from access.team_members where token = {Member};
+        delete from access.teams where name = 'link test';
         delete from notifications.user_devices where token = {Member};
         delete from notifications.member_event_settings where user_id = {MemberUserId};
         delete from platform.feedback where user_id = {MemberUserId};

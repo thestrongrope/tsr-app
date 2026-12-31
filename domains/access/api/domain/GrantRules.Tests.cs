@@ -21,6 +21,8 @@ public sealed class GrantRulesTests
         new("syllabus-copies:manage:all", "Hard copies, every class"),
         new("syllabus-copies:manage:assigned", "Hard copies, assigned classes"),
         new("syllabus-copies:request:taught", "Ask for hard copies"),
+        new("teams:manage:gents", "Gents teams"),
+        new("teams:manage:ladies", "Ladies teams"),
     ];
 
     [Test]
@@ -28,7 +30,7 @@ public sealed class GrantRulesTests
     {
         var grantable = GrantRules.Grantable(Catalog, []);
 
-        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "reports:read:all", "syllabus-copies:manage:all", "syllabus-copies:manage:assigned")));
+        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "reports:read:all", "syllabus-copies:manage:all", "syllabus-copies:manage:assigned", "teams:manage:gents", "teams:manage:ladies")));
     }
 
     [Test]
@@ -36,7 +38,7 @@ public sealed class GrantRulesTests
     {
         var grantable = GrantRules.Grantable(Catalog, ["reports:read:all"]);
 
-        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "syllabus-copies:manage:all", "syllabus-copies:manage:assigned")));
+        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "syllabus-copies:manage:all", "syllabus-copies:manage:assigned", "teams:manage:gents", "teams:manage:ladies")));
     }
 
     [Test]
@@ -47,6 +49,16 @@ public sealed class GrantRulesTests
         Assert.That(GrantRules.ReachOf("odd:name:other"), Is.Empty);
     }
 
+    // TC-R7-02
+    [Test]
+    public void The_two_side_scopes_read_as_their_side()
+    {
+        Assert.That(GrantRules.ReachOf("teams:manage:gents"), Is.EqualTo("Gents teams only"));
+        Assert.That(GrantRules.ReachOf("teams:manage:ladies"), Is.EqualTo("Ladies teams only"));
+    }
+
+    [TestCase("teams:manage:gents", null)]
+    [TestCase("teams:manage:ladies", null)]
     [TestCase("classes:read:all", null)]
     [TestCase("reports:read:all", 409)]
     [TestCase("permissions:manage:all", 409)]

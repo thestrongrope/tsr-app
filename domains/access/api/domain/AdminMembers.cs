@@ -76,10 +76,11 @@ internal static partial class AdminMembers
     }
 
     /// <summary>LIKE pattern of a typed term: lower case, with ! as the escape so a typed % or _ matches itself.</summary>
-    private static string LikePattern(string term) =>
+    public static string LikePattern(string term) =>
         "%" + term.ToLowerInvariant().Replace("!", "!!", StringComparison.Ordinal).Replace("%", "!%", StringComparison.Ordinal).Replace("_", "!_", StringComparison.Ordinal) + "%";
 
-    private static long TokenOfTerm(string term) =>
+    /// <summary>The member number a typed term is, or -1.</summary>
+    public static long TokenOfTerm(string term) =>
         Digits().IsMatch(term) && long.TryParse(term, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : -1;
 
     /// <summary>The grant screen's search: name, token, email or mobile; fewer than two characters finds nobody. Name and token only come back.</summary>

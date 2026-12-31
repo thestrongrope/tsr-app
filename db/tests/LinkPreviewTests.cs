@@ -27,6 +27,8 @@ public sealed class LinkPreviewTests
         ("students.token_no", "insert into membership.students (token_no) values (@T)"),
         ("class_access_rules.token", "insert into access.class_access_rules (token, gender, note, revoked_at) values (@T, 1, 'link test', now())"),
         ("user_permissions.user_id", "insert into access.user_permissions (user_id, permission, granted_at, revoked_at) values (@U, (select name from access.permissions order by name limit 1), now(), now())"),
+        // TC-LINK-01
+        ("team_members.token", "with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id) insert into access.team_members (team_id, token, position, added_by) select id, @T, 'member', 1 from t"),
         ("user_devices.token", "insert into notifications.user_devices (token, device_id, last_accessed_at, registered_at) values (@T, 'link-test-device', now(), now())"),
         ("member_event_settings.user_id", "insert into notifications.member_event_settings (user_id, class_id, event_key, muted, deleted_for_me, client_updated_at, server_updated_at, device_key) values (@U, 1, 'link-test', 0, 0, now(), now(), 'link-test-device')"),
         ("feedback.user_id", "insert into platform.feedback (user_id, client_id, message) values (@U, 'link-test-client', 'link test')"),
@@ -340,7 +342,7 @@ public sealed class LinkPreviewTests
     }
 
     [Test]
-    public void The_blocker_cases_are_the_thirteen_view_sources_and_the_two_teacher_keys() => Assert.That(Blockers, Has.Length.EqualTo(15));
+    public void The_blocker_cases_are_the_fourteen_view_sources_and_the_two_teacher_keys() => Assert.That(Blockers, Has.Length.EqualTo(16));
 
     [TestCase("1", 2, true)]
     [TestCase("Male", 2, true)]

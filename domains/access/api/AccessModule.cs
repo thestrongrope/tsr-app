@@ -8,6 +8,15 @@ using Tsr.Access.Api.Features.AdminPermissionGrant;
 using Tsr.Access.Api.Features.AdminPermissionMember;
 using Tsr.Access.Api.Features.AdminPermissionMembers;
 using Tsr.Access.Api.Features.AdminPermissionRevoke;
+using Tsr.Access.Api.Features.AdminTeamClose;
+using Tsr.Access.Api.Features.AdminTeamCreate;
+using Tsr.Access.Api.Features.AdminTeamMemberAdd;
+using Tsr.Access.Api.Features.AdminTeamMemberPosition;
+using Tsr.Access.Api.Features.AdminTeamMemberRemove;
+using Tsr.Access.Api.Features.AdminTeamPeople;
+using Tsr.Access.Api.Features.AdminTeamPerson;
+using Tsr.Access.Api.Features.AdminTeamUpdate;
+using Tsr.Access.Api.Features.AdminTeams;
 using Tsr.Access.Api.Features.ClassAccessGrant;
 using Tsr.Access.Api.Features.ClassAccessMember;
 using Tsr.Access.Api.Features.ClassAccessMembers;
@@ -16,6 +25,7 @@ using Tsr.Access.Api.Features.ClassAccessPreview;
 using Tsr.Access.Api.Features.ClassAccessRevoke;
 using Tsr.Access.Api.Features.MePermission;
 using Tsr.Access.Api.Features.MePermissions;
+using Tsr.Access.Api.Features.MeTeams;
 using Tsr.Access.Api.Features.UserPermissions;
 using Tsr.Shared.Api;
 
@@ -82,6 +92,16 @@ public static class AccessModule
         routes.MapClassAccessPreview();
         routes.MapClassAccessGrant();
         routes.MapClassAccessRevoke();
+        routes.MapAdminTeams();
+        routes.MapAdminTeamCreate();
+        routes.MapAdminTeamUpdate();
+        routes.MapAdminTeamClose();
+        routes.MapAdminTeamPeople();
+        routes.MapAdminTeamPerson();
+        routes.MapAdminTeamMemberAdd();
+        routes.MapAdminTeamMemberPosition();
+        routes.MapAdminTeamMemberRemove();
+        routes.MapMeTeams();
         return routes;
     }
 }

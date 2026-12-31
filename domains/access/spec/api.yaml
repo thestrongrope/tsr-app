@@ -6,7 +6,7 @@ info:
     The access domain's routes: what the signed-in member may do. Words: glossary.md. Behaviour: tests/
     (run against any base URL, on PHP and on the new API alike). Forward compatible: add fields freely, never remove
     or change one without the release process. Every error body is {"detail": "..."}.
-    The three /me routes need a sign-in and no permission (a member sees their own answer); the /admin routes need permissions:manage or class-access:manage.
+    The /me routes need a sign-in and no permission (a member sees their own answer); the /admin routes need permissions:manage, class-access:manage or teams:manage.
     Every response of a request whose sign-in passed, on these routes and on every other domain's, carries the header
     X-Permissions-Revision (components.headers.PermissionsRevision): success, 304, a download and the route's own refusals alike.
     A request refused at sign-in (401, and the 403 and 404 of the sign-in itself) and a route without sign-in carry none.
@@ -417,6 +417,258 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  /me/teams:
+    get:
+      operationId: getMyTeams
+      summary: The caller's present teams, their position, and the other members' names and positions (no member number)
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: Teams by gender, then name; empty when the caller is in none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [teams]
+                properties:
+                  teams:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, gender, position, members]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        gender: { $ref: "#/components/schemas/Gender" }
+                        position: { $ref: "#/components/schemas/Position" }
+                        members:
+                          type: array
+                          description: The other members
+                          items:
+                            type: object
+                            required: [name, position]
+                            properties:
+                              name: { type: string }
+                              position: { $ref: "#/components/schemas/Position" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /admin/teams:
+    get:
+      operationId: listTeams
+      summary: The genders the caller reaches and their present teams
+      description: |
+        Needs teams:manage (403 "You cannot manage teams"), at scope all (both sides), gents or ladies. Every /admin/teams route answers for the caller's sides only:
+        a team on the other side answers exactly as an unknown one (404 "Team not found").
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: Teams by gender, name, id; members coordinators first, then data administrators, then members, each by name, then number
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [genders, teams]
+                properties:
+                  genders: { type: array, items: { $ref: "#/components/schemas/Gender" } }
+                  teams: { type: array, items: { $ref: "#/components/schemas/Team" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createTeam
+      summary: Make a team
+      description: 403 "You cannot manage teams on that side" for a gender outside the reach; 422 for a bad name, gender or parent (a present team of the same gender).
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, gender]
+              properties:
+                name: { type: string, description: "Trimmed, 1 to 100 code points" }
+                gender: { $ref: "#/components/schemas/Gender" }
+                parent_id: { type: [integer, "null"] }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}:
+    patch:
+      operationId: updateTeam
+      summary: Rename, change the parent or the side
+      description: |
+        parent_id null clears it; an absent field is unchanged; none of the three is 422. A gender change needs the new side in the reach (403), a team that never had a member
+        (409 "The side cannot change once the team has had members"), and no parent or child of the other gender (422). A parent cannot be the team or one below it (422). 409 "This team is closed".
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                gender: { $ref: "#/components/schemas/Gender" }
+                parent_id: { type: [integer, "null"] }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}/close:
+    post:
+      operationId: closeTeam
+      summary: End every membership and close the team (it is not opened again); teams below it show no parent
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Closed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: { type: boolean }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /admin/teams/people:
+    get:
+      operationId: searchTeamPeople
+      summary: Find members of either gender by name or member number; no phone, email address or class name
+      description: Under two characters after trimming finds nobody. At most 20. Present teams on the caller's sides only; codes of active classes.
+      security:
+        - memberToken: []
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: People by name, then number
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people]
+                properties:
+                  people: { type: array, items: { $ref: "#/components/schemas/TeamPerson" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/teams/people/{token}:
+    get:
+      operationId: getTeamPerson
+      summary: One person and all their teams on the caller's sides, present first, then the newest ended
+      security:
+        - memberToken: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The person and their memberships
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [person, history]
+                properties:
+                  person: { $ref: "#/components/schemas/TeamPerson" }
+                  history:
+                    type: array
+                    items:
+                      type: object
+                      required: [team_id, team_name, gender, position, added_at, ended_at, team_closed]
+                      properties:
+                        team_id: { type: integer }
+                        team_name: { type: string }
+                        gender: { $ref: "#/components/schemas/Gender" }
+                        position: { $ref: "#/components/schemas/Position" }
+                        added_at: { type: string, format: date-time }
+                        ended_at: { type: [string, "null"], format: date-time }
+                        team_closed: { type: boolean }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}/members:
+    post:
+      operationId: addTeamMember
+      summary: Add a member to a team
+      description: 404 "Member not found"; 409 "They are already in this team."; 422 for token 0 (the shared guest number) or an unknown position.
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, position]
+              properties:
+                token: { type: integer }
+                position: { $ref: "#/components/schemas/Position" }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}/members/{token}:
+    patch:
+      operationId: changeTeamPosition
+      summary: Change a member's position (the same position changes nothing)
+      description: 404 "They are not in this team".
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: token, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [position]
+              properties:
+                position: { $ref: "#/components/schemas/Position" }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /admin/teams/{id}/members/{token}/remove:
+    post:
+      operationId: removeTeamMember
+      summary: End a membership (the record stays)
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: token, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Team" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 components:
   headers:
     PermissionsRevision:
@@ -430,6 +682,15 @@ components:
       scheme: bearer
       description: A Firebase ID token (identity verifies it)
   responses:
+    Team:
+      description: The team as the list shows it
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [team]
+            properties:
+              team: { $ref: "#/components/schemas/Team" }
     Problem:
       description: "{\"detail\": \"...\"}; 403 may add deletion_status"
       content:
@@ -497,6 +758,50 @@ components:
                   saved: { type: boolean }
               - { $ref: "#/components/schemas/ClassAccessView" }
   schemas:
+    Gender: { type: integer, enum: [1, 2], description: "1 gents, 2 ladies" }
+    Position: { type: string, enum: [coordinator, data_administrator, member] }
+    Team:
+      type: object
+      required: [id, name, gender, parent, has_had_members, members]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        gender: { $ref: "#/components/schemas/Gender" }
+        parent:
+          type: [object, "null"]
+          description: Null when there is none or it is closed
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        has_had_members: { type: boolean, description: "Any membership ever: the side can then not change" }
+        members:
+          type: array
+          items:
+            type: object
+            required: [token, name, position]
+            properties:
+              token: { type: integer }
+              name: { type: string }
+              position: { $ref: "#/components/schemas/Position" }
+    TeamPerson:
+      type: object
+      required: [token, name, city, attends, teaches, teams]
+      properties:
+        token: { type: integer }
+        name: { type: string }
+        city: { type: [string, "null"] }
+        attends: { type: array, items: { type: string }, description: Codes of the active classes they attend }
+        teaches: { type: array, items: { type: string }, description: Codes of the active classes they teach }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [team_id, team_name, gender, position]
+            properties:
+              team_id: { type: integer }
+              team_name: { type: string }
+              gender: { $ref: "#/components/schemas/Gender" }
+              position: { $ref: "#/components/schemas/Position" }
     ClassAccessDraft:
       type: object
       required: [conditions]

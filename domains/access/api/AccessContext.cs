@@ -5,7 +5,7 @@ namespace Tsr.Access.Api;
 
 /// <summary>
 /// access's tables, schema "access": the roles, the permission catalog, what each role grants, named grants to
-/// one user, each user's role, and the class access rules. Column names follow PHP's, so the data move is a copy.
+/// one user, each user's role, the class access rules, and the teams with their members and changes. Column names follow PHP's, so the data move is a copy.
 /// </summary>
 internal sealed class AccessContext(DbContextOptions<AccessContext> options) : TsrDbContext(options, SchemaName)
 {
@@ -25,8 +25,16 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
 
     public DbSet<ClassAccessRuleCondition> ClassAccessRuleConditions => Set<ClassAccessRuleCondition>();
 
+    public DbSet<Team> Teams => Set<Team>();
+
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+
+    public DbSet<TeamChange> TeamChanges => Set<TeamChange>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
+        ConfigureTeams(modelBuilder);
+
         modelBuilder.Entity<Role>(role =>
         {
             role.Property(r => r.Id).ValueGeneratedNever();
@@ -95,6 +103,105 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
             });
         });
     }
+
+    // *_by are user ids and token a member number: another domain's table is never referenced by a foreign key.
+    private static void ConfigureTeams(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Team>(team =>
+        {
+            team.Property(t => t.Name).HasMaxLength(100);
+            team.Property(t => t.CreatedAt).HasDefaultValueSql("now()");
+            team.HasOne<Team>().WithMany().HasForeignKey(t => t.ParentId).OnDelete(DeleteBehavior.Restrict);
+            team.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_teams_gender", "gender in (1, 2)");
+                t.HasCheckConstraint("ck_teams_name_filled", "name <> ''");
+            });
+        });
+
+        // A membership is a row that ends (ended_at), never one that is deleted, but for the deletion of an account.
+        modelBuilder.Entity<TeamMember>(member =>
+        {
+            member.Property(m => m.Position).HasMaxLength(20);
+            member.Property(m => m.AddedAt).HasDefaultValueSql("now()");
+            member.HasOne<Team>().WithMany().HasForeignKey(m => m.TeamId).OnDelete(DeleteBehavior.Restrict);
+            member.HasIndex(m => new { m.TeamId, m.Token }).IsUnique().HasFilter("ended_at is null").HasDatabaseName("uq_team_members_live");
+            member.HasIndex(m => m.TeamId).HasDatabaseName("idx_team_members_team");
+            member.HasIndex(m => m.Token).HasDatabaseName("idx_team_members_token");
+            member.ToTable(t => t.HasCheckConstraint("ck_team_members_position", "position in ('coordinator', 'data_administrator', 'member')"));
+        });
+
+        modelBuilder.Entity<TeamChange>(change =>
+        {
+            change.Property(c => c.Change).HasMaxLength(20);
+            change.Property(c => c.OldValue).HasMaxLength(100);
+            change.Property(c => c.NewValue).HasMaxLength(100);
+            change.Property(c => c.ChangedAt).HasDefaultValueSql("now()");
+            change.HasOne<Team>().WithMany().HasForeignKey(c => c.TeamId).OnDelete(DeleteBehavior.Restrict);
+            change.HasIndex(c => c.TeamId).HasDatabaseName("idx_team_changes_team");
+            change.HasIndex(c => c.Token).HasDatabaseName("idx_team_changes_token");
+            change.ToTable(t => t.HasCheckConstraint(
+                "ck_team_changes_change",
+                "change in ('created', 'renamed', 'parent_changed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed')"));
+        });
+    }
+}
+
+internal sealed class Team
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public int Gender { get; set; }
+
+    public int? ParentId { get; set; }
+
+    public int CreatedBy { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int? ClosedBy { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
+internal sealed class TeamMember
+{
+    public int Id { get; set; }
+
+    public int TeamId { get; set; }
+
+    public int Token { get; set; }
+
+    public string Position { get; set; } = string.Empty;
+
+    public int AddedBy { get; set; }
+
+    public DateTimeOffset AddedAt { get; set; }
+
+    public int? EndedBy { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+}
+
+internal sealed class TeamChange
+{
+    public int Id { get; set; }
+
+    public int TeamId { get; set; }
+
+    public int? Token { get; set; }
+
+    public string Change { get; set; } = string.Empty;
+
+    public string? OldValue { get; set; }
+
+    public string? NewValue { get; set; }
+
+    public int ChangedBy { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
 }
 
 internal sealed class Role

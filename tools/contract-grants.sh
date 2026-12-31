@@ -7,6 +7,7 @@
 # Preparation: the synthetic guard (test side), then the fixture pair (db/synthetic/grants-fixtures.sql, tools/parity-php/grants-fixtures.sql: members 925001 to 925084, classes 98501 to 98506,
 # rows 9750001 and up; the header says who is who), which first deletes every grant and rule a run created for those tokens, then one token per signed-in fixture member in
 # <vars folder>/grants.vars (test) or build/parity-php/grants.vars (parity) as auth_grants_<token>=Bearer ... Files named *-new-api.hurl hold cases PHP gets wrong; they run on the new API only.
+# spec/tests/teams.hurl (teams, issue 200; PHP has no such routes) runs on the test side only, after db/synthetic/teams-fixtures.sql (members 932001 to 932005).
 # No two files change the same member (Hurl runs files in parallel). Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
 
@@ -40,10 +41,12 @@ case "$SIDE" in
     export TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT"
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/grants-fixtures.sql
+    test_sql < db/synthetic/teams-fixtures.sql
+    TOKENS+=(932001 932002 932003 932004 932005)
     # Files named *-php-only.hurl pin what only PHP does (the new API is stricter by the owner's decision); they run on PHP only.
     KEPT=()
     for f in "${FILES[@]}"; do case "$f" in *-php-only.hurl) ;; *) KEPT+=("$f") ;; esac; done
-    FILES=("${KEPT[@]}")
+    FILES=("${KEPT[@]}" domains/access/spec/tests/teams.hurl)
     MINT="tools/dev-auth/mint-token.sh"
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/grants.vars" ;;
