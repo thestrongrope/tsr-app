@@ -20,6 +20,22 @@ class TeamsLoading extends StatelessWidget {
   );
 }
 
+/// The name of a team or a group on its card.
+class CardName extends StatelessWidget {
+  const CardName(this.name, {super.key});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    name,
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: AppTheme.darkText,
+    ),
+  );
+}
+
 /// Asks before a change that ends something. True only for [action].
 Future<bool> confirmTeamChange(
   BuildContext context, {

@@ -203,7 +203,7 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with BusyWrites {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(group.name, style: Theme.of(context).textTheme.titleMedium),
+          CardName(group.name),
           Text(
             group.teams.isEmpty
                 ? 'No teams'
@@ -235,7 +235,7 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with BusyWrites {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(team.name, style: Theme.of(context).textTheme.titleMedium),
+            CardName(team.name),
             Text(
               coordinators.isEmpty
                   ? 'No coordinator'

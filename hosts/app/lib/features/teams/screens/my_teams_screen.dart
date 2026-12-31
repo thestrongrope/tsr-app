@@ -144,7 +144,7 @@ class _MyTeamCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(team.name, style: text.titleMedium),
+              CardName(team.name),
               Text(
                 '${sideLabel(team.gender)} · You are: ${team.position.label}',
               ),
@@ -217,7 +217,7 @@ class _MyGroupCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(group.name, style: text.titleMedium),
+              CardName(group.name),
               Text(sideLabel(group.gender)),
               if (group.youLead) const Text('You lead this group'),
               if (group.teams.isNotEmpty)

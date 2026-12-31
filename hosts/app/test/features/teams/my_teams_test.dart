@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/core/theme/app_theme.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
@@ -107,6 +108,22 @@ void main() {
     expect(find.text('Ladies · You are: Data administrator'), findsOneWidget);
     expect(find.text('No one else is in this team yet.'), findsOneWidget);
     expect(find.textContaining('900'), findsNothing);
+  });
+
+  testWidgets('the name stands out on a team card and a group card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const MyTeamsScreen(),
+      FakeTeamsRepository(myTeams: _mine, myGroups: _groups),
+    );
+
+    for (final name in ['Alpha Desk', 'Delta Circle']) {
+      final style = tester.widget<Text>(find.text(name)).style;
+      expect(style?.fontWeight, FontWeight.bold);
+      expect(style?.color, AppTheme.darkText);
+    }
   });
 
   testWidgets('TC-R47-01 a group shows with its teams and the others, and no '

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/core/theme/app_theme.dart';
 import 'package:the_strong_rope/features/teams/models/teams.dart';
 import 'package:the_strong_rope/features/teams/providers/teams_provider.dart';
 import 'package:the_strong_rope/features/teams/screens/teams_screen.dart';
@@ -98,6 +99,21 @@ void main() {
     expect(find.text('Cedar Desk'), findsOneWidget);
     expect(find.text('Gents'), findsNothing);
     expect(find.text('Alpha Desk'), findsNothing);
+  });
+
+  testWidgets('the name stands out on a team card and a group card', (
+    tester,
+  ) async {
+    await _pump(tester, FakeTeamsRepository());
+    void standsOut(String name) {
+      final style = tester.widget<Text>(find.text(name)).style;
+      expect(style?.fontWeight, FontWeight.bold);
+      expect(style?.color, AppTheme.darkText);
+    }
+
+    standsOut('Alpha Desk');
+    await _groupsTab(tester);
+    standsOut('Delta Circle');
   });
 
   testWidgets('the list is filtered by name', (tester) async {
