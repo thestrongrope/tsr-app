@@ -64,7 +64,7 @@ internal static class AdminTeamCreateSlice
         var id = await tx.ScalarAsync<int>(
             $"insert into access.teams (name, gender, parent_id, created_by, created_at) values ({team.Name}, {team.Gender}, {team.ParentId}, {operatorId}, {clock.GetUtcNow()}) returning id",
             ct);
-        await TeamStore.RecordAsync(tx, clock, new TeamChanged(id!.Value, "created", null, operatorId), null, team.Name, ct);
+        await TeamStore.RecordAsync(tx, clock, new ChangedFact(id!.Value, "created", null, operatorId), null, team.Name, ct);
         return await TeamStore.CommitAsync(tx, id.Value, genders, ct);
     }
 }

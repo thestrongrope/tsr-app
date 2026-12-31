@@ -8,7 +8,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Access.Api.Features.AdminTeamPeople;
 
 // Slice: GET /admin/teams/people?q= -> {people: [Person]}: at most 20 members by name or member number, from two characters, of either gender; their present teams on the caller's
-// sides only. Sign-in (401), teams:manage (403), a q with a NUL byte (422). Contract: spec/api.yaml.
+// sides only. Sign-in (401), teams:manage (403), a q with a NUL byte (422); only the first 100 characters of q count. Contract: spec/api.yaml.
 
 internal static class AdminTeamPeopleSlice
 {
@@ -28,14 +28,14 @@ internal static class AdminTeamPeopleSlice
             return refusal.ToResult();
         }
 
-        var q = AdminMembers.LastQuery(context.Request.Query);
-        if (q.Contains('\0', StringComparison.Ordinal))
+        var (q, invalid) = ClassAccessInput.Query(AdminMembers.LastQuery(context.Request.Query));
+        if (invalid is not null)
         {
-            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, "q must be text");
+            return invalid.ToResult();
         }
 
         await using var read = await source.BeginAsync(ct);
-        var people = await TeamPeople.SearchAsync(read, q, genders!, ct);
+        var people = await TeamPeople.SearchAsync(read, q!, genders!, ct);
         return Results.Json(new PeopleAnswer(people), AccessJson.Answers.PeopleAnswer);
     }
 }

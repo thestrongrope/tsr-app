@@ -285,13 +285,14 @@ internal static class AdminDeletionCompleteSlice
     // Before the profile mobile is cleared, not after: outbound_messages has no member key, so a member's rows are found only by matching their recipient values.
     private static async Task EraseMemberAsync(DbTx tx, IMemberErasure memberErasure, int token, List<Member> members, CancellationToken ct)
     {
+        // First: it takes the member's lock, which the extra-student link also takes before it touches this member's rows.
+        await AccessCommands.EraseTeamsAsync(tx, token, ct);
         var recipients = members.Where(m => !string.IsNullOrEmpty(m.Mobile)).Select(m => m.Mobile!).Distinct().ToList();
         recipients.AddRange(await NotificationsErasure.EraseDevicesAsync(tx, token, ct));
         await NotificationsErasure.EraseEventSettingsAsync(tx, token, ct);
         await PlatformCommands.RedactRecipientsAsync(tx, recipients, ct);
         await memberErasure.EraseAsync(tx, token, ct);
         await AssessmentCommands.EraseWinnerDetailsAsync(tx, token, ct);
-        await AccessCommands.EraseTeamsAsync(tx, token, ct);
 
         // The anonymised row: id, token, role, created-on and provider stay (attendance and quiz rows key on the token). The address is unique per member and ends .invalid (RFC 2606).
         var placeholder = $"deleted-{token}@deleted.invalid";

@@ -69,7 +69,7 @@ internal static class AdminTeamMemberAddSlice
             return Problem.Detail(StatusCodes.Status409Conflict, AlreadyIn);
         }
 
-        await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "member_added", token.Value, operatorId), null, position.Value, ct);
+        await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_added", token.Value, operatorId), null, position.Value, ct);
         return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
     }
 }

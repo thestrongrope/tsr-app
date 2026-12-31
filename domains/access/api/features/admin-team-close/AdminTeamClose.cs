@@ -47,11 +47,11 @@ internal static class AdminTeamCloseSlice
             ct);
         foreach (var (token, position) in ended)
         {
-            await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "member_removed", token, operatorId), position, null, ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_removed", token, operatorId), position, null, ct);
         }
 
         await tx.ExecuteAsync($"update access.teams set closed_at = {now}, closed_by = {operatorId} where id = {team.Id}", ct);
-        await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "closed", null, operatorId), null, null, ct);
+        await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "closed", null, operatorId), null, null, ct);
         await tx.CommitAsync(ct);
         return Results.Json(new ClosedAnswer(true), AccessJson.Answers.ClosedAnswer);
     }

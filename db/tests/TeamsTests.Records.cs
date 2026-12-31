@@ -42,8 +42,7 @@ public sealed partial class TeamsTests
         Assert.That(await CountAsync("platform.outbox", "event_type = 'access.team_changed'"), Is.EqualTo(12));
         var payload = JsonNode.Parse(await TestDatabase.ScalarAsync<string>(
             "select payload::text from platform.outbox where event_type = 'access.team_changed' and payload->>'change' = 'position_changed'", TestDatabase.OwnerConnection))!.AsObject();
-        Assert.That(payload.Select(p => p.Key), Is.EquivalentTo(Of("teamId", "change", "token", "by")));
-        Assert.That((int)payload["token"]!, Is.EqualTo(Ann));
+        Assert.That(payload.Select(p => p.Key), Is.EquivalentTo(Of("teamId", "change", "by")));
         Assert.That((int)payload["by"]!, Is.EqualTo(by));
     }
 
@@ -110,6 +109,29 @@ public sealed partial class TeamsTests
         Refused(await AddAsync(team, Ann), HttpStatusCode.NotFound, "Member not found");
         Refused(await GetAsync($"{Teams}/people/{Ann}"), HttpStatusCode.NotFound, "Member not found");
         Assert.That(await SearchAsync(Ann.ToString(System.Globalization.CultureInfo.InvariantCulture)), Is.Empty);
+    }
+
+    [Test]
+    public async Task TC_R40_01_a_deletion_waits_for_the_members_lock_before_it_changes_any_of_their_rows()
+    {
+        var request = await TestDeletionKit.AddRequestAsync(Ann);
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await connection.OpenAsync();
+        await using var link = await connection.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand($"select pg_advisory_xact_lock(6001, {Ann})", connection, link))
+        {
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        var completion = PostAsync($"/admin/deletion-requests/{request}/complete");
+        await Assert.ThatAsync(() => completion.WaitAsync(TimeSpan.FromSeconds(1.5)), Throws.InstanceOf<TimeoutException>());
+        await using (var row = new NpgsqlCommand($"select 1 from membership.member_profiles p join identity.users u on u.id = p.user_id where u.token = {Ann} for update of p nowait", connection, link))
+        {
+            Assert.That(await row.ExecuteScalarAsync(), Is.EqualTo(1), "the link can still lock the member's rows");
+        }
+
+        await link.CommitAsync();
+        Assert.That((await completion).Status, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]

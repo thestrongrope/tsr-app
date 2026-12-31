@@ -71,6 +71,8 @@ public sealed partial class TeamsTests
         Assert.That(await SearchAsync("Tm Many"), Has.Count.EqualTo(20));
         Assert.That(await SearchAsync("%%"), Is.Empty, "a typed % matches itself");
         Assert.That(await SearchAsync(MembershipTestKit.EmailOf(Ann)), Is.Empty, "email is not searched");
+        await MembershipTestKit.AddMemberAsync(930150, new string('z', 100), "1");
+        Assert.That(await SearchAsync(new string('z', 150)), Has.Count.EqualTo(1), "only the first 100 characters count");
         Refused(await GetAsync($"{Teams}/people?q=a%00b"), HttpStatusCode.UnprocessableEntity);
         Refused(await GetAsync($"{Teams}/people/0"), HttpStatusCode.NotFound, "Member not found");
         Refused(await GetAsync($"{Teams}/people/999999"), HttpStatusCode.NotFound, "Member not found");

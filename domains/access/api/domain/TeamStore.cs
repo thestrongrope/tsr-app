@@ -80,7 +80,7 @@ internal static class TeamStore
     }
 
     /// <summary>One row of the record and its event, on the caller's transaction: one per changed fact.</summary>
-    public static async Task RecordAsync(DbTx tx, TimeProvider clock, TeamChanged change, string? oldValue, string? newValue, CancellationToken ct)
+    public static async Task RecordAsync(DbTx tx, TimeProvider clock, ChangedFact change, string? oldValue, string? newValue, CancellationToken ct)
     {
         await tx.ExecuteAsync(
             $"""
@@ -88,7 +88,7 @@ internal static class TeamStore
             values ({change.TeamId}, {change.Token}, {change.Change}, {oldValue}, {newValue}, {change.By}, {clock.GetUtcNow()})
             """,
             ct);
-        await Outbox.WriteAsync(tx, "access.team_changed", change, AccessJson.Default.TeamChanged, clock, ct);
+        await Outbox.WriteAsync(tx, "access.team_changed", new TeamChanged(change.TeamId, change.Change, change.By), AccessJson.Default.TeamChanged, clock, ct);
     }
 
     /// <summary>The present teams of these genders, by gender, name and id, or only <paramref name="teamId"/> of them.</summary>
@@ -142,5 +142,8 @@ internal static class TeamStore
     }
 }
 
-/// <summary>The event access.team_changed: which team, what changed, about which member (null for the team itself), by which user.</summary>
-internal sealed record TeamChanged(int TeamId, string Change, int? Token, int By);
+/// <summary>One changed fact: which team, what changed, about which member (null for the team itself), by which user.</summary>
+internal sealed record ChangedFact(int TeamId, string Change, int? Token, int By);
+
+/// <summary>The event access.team_changed. It names no member: an account deletion erases the change rows, and the outbox keeps its events.</summary>
+internal sealed record TeamChanged(int TeamId, string Change, int By);

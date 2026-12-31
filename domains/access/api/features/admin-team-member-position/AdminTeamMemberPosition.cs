@@ -58,7 +58,7 @@ internal static class AdminTeamMemberPositionSlice
         if (held[0] != position.Value)
         {
             await tx.ExecuteAsync($"update access.team_members set position = {position.Value} where team_id = {team.Id} and token = {member} and ended_at is null", ct);
-            await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "position_changed", member, context.GetCaller()!.UserId), held[0], position.Value, ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "position_changed", member, context.GetCaller()!.UserId), held[0], position.Value, ct);
         }
 
         return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);

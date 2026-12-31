@@ -48,7 +48,7 @@ internal static class AdminTeamMemberRemoveSlice
             return Problem.Detail(StatusCodes.Status404NotFound, TeamStore.NotInTeam);
         }
 
-        await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "member_removed", member, operatorId), ended[0], null, ct);
+        await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_removed", member, operatorId), ended[0], null, ct);
         return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
     }
 }

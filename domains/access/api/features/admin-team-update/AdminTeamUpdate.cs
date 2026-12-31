@@ -124,19 +124,19 @@ internal static class AdminTeamUpdateSlice
         if (!string.Equals(next.Name, team.Name, StringComparison.Ordinal))
         {
             await tx.ExecuteAsync($"update access.teams set name = {next.Name} where id = {team.Id}", ct);
-            await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "renamed", null, operatorId), team.Name, next.Name, ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "renamed", null, operatorId), team.Name, next.Name, ct);
         }
 
         if (next.Gender != team.Gender)
         {
             await tx.ExecuteAsync($"update access.teams set gender = {next.Gender} where id = {team.Id}", ct);
-            await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "gender_changed", null, operatorId), Text(team.Gender), Text(next.Gender), ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "gender_changed", null, operatorId), Text(team.Gender), Text(next.Gender), ct);
         }
 
         if (next.ParentId != team.ParentId)
         {
             await tx.ExecuteAsync($"update access.teams set parent_id = {next.ParentId} where id = {team.Id}", ct);
-            await TeamStore.RecordAsync(tx, clock, new TeamChanged(team.Id, "parent_changed", null, operatorId), Text(team.ParentId), Text(next.ParentId), ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "parent_changed", null, operatorId), Text(team.ParentId), Text(next.ParentId), ct);
         }
     }
 
