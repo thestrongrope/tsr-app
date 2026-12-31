@@ -96,7 +96,7 @@ A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answ
 
 ### Media that is not in the repository (the content host)
 
-Large files that are content, not source (today the three Home video guides in `video-guides/`: `class-form-guide.mp4`, `mcq-conduction-guide.mp4` and `class-admin-tour.mp4`), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
+Large files that are content, not source (today the video guides in `video-guides/`: `class-form-guide.mp4`, `mcq-conduction-guide.mp4`, `class-admin-tour.mp4` and `cc-admin-tour.mp4`), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
 
 To add a file, from a machine with ssh access to the server (`postgres:18` is only a helper image the server already has):
 
@@ -105,7 +105,7 @@ ssh <server> 'docker run --rm -i --network none -v tsr-content-beiq7i_web:/web p
   sh -c "mkdir -p /web/<folder> && cat > /web/<folder>/<name> && chmod 755 /web/<folder> && chmod 644 /web/<folder>/<name>"' < <local file>
 ```
 
-Then open `https://content.thestrongrope.com/<folder>/<name>`. App builds up to 2.1.0 link to those addresses themselves, so never move or rename those three files.
+Then open `https://content.thestrongrope.com/<folder>/<name>`. App builds up to 2.1.0 link to the first three addresses themselves, so never move or rename those files.
 
 To add a video guide: put the file on the content host (above), then add one entry to `domains/content/api/video-guides.json` (title, one-line description, the https address, and the groups that see it: `members`, `teachers`, `class-admins`, `cc-admins`; super admins see all) and release the server. No app release is needed (`domains/content/capabilities/video-guides.md`).
 

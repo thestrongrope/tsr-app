@@ -16,5 +16,11 @@
     "description": "A walk through what a class admin can do.",
     "url": "https://content.thestrongrope.com/video-guides/class-admin-tour.mp4",
     "audiences": ["teachers", "class-admins", "cc-admins"]
+  },
+  {
+    "title": "CC admin tour",
+    "description": "A walk through what a CC admin can do.",
+    "url": "https://content.thestrongrope.com/video-guides/cc-admin-tour.mp4",
+    "audiences": ["cc-admins"]
   }
 ]

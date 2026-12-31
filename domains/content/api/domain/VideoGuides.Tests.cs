@@ -9,10 +9,11 @@ public sealed class VideoGuidesTests
     private const string Good = """{"title":"A","description":"About A","url":"https://media.example.invalid/a.mp4","audiences":["members"]}""";
 
     private static readonly string[] ThreeGroups = ["teachers", "class-admins", "cc-admins"];
-    private static readonly string[] Titles = ["How to fill class forms", "How to conduct MCQs", "Class admin tour"];
+    private static readonly string[] CcAdminsOnly = ["cc-admins"];
+    private static readonly string[] Titles = ["How to fill class forms", "How to conduct MCQs", "Class admin tour", "CC admin tour"];
 
     [Test]
-    public void The_released_list_has_the_three_videos_each_for_teachers_class_admins_and_cc_admins()
+    public void The_released_list_has_each_video_for_its_groups()
     {
         var guides = VideoGuideList.Released().Guides;
 
@@ -23,7 +24,7 @@ public sealed class VideoGuidesTests
             {
                 Assert.That(guide.Description, Is.Not.Empty);
                 Assert.That(guide.Url, Does.StartWith("https://content.thestrongrope.com/video-guides/"));
-                Assert.That(guide.Audiences, Is.EquivalentTo(ThreeGroups));
+                Assert.That(guide.Audiences, Is.EquivalentTo(guide.Title == "CC admin tour" ? CcAdminsOnly : ThreeGroups));
             }
         });
     }
