@@ -50,13 +50,14 @@ GET {{base_url}}/report-history?count=200
 Authorization: {{auth_r2_coord}}
 HTTP 200
 [Asserts]
-jsonpath "$.entries[?(@.key == 'class-summary')].last.search" nth 0 == "history-contract"
-jsonpath "$.entries[?(@.key == 'class-summary')].canOpen" nth 0 == true
-jsonpath "$.entries[?(@.key == 'class-summary')].canSave" nth 0 == false
-jsonpath "$.entries[?(@.key == 'class-summary')].needsDays" nth 0 == false
-jsonpath "$.entries[?(@.key == 'class-summary')].title" count == 1
-jsonpath "$.entries[?(@.key == 'class-summary')].times" count == 1
-jsonpath "$.entries[?(@.key == 'class-summary')].lastRunAt" count == 1
+jsonpath "$.entries[0].last.search" == "history-contract"
+jsonpath "$.entries[0].canOpen" == true
+jsonpath "$.entries[0].canSave" == false
+jsonpath "$.entries[0].needsDays" == false
+jsonpath "$.entries[0].key" == "class-summary"
+jsonpath "$.entries[0].title" == "Class summary"
+jsonpath "$.entries[0].times" >= 1
+jsonpath "$.entries[0].lastRunAt" exists
 
 GET {{base_url}}/report-history/class-summary
 Authorization: {{auth_r2_coord}}
@@ -78,7 +79,7 @@ GET {{base_url}}/report-questions
 Authorization: {{auth_r2_coord}}
 HTTP 200
 [Asserts]
-jsonpath "$.questions[?(@.key == 'class-summary')]" count == 0
+jsonpath "$.questions[?(@.key == 'class-summary')]" not exists
 
 # 5. A run, then the entry, is removed
 DELETE {{base_url}}/report-history/class-summary/runs/{{run}}
