@@ -7,7 +7,7 @@ import '../saved_reports/models/saved_report_list.dart';
 import 'models/search_result.dart';
 
 /// A place in the app that search can open (#557): a screen in Manage, a
-/// report or a screen the Me tab lists. It is data, not records, so it needs no server: the app lists its own
+/// report, or a screen Home links to or the Me tab lists. It is data, not records, so it needs no server: the app lists its own
 /// destinations and keeps those the person may open, each gated by the same
 /// [Capabilities] fact the Manage tab and the reports list use.
 class SearchDestination {
@@ -22,7 +22,7 @@ class SearchDestination {
 
   final String title;
 
-  /// `Manage`, `Report` or `Me`, so two similar names can be told apart.
+  /// `Manage`, `Report`, `Home` or `Me`, so two similar names can be told apart.
   final String subtitle;
 
   /// A route in the app, or an `https://` address for a page outside it.
@@ -93,7 +93,7 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['grand quiz', 'mega quiz', 'winners', 'scoreboard'],
   ),
   SearchDestination(
-    title: 'Class admins',
+    title: 'CC admins',
     subtitle: 'Manage',
     route: AppRoutes.adminClassAccess,
     allowed: (c) => c.canManageClassAccess,
@@ -103,6 +103,7 @@ final List<SearchDestination> searchDestinations = [
       'data admin',
       'mcq admin',
       'class admin',
+      'cc admin',
     ],
   ),
   SearchDestination(
@@ -321,6 +322,30 @@ final List<SearchDestination> searchDestinations = [
       'place',
       'registered',
     ],
+  ),
+  SearchDestination(
+    title: 'Calendar',
+    subtitle: 'Home',
+    route: AppRoutes.eventCalendar,
+    allowed: _everyone,
+    signedInOnly: true,
+    keywords: const [
+      'hijri',
+      'islamic date',
+      'islamic calendar',
+      'events',
+      'occasions',
+      'class times',
+      'agenda',
+    ],
+  ),
+  SearchDestination(
+    title: 'My class alerts',
+    subtitle: 'Home',
+    route: AppRoutes.myClassAlerts,
+    allowed: _everyone,
+    signedInOnly: true,
+    keywords: const ['reminders', 'class events'],
   ),
   SearchDestination(
     title: 'Profile',

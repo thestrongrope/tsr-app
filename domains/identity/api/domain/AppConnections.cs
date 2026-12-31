@@ -63,12 +63,12 @@ internal static class AppConnections
             row => row.Text("App"),
             ct)).FirstOrDefault();
 
-    /// <summary>Takes a request for an answer: it can be taken once. Null when it is unknown, used, over, or its app is off.</summary>
-    public static async Task<TakenRequest?> ConsumeRequestAsync(DbTx tx, string key, string[] appsOn, DateTimeOffset now, CancellationToken ct) =>
+    /// <summary>Takes a request for an answer: it can be taken once. Null when it is unknown, used, over, or its app is not on the list.</summary>
+    public static async Task<TakenRequest?> ConsumeRequestAsync(DbTx tx, string key, string[] listed, DateTimeOffset now, CancellationToken ct) =>
         (await tx.ListAsync(
             $"""
             update identity.app_connection_keys set used_at = {now}
-            where key_hash = {ConnectorKeys.Hash(key)} and kind = 'request' and used_at is null and expires_at > {now} and app::text = any({appsOn})
+            where key_hash = {ConnectorKeys.Hash(key)} and kind = 'request' and used_at is null and expires_at > {now} and app::text = any({listed})
             returning app::text as "App", redirect_uri::text as "RedirectUri", state::text as "State"
             """,
             row => new TakenRequest(row.Text("App"), row.Text("RedirectUri"), row.TextOrNull("State")),
@@ -102,11 +102,12 @@ internal static class AppConnections
             """,
             ct);
 
-    /// <summary>Uses a renewal key of a live connection: once, or again within a minute. Its connection, or null.</summary>
-    public static Task<int?> ConsumeRenewalAsync(DbTx tx, string renewal, string app, DateTimeOffset now, CancellationToken ct) =>
+    /// <summary>Uses a renewal key of a live connection: once, or again within a minute; a <paramref name="kept"/> one any time, and it then lasts longer. Its connection, or null.</summary>
+    public static Task<int?> ConsumeRenewalAsync(DbTx tx, string renewal, string app, bool kept, DateTimeOffset now, CancellationToken ct) =>
         tx.ScalarAsync<int>(
             $"""
-            update identity.app_connection_keys k set used_at = coalesce(k.used_at, {now})
+            update identity.app_connection_keys k set used_at = case when {kept} then null else coalesce(k.used_at, {now}) end,
+                expires_at = case when {kept} then {now + IdleLife} else k.expires_at end
             from identity.app_connections c
             where k.key_hash = {ConnectorKeys.Hash(renewal)} and k.kind = 'renewal' and k.expires_at > {now} and (k.used_at is null or k.used_at > {now - RenewalGrace})
               and c.id = k.connection_id and c.app::text = {app} and c.ended_at is null and coalesce(c.last_used_at, c.created_at) > {now - IdleLife}
@@ -125,13 +126,25 @@ internal static class AppConnections
             """,
             ct);
 
-    public static async Task AddKeysAsync(DbTx tx, int connectionId, string access, string renewal, DateTimeOffset now, CancellationToken ct) =>
+    /// <summary>A new access key, and a new renewal key unless the app keeps the one it has (null).</summary>
+    public static async Task AddKeysAsync(DbTx tx, int connectionId, string access, string? renewal, DateTimeOffset now, CancellationToken ct)
+    {
         await tx.ExecuteAsync(
             $"""
             insert into identity.app_connection_keys (key_hash, kind, connection_id, expires_at)
-            values ({ConnectorKeys.Hash(access)}, 'access', {connectionId}, {now + AccessLife}), ({ConnectorKeys.Hash(renewal)}, 'renewal', {connectionId}, {now + IdleLife})
+            values ({ConnectorKeys.Hash(access)}, 'access', {connectionId}, {now + AccessLife})
             """,
             ct);
+        if (renewal is not null)
+        {
+            await tx.ExecuteAsync(
+                $"""
+                insert into identity.app_connection_keys (key_hash, kind, connection_id, expires_at)
+                values ({ConnectorKeys.Hash(renewal)}, 'renewal', {connectionId}, {now + IdleLife})
+                """,
+                ct);
+        }
+    }
 
     /// <summary>The live connection of an access key, or null.</summary>
     public static async Task<LiveConnection?> FindAsync(NpgsqlDataSource source, string access, DateTimeOffset now, CancellationToken ct) =>

@@ -12,8 +12,10 @@ import 'package:the_strong_rope/features/search/providers/search_provider.dart';
 import 'package:the_strong_rope/features/search/repositories/search_repository.dart';
 import 'package:the_strong_rope/features/saved_reports/models/saved_report_list.dart';
 import 'package:the_strong_rope/features/saved_reports/providers/saved_reports_provider.dart';
+import 'package:the_strong_rope/features/video_guides/providers/video_guides_provider.dart';
 
 import '../../support/saved_report_list.dart';
+import '../../support/video_guides.dart';
 
 // The fan-out behind global search (#557): every kind asked once, in
 // parallel, each answering or failing alone.
@@ -103,6 +105,7 @@ ProviderContainer _container(
 }) => ProviderContainer(
   overrides: [
     searchRepositoryProvider.overrideWithValue(repo),
+    videoGuidesRepositoryProvider.overrideWithValue(FakeVideoGuides()),
     currentUserProvider.overrideWithValue(user),
     permissionsProvider.overrideWith((ref) => _FixedPermissions(permissions)),
     savedReportListProvider.overrideWith(

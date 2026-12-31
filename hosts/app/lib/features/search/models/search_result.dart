@@ -4,6 +4,7 @@
 enum SearchKind {
   article,
   video,
+  videoGuide,
   publication,
   classRecord,
   teacher,
@@ -32,7 +33,7 @@ class SearchResult {
   final String subtitle;
 
   /// A route path in the app (`/students/101`), or an `https://` address for a
-  /// video or a publication.
+  /// video, a video guide or a publication.
   final String target;
 }
 

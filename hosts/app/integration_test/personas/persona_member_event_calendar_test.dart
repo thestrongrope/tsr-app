@@ -7,6 +7,7 @@ import 'package:the_strong_rope/core/network/api_client.dart';
 import '../harness/network_switch.dart';
 import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
+import '../screens/global_search_screen.dart';
 
 const _harbour = 'patrol-harbour';
 const _meadow = 'patrol-meadow';
@@ -81,6 +82,7 @@ void main() {
     await _tap($, 'event_calendar_view_agenda');
     await _seeKey($, 'event_calendar_agenda');
     await _seeKey($, entry(harbour));
+    await _expectEndAbovePhoneBar($);
     await _see($, 'Harbour Quiz');
     expect(_classEntries(), findsWidgets);
     expect(_key(entry(meadow)), findsNothing);
@@ -107,8 +109,28 @@ void main() {
     await _shiftMonth($, 'later');
     await _expectShiftedLater($, entry, harbour, meadow);
 
-    // Sign out and in: what the member follows and shifted is still there.
+    // A class time opens its class page, in the tabs.
+    await $.tester.ensureVisible(_classEntries().first);
+    await $.pumpAndSettle(timeout: _wait);
+    await $.tester.tap(_classEntries().first);
+    await $(
+      'Class Dashboard',
+    ).waitUntilVisible(timeout: const Duration(seconds: 30));
+    await _see($, RegExp('AYD1'));
+
+    // Search finds the calendar and opens it over itself.
+    await openTab($, 'Home');
+    final search = GlobalSearchScreenObject($);
+    await search.homeSearchButton.tap();
+    await search.field.enterText('calendar');
+    await $(ListTile).$('Calendar').waitUntilVisible(timeout: _wait);
+    await $(ListTile).$('Calendar').tap();
+    await _seeKey($, 'event_calendar_month_title');
     await _back($);
+    await search.field.waitUntilVisible();
+    await _back($);
+
+    // Sign out and in: what the member follows and shifted is still there.
     await _signOut($);
     await signInAs($, Persona.member);
     await refreshHome($);
@@ -185,6 +207,20 @@ Future<void> _tap(PatrolIntegrationTester $, String key) async {
   }
   await $.tester.tap(finder);
   await $.pumpAndSettle(timeout: _wait);
+}
+
+/// Pulled to its end and let go, the list rests with its last item above the
+/// home indicator.
+Future<void> _expectEndAbovePhoneBar(PatrolIntegrationTester $) async {
+  final list = _key('event_calendar_screen_list');
+  await $.tester.fling(list, const Offset(0, -6000), 6000);
+  await $.pumpAndSettle(timeout: _wait);
+  final page = MediaQuery.of($.tester.element(list));
+  expect(page.padding.bottom, greaterThan(0));
+  expect(
+    $.tester.getBottomLeft(_key('event_calendar_agenda')).dy,
+    lessThanOrEqualTo(page.size.height - page.padding.bottom),
+  );
 }
 
 Future<void> _openCalendar(PatrolIntegrationTester $) async {

@@ -30,6 +30,7 @@ internal sealed record MemberCreated(int Token);
 [JsonSerializable(typeof(ConnectorAnswers.AuthorizationServer))]
 [JsonSerializable(typeof(ConnectorAnswers.Keys))]
 [JsonSerializable(typeof(ConnectorAnswers.Refused))]
+[JsonSerializable(typeof(ConnectorAnswers.Registered))]
 [JsonSerializable(typeof(ConnectorAnswers.RequestingApp))]
 [JsonSerializable(typeof(ConnectorAnswers.ReturnTo))]
 [JsonSerializable(typeof(ConnectorAnswers.Mine))]

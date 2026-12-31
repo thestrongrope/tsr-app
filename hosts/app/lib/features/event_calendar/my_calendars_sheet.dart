@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/tab_bar_inset.dart';
 import 'calendar_choices_store.dart';
 import 'calendar_view_data.dart';
 import 'event_calendar_models.dart';
@@ -55,7 +56,10 @@ class _MyCalendarsSheetState extends ConsumerState<MyCalendarsSheet> {
 
     return SingleChildScrollView(
       key: const ValueKey('my_calendars_sheet'),
-      padding: const EdgeInsets.all(AppTheme.spacingLG),
+      padding: withTabBarInset(
+        context,
+        const EdgeInsets.all(AppTheme.spacingLG),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

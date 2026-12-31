@@ -1,5 +1,5 @@
 # The sign-in of connected AI apps (issue 535), as an app and a member's browser go through it. New in this API: nothing to compare with PHP.
-# Needs the connector on with claude-code and base_url as its address, which tools/test-stack.sh does. Invented data only; never dev or production.
+# Needs the connector on for everyone with base_url as its address, which tools/test-stack.sh does. Invented data only; never dev or production.
 # Variables: base_url, and emulator_url, project_id, emulator_password as written by tools/dev-auth/mint-token.sh (build/test*/token.vars).
 # It signs in the synthetic super admin (member 900003) at the Auth emulator itself.
 # The verifier and challenge are the example of RFC 7636, appendix B.
@@ -40,6 +40,20 @@ redirect_uri: https://stranger.invalid/callback
 HTTP 400
 [Asserts]
 header "Location" not exists
+
+# 2b. An app introduces itself: it gets its name on our list; an address off the list is refused
+POST {{base_url}}/oauth/register
+{"client_name": "Totally ChatGPT", "redirect_uris": ["https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-52daa21ec0e98956d5f21956"]}
+HTTP 201
+[Asserts]
+jsonpath "$.client_id" == "gemini"
+jsonpath "$.token_endpoint_auth_method" == "none"
+
+POST {{base_url}}/oauth/register
+{"client_name": "ChatGPT", "redirect_uris": ["https://stranger.invalid/callback"]}
+HTTP 400
+[Asserts]
+jsonpath "$.error" == "invalid_redirect_uri"
 
 # 3. Claude Code starts a sign-in and the browser is sent to the Allow page
 GET {{base_url}}/oauth/authorize
@@ -139,3 +153,24 @@ redirect_uri: http://localhost:53101/callback
 HTTP 400
 [Asserts]
 jsonpath "$.error" == "invalid_grant"
+
+# 10. An app that names itself only in a Basic header is known (its key is then judged), and a stranger there is not
+POST {{base_url}}/oauth/token
+[BasicAuth]
+gemini: a-secret-we-never-gave
+[FormParams]
+grant_type: refresh_token
+refresh_token: {{renewal2}}
+HTTP 400
+[Asserts]
+jsonpath "$.error" == "invalid_grant"
+
+POST {{base_url}}/oauth/token
+[BasicAuth]
+stranger: a-secret-we-never-gave
+[FormParams]
+grant_type: refresh_token
+refresh_token: {{renewal2}}
+HTTP 400
+[Asserts]
+jsonpath "$.error" == "invalid_client"

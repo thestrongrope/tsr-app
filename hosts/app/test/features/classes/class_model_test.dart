@@ -17,6 +17,17 @@ Map<String, dynamic> _json(String? role) => {
 };
 
 void main() {
+  test('mcqAdmin is read from the list, and false when it is absent', () {
+    bool read(Object? mcqAdmin) => ClassModel.fromJson({
+      ..._json('attending'),
+      'mcqAdmin': ?mcqAdmin,
+    }).mcqAdmin;
+
+    expect(read(true), isTrue);
+    expect(read(false), isFalse);
+    expect(read(null), isFalse);
+  });
+
   test('managing is neither conducting nor attending', () {
     final cls = ClassModel.fromJson(_json('managing'));
     expect(cls.isManaging, isTrue);

@@ -9,6 +9,8 @@ import '../../../core/permissions/capabilities_manage.dart';
 import '../../../core/router/route_config.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../saved_reports/providers/saved_reports_provider.dart';
+import '../../video_guides/models/video_guide.dart';
+import '../../video_guides/providers/video_guides_provider.dart';
 import '../destinations.dart';
 import '../models/search_result.dart';
 import '../repositories/search_repository.dart';
@@ -43,6 +45,25 @@ final searchPrivateProvider = FutureProvider.autoDispose
       (ref, query) => ref.watch(searchRepositoryProvider).privateSearch(query),
       retry: (retryCount, error) => null,
     );
+
+/// The person's own guides whose title or description contains [query], or all
+/// of them when it is the start of the page's name.
+List<SearchResult> _matchVideoGuides(List<VideoGuide> guides, String query) {
+  final needle = query.toLowerCase();
+  return [
+    for (final g in guides)
+      if ('video guides'.startsWith(needle) ||
+          g.title.toLowerCase().contains(needle) ||
+          g.description.toLowerCase().contains(needle))
+        SearchResult(
+          kind: SearchKind.videoGuide,
+          id: 0,
+          title: g.title,
+          subtitle: g.description,
+          target: g.url,
+        ),
+  ];
+}
 
 const _privateKinds = {
   SearchKind.classRecord,
@@ -89,6 +110,21 @@ final globalSearchProvider = Provider.autoDispose
               },
               loading: () => searching = true,
               error: (_, _) => failed.addAll(_privateKinds),
+            );
+        ref
+            .watch(videoGuidesProvider)
+            .when(
+              data: (guides) {
+                final found = _matchVideoGuides(guides, q);
+                if (found.isEmpty) return;
+                groups[SearchKind.videoGuide] = SearchGroup(
+                  kind: SearchKind.videoGuide,
+                  results: found,
+                  count: found.length,
+                );
+              },
+              loading: () => searching = true,
+              error: (_, _) => failed.add(SearchKind.videoGuide),
             );
       }
 
@@ -177,9 +213,9 @@ final searchOpenProvider = Provider<OpenTarget>((ref) {
         );
       }
     } else if (result.target.isNotEmpty) {
-      // A person card is outside the tab shell, so it opens over search. Anything
-      // else is inside it and cannot be pushed from here; see isPersonCard.
-      if (AppRoutes.isPersonCard(result.target)) {
+      // A page outside the tab shell opens over search. Anything else is inside
+      // it and cannot be pushed from here; see isOutsideTabs.
+      if (AppRoutes.isOutsideTabs(result.target)) {
         context.push(result.target);
       } else if (AppRoutes.meScreens.contains(result.target)) {
         _openOverMe(GoRouter.of(context), result.target);

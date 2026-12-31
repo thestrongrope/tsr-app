@@ -151,7 +151,7 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
-  # The sign-in of connected AI apps (issue 535). Every route below is 404 while TSR_CONNECTOR_APPS is empty. Behaviour: tests/connect.hurl, db/tests/AppConnectionTests.cs.
+  # The sign-in of connected AI apps (issue 535). Every route below is 404 while TSR_CONNECTOR_USERS is empty. Behaviour: tests/connect.hurl, db/tests/AppConnectionTests.cs.
   /.well-known/oauth-protected-resource/mcp:
     get:
       operationId: connectorResourceMetadata
@@ -186,14 +186,34 @@ paths:
         - {name: resource, in: query, schema: {type: string}}
       responses:
         "302": {description: "To the web app's Allow page (#/connect?request=<id>), or back to the app with error, state and iss"}
-        "400": {description: "A plain page: unknown or switched-off app, or another return address. Nothing is redirected"}
+        "400": {description: "A plain page: unknown app, or another return address. Nothing is redirected"}
         "404": {$ref: "#/components/responses/Problem"}
         "429": {description: A plain page}
+  /oauth/register:
+    post:
+      operationId: connectorRegister
+      summary: An AI app introduces itself (RFC 7591)
+      description: "Public, limited by address, always Cache-Control no-store. Every return address must be of one app on our list; nothing is stored. Errors are {\"error\": \"...\"}. Slice features/connect-register/ConnectRegister.cs."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redirect_uris]
+              properties:
+                redirect_uris: {type: array, items: {type: string}}
+      responses:
+        "201": {description: "client_id (the app's name on our list), redirect_uris, token_endpoint_auth_method none, grant_types, response_types"}
+        "400": {description: "error: invalid_redirect_uri or invalid_client_metadata"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "429": {description: "error slow_down, with Retry-After"}
   /oauth/token:
     post:
       operationId: connectorToken
       summary: A code or a renewal key for a new pair of keys (RFC 6749)
-      description: "Public client, limited by address, always Cache-Control no-store. Errors are {\"error\": \"...\"}."
+      description: "Public client, limited by address, always Cache-Control no-store. Without client_id in the form, the name in a Basic header is read, never its secret. Errors are {\"error\": \"...\"}."
       security: []
       requestBody:
         required: true
@@ -201,7 +221,7 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [grant_type, client_id]
+              required: [grant_type]
               properties:
                 grant_type: {type: string, enum: [authorization_code, refresh_token]}
                 client_id: {type: string}

@@ -14,7 +14,7 @@ namespace Tsr.Db.Tests;
 /// <summary>
 /// Issue 100, CON-Q1: no path of content holds two connections of the data source at once, so no number of requests or copies can starve the pool by waiting on itself.
 /// Proved with a pool of one: a path that needed a second connection would wait for the first, which it holds itself, and fail at the 5 s timeout.
-/// Paths covered: every route (the six Library reads, the surah list, the stub list, the event calendar), the save and the load of the latest videos, the calendar's import, the copy's store path (state read, then the transaction),
+/// Paths covered: every route (the six Library reads, the surah list, the stub list, the event calendar, the video guides), the save and the load of the latest videos, the calendar's import, the copy's store path (state read, then the transaction),
 /// its keep and unchanged paths, and <see cref="ContentModule.LoadContentAsync"/>.
 /// </summary>
 public sealed class ContentPoolTests
@@ -63,6 +63,16 @@ public sealed class ContentPoolTests
 
         run.AssertNoServerError();
         Assert.That(await run.QueryAsync("select count(*)::text from content.event_calendar where document is not null"), Is.EqualTo(new List<string> { "1" }));
+    }
+
+    [Test]
+    public async Task The_video_guides_route_answers_with_a_pool_of_one_connection()
+    {
+        await using var run = await StartAsync("video-guides");
+
+        await run.SendAsync(ContentGolden.Member, HttpMethod.Get, "/video-guides");
+
+        run.AssertNoServerError();
     }
 
     private sealed class ListClients(string list) : HttpMessageHandler, IHttpClientFactory

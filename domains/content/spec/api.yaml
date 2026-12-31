@@ -399,6 +399,34 @@ paths:
                 $ref: "#/components/schemas/EventCalendarResponse"
         "401":
           $ref: "#/components/responses/Problem"
+  /video-guides:
+    get:
+      operationId: listVideoGuides
+      summary: The video guides meant for the caller
+      description: |
+        Any signed-in member; a first sign-in creates the member's row. The released list (api/video-guides.json) cut to the
+        caller's groups, in its order; a member in none gets an empty array. The groups of a guide are never sent.
+        Capability: capabilities/video-guides.md. Slice: features/video-guides/VideoGuides.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: The caller's guides
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [title, description, url]
+                  properties:
+                    title: { type: string }
+                    description: { type: string }
+                    url: { type: string, format: uri }
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     memberToken:

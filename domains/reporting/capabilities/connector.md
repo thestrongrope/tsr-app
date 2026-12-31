@@ -11,7 +11,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 - **Out of scope:** changing, sharing or deleting a report; messages; ages, parents, donors, dates of birth; the questions and answers of MCQs; remarks, the TSR score and rank of a student; comparing students, or the record of a whole class; classes a student has left, and closed classes. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs`, `ConnectorStudentTests.cs`, `ConnectorRecordTests.cs`, `ConnectorLookupTests.cs` and `ConnectorLookupMcqTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97 and R98 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
+"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs`, `ConnectorStudentTests.cs`, `ConnectorRecordTests.cs`, `ConnectorLookupTests.cs` and `ConnectorLookupMcqTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97, R98 and R145 to R153 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|

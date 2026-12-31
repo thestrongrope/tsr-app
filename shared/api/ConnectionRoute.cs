@@ -18,6 +18,10 @@ public static class ConnectedAppTitles
         "claude-code" => "Claude Code",
         "claude" => "Claude",
         "chatgpt" => "ChatGPT",
+        "gemini" => "Gemini",
+        "grok" => "Grok",
+        "meta-ai" => "Meta AI",
+        "local-app" => "An app on your computer",
         _ => app,
     };
 }

@@ -69,6 +69,28 @@ class _Events extends ClassEventsRepository {
 
 void main() {
   setUpAll(tzdata.initializeTimeZones);
+  testWidgets('My class alerts leaves room for the phone\'s own bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          calendarProvider.overrideWith(_Calendar.new),
+          notificationsAllowedProvider.overrideWith((ref) async => true),
+        ],
+        child: const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(padding: EdgeInsets.only(bottom: 48)),
+            child: CalendarScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(list.padding!.resolve(TextDirection.ltr).bottom, greaterThan(48));
+  });
   testWidgets(
     'student sees details, link, blocked notice, cap and all alert choices',
     (tester) async {

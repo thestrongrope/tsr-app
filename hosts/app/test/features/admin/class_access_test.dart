@@ -962,14 +962,14 @@ void main() {
       await pumpAdmin(tester, ['class-access:manage:gender']);
       await tester.pumpAndSettle();
 
-      expect(find.text('Class admins'), findsOneWidget);
+      expect(find.text('CC admins'), findsOneWidget);
     });
 
     testWidgets('the card is hidden without the permission', (tester) async {
       await pumpAdmin(tester, ['reports:read:gender']);
       await tester.pumpAndSettle();
 
-      expect(find.text('Class admins'), findsNothing);
+      expect(find.text('CC admins'), findsNothing);
     });
   });
 }

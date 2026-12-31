@@ -283,7 +283,7 @@ jsonpath "$.detail" == "This member was just changed by someone else. Open them 
 jsonpath "$.code" == "member_changed"
 jsonpath "$.*" count == 2
 
-# 10. A Finance member cannot be made a class admin; the same access twice is 409; a rule that reaches no class is 422
+# 10. A Finance member cannot be made a CC admin; the same access twice is 409; a rule that reaches no class is 422
 GET {{base_url}}/admin/class-access/members/925007
 Authorization: {{auth_grants_925001}}
 HTTP 200
@@ -295,7 +295,7 @@ Authorization: {{auth_grants_925001}}
 {"gender": 1, "conditions": [{"field": "city", "value": "GRville"}], "reason": "Why", "version": "{{vfin}}", "previewHash": "x"}
 HTTP 422
 [Asserts]
-jsonpath "$.detail" == "A Finance member cannot be made a class admin"
+jsonpath "$.detail" == "A Finance member cannot be made a CC admin"
 
 POST {{base_url}}/admin/class-access/members/925041/rules
 Authorization: {{auth_grants_925003}}

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../saved_reports/providers/saved_reports_provider.dart';
+import '../../video_guides/providers/video_guides_provider.dart';
 import '../models/search_result.dart';
 import '../providers/search_provider.dart';
 import '../../../core/services/app_analytics.dart';
@@ -37,6 +38,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     (SearchKind.subscriber, 'Subscribers'),
     (SearchKind.article, 'Articles'),
     (SearchKind.video, 'Videos'),
+    (SearchKind.videoGuide, 'Video guides'),
     (SearchKind.publication, 'Publications'),
   ];
 
@@ -77,6 +79,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     ref.invalidate(searchPublicationsProvider(_query));
     ref.invalidate(searchPrivateProvider(_query));
     ref.invalidate(savedReportListProvider);
+    ref.invalidate(videoGuidesProvider);
   }
 
   /// "Videos", "Teachers and Students", "A, B and C".

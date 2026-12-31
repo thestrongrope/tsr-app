@@ -44,10 +44,9 @@ Set these in the deployment tool. A missing required setting stops the start and
 | `TSR_PUBLIC_WEB_BASE` | no | the base of share links when `TSR_APP_WEB_BASE` is empty (PHP built its links on the account host), and always the base of the link in a quiz publish's push. With neither setting a class has no join link, a guide no share link, and a claim share is 500 |
 | `TSR_APP_WEB_BASE` | no | the web app's public address, no path: the base of every link handed out to share (`shared/api/ShareLinks.cs`). A class join link is this plus `/join/<link>`, a quiz link `/mcq/<code>`, a parent invite `/link/<code>`, a claim link `/claim/<code>`, a guide link `/guide.php?guide=<slug>`. The web app's server sends a browser on to the page (`hosts/app/nginx.conf`), and the phone apps claim those paths on that host (a store build from 11 Dec 2026 on; the host serves the two app-link files from `hosts/app/well-known`). Unset: `https://app.thestrongrope.com` (`docker-compose.yml`). Set it empty for links on `TSR_PUBLIC_WEB_BASE` |
 | `TSR_CORS_ORIGINS` | no | the browser origins that may call the API, comma-separated (for a web build of the app, e.g. `https://app.thestrongrope.com`). Empty allows none. An entry with a path, a trailing slash or a wildcard stops the start |
-| `TSR_CONNECTOR_APPS` | no | the AI apps a member may connect, comma-separated: `claude-code`, `chatgpt` (`claude` has no `client_id` yet and stops the start). Empty, the default, switches the connector off: every route of it answers 404 |
-| `TSR_CONNECTOR_URL` | with apps on | this API's public address (`https://...`, no trailing slash): the sign-in's issuer, and `/mcp` on it is the address a member gives the AI app. Apps on without it stop the start |
-| `TSR_CONNECTOR_WEB_URL` | with apps on | the web app's public address, the same form: the Allow page is on it |
-| `TSR_CONNECTOR_USERS` | with apps on | who may connect: user ids, comma-separated, during a pilot, or `all` for every member who may open reports. Apps on without it stop the start |
+| `TSR_CONNECTOR_URL` | with people named | this API's public address (`https://...`, no trailing slash): the sign-in's issuer, and `/mcp` on it is the address a member gives the AI app. People named without it stop the start |
+| `TSR_CONNECTOR_WEB_URL` | with people named | the web app's public address, the same form: the Allow page is on it |
+| `TSR_CONNECTOR_USERS` | no | who may connect their AI app: user ids, comma-separated, during a pilot, or `all` for every member who may open reports. Empty, the default, switches the connector off: every route of it answers 404. Which apps may connect is in code (`domains/identity/api/domain/ConnectedApps.cs`) |
 | `TSR_QUIZ_SETTINGS_SHEET_ID` | no | empty switches its feature off |
 | `TSR_NOTIFIER_URL` | fixed | `http://notifier:3000` in `docker-compose.yml`: the WhatsApp gateway |
 | `TSR_REPORT_API_KEY` | no | the key the WhatsApp notifier sends as the `X-API-Key` header to read `GET /reports/missing-conduction` (`domains/classes/capabilities/missing-conduction-reminder.md`). At least 32 characters, or the API does not start; empty, the route answers 500. The notifier's `REPORT_API_KEY` must hold the same value. Set it in Dokploy, never in git |
@@ -97,7 +96,7 @@ A shared join or quiz link on the website, `/join/<code>` or `/mcq/<code>`, answ
 
 ### Media that is not in the repository (the content host)
 
-Large files that are content, not source (today the three Home video guides in `video-guides/`: `class-form-guide.mp4`, `mcq-conduction-guide.mp4` and `class-admin-tour.mp4`), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
+Large files that are content, not source (today the video guides in `video-guides/`: `class-form-guide.mp4`, `mcq-conduction-guide.mp4`, `class-admin-tour.mp4` and `cc-admin-tour.mp4`), are not in this repository and not in the `app` stack. They are served by `https://content.thestrongrope.com`: a stack of its own in Dokploy (`tsr-content`, a stock nginx) that serves the volume `tsr-content-beiq7i_web` read-only. A deploy of the `app` stack does not touch it. Nothing fills the volume by itself: a file is put there by hand, and **it has no backup on the server**, so keep the original elsewhere.
 
 To add a file, from a machine with ssh access to the server (`postgres:18` is only a helper image the server already has):
 
@@ -106,7 +105,9 @@ ssh <server> 'docker run --rm -i --network none -v tsr-content-beiq7i_web:/web p
   sh -c "mkdir -p /web/<folder> && cat > /web/<folder>/<name> && chmod 755 /web/<folder> && chmod 644 /web/<folder>/<name>"' < <local file>
 ```
 
-Then open `https://content.thestrongrope.com/<folder>/<name>`. The app links to those addresses (`AppConstants.classFormsVideoUrl`, `mcqVideoUrl` and `classAdminTourVideoUrl`).
+Then open `https://content.thestrongrope.com/<folder>/<name>`. App builds up to 2.1.0 link to the first three addresses themselves, so never move or rename those files.
+
+To add a video guide: put the file on the content host (above), then add one entry to `domains/content/api/video-guides.json` (title, one-line description, the https address, and the groups that see it: `members`, `teachers`, `class-admins`, `cc-admins`; super admins see all) and release the server. No app release is needed (`domains/content/capabilities/video-guides.md`).
 
 App builds up to 2.0.0 open the video at `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`; the site server answers that one address with 302 to the same path on the content host (`hosts/site/nginx.conf`, checked in `hosts/site/selftest.sh`). The file must be on the content host before a release with this redirect is deployed.
 
