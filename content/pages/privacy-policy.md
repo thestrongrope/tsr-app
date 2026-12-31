@@ -6,7 +6,7 @@ metaDescription: "How The Strong Rope website, member site and mobile app collec
 language: "en"
 ---
 
-**Last updated: 23 December 2026**
+**Last updated: 31 December 2026**
 
 This policy explains what the The Strong Rope website (thestrongrope.com), the
 member site (account.thestrongrope.com) and the The Strong Rope mobile app for
@@ -26,6 +26,10 @@ member site. The sections after them apply to all three.
   collect your email, name and the profile details you choose to give us.
 - The website and the member site use Google Analytics; the app uses Firebase
   Crashlytics and Firebase Analytics to see when it crashes and how it is used.
+- We use AI to help run our classes, quizzes and programmes. Some staff may also
+  connect their own AI app, such as ChatGPT or Gemini, to the class reports and
+  records they can already open. What an AI app reads goes to the company behind
+  it. See section 3.
 - We do not show advertising, we do not collect an advertising ID, and we do
   not sell your data.
 
@@ -110,7 +114,8 @@ if given, a mobile number, year of birth and notes. Only staff who have been
 given access, such as the class's coordinators and our administrators, can see
 the mobile number, year of birth and notes; the class's teacher can see the
 year of birth. To see, correct or remove these details, write to
-thestrongrope@gmail.com.
+thestrongrope@gmail.com. A member of staff who can see a student's details may
+also read some of them through an AI app; section 3 says which.
 
 **Year of birth on a class request.** A member who asks to join a class gives
 their year of birth on the request form. Staff who have been given access, such
@@ -234,12 +239,16 @@ audit trail.
   pages are used, so we can improve them.
 - To see when the app crashes and how it is used, so we can fix faults and
   decide what to improve (app).
+- To handle participation, quizzes, prizes and coordination with the help of AI,
+  and to let staff ask questions about the classes and students they look after
+  through an AI app they have connected.
 - To keep the service secure and to diagnose faults.
 
 ### 2. Who we share it with
 
-We share personal data only with the partners and service providers who help us
-run the website, the member site and the app:
+We share personal data with the partners and service providers who help us run
+the website, the member site and the app, listed here, and with an AI app when
+a member of our staff connects one, as section 3 explains:
 
 | Recipient | Purpose |
 |---|---|
@@ -247,11 +256,15 @@ run the website, the member site and the app:
 | YouTube / Google (`i.ytimg.com`) | Delivering video thumbnail images to your browser on the website |
 | Google Firebase (Authentication, Cloud Messaging) | App and member-site sign-in and push notifications |
 | Google Firebase (Crashlytics, Analytics) | App crash reports and app usage |
+| WhatsApp (Meta) | Sending messages to teachers about their classes, such as a reminder of a class form not yet filled in. WhatsApp receives the teacher's mobile number and the message |
+| Anthropic (Claude) | An AI assistant that helps us build and maintain our systems and handle our records, such as participation, quizzes, prizes and coordination. It may process member data for this |
 | Our hosting and technology providers | Running our servers and storing account, class, content and search-analytics data |
 
-Our hosting and technology providers act on our instructions and may not use
-your data for their own purposes. Google processes website analytics data under
-its own terms, as described in Parts A and C.
+Our hosting providers act on our instructions and may not use your data for
+their own purposes. Google processes website analytics data under its own
+terms, as described in Parts A and C. WhatsApp handles messages under its own
+terms. The company behind an AI app that a member of staff connects also works
+under its own terms, not on our instructions.
 
 Your data may be processed outside your country, including on servers operated
 by Google. We may also disclose information where the law requires it, or to
@@ -260,7 +273,54 @@ respond to a lawful request, or to protect our rights.
 We do not share your data with advertisers or data brokers, and we do not sell
 or rent your personal data to anyone.
 
-### 3. How long we keep it
+### <a id="ai" style="scroll-margin-top: 6rem"></a>3. How we use AI
+
+**Why we use it.** AI helps us look after participation, quizzes, prizes and
+coordination promptly, so that our teachers and coordinators can give more of
+their time to our students. The AI service we use ourselves is listed in
+section 2. The rest of this section is about the AI apps our staff connect.
+
+**Who can connect one.** Some of our staff, such as administrators and class
+coordinators, can open class reports. Those we have allowed may connect their
+own AI app to them. Today that can be ChatGPT (OpenAI), Claude and Claude Code
+(Anthropic), Gemini (Google), Grok (xAI), Meta AI (Meta), or a program on
+their own computer.
+
+**What the app can read.** Only what that member of staff may already see with
+us, and only when it asks. Depending on their access, this can include, for
+students and teachers:
+
+- name, member number, city and country
+- email address and mobile number
+- classes, now and before
+- for students: attendance, MCQ results and recitation
+
+This includes students who are children. The app cannot send messages, and
+cannot change or delete these records.
+
+**Where it goes.** What the app reads is sent to the company behind it. That
+company handles it under its own terms with the member of staff, which may let
+it keep the data or use it to improve its products, depending on their account
+and settings. We do not control this. The data may be processed outside your
+country.
+
+**What we keep.** We record who asked, through which app, when, and how much
+was returned. We also keep the questions a person asked, so that they can ask
+them again; a question about one student is kept with the student's member
+number, not the name. We do not keep the answers.
+
+**How it ends.** A member of staff can disconnect an app at any time, and our
+administrators can disconnect anyone's. A connection also ends when it has not
+been used for 90 days, or when the person's account is deleted. This stops any
+further reading; it does not remove what the company already received.
+
+**If you do not want this.** AI is part of how we run the organisation, so we
+cannot offer membership without it. If you do not want your details, or your
+child's, to be handled this way, you can ask us to delete the account and
+personal data, as section 5 explains. Any right you have under the law where
+you live still applies.
+
+### 4. How long we keep it
 
 We keep your app account information while your account exists. Class,
 attendance and quiz records are kept while you are enrolled and afterwards for
@@ -274,7 +334,7 @@ keep.
 Anonymous website search analytics are not linked to any person and are kept for
 as long as they are useful for improving the site.
 
-### 4. Your choices and rights
+### 5. Your choices and rights
 
 - **Access and correction** — view and edit your profile in the app or on the
   member site.
@@ -292,7 +352,7 @@ as long as they are useful for improving the site.
 Depending on where you live you may also have the right to a copy of your data,
 to object to certain processing, or to complain to a data protection regulator.
 
-### 5. Children
+### 6. Children
 
 The website and the app are intended for general audiences, and the app is used
 by students of the organisation. We do not knowingly collect personal data from
@@ -300,19 +360,24 @@ children in a way that requires parental consent under applicable law. If you
 believe a child has given us personal data without appropriate consent, contact
 us and we will remove it.
 
-### 6. Security
+A student's name, contact details, attendance and results may be read through
+an AI app by staff who can already see them, as section 3 explains. This
+includes students who are children. A parent or guardian can write to us about
+it at the address below.
+
+### 7. Security
 
 App authentication tokens are stored using the iOS Keychain and the Android
 Keystore. Traffic between the website, the app and our servers uses HTTPS. No
 system is perfectly secure, but we take reasonable steps to protect your
 information.
 
-### 7. Changes
+### 8. Changes
 
 If we change this policy we will update the date at the top and, where the
 change is significant, tell you in the app or on the website.
 
-### 8. Contact
+### 9. Contact
 
 Questions, or requests about your data:
 
