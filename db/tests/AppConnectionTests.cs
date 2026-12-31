@@ -188,6 +188,32 @@ public sealed class AppConnectionTests
         Assert.That(await CountAsync("identity.app_connection_keys"), Is.Zero);
     }
 
+    // Gemini's state is longer than 1,000 characters; Google refuses a return without it (31 Dec 2026).
+    [Test]
+    public async Task TC_REP_R84_02_A_long_state_comes_back_whole()
+    {
+        using var api = new Connector();
+        var flow = new Flow { ClientId = "gemini", Redirect = Flow.Gemini, State = string.Concat(Enumerable.Repeat("aB3-_.=/", 750)) };
+
+        var back = await api.AllowAsync(Super, await api.AuthorizeAsync(flow));
+
+        Assert.That(back.State, Is.EqualTo(flow.State));
+        Assert.That((await api.ExchangeAsync(flow, back.Code)).Status, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task TC_REP_R84_03_A_sign_in_sent_back_is_logged_with_its_reason_and_never_its_state()
+    {
+        using var api = new Connector();
+        var tooLong = new string('s', 8001);
+
+        await api.GetAsync(new Flow { ClientId = "gemini", Redirect = Flow.Gemini }.AuthorizePath(replace: ("state", tooLong)));
+
+        Assert.That(
+            api.Logs.Single(l => l.StartsWith("connector.sign_in_refused", StringComparison.Ordinal)),
+            Is.EqualTo("connector.sign_in_refused error=invalid_request app=gemini state_length=8001"));
+    }
+
     [Test]
     public async Task TC_REP_R85_01_A_member_sees_and_ends_only_their_own_and_a_super_admin_can_end_any()
     {
@@ -757,7 +783,7 @@ public sealed class AppConnectionTests
 
         public string Verifier { get; } = new('v', 50);
 
-        public string State { get; } = "state-1";
+        public string State { get; init; } = "state-1";
 
         public string Redirect { get; init; } = "http://localhost:53101/callback";
 

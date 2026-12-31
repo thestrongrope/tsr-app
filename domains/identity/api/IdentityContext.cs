@@ -89,7 +89,7 @@ internal sealed class IdentityContext(DbContextOptions<IdentityContext> options)
             key.Property(k => k.Kind).HasMaxLength(10);
             key.Property(k => k.App).HasMaxLength(20);
             key.Property(k => k.RedirectUri).HasMaxLength(200);
-            key.Property(k => k.State).HasMaxLength(1000);
+            key.Property(k => k.State).HasMaxLength(8000);
             key.Property(k => k.CodeChallenge).HasMaxLength(64);
             key.HasOne<AppConnection>().WithMany().HasForeignKey(k => k.ConnectionId).OnDelete(DeleteBehavior.Cascade);
             key.HasIndex(k => k.ConnectionId).HasDatabaseName("idx_app_connection_keys_connection");

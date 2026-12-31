@@ -15,7 +15,9 @@ internal static partial class ConnectAuthorizeSlice
 {
     private const string LogName = "Tsr.Identity.Api.Connector";
     private const int PerMinute = 30;
-    private const int MaxStateLength = 1000;
+
+    // An app may send a long one (Gemini's is over 1,000) and refuses a return without it. The server takes no request line over 8 KB.
+    private const int MaxStateLength = 8000;
 
     private static readonly string[] Single = ["response_type", "state", "code_challenge", "code_challenge_method", "resource"];
 
@@ -56,6 +58,7 @@ internal static partial class ConnectAuthorizeSlice
         var fault = Fault(query, settings);
         if (fault is not null)
         {
+            LogRefused(loggers.CreateLogger(LogName), fault, app.Name, query["state"].ToString().Length);
             return Results.Redirect(Connector.Back(redirect, "error", fault, state, settings.Url));
         }
 
@@ -94,6 +97,10 @@ internal static partial class ConnectAuthorizeSlice
 
     // Our own page for a stranger: fixed text only, nothing the request sent.
     private static IResult Page(int status, string text) => Results.Text(text, "text/plain; charset=utf-8", statusCode: status);
+
+    // Why a proven app was sent back at once, which the app itself seldom shows.
+    [LoggerMessage(Level = LogLevel.Warning, Message = "connector.sign_in_refused error={Error} app={App} state_length={StateLength}")]
+    private static partial void LogRefused(ILogger logger, string error, string app, int stateLength);
 
     // Both lines, made safe for the log, are how a genuine app that is new or has moved is found (domain/ConnectedApps.cs).
     [LoggerMessage(Level = LogLevel.Warning, Message = "connector.unknown_client client_id={ClientId}")]
