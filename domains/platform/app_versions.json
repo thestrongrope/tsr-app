@@ -43,11 +43,28 @@
     "Android and iOS are independent build sequences; both are at 21 (1.4.0).",
     "A single shared number would be either useless or a lockout.",
     "",
-    "Both minimums are 27 (2.0.0, the cut-over build, the first that calls",
-    "api.thestrongrope.com): every older build calls the PHP API, which is",
-    "stopped at the cut-over, so all of them are gated to the store."
+    "Both minimums are 31 (2.1.0, a forced update on the owner's word, 31 Dec",
+    "2026). Never below 27 (2.0.0), the first build that calls",
+    "api.thestrongrope.com: every older one calls the PHP API, which is stopped."
   ],
   "releases": [
+    {
+      "version": "2.1.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Calendar: week and day views, celebrations in green, mourning in black, and today on Home. Tap a class to open it",
+        "Quizzes: the Grand and Mega Quiz can now run inside the app",
+        "My feedback: see what became of what you sent",
+        "Search: everyday words find the right page",
+        {"text": "Teachers: pending forms cover four weeks and show dates", "for": ["teachers"]},
+        {"text": "Coordinators: new class reports, a weekly check, and new students in Manage, Registrations", "for": ["coordinators"]},
+        {"text": "Super admins: make and share reports", "for": ["admins"]}
+      ],
+      "builds": {
+        "android": 31,
+        "ios": 31
+      }
+    },
     {
       "version": "2.0.3",
       "date": "2026-12-24",
@@ -209,13 +226,13 @@
   ],
   "announcement": null,
   "android": {
-    "minimumBuild": 27,
-    "recommendedBuild": 30,
+    "minimumBuild": 31,
+    "recommendedBuild": 31,
     "storeUrl": "https://play.google.com/store/apps/details?id=com.thestrongrope"
   },
   "ios": {
-    "minimumBuild": 27,
-    "recommendedBuild": 30,
+    "minimumBuild": 31,
+    "recommendedBuild": 31,
     "storeUrl": "https://apps.apple.com/app/id6807232453"
   }
 }
