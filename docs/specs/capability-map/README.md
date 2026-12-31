@@ -43,6 +43,7 @@ contract and database tests with fakes at outside services, never a real send.
 | WhatsApp | link the account, reminders, run now, history | super admin | yes | yes | | admin routes built; the six non-link routes read and write this side's tables | The runner is built (`whatsapp-reminders`, [`whatsapp-reminders.md`](../../../domains/notifications/capabilities/whatsapp-reminders.md)); **not proved: a real send and the session move** |
 | Guides and syllabus | read and edit guides, syllabus topics and PDFs | teachers, admins | yes (guides) | yes | | built | Syllabus PDFs come from Google Drive: a browser may not fetch them |
 | Access administration | permission grants, class-access rules | super admin | **no** | yes | | built | Nothing: already app only |
+| Teams | teams of volunteers and their members, groups of teams, stand-ins for coordinators, a person's teams, "My teams" (meetings, action points and rights from a team are later releases, issue 200) | HR (a holder of `teams:manage`), members | no | no | | built | On phones from the first store build after 2.1.0 |
 | Parent links | link a child, revoke; list across members | parents, admins | yes | yes (per child) | | per-child routes built | The cross-member admin list has no route |
 | Donors, access log, deletion queue | lists, downloads, work the queue | super admin, finance | yes | yes | | built | Firebase account deletion never called for real |
 | Search (members, classes) | search across records | admins | part (dashboard) | yes | | built | Proven on a real Elasticsearch on the test stack |

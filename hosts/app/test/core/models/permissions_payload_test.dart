@@ -197,6 +197,15 @@ void main() {
       }
     });
 
+    test('teams:manage of any side shows Manage and Teams (issue 200)', () {
+      for (final scope in ['all', 'gents', 'ladies']) {
+        final hr = _parse(_body(['teams:manage:$scope']));
+        expect(hr.canManageTeams, isTrue, reason: scope);
+        expect(hr.hasAdminModule, isTrue, reason: scope);
+      }
+      expect(_parse(_body([])).canManageTeams, isFalse);
+    });
+
     test('a class admin without the permission cannot open the matrix', () {
       final p = _parse(_body(['mcqs:manage:own'], own: [10]));
       expect(p.canReadStudentMatrix, isFalse);

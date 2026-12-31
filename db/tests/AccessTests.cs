@@ -46,14 +46,14 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_106_permissions_plus_seven_of_this_API_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_ten_of_this_API_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(113));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(116));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 44)]
+    [TestCase(1, 45)]
     [TestCase(3, 20)]
     [TestCase(4, 20)]
     [TestCase(5, 15)]

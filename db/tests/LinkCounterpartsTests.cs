@@ -104,6 +104,15 @@ public sealed class LinkCounterpartsTests
         // A revoked named grant still blocks.
         new("access.v_link_blockers", "user_permissions.user_id",
             $"insert into access.user_permissions (user_id, permission, granted_at, revoked_at) values ({MemberUserId}, (select name from access.permissions order by name limit 1), now(), now())"),
+        // TC-LINK-01. An ended team membership still blocks, as a revoked grant does.
+        new("access.v_link_blockers", "team_members.token",
+            $"with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id) insert into access.team_members (team_id, token, position, added_by, ended_at, ended_by) select id, {Member}, 'member', 1, now(), 1 from t"),
+        // TC-LINK-01. So does a closed group's lead.
+        new("access.v_link_blockers", "team_groups.lead_token",
+            $"insert into access.team_groups (name, gender, lead_token, created_by, closed_at) values ('link test', 1, {Member}, 1, now())"),
+        // TC-LINK-01. So does the record of someone who led a group and was never in a team.
+        new("access.v_link_blockers", "team_group_changes.token",
+            $"with g as (insert into access.team_groups (name, gender, created_by) values ('link test', 1, 1) returning id) insert into access.team_group_changes (group_id, token, change, changed_by, changed_at) select id, {Member}, 'lead_removed', 1, now() from g"),
         new("notifications.v_link_blockers", "user_devices.token",
             $"insert into notifications.user_devices (token, device_id, last_accessed_at, registered_at) values ({Member}, 'link-test-device', now(), now())"),
         new("notifications.v_link_blockers", "member_event_settings.user_id",
@@ -132,6 +141,10 @@ public sealed class LinkCounterpartsTests
         delete from membership.students where token_no = {Member};
         delete from access.class_access_rules where token = {Member};
         delete from access.user_permissions where user_id = {MemberUserId};
+        delete from access.team_members where token = {Member};
+        delete from access.teams where name = 'link test';
+        delete from access.team_group_changes where token = {Member};
+        delete from access.team_groups where name = 'link test' or lead_token = {Member};
         delete from notifications.user_devices where token = {Member};
         delete from notifications.member_event_settings where user_id = {MemberUserId};
         delete from platform.feedback where user_id = {MemberUserId};

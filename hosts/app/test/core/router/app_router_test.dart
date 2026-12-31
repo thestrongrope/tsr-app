@@ -629,6 +629,24 @@ void main() {
       },
     );
 
+    test('Teams needs teams:manage of some side (issue 200)', () {
+      for (final scope in ['all', 'gents', 'ladies']) {
+        expect(
+          redirectFor(held(['teams:manage:$scope']), AppRoutes.adminTeams),
+          isNull,
+          reason: scope,
+        );
+      }
+      expect(
+        redirectFor(held(['reports:read:gender']), AppRoutes.adminTeams),
+        equals(AppRoutes.admin),
+      );
+      expect(
+        redirectFor(const PermissionsPayload.member(), AppRoutes.adminTeams),
+        equals(AppRoutes.home),
+      );
+    });
+
     test('hard copy requests need syllabus-copies:manage (issue 400)', () {
       expect(
         redirectFor(

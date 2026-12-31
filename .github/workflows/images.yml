@@ -4,7 +4,10 @@
 # deploy hook, so a deploy never runs before its images exist.
 #
 # - A push to main builds and publishes each image twice tagged: "latest" and "sha-<the commit>".
-# - A pull request that changes a Dockerfile, the stack or this file builds each image and publishes nothing, so a broken image is seen before the merge.
+# - A pull request into develop that changes a Dockerfile, the stack or this file builds each image and publishes nothing, so a broken image is seen before
+#   the merge. Every release pull request (into main) does the same through .github/workflows/security.yml, which calls this workflow.
+# - An image built for a pull request is scanned (Trivy) and must hold no high or critical fault that has a fix. A push to main is not scanned: its release
+#   pull request was.
 # Every action is pinned to a commit (the version is in the comment beside it), so a moved tag cannot change what runs with the token.
 # Free for this repository: it is public, the runners are the standard ones and the images are public. Two secrets: the workflow's own token and the
 # deploy hook's address (DOKPLOY_DEPLOY_HOOK, which only the job "deploy" reads). The hook's address is a secret of the environment "production",
@@ -15,13 +18,14 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
     paths:
       - .github/workflows/images.yml
       - docker-compose.yml
       - "**/Dockerfile*"
       - "**/.dockerignore"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -68,6 +72,8 @@ jobs:
             file: hosts/embeddings/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Sign in to the registry
         if: github.event_name == 'push'
@@ -84,11 +90,22 @@ jobs:
           target: ${{ matrix.target }}
           build-args: ${{ matrix.build-args }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          load: ${{ github.event_name != 'push' }}
+          # The web servers' stage takes Alpine's newest fixes; from the cache it would keep the old ones.
+          no-cache-filters: server
           tags: |
             ghcr.io/thestrongrope/tsr-app/${{ matrix.image }}:latest
             ghcr.io/thestrongrope/tsr-app/${{ matrix.image }}:sha-${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      - name: Scan ${{ matrix.image }}
+        if: github.event_name != 'push'
+        env:
+          IMAGE: ghcr.io/thestrongrope/tsr-app/${{ matrix.image }}:latest
+        run: |
+          mkdir "$RUNNER_TEMP/scan"
+          docker save "$IMAGE" --output "$RUNNER_TEMP/scan/image.tar"
+          tools/security/trivy.sh "$RUNNER_TEMP/scan" image --input /scan/image.tar
 
   # Tells the deployment tool to deploy, once every image is published. The hook answers 200 only when it queued a deploy: it refuses when its
   # automatic deploys are off or the branch is not the one it follows, and then this job fails. The body is the part of GitHub's push event the hook reads.

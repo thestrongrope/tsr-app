@@ -176,6 +176,13 @@ final List<SearchDestination> searchDestinations = [
     ],
   ),
   SearchDestination(
+    title: 'Teams',
+    subtitle: 'Manage',
+    route: AppRoutes.adminTeams,
+    allowed: (c) => c.canManageTeams,
+    keywords: const ['team', 'group', 'hr', 'data administrator'],
+  ),
+  SearchDestination(
     title: 'Teachers',
     subtitle: 'Manage',
     route: AppRoutes.adminTeachers,

@@ -151,6 +151,7 @@ abstract class AppRoutes {
   static String connectPath(String request) =>
       Uri(path: connect, queryParameters: {'request': request}).toString();
   static const connectedApps = '/me/connected-apps';
+  static const myTeams = '/me/teams';
 
   // === ADMIN ROUTES (Admin permission required) ===
   static const admin = '/admin';
@@ -158,6 +159,7 @@ abstract class AppRoutes {
   static const adminClassEvents = '/admin/class-events';
   static const adminSyllabus = '/admin/syllabus';
   static const adminSyllabusCopies = '/admin/syllabus-copies';
+  static const adminTeams = '/admin/teams';
   static const adminReports = '/admin/reports';
   static const adminDeactivatedClasses = '/admin/deactivated-classes';
   static const adminClassesMissingDetails = '/admin/classes-missing-details';
@@ -339,6 +341,7 @@ abstract class AppRoutes {
     adminClassEvents,
     adminSyllabus,
     adminSyllabusCopies,
+    adminTeams,
     adminReports,
     adminDeactivatedClasses,
     adminClassesMissingDetails,
@@ -388,6 +391,7 @@ abstract class AppRoutes {
     profile,
     myChildren,
     myParents,
+    myTeams,
     connectedApps,
     notifications,
     about,
@@ -559,6 +563,7 @@ abstract class AppRoutes {
     if (path == myChildren ||
         path == parentLinks ||
         path == myParents ||
+        path == myTeams ||
         path == connectedApps) {
       return me;
     }
@@ -659,6 +664,7 @@ abstract class RouteNames {
   static const notificationDashboard = 'notificationDashboard';
   static const adminSyllabus = 'adminSyllabus';
   static const adminSyllabusCopies = 'adminSyllabusCopies';
+  static const adminTeams = 'adminTeams';
   static const adminReports = 'adminReports';
   static const adminDeactivatedClasses = 'adminDeactivatedClasses';
   static const adminClassesMissingDetails = 'adminClassesMissingDetails';
@@ -714,4 +720,5 @@ abstract class RouteNames {
   static const myParents = 'myParents';
   static const connect = 'connect';
   static const connectedApps = 'connectedApps';
+  static const myTeams = 'myTeams';
 }

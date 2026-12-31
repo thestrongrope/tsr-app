@@ -172,9 +172,17 @@ internal static class AccessEngine
     // an assigned class in passes (a quirk: the person's own classes are not consulted).
     private static IReadOnlyList<int> ScopeGenders(string scope, AccessScopes scopes) => scope switch
     {
-        "all" => [GenderGents, GenderLadies],
         "gender" => scopes.Gender is int gender ? [gender] : [],
         "assigned" => scopes.AssignedGenders,
+        _ => FixedGenders(scope),
+    };
+
+    /// <summary>The genders of a scope that says them itself, whoever holds it: all, gents and ladies (teams, issue 200).</summary>
+    public static IReadOnlyList<int> FixedGenders(string scope) => scope switch
+    {
+        "all" => [GenderGents, GenderLadies],
+        "gents" => [GenderGents],
+        "ladies" => [GenderLadies],
         _ => [],
     };
 

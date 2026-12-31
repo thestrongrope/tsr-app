@@ -31,6 +31,9 @@ owner's word, each time. An agent prepares, checks and reports; it does not deci
    PR into `main`, but not while it is a draft: keep it a draft until its content is settled, then mark it ready and read that
    check before the merge. A release with no app code needs no run: put `[skip ci]` in the branch's last commit message, never
    in the merge commit on `main`, which would stop the images and the deploy.
+   **Start the security check** once the content is settled: `gh workflow run security.yml --ref develop`. GitHub starts it by
+   itself only when the last commit does not say `[skip ci]`. It must pass before the merge; run it again when `develop`
+   moves. What it checks, and what to do when it fails: `docs/deployment.md`, "The security check".
 4. **The owner merges it.** The push to `main` starts `.github/workflows/images.yml`: it builds the seven images, publishes
    them to `ghcr.io/thestrongrope/tsr-app/<image>` as `latest` and `sha-<commit>`, and its job `deploy` then calls Dokploy's
    deploy hook. Dokploy pulls the new set and starts it; the `migrate` service applies new migrations before the API starts.
