@@ -117,7 +117,7 @@ The book *Tahzeeb-ul-Islam*, which the level 4 guide links to by section, is the
 
 ## Images built on GitHub
 
-`.github/workflows/images.yml` builds our seven images (api, migrate, site-build, site, app, notifier, embeddings) on GitHub's runners, for x86-64 only (the server's processor type). A push to `main` publishes each to `ghcr.io/thestrongrope/tsr-app/<image>`, tagged `latest` and `sha-<commit>`; a pull request that changes a Dockerfile, the stack or the workflow builds them and publishes nothing. The packages are public, so the server pulls without signing in. It costs nothing while the repository and the images are public and the runners are the standard ones.
+`.github/workflows/images.yml` builds our seven images (api, migrate, site-build, site, app, notifier, embeddings) on GitHub's runners, for x86-64 only (the server's processor type). A push to `main` publishes each to `ghcr.io/thestrongrope/tsr-app/<image>`, tagged `latest` and `sha-<commit>`; a pull request into `develop` that changes a Dockerfile, the stack or the workflow builds them, scans them and publishes nothing. The packages are public, so the server pulls without signing in. It costs nothing while the repository and the images are public and the runners are the standard ones.
 
 The stack builds nothing. Each of the nine services that run our images names `ghcr.io/thestrongrope/tsr-app/<image>:${TSR_IMAGE_TAG:-latest}` with `pull_policy: always`, so every deploy asks the registry again. `hosts/api/tests/ImageWorkflowTests.cs` fails when the stack and the workflow name different images, when a `build:` returns to the stack, or when an image's Dockerfile or target changes unnoticed.
 
@@ -126,6 +126,21 @@ The stack builds nothing. Each of the nine services that run our images names `g
 **What is not closed:** a workflow on any branch of the repository can still be changed to publish an image as `latest` (the packages follow the repository's write access). The next release overwrites it before it deploys, but a deploy started by hand in between would run it. Pinning `TSR_IMAGE_TAG` to a sha closes it for as long as the pin stays.
 
 **Roll back or pin:** set `TSR_IMAGE_TAG=sha-<commit>` in Dokploy and deploy. The stack file of the deployed branch is still the newest one, so this suits a fault in the code, not a release that changed the stack file itself. Before going back to an image that does not know `event-calendar-import`, remove that name from `TSR_WORKERS` (on the owner's word): an unknown name stops every worker, push included. A version from before `member_profiles.birth_year` (issue 410) does not clear it on account deletion: after rolling back to one, clear it for the accounts deleted meanwhile.
+
+### The security check
+
+`.github/workflows/security.yml` checks each release before its merge into `main` (`docs/release.md`, step 3) and, every Monday, the images already published. The scripts are in `tools/security/` and run the same way on a Mac with Docker.
+
+| Job | Looks at | Stops the release |
+|---|---|---|
+| secrets | the whole git history, with Gitleaks | on any finding that `.gitleaksignore` does not name |
+| packages | the lock files, with Trivy; the .NET packages, with NuGet's own audit | on a high or critical fault that has a fix (NuGet's audit: any high or critical one) |
+| images | our seven images, built from the release, with Trivy | on a high or critical fault that has a fix |
+| code | the code with Semgrep, the workflows with zizmor | never: the findings go to the repository's Security tab |
+
+When it fails: a secret is revoked first, then removed. A fault in an image or a package is fixed by the newer version; if it does not reach us or the fix must wait, add it to `.trivyignore` with the reason and an end date. A made-up test value goes in `.gitleaksignore` by its fingerprint.
+
+Not covered: the images of others that the stack runs (PostgreSQL, Elasticsearch, Gotenberg, rclone), the server itself, and whether we follow a law or a standard. GitHub adds CodeQL, Dependabot alerts and secret scanning from the repository's settings.
 
 **Set once in Dokploy and on GitHub (not done by the repository):**
 

@@ -1,0 +1,3 @@
+# Faults with a fix that we accept for now (tools/security/trivy.sh). One id a line with the day it stops the release again, and the reason above it:
+#   # why it does not reach us, or what the fix waits for
+#   CVE-2026-00000 exp:2027-01-31
