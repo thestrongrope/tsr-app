@@ -149,6 +149,20 @@ public sealed partial class HomePageTests
     }
 
     [Test]
+    public async Task The_notice_of_the_privacy_policy_change_stands_first_and_links_to_its_section_on_AI()
+    {
+        var html = await RenderAsync(FakeApi.NoVideosJson);
+        var notice = Section(html, "<main", "Surah Aal-e-Imran 3:103");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notice, Does.Contain("We have updated our privacy policy."));
+            Assert.That(notice, Does.Match(@"<a href=""/privacy-policy#ai"" class=""[^""]*"">\s*Read section 3 of the policy\s*</a>"));
+            Assert.That(notice.IndexOf("privacy policy", StringComparison.Ordinal), Is.LessThan(notice.IndexOf("dir=\"rtl\"", StringComparison.Ordinal)));
+        });
+    }
+
+    [Test]
     public async Task TC_SITE_R50_03_The_three_endorsement_cards_link_to_the_accreditation_page_and_show_their_photos()
     {
         var html = await RenderAsync(FakeApi.NoVideosJson);
