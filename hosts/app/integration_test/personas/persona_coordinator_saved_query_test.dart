@@ -76,27 +76,28 @@ void main() {
     await settle();
     await make.reportTitle(title).waitUntilVisible();
     expect(queries.reportFailed, findsNothing);
-    final chip = $(ChoiceChip).at(1); // the first level, after All
-    final level = (($.tester.widget<ChoiceChip>(chip).label) as Text).data!;
-    await chip.tap();
+    const search = 'demo';
+    await queries.searchBox.enterText(search);
+    // The box waits for the typing to stop, then asks.
+    await Future<void>.delayed(const Duration(seconds: 1));
     await settle();
+    expect(queries.reportFailed, findsNothing);
     await popRoute($);
 
-    // The run with that level, opened again from the history.
+    // The run with that search, opened again from the history.
     await queries.historyButton(title, 'Runs').scrollTo();
     await queries.historyButton(title, 'Runs').tap();
     await settle();
     await make.reportTitle(title).waitUntilVisible();
-    final past = queries.runsWithLevel(level);
+    final past = queries.runsWithSearch(search);
     await past.scrollTo();
     final pastKey = $.tester.widget<Card>(past.first).key!;
     await queries.run(pastKey).$(TextButton).$('Open').tap();
     await settle();
     await make.reportTitle(title).waitUntilVisible();
-    final selected = $.tester.widget<ChoiceChip>(
-      $(ChoiceChip).containing($(level)).first,
-    );
-    expect(selected.selected, isTrue);
+    final box = $.tester.widget<TextFormField>(queries.searchBox);
+    expect(box.initialValue, search);
+    expect(queries.reportFailed, findsNothing);
     await popRoute($);
 
     final remove = queries.run(pastKey).$(TextButton).$('Remove');

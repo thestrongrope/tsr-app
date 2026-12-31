@@ -26,10 +26,9 @@ class MyQueriesScreenObject {
   PatrolFinder historyButton(String query, String label) =>
       history(query).$(TextButton).$(label);
 
-  /// On the runs page: the runs made with the level [level].
-  PatrolFinder runsWithLevel(String level) => _cards(
-    'run-',
-  ).containing($(RegExp('(^|· )${RegExp.escape(level)}(\$| ·)')));
+  /// On the runs page: the runs made with [search].
+  PatrolFinder runsWithSearch(String search) =>
+      _cards('run-').containing($(RegExp('search "${RegExp.escape(search)}"')));
 
   /// The one run whose card has [key].
   PatrolFinder run(Key key) => $(find.byKey(key));
@@ -51,5 +50,6 @@ class MyQueriesScreenObject {
 
   /// The report screen's Refresh, and what a failed run says.
   PatrolFinder get refresh => $(find.byTooltip('Refresh'));
+  PatrolFinder get searchBox => $(TextFormField);
   PatrolFinder get reportFailed => $('The report could not be loaded.');
 }
