@@ -452,6 +452,66 @@ public sealed class AppConnectionTests
         Assert.That((await api.ExchangeAsync(flow, code, resource: Connector.Url + "/mcp")).Status, Is.EqualTo(HttpStatusCode.OK));
     }
 
+    // An app that registers with a secret in mind may name itself only in a Basic header (RFC 6749 2.3.1). We gave it no secret, so what it sends as one is not read.
+    [TestCase("gemini:")]
+    [TestCase("gemini:a-secret-we-never-gave")]
+    public async Task TC_REP_R145_02_An_app_that_names_itself_only_in_a_Basic_header_gets_and_renews_its_keys(string credentials)
+    {
+        using var api = new Connector();
+        var flow = new Flow { ClientId = "gemini", Redirect = Flow.Gemini };
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+
+        var keys = await api.BasicTokenAsync(credentials, ("grant_type", "authorization_code"), ("code", code), ("code_verifier", flow.Verifier), ("redirect_uri", flow.Redirect));
+        Assert.That(keys.Status, Is.EqualTo(HttpStatusCode.OK), keys.Body);
+        var renewed = await api.BasicTokenAsync(credentials, ("grant_type", "refresh_token"), ("refresh_token", keys.Renewal));
+
+        Assert.That(renewed.Status, Is.EqualTo(HttpStatusCode.OK), renewed.Body);
+        Assert.That(await api.ConnectorAsync(renewed.Access), Is.EqualTo((HttpStatusCode.OK, $"{Super} gemini")));
+    }
+
+    [Test]
+    public async Task A_Basic_header_proves_nothing_the_form_does_not()
+    {
+        using var api = new Connector();
+        var flow = new Flow { ClientId = "gemini", Redirect = Flow.Gemini };
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+        (string, string)[] form = [("grant_type", "authorization_code"), ("code", code), ("code_verifier", flow.Verifier), ("redirect_uri", flow.Redirect)];
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await api.BasicTokenAsync("local-app:", form)).Error, Is.EqualTo("invalid_grant"), "the code is another app's");
+            Assert.That((await api.BasicTokenAsync("gemini:", [.. form, ("client_id", "local-app")])).Error, Is.EqualTo("invalid_grant"), "the form is read first");
+            Assert.That((await api.BasicTokenAsync("gemini", form)).Error, Is.EqualTo("invalid_client"), "no colon, so no name");
+            Assert.That((await api.HeaderTokenAsync("Basic", "not base64!", form)).Error, Is.EqualTo("invalid_client"));
+            Assert.That((await api.HeaderTokenAsync("Bearer", Convert.ToBase64String("gemini:"u8), form)).Error, Is.EqualTo("invalid_client"));
+        });
+    }
+
+    [Test]
+    public async Task TC_REP_R148_03_A_refusal_of_keys_is_logged_with_its_reason_and_never_a_key()
+    {
+        using var api = new Connector();
+        var flow = new Flow { ClientId = "gemini", Redirect = Flow.Gemini };
+        var code = (await api.AllowAsync(Super, await api.AuthorizeAsync(flow))).Code;
+        var wrong = new string('w', 43);
+
+        await api.ExchangeAsync(flow, code, verifier: wrong);
+        await api.BasicTokenAsync("stranger\n:the-secret", ("grant_type", "refresh_token"), ("refresh_token", wrong));
+        await api.TokenAsync(("grant_type", "password app=chatgpt"), ("client_id", "gemini"));
+        await api.TokenAsync(("grant_type", "refresh_token"), ("client_id", "gemini"), ("refresh_token", new string('a', 20000)));
+
+        Assert.That(
+            api.Logs.Where(l => l.StartsWith("connector.token_refused", StringComparison.Ordinal)),
+            Is.EqualTo((string[])
+            [
+                "connector.token_refused error=invalid_grant grant=authorization_code app=gemini",
+                "connector.token_refused error=invalid_client grant=refresh_token app=stranger",
+                "connector.token_refused error=unsupported_grant_type grant=other app=gemini",
+                "connector.token_refused error=invalid_request grant=other app=",
+            ]));
+        Assert.That(string.Join(' ', api.Logs), Does.Not.Contain(code).And.Not.Contain(wrong).And.Not.Contain("the-secret"));
+    }
+
     [Test]
     public async Task The_public_routes_are_limited_by_address()
     {
@@ -845,11 +905,18 @@ public sealed class AppConnectionTests
         public Task<Reply> RegisterBodyAsync(string body) =>
             SendAsync(new HttpRequestMessage(HttpMethod.Post, "/oauth/register") { Content = new StringContent(body, Encoding.UTF8, "application/json") });
 
-        public Task<Reply> TokenAsync(params (string Name, string Value)[] form) =>
-            SendAsync(new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
-            {
-                Content = new FormUrlEncodedContent(form.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))),
-            });
+        public Task<Reply> TokenAsync(params (string Name, string Value)[] form) => SendAsync(TokenRequest(form));
+
+        /// <summary>As <see cref="TokenAsync"/>, with <c>name:secret</c> in a Basic header.</summary>
+        public Task<Reply> BasicTokenAsync(string credentials, params (string Name, string Value)[] form) =>
+            HeaderTokenAsync("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)), form);
+
+        public Task<Reply> HeaderTokenAsync(string scheme, string value, params (string Name, string Value)[] form)
+        {
+            var request = TokenRequest(form);
+            request.Headers.Authorization = new AuthenticationHeaderValue(scheme, value);
+            return SendAsync(request);
+        }
 
         public Task<Reply> BearerAsync(HttpMethod method, string path, string? key)
         {
@@ -873,6 +940,9 @@ public sealed class AppConnectionTests
             client.Dispose();
             factory.Dispose();
         }
+
+        private static HttpRequestMessage TokenRequest((string Name, string Value)[] form) =>
+            new(HttpMethod.Post, "/oauth/token") { Content = new FormUrlEncodedContent(form.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))) };
 
         private async Task<Reply> SendAsync(HttpRequestMessage request)
         {

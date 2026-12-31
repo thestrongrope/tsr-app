@@ -153,3 +153,24 @@ redirect_uri: http://localhost:53101/callback
 HTTP 400
 [Asserts]
 jsonpath "$.error" == "invalid_grant"
+
+# 10. An app that names itself only in a Basic header is known (its key is then judged), and a stranger there is not
+POST {{base_url}}/oauth/token
+[BasicAuth]
+gemini: a-secret-we-never-gave
+[FormParams]
+grant_type: refresh_token
+refresh_token: {{renewal2}}
+HTTP 400
+[Asserts]
+jsonpath "$.error" == "invalid_grant"
+
+POST {{base_url}}/oauth/token
+[BasicAuth]
+stranger: a-secret-we-never-gave
+[FormParams]
+grant_type: refresh_token
+refresh_token: {{renewal2}}
+HTTP 400
+[Asserts]
+jsonpath "$.error" == "invalid_client"
