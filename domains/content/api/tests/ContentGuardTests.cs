@@ -203,6 +203,15 @@ public sealed class ContentGuardTests
     }
 
     [Test]
+    public void A_video_guide_among_the_publications_is_a_problem()
+    {
+        GoodFolder();
+        Write("pages/tsr-publications.md", "---\ntitle: Sample\npublications:\n- title: A Booklet\n  file: /downloads/a-booklet.pdf\n- title: A Tour\n  readOnlineUrl: https://content.example.invalid/video-guides/a-tour.mp4\n---\n");
+
+        Assert.That(ContentGuard.Problems(root.FullName), Has.Some.Contain("A Tour").And.Contain("for some members only"));
+    }
+
+    [Test]
     public void Any_md_file_may_be_a_page()
     {
         GoodFolder();

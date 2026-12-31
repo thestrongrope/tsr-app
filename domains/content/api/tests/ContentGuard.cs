@@ -242,6 +242,11 @@ internal static partial class ContentGuard
             }
         }
 
+        // The page is public, and the app shows a video guide only to the members it is for (Home).
+        problems.AddRange(set.Publications
+            .Where(publication => publication.ReadOnlineUrl?.Contains("/video-guides/", StringComparison.OrdinalIgnoreCase) == true)
+            .Select(publication => $"the publications page is public and lists a video guide, which is for some members only: {publication.Title}"));
+
         foreach (var (page, link) in PageLinks(root))
         {
             linked.Add(link[1..]);

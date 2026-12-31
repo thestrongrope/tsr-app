@@ -48,9 +48,6 @@ public static class Publications
             .ToList();
     }
 
-    /// <summary>The button of an entry that opens a page: a video is watched, anything else is read.</summary>
-    public static string OpenLabel(string? type) => type == "Video" ? "Watch" : "Read Online";
-
     /// <summary>The line above a tab when the search finds nothing. The script shows it, with the next two, from the page's data- attributes.</summary>
     public const string NoMatches = "No matches";
 
