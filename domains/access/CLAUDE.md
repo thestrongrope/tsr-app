@@ -2,7 +2,7 @@
 
 AuthZ: what a caller may do, and in which scope. Parity first: PHP's `PermissionsModel` is copied as it behaves,
 quirks included (facts: `docs/specs/initial-build/phase-2-permissions-recon.md`, `permission-map.csv`; notes and gaps:
-`phase-2a-notes.md`). Capability: `capabilities/permissions.md` (requirements PERM-R1 to R25, each with its test).
+`phase-2a-notes.md`). Capabilities: `capabilities/permissions.md` (requirements PERM-R1 to R25, each with its test) and `capabilities/teams.md` (who belongs to which team).
 
 ## Status
 
