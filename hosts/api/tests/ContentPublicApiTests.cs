@@ -19,6 +19,8 @@ public sealed class ContentPublicApiTests
         "static ContentModule.WorkerNames:System.Collections.Generic.IReadOnlyList`1[System.String] field,readonly",
     ];
 
+    private static readonly string[] Listed = ["access"];
+
     private static IEnumerable<string> PublicMembers()
     {
         var nullability = new System.Reflection.NullabilityInfoContext();
@@ -38,8 +40,8 @@ public sealed class ContentPublicApiTests
     }
 
     [Test]
-    public void The_module_lists_no_dependency_today() =>
-        Assert.That(Tsr.Content.Api.ContentModule.Dependencies, Is.Empty, "content lists no other domain (ContentModule.Dependencies)");
+    public void The_module_lists_access_only() =>
+        Assert.That(Tsr.Content.Api.ContentModule.Dependencies, Is.EqualTo(Listed), "content lists access only (ContentModule.Dependencies)");
 
     [Test]
     public void The_list_covers_the_exported_types()
