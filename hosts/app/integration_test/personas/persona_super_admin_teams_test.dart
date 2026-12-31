@@ -36,7 +36,7 @@ void main() {
     await admin.manageTab.tap();
     await $.pumpAndSettle(timeout: settle);
     await $('This week').waitUntilVisible(timeout: const Duration(seconds: 60));
-    await teams.card.scrollTo(maxScrolls: 60, step: 300);
+    await teams.card.scrollTo(maxScrolls: 60);
     await teams.card.tap();
     await $.pumpAndSettle(timeout: settle);
     await teams.title.waitUntilVisible();
