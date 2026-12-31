@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
@@ -6,11 +8,13 @@ import '../screens/admin_surface_screen.dart';
 import '../screens/my_queries_screen.dart';
 import '../screens/report_make_screen.dart';
 
-/// Persona journey (535): a coordinator, who may open reports but not share
-/// them, makes and saves a report, gives it a short name on My queries, opens
-/// it, refreshes it, renames it and removes it.
+/// Persona journey (535, 621): a coordinator, who may open reports but not
+/// share them, makes and saves a report, gives it a short name on My queries,
+/// opens it, refreshes it and changes its level, then opens that run again
+/// from the history, removes the run and the entry, renames the report and
+/// removes it.
 ///
-/// Needs the persona cohort only, and a server with short names. It removes
+/// Needs the persona cohort only, and a server with the history. It removes
 /// what it makes; the title and names differ each run, so a run that stopped
 /// half way does not fail the next.
 void main() {
@@ -72,9 +76,48 @@ void main() {
     await settle();
     await make.reportTitle(title).waitUntilVisible();
     expect(queries.reportFailed, findsNothing);
+    final chip = $(ChoiceChip).at(1); // the first level, after All
+    final level = (($.tester.widget<ChoiceChip>(chip).label) as Text).data!;
+    await chip.tap();
+    await settle();
     await popRoute($);
 
-    await queries.button(title, 'Change short name').scrollTo();
+    // The run with that level, opened again from the history.
+    await queries.historyButton(title, 'Runs').scrollTo();
+    await queries.historyButton(title, 'Runs').tap();
+    await settle();
+    await make.reportTitle(title).waitUntilVisible();
+    final past = queries.runsWithLevel(level);
+    await past.scrollTo();
+    final pastKey = $.tester.widget<Card>(past.first).key!;
+    await queries.run(pastKey).$(TextButton).$('Open').tap();
+    await settle();
+    await make.reportTitle(title).waitUntilVisible();
+    final selected = $.tester.widget<ChoiceChip>(
+      $(ChoiceChip).containing($(level)).first,
+    );
+    expect(selected.selected, isTrue);
+    await popRoute($);
+
+    final remove = queries.run(pastKey).$(TextButton).$('Remove');
+    await remove.scrollTo();
+    await remove.tap();
+    await settle();
+    await queries.confirmRemove.tap();
+    await settle();
+    await _waitUntilNone($, queries.run(pastKey));
+    await popRoute($);
+
+    await queries.historyButton(title, 'Remove').scrollTo();
+    await queries.historyButton(title, 'Remove').tap();
+    await settle();
+    await queries.confirmRemove.tap();
+    await settle();
+    await _waitUntilNone($, queries.history(title));
+
+    await queries
+        .button(title, 'Change short name')
+        .scrollTo(scrollDirection: AxisDirection.up);
     await queries.button(title, 'Change short name').tap();
     await settle();
     await queries.nameField.enterText(second);
@@ -90,4 +133,17 @@ void main() {
     await settle();
     await waitUntilGone($, title);
   });
+}
+
+/// As [waitUntilGone], for a card: its text stays elsewhere on the page.
+Future<void> _waitUntilNone(
+  PatrolIntegrationTester $,
+  PatrolFinder card,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 30));
+  while (card.exists) {
+    if (DateTime.now().isAfter(deadline)) fail('the card was still on screen');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await $.pump();
+  }
 }

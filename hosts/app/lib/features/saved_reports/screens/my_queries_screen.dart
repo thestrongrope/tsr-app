@@ -7,16 +7,16 @@ import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 import '../../../core/widgets/widgets.dart';
-import '../models/saved_question.dart';
-import '../models/saved_report.dart';
+import '../models/report_history.dart';
 import '../models/saved_report_list.dart';
 import '../providers/report_make_provider.dart';
 import '../providers/saved_reports_provider.dart';
+import '../widgets/report_run_text.dart';
 import '../widgets/saved_failure.dart';
 import '../widgets/short_name_dialog.dart';
 
-/// "My queries" (535): the reports the person made, with their short names,
-/// and the latest queries they asked. Only theirs.
+/// "My queries" (535, 621): the reports the person made, with their short
+/// names, and what they ran. Only theirs.
 class MyQueriesScreen extends ConsumerStatefulWidget {
   const MyQueriesScreen({super.key});
 
@@ -27,31 +27,25 @@ class MyQueriesScreen extends ConsumerStatefulWidget {
 class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
   void _reload() {
     ref.invalidate(savedReportListProvider);
-    ref.invalidate(latestQuestionsProvider);
+    ref.invalidate(reportHistoryProvider);
+  }
+
+  /// Running or removing changes both lists.
+  Future<void> _go(String address) async {
+    await context.push(address);
+    if (mounted) _reload();
   }
 
   Future<void> _remove({
     required String text,
     required Future<void> Function() remove,
   }) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Remove this query?'),
-        content: Text(text),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final yes = await confirmRemove(
+      context,
+      title: 'Remove this query?',
+      text: text,
     );
-    if (yes != true || !mounted) return;
+    if (!yes || !mounted) return;
     try {
       await remove();
     } catch (e) {
@@ -98,13 +92,13 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
         .setShortName(report.key, shortName),
   );
 
-  Future<void> _save(SavedQuestion question) => _name(
+  Future<void> _save(HistoryEntry entry) => _name(
     'Save this query',
-    askDays: question.needsDays,
+    askDays: entry.needsDays,
     // With nothing to clear, the dialog always gives a name.
     submit: (shortName, days) => ref
         .read(savedReportsRepositoryProvider)
-        .saveQuestion(question.key, shortName: shortName!, days: days),
+        .saveQuestion(entry.key, shortName: shortName!, days: days),
   );
 
   @override
@@ -130,13 +124,15 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
             const EdgeInsets.all(AppTheme.screenPadding),
           ),
           children: [
-            const AppSectionHeader(title: 'Saved'),
+            const Text(opensOnTodaysFigures),
+            const SizedBox(height: AppTheme.spacingMD),
+            const AppSectionHeader(title: 'My reports'),
             const SizedBox(height: AppTheme.spacingMD),
             ..._saved(),
             const SizedBox(height: AppTheme.sectionSpacing),
-            const AppSectionHeader(title: 'Latest'),
+            const AppSectionHeader(title: 'History'),
             const SizedBox(height: AppTheme.spacingMD),
-            ..._latest(),
+            ..._history(),
           ],
         ),
       ),
@@ -165,21 +161,24 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
         },
       );
 
-  List<Widget> _latest() => ref
-      .watch(latestQuestionsProvider)
+  List<Widget> _history() => ref
+      .watch(reportHistoryProvider)
       .when(
         loading: () => const [Center(child: CircularProgressIndicator())],
         error: (error, _) => [
           SavedFailure(
             error: error,
-            fallback: 'Your latest queries could not be loaded.',
-            onRetry: () => ref.invalidate(latestQuestionsProvider),
+            fallback: 'Your history could not be loaded.',
+            onRetry: () => ref.invalidate(reportHistoryProvider),
           ),
         ],
-        data: (questions) => [
-          if (questions.isEmpty)
-            const Text('Questions you ask through an AI app appear here.'),
-          for (final question in questions) _latestCard(question),
+        data: (entries) => [
+          if (entries.isEmpty)
+            const Text(
+              'Reports and queries you run appear here, in TSR or through an '
+              'AI app.',
+            ),
+          for (final entry in entries) _historyCard(entry),
         ],
       );
 
@@ -192,9 +191,11 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
       lines: [
         shortName == null ? 'No short name' : 'Short name: $shortName',
         if (madeWith != null) 'Made with $madeWith',
+        _lastRun(report),
       ],
       open: AppRoutes.adminSavedReportPath(report.key),
       actions: [
+        if (report.times > 0) _runsButton(report.key),
         TextButton(
           onPressed: () => _rename(report),
           child: Text(
@@ -215,94 +216,113 @@ class _MyQueriesScreenState extends ConsumerState<MyQueriesScreen> {
     );
   }
 
-  Widget _latestCard(SavedQuestion question) => _card(
-    key: question.key,
-    title: question.title,
-    lines: [
-      if (question.description.isNotEmpty) question.description,
-      _asked(question),
-      if (question.search != null) 'Search: ${question.search}',
-      ?_dates(question),
-      if (!question.canSave && question.search != null)
-        'It has a search, so it cannot be saved.',
-    ],
-    open: AppRoutes.adminSavedReportPath(
-      question.key,
-      search: question.search,
-      from: question.from,
-      to: question.to,
-    ),
-    actions: [
-      if (question.canSave)
-        TextButton(onPressed: () => _save(question), child: const Text('Save')),
-      TextButton(
-        onPressed: () => _remove(
-          text: 'It leaves your latest list. This cannot be undone.',
-          remove: () => ref
-              .read(savedReportsRepositoryProvider)
-              .removeQuestion(question.key),
+  Widget _historyCard(HistoryEntry entry) {
+    final last = entry.last;
+    return _card(
+      key: 'history-${entry.key}',
+      title: entry.title,
+      lines: [
+        if (entry.description.isNotEmpty) entry.description,
+        _ran(entry),
+        if (last != null) ...[?runFiltersText(last), ?runDatesText(last)],
+        if (!entry.canOpen) _whyClosed(entry),
+        if (entry.canOpen && !entry.canSave && _askedWithSearch(entry))
+          'It has a search, so it cannot be saved.',
+      ],
+      open: entry.canOpen ? runAddress(entry.key, last) : null,
+      actions: [
+        if (entry.hasRuns) _runsButton(entry.key),
+        if (entry.canSave)
+          TextButton(onPressed: () => _save(entry), child: const Text('Save')),
+        TextButton(
+          onPressed: () => _remove(
+            text:
+                'It leaves your history, with all its runs. This cannot be '
+                'undone.',
+            remove: () => ref
+                .read(savedReportsRepositoryProvider)
+                .removeHistory(entry.key),
+          ),
+          child: const Text('Remove'),
         ),
-        child: const Text('Remove'),
-      ),
-    ],
+      ],
+    );
+  }
+
+  Widget _runsButton(String key) => TextButton(
+    onPressed: () => _go(AppRoutes.adminReportRunsPath(key)),
+    child: const Text('Runs'),
   );
 
-  /// One query: tapping it or Open runs it on today's figures.
+  /// One report or query: tapping it or Open runs it on today's figures. A
+  /// null [open] cannot be opened here.
   Widget _card({
     required String key,
     required String title,
     required List<String> lines,
-    required String open,
+    required String? open,
     required List<Widget> actions,
-  }) => Card(
-    key: ValueKey(key),
-    elevation: 0,
-    color: AppTheme.lightGreen,
-    margin: const EdgeInsets.only(bottom: AppTheme.spacingMD),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListTile(
-          title: Text(title),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [for (final line in lines) Text(line)],
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push(open),
-        ),
-        OverflowBar(
-          alignment: MainAxisAlignment.end,
-          children: [
-            TextButton(
-              onPressed: () => context.push(open),
-              child: const Text('Open'),
+  }) {
+    final run = open == null ? null : () => _go(open);
+    return Card(
+      key: ValueKey(key),
+      elevation: 0,
+      color: AppTheme.lightGreen,
+      margin: const EdgeInsets.only(bottom: AppTheme.spacingMD),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            title: Text(title),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final line in lines) Text(line)],
             ),
-            ...actions,
-          ],
-        ),
-      ],
-    ),
-  );
+            trailing: run == null ? null : const Icon(Icons.chevron_right),
+            onTap: run,
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            children: [
+              if (run != null)
+                TextButton(onPressed: run, child: const Text('Open')),
+              ...actions,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// "Asked 28 Dec 2026, 3 times, with Claude Code", with what is known of it.
-String _asked(SavedQuestion question) {
-  final at = question.askedAt;
-  final app = question.app;
+String _day(DateTime at) => DateFormat('d MMM y').format(at.toLocal());
+
+String _times(int times) => times == 1 ? '1 time' : '$times times';
+
+String _lastRun(SavedReportEntry report) {
+  final at = report.lastRunAt;
+  if (at == null || report.times == 0) return 'Not run yet';
+  return 'Last run ${_day(at)}, ${_times(report.times)}';
+}
+
+/// "Last run 28 Dec 2026, 3 times, from Claude Code".
+String _ran(HistoryEntry entry) {
+  final at = entry.lastRunAt;
   return [
-    at == null
-        ? 'Asked'
-        : 'Asked ${DateFormat('d MMM y').format(at.toLocal())}',
-    if (question.times > 1) '${question.times} times',
-    if (app != null) 'with $app',
+    at == null ? 'Run' : 'Last run ${_day(at)}',
+    if (entry.times > 1) _times(entry.times),
+    'from ${runSource(entry.app)}',
   ].join(', ');
 }
 
-/// The fixed days it was asked for, or null.
-String? _dates(SavedQuestion question) {
-  final from = question.from;
-  final to = question.to;
-  if (from == null || to == null) return null;
-  return '${formatSavedDay(from)} to ${formatSavedDay(to)}';
-}
+bool _askedWithSearch(HistoryEntry entry) =>
+    entry.key.startsWith('asked-') && entry.last?.search != null;
+
+/// A question without runs is about one student, or can no longer be prepared,
+/// and the server does not say which; anything else that does
+/// not open is gone or no longer the person's.
+String _whyClosed(HistoryEntry entry) =>
+    entry.key.startsWith('asked-') && !entry.hasRuns
+    ? 'It does not open here. A question about one student is run again '
+          'in your AI app.'
+    : 'It can no longer be opened here.';

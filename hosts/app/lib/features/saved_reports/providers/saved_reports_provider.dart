@@ -5,7 +5,7 @@ import '../../../core/services/app_analytics.dart';
 import '../../../core/utils/share_bytes.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../reports/providers/reports_provider.dart';
-import '../models/saved_question.dart';
+import '../models/report_history.dart';
 import '../models/saved_report.dart';
 import '../models/saved_report_list.dart';
 import '../repositories/saved_reports_repository.dart';
@@ -22,6 +22,8 @@ typedef SavedReportQuery = ({
   String? city,
   String? from,
   String? to,
+  // The page was opened and nothing on it changed since (621).
+  bool opened,
 });
 
 /// The rows behind one figure of one row.
@@ -52,16 +54,25 @@ final savedReportListProvider =
       return groups;
     }, retry: (retryCount, error) => null);
 
-/// How many latest queries the page asks for.
-const latestQuestionCount = 20;
+/// How many entries, or runs of one, the history pages ask for: the server's
+/// most.
+const reportHistoryCount = 200;
 
-/// The person's latest queries (535). Not kept: the page asks each time.
-final latestQuestionsProvider =
-    FutureProvider.autoDispose<List<SavedQuestion>>((ref) {
+/// What the person ran (621). Not kept: the page asks each time.
+final reportHistoryProvider = FutureProvider.autoDispose<List<HistoryEntry>>((
+  ref,
+) {
+  ref.watch(currentUserProvider.select((user) => user?.id));
+  return ref.watch(savedReportsRepositoryProvider).history(reportHistoryCount);
+}, retry: (retryCount, error) => null);
+
+/// The runs of one entry. Not kept either.
+final reportRunsProvider = FutureProvider.autoDispose
+    .family<ReportRuns, String>((ref, key) {
       ref.watch(currentUserProvider.select((user) => user?.id));
       return ref
           .watch(savedReportsRepositoryProvider)
-          .questions(latestQuestionCount);
+          .runs(key, reportHistoryCount);
     }, retry: (retryCount, error) => null);
 
 /// No automatic retry: the screen shows why it failed and offers one.
@@ -69,6 +80,7 @@ final savedReportProvider = FutureProvider.autoDispose
     .family<SavedReport, SavedReportQuery>(
       (ref, query) => SavedReportsRepository().run(
         query.reportKey,
+        opened: query.opened,
         gender: query.gender,
         level: query.level,
         search: query.search,

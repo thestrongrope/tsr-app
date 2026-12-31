@@ -179,6 +179,7 @@ void main() {
       city: null,
       from: null,
       to: null,
+      opened: true,
     ));
     expect(find.text('Room use'), findsOneWidget);
 
@@ -206,6 +207,7 @@ void main() {
       city: null,
       from: null,
       to: null,
+      opened: false,
     ));
   });
 
@@ -413,6 +415,7 @@ void main() {
       city: null,
       from: null,
       to: null,
+      opened: false,
     ));
     expect(shared.single.$2, 'Room use');
     expect(shared.single.$3, ReportFormat.xlsx);
@@ -829,6 +832,114 @@ void main() {
       ('sm', '2026-12-01', '2026-12-10'),
     );
     expect(find.widgetWithText(TextField, 'sm'), findsOneWidget);
+  });
+
+  testWidgets('TC-REP-R167-01 the first request says the page was opened, '
+      'and none after a change', (tester) async {
+    final asked = <SavedReportQuery>[];
+    await tester.pumpWidget(
+      _wrap((q) async => _report(level: q.level), asked: asked),
+    );
+    await tester.pumpAndSettle();
+    expect(asked.single.opened, isTrue);
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(asked.last.opened, isTrue);
+
+    // Typed and erased: nothing changed.
+    await _type(tester, 's');
+    await _type(tester, '');
+    await _settle(tester);
+    expect(asked.last.opened, isTrue);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'BILAL'));
+    await tester.pumpAndSettle();
+    expect((asked.last.level, asked.last.opened), ('BILAL', false));
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.pumpAndSettle();
+    expect(asked.last.opened, isFalse);
+  });
+
+  testWidgets('TC-REP-R164-02 the filters of a run are asked for and shown', (
+    tester,
+  ) async {
+    final asked = <SavedReportQuery>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          permissionsProvider.overrideWith(
+            (ref) => _FixedPermissions(const ['reports:read:all']),
+          ),
+          savedReportProvider.overrideWith((ref, query) {
+            asked.add(query);
+            return _report(
+              gender: 2,
+              genders: const [1, 2],
+              level: query.level,
+              country: const SavedChoice(value: 'India', choices: ['India']),
+              city: const SavedChoice(value: 'Mumbai', choices: ['Mumbai']),
+            );
+          }),
+        ],
+        child: MaterialApp(
+          home: SavedReportScreen(
+            reportKey: 'rooms',
+            gender: 2,
+            level: 'BILAL',
+            country: 'India',
+            city: 'Mumbai',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final q = asked.single;
+    expect(
+      (q.gender, q.level, q.country, q.city, q.from, q.opened),
+      (2, 'BILAL', 'India', 'Mumbai', null, true),
+    );
+    expect(find.text('Ladies · BILAL · India · Mumbai'), findsOneWidget);
+  });
+
+  testWidgets('a filter refused on opening can be cleared, and the report '
+      'runs', (tester) async {
+    final asked = <SavedReportQuery>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          permissionsProvider.overrideWith(
+            (ref) => _FixedPermissions(const ['reports:read:all']),
+          ),
+          savedReportProvider.overrideWith((ref, query) {
+            asked.add(query);
+            if (query.level != null) {
+              throw const ApiException('There is no such level', 422);
+            }
+            return _report();
+          }),
+        ],
+        child: MaterialApp(
+          home: SavedReportScreen(
+            reportKey: 'rooms',
+            level: 'GONE',
+            search: 'sm',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('There is no such level'), findsOneWidget);
+
+    await tester.tap(find.text('Clear the filters and run again'));
+    await tester.pumpAndSettle();
+
+    final q = asked.last;
+    expect((q.level, q.search, q.opened), (null, '', true));
+    expect(find.widgetWithText(TextField, 'sm'), findsNothing);
+    expect(find.text('SM2'), findsOneWidget);
   });
 
   for (final may in [false, true]) {

@@ -5,39 +5,71 @@ import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/router/route_config.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
-import 'package:the_strong_rope/features/saved_reports/models/saved_question.dart';
+import 'package:the_strong_rope/features/saved_reports/models/report_history.dart';
 import 'package:the_strong_rope/features/saved_reports/models/saved_report_list.dart';
 import 'package:the_strong_rope/features/saved_reports/providers/report_make_provider.dart';
 import 'package:the_strong_rope/features/saved_reports/repositories/saved_reports_repository.dart';
 import 'package:the_strong_rope/features/saved_reports/screens/my_queries_screen.dart';
+import 'package:the_strong_rope/features/saved_reports/widgets/report_run_text.dart';
 
 /// A server in memory: a change shows only when the lists are asked again.
 class _Reports implements SavedReportsRepository {
   Map<String, String?> shortNames = {'made-1': null, 'made-2': 'mumbai'};
-  List<SavedQuestion> latest = [
-    SavedQuestion(
+  List<HistoryEntry> entries = [
+    HistoryEntry(
       key: 'asked-12',
       title: 'Held by level',
       description: 'One row for each level',
       app: 'Claude Code',
-      askedAt: DateTime.utc(2026, 12, 28, 12),
+      lastRunAt: DateTime(2026, 12, 28, 12),
       times: 3,
+      canOpen: true,
       canSave: true,
+      last: const ReportRun(id: 5, gender: 2, level: 'BILAL', city: 'Mumbai'),
     ),
-    const SavedQuestion(
+    HistoryEntry(
       key: 'asked-13',
       title: 'Attendance of SM2',
-      search: 'SM2',
-      from: '2026-12-01',
-      to: '2026-12-10',
+      lastRunAt: DateTime(2026, 12, 20),
+      canOpen: true,
+      last: const ReportRun(
+        search: 'SM2',
+        from: '2026-12-01',
+        to: '2026-12-10',
+        datesChosen: true,
+      ),
     ),
-    const SavedQuestion(
+    const HistoryEntry(
       key: 'asked-14',
       title: 'Held in December',
-      from: '2026-12-01',
-      to: '2026-12-10',
+      canOpen: true,
       canSave: true,
       needsDays: true,
+      last: ReportRun(from: '2026-12-01', to: '2026-12-10', datesChosen: true),
+    ),
+    const HistoryEntry(
+      key: 'asked-15',
+      title: 'About one student',
+      times: 2,
+      last: ReportRun(),
+    ),
+    const HistoryEntry(
+      key: 'forms-late',
+      title: 'Forms filled late',
+      canOpen: true,
+      last: ReportRun(
+        id: 9,
+        gender: 1,
+        country: 'India',
+        search: 'SM',
+        from: '2026-12-01',
+        to: '2026-12-28',
+      ),
+    ),
+    const HistoryEntry(
+      key: 'made-3',
+      title: 'A report that is no longer there',
+      last: ReportRun(id: 8),
     ),
   ];
   final List<String> changes = [];
@@ -67,6 +99,8 @@ class _Reports implements SavedReportsRepository {
             description: 'Made by you',
             shortName: value,
             madeWith: key == 'made-2' ? 'Claude' : null,
+            lastRunAt: key == 'made-2' ? DateTime(2026, 12, 27) : null,
+            times: key == 'made-2' ? 4 : 0,
             mine: true,
           ),
       ],
@@ -74,7 +108,7 @@ class _Reports implements SavedReportsRepository {
   ];
 
   @override
-  Future<List<SavedQuestion>> questions(int count) async => [...latest];
+  Future<List<HistoryEntry>> history(int count) async => [...entries];
 
   @override
   Future<void> setShortName(String key, String? shortName) async {
@@ -100,9 +134,9 @@ class _Reports implements SavedReportsRepository {
   }
 
   @override
-  Future<void> removeQuestion(String key) async {
-    _record('remove $key');
-    latest.removeWhere((q) => q.key == key);
+  Future<void> removeHistory(String key) async {
+    _record('forget $key');
+    entries.removeWhere((e) => e.key == key);
   }
 
   @override
@@ -113,6 +147,7 @@ Future<_Reports> _pump(
   WidgetTester tester, {
   _Reports? reports,
   Size size = const Size(800, 3000),
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -123,7 +158,15 @@ Future<_Reports> _pump(
       GoRoute(path: '/', builder: (_, _) => const MyQueriesScreen()),
       GoRoute(
         path: '${AppRoutes.adminSavedReports}/:key',
-        builder: (_, state) => Scaffold(body: Text('opened ${state.uri}')),
+        builder: (_, state) =>
+            Scaffold(appBar: AppBar(), body: Text('opened ${state.uri}')),
+      ),
+      GoRoute(
+        path: '${AppRoutes.adminMyQueries}/:key',
+        builder: (_, state) => Scaffold(
+          appBar: AppBar(),
+          body: Text('runs of ${state.pathParameters['key']}'),
+        ),
       ),
     ],
   );
@@ -134,7 +177,15 @@ Future<_Reports> _pump(
         currentUserProvider.overrideWithValue(null),
         savedReportsRepositoryProvider.overrideWithValue(server),
       ],
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -154,22 +205,47 @@ Finder _dialog(Finder finder) =>
     find.descendant(of: find.byType(AlertDialog), matching: finder);
 
 void main() {
-  testWidgets('the person\'s own reports are listed with their short name and '
-      'app, and the latest queries with what was asked', (tester) async {
+  testWidgets('TC-REP-R166-01 the person\'s own reports are listed with '
+      'their short name, app, last run and count', (tester) async {
     await _pump(tester);
 
-    expect(find.text('Saved'), findsOneWidget);
-    expect(find.text('Latest'), findsOneWidget);
+    expect(find.text('My reports'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
     expect(find.text('Weekly'), findsNothing, reason: 'not the person\'s own');
     expect(_in('saved-made-1', 'No short name'), findsOneWidget);
+    expect(_in('saved-made-1', 'Not run yet'), findsOneWidget);
+    expect(_in('saved-made-1', 'Runs'), findsNothing);
     expect(_in('saved-made-2', 'Short name: mumbai'), findsOneWidget);
     expect(_in('saved-made-2', 'Made with Claude'), findsOneWidget);
     expect(
-      _in('asked-12', 'Asked 28 Dec 2026, 3 times, with Claude Code'),
+      _in('saved-made-2', 'Last run 27 Dec 2026, 4 times'),
       findsOneWidget,
     );
-    expect(_in('asked-13', 'Search: SM2'), findsOneWidget);
-    expect(_in('asked-13', '1 Dec 2026 to 10 Dec 2026'), findsOneWidget);
+  });
+
+  testWidgets('the history says when, how often, from where and with which '
+      'filters', (tester) async {
+    await _pump(tester);
+
+    expect(find.text(opensOnTodaysFigures), findsOneWidget);
+    expect(
+      _in(
+        'history-asked-12',
+        'Last run 28 Dec 2026, 3 times, from Claude Code',
+      ),
+      findsOneWidget,
+    );
+    expect(_in('history-asked-12', 'Ladies · BILAL · Mumbai'), findsOneWidget);
+    expect(_in('history-asked-13', 'search "SM2"'), findsOneWidget);
+    expect(
+      _in('history-asked-13', '1 Dec 2026 to 10 Dec 2026'),
+      findsOneWidget,
+    );
+    expect(
+      _in('history-forms-late', 'Gents · India · search "SM"'),
+      findsOneWidget,
+    );
+    expect(_in('history-forms-late', 'Usual period'), findsOneWidget);
   });
 
   testWidgets('a saved one opens by its key', (tester) async {
@@ -180,20 +256,72 @@ void main() {
     expect(find.text('opened /admin/reports/saved/made-1'), findsOneWidget);
   });
 
-  testWidgets('a latest one opens by its key with its search and days', (
+  for (final (title, address) in const [
+    ('Held by level', 'asked-12?gender=2&level=BILAL&city=Mumbai'),
+    ('Attendance of SM2', 'asked-13?search=SM2&from=2026-12-01&to=2026-12-10'),
+    // The usual period is counted from today again, so no dates are passed.
+    ('Forms filled late', 'forms-late?gender=1&country=India&search=SM'),
+  ]) {
+    testWidgets(
+      'TC-REP-R164-01 $title opens with the filters of its last run',
+      (tester) async {
+        await _pump(tester);
+
+        await _tap(tester, find.text(title));
+
+        expect(
+          find.text('opened /admin/reports/saved/$address'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets('TC-REP-R170-01 one that cannot be opened says so', (
     tester,
   ) async {
     await _pump(tester);
 
-    await _tap(tester, find.text('Attendance of SM2'));
+    await _tap(tester, find.text('About one student'));
+    await _tap(tester, find.text('A report that is no longer there'));
 
+    expect(find.textContaining('opened /'), findsNothing);
+    expect(_in('history-asked-15', 'Open'), findsNothing);
     expect(
-      find.text(
-        'opened /admin/reports/saved/asked-13'
-        '?search=SM2&from=2026-12-01&to=2026-12-10',
+      _in(
+        'history-asked-15',
+        'It does not open here. A question about one student is run again '
+            'in your AI app.',
       ),
       findsOneWidget,
     );
+    expect(
+      _in('history-made-3', 'It can no longer be opened here.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Runs is offered where there are runs, and opens them', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(_in('history-asked-13', 'Runs'), findsNothing);
+
+    await _tap(tester, _in('history-asked-12', 'Runs'));
+    expect(find.text('runs of asked-12'), findsOneWidget);
+  });
+
+  testWidgets('the lists are fresh after coming back', (tester) async {
+    final server = await _pump(tester);
+    await _tap(tester, _in('saved-made-2', 'Runs'));
+    server.shortNames['made-1'] = 'after';
+    server.entries.removeWhere((e) => e.key == 'asked-12');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(_in('saved-made-1', 'Short name: after'), findsOneWidget);
+    expect(find.text('Held by level'), findsNothing);
   });
 
   testWidgets('a short name is set, changed and cleared, and the list is '
@@ -244,7 +372,7 @@ void main() {
       'choose', (tester) async {
     final server = await _pump(tester);
 
-    await _tap(tester, _in('asked-12', 'Save'));
+    await _tap(tester, _in('history-asked-12', 'Save'));
     expect(_dialog(find.byType(DropdownButtonFormField<int>)), findsNothing);
     await tester.enterText(_dialog(find.byType(TextField)), 'levels');
     await tester.pump();
@@ -259,7 +387,7 @@ void main() {
   ) async {
     final server = await _pump(tester);
 
-    await _tap(tester, _in('asked-14', 'Save'));
+    await _tap(tester, _in('history-asked-14', 'Save'));
     await tester.enterText(_dialog(find.byType(TextField)), 'held');
     await tester.pump();
     await _tap(tester, _dialog(find.byType(DropdownButtonFormField<int>)));
@@ -272,18 +400,18 @@ void main() {
   testWidgets('one with a search offers no Save and says why', (tester) async {
     await _pump(tester);
 
-    expect(_in('asked-13', 'Save'), findsNothing);
+    expect(_in('history-asked-13', 'Save'), findsNothing);
     expect(
-      _in('asked-13', 'It has a search, so it cannot be saved.'),
+      _in('history-asked-13', 'It has a search, so it cannot be saved.'),
       findsOneWidget,
     );
   });
 
-  for (final (row, key, title) in const [
-    ('saved-made-1', 'made-1', 'Report made-1'),
-    ('asked-12', 'asked-12', 'Held by level'),
+  for (final (row, change, title) in const [
+    ('saved-made-1', 'remove made-1', 'Report made-1'),
+    ('history-asked-12', 'forget asked-12', 'Held by level'),
   ]) {
-    testWidgets('removing $key asks first, and then it is gone', (
+    testWidgets('TC-REP-R168-01 $change asks first, and then it is gone', (
       tester,
     ) async {
       final server = await _pump(tester);
@@ -294,7 +422,7 @@ void main() {
 
       await _tap(tester, _in(row, 'Remove'));
       await _tap(tester, _dialog(find.text('Remove')));
-      expect(server.changes.single, 'remove $key');
+      expect(server.changes.single, change);
       expect(find.text(title), findsNothing);
     });
   }
@@ -324,18 +452,20 @@ void main() {
       tester,
       reports: _Reports()
         ..shortNames = {}
-        ..latest = [],
+        ..entries = [],
     );
 
     expect(find.text('You have not saved any yet.'), findsOneWidget);
     expect(
-      find.text('Questions you ask through an AI app appear here.'),
+      find.text(
+        'Reports and queries you run appear here, in TSR or through an AI app.',
+      ),
       findsOneWidget,
     );
   });
 
-  testWidgets('it fits a phone', (tester) async {
-    await _pump(tester, size: const Size(360, 800));
+  testWidgets('it fits a phone with large text', (tester) async {
+    await _pump(tester, size: const Size(360, 6000), textScale: 2);
 
     expect(tester.takeException(), isNull);
   });
