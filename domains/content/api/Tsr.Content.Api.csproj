@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- content: Quran, articles, lectures, books. Depends on no other domain. -->
+  <!-- content: Quran, articles, lectures, books. Depends on access. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
@@ -9,6 +9,10 @@
     <PackageReference Include="Markdig" />
     <PackageReference Include="YamlDotNet" />
     <ProjectReference Include="../../../shared/api/Tsr.Shared.Api.csproj" />
+    <ProjectReference Include="../../access/api/Tsr.Access.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="video-guides.json" LogicalName="video-guides.json" />
   </ItemGroup>
   <ItemGroup>
     <!-- Tests sit next to the code they test; tests/ compiles them. -->

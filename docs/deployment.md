@@ -105,7 +105,9 @@ ssh <server> 'docker run --rm -i --network none -v tsr-content-beiq7i_web:/web p
   sh -c "mkdir -p /web/<folder> && cat > /web/<folder>/<name> && chmod 755 /web/<folder> && chmod 644 /web/<folder>/<name>"' < <local file>
 ```
 
-Then open `https://content.thestrongrope.com/<folder>/<name>`. The app links to those addresses (`AppConstants.classFormsVideoUrl`, `mcqVideoUrl` and `classAdminTourVideoUrl`).
+Then open `https://content.thestrongrope.com/<folder>/<name>`. App builds up to 2.1.0 link to those addresses themselves, so never move or rename those three files.
+
+To add a video guide: put the file on the content host (above), then add one entry to `domains/content/api/video-guides.json` (title, one-line description, the https address, and the groups that see it: `members`, `teachers`, `class-admins`, `cc-admins`; super admins see all) and release the server. No app release is needed (`domains/content/capabilities/video-guides.md`).
 
 App builds up to 2.0.0 open the video at `https://thestrongrope.com/video-guides/mcq-conduction-guide.mp4`; the site server answers that one address with 302 to the same path on the content host (`hosts/site/nginx.conf`, checked in `hosts/site/selftest.sh`). The file must be on the content host before a release with this redirect is deployed.
 

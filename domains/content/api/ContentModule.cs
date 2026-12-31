@@ -15,6 +15,7 @@ using Tsr.Content.Api.Features.V1Categories;
 using Tsr.Content.Api.Features.V1Publications;
 using Tsr.Content.Api.Features.V1Tags;
 using Tsr.Content.Api.Features.V1Videos;
+using Tsr.Content.Api.Features.VideoGuides;
 using Tsr.Content.Api.Workers;
 using Tsr.Shared.Api;
 
@@ -23,12 +24,13 @@ namespace Tsr.Content.Api;
 /// <summary>content: Quran, articles, lectures, books. Registration and routes of the module.</summary>
 public static partial class ContentModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). Public reads need no access check.</summary>
-    public static readonly IReadOnlyList<string> Dependencies = [];
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7): access, for who sees a video guide.</summary>
+    public static readonly IReadOnlyList<string> Dependencies = ["access"];
 
     public static IServiceCollection AddContent(this IServiceCollection services)
     {
         services.AddTsrDataSource();
+        services.AddSingleton(VideoGuideList.Released());
         services.AddScoped<ListPublishedArticlesHandler>();
         // The latest videos: the channel's public feed over HTTP (10 seconds and 2 MB at most a call, no redirect followed), kept in memory by one LatestVideos, which also saves the last list.
         services.AddHttpClient(YouTubeFeed.ClientName, YouTubeFeed.Configure).ConfigurePrimaryHttpMessageHandler(YouTubeFeed.Handler);
@@ -110,6 +112,7 @@ public static partial class ContentModule
         routes.MapListPublishedArticles();
         routes.MapHolyQuran();
         routes.MapEventCalendar();
+        routes.MapVideoGuides();
         routes.MapV1Articles();
         routes.MapV1Article();
         routes.MapV1Categories();

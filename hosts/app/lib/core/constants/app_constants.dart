@@ -8,21 +8,6 @@ class AppConstants {
   /// The donation page on the website, opened from Me and from search.
   static const String donateUrl = 'https://thestrongrope.com/donate';
 
-  /// The video on filling in the class forms, shown on Home to a conductor,
-  /// on the content host.
-  static const String classFormsVideoUrl =
-      'https://content.thestrongrope.com/video-guides/class-form-guide.mp4';
-
-  /// The video on conducting MCQs, on the content host (media that is not in
-  /// the repository). Builds up to 2.0.0 open it on the public site host,
-  /// which redirects here (`hosts/site/nginx.conf`).
-  static const String mcqVideoUrl =
-      'https://content.thestrongrope.com/video-guides/mcq-conduction-guide.mp4';
-
-  /// The tour of everything a class admin can do, on the content host.
-  static const String classAdminTourVideoUrl =
-      'https://content.thestrongrope.com/video-guides/class-admin-tour.mp4';
-
   static const String appTagline = 'Connecting hearts to Islamic knowledge';
   static const String appDescription =
       'The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content.';
@@ -61,6 +46,7 @@ class AppConstants {
   static const String usersEndpoint = '/users';
   static const String classesEndpoint = '/classes';
   static const String devicesEndpoint = '/devices';
+  static const String videoGuidesEndpoint = '/video-guides';
   static const String classLevelsEndpoint = '/class-levels';
   static const String classCreateOptionsEndpoint = '/classes/create-options';
   static const String classCreateTeachersEndpoint = '/classes/teachers';

@@ -72,8 +72,8 @@ case "$SIDE" in
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/edge-fixtures.sql
     test_sql < db/synthetic/event-calendar-fixtures.sql
-    # The event calendar is a route of the new API only, so it is not in the list both sides run.
-    FILES+=(domains/content/spec/tests/calendar.hurl)
+    # The event calendar and the video guides are routes of the new API only, so they are not in the list both sides run.
+    FILES+=(domains/content/spec/tests/calendar.hurl domains/content/spec/tests/video-guides.hurl)
     # Files named *-php-only.hurl pin what only PHP's stack does (no search index); they run on PHP only.
     KEPT=()
     for f in "${FILES[@]}"; do case "$f" in *-php-only.hurl) ;; *) KEPT+=("$f") ;; esac; done
