@@ -43,6 +43,8 @@ const _allowed = <String, String>{
   'features/event_calendar/event_calendar_models.dart':
       'calendar dates, and the fetch stamp this phone wrote itself, with a Z',
   'features/meetings/models/meeting.dart': 'sent with a Z',
+  'features/meetings/widgets/report_lines.dart':
+      'calendar dates of the meeting\'s own zone, shown as written',
   'features/meetings/screens/meeting_form_screen.dart':
       'the date and wall time of the meeting\'s own zone, shown as written',
   'features/classes/screens/scheduled_notifications_screen.dart':
