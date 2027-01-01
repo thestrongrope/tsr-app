@@ -11,8 +11,6 @@ namespace Tsr.Access.Api.Features.AdminTeamCreate;
 
 internal static class AdminTeamCreateSlice
 {
-    private sealed record NewTeam(string Name, int Gender);
-
     public static IEndpointRouteBuilder MapAdminTeamCreate(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/admin/teams", HandleAsync).RequireMember(createsMember: true);
@@ -33,30 +31,14 @@ internal static class AdminTeamCreateSlice
             return bodyRefusal;
         }
 
-        var name = TeamInput.Name(body!);
-        var gender = TeamInput.Gender(body!);
-        var invalid = name.Refusal ?? gender.Refusal;
-        if (invalid is not null)
+        var team = TeamWrites.ReadNew(body!);
+        if (team.Failed)
         {
-            return invalid.ToResult();
+            return team.Refusal!.ToResult();
         }
 
-        if (!genders!.Contains(gender.Value))
-        {
-            return Problem.Detail(StatusCodes.Status403Forbidden, TeamGuard.NotThatSide);
-        }
-
-        var team = new NewTeam(name.Value!, gender.Value);
-        return await InsertAsync(source, clock, team, context.GetCaller()!.UserId, genders!, ct);
-    }
-
-    private static async Task<IResult> InsertAsync(NpgsqlDataSource source, TimeProvider clock, NewTeam team, int operatorId, int[] genders, CancellationToken ct)
-    {
         await using var tx = await source.BeginAsync(ct);
-        var id = await tx.ScalarAsync<int>(
-            $"insert into access.teams (name, gender, created_by, created_at) values ({team.Name}, {team.Gender}, {operatorId}, {clock.GetUtcNow()}) returning id",
-            ct);
-        await TeamStore.RecordAsync(tx, clock, new ChangedFact(id!.Value, "created", null, operatorId), null, team.Name, ct);
-        return await TeamStore.CommitAsync(tx, id.Value, genders, ct);
+        var id = await TeamWrites.CreateAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), team.Value!, ct);
+        return id.Failed ? id.Refusal!.ToResult() : await TeamStore.CommitAsync(tx, id.Value, genders!, ct);
     }
 }
