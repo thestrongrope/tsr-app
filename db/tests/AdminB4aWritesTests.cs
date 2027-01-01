@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NUnit.Framework;
 using Tsr.Classes.Api;
-using Tsr.Classes.Api.Features.ClassCreate;
+using Tsr.Classes.Api.Domain;
 using Tsr.Shared.Api;
 
 namespace Tsr.Db.Tests;
@@ -350,7 +350,7 @@ public sealed class AdminB4aWritesTests
         var source = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
         await using var tx = await source.BeginAsync(CancellationToken.None);
 
-        Assert.That(await ClassCreateSlice.LinkTakenAsync(tx, "B4LINK1", CancellationToken.None), Is.True, "joining by link ignores letter case, so a link differing only by case is taken");
-        Assert.That(await ClassCreateSlice.LinkTakenAsync(tx, "b4link9", CancellationToken.None), Is.False);
+        Assert.That(await ClassWrites.LinkTakenAsync(tx, "B4LINK1", CancellationToken.None), Is.True, "joining by link ignores letter case, so a link differing only by case is taken");
+        Assert.That(await ClassWrites.LinkTakenAsync(tx, "b4link9", CancellationToken.None), Is.False);
     }
 }

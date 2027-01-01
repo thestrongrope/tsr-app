@@ -15,8 +15,6 @@ namespace Tsr.Classes.Api.Features.ClassScheduleUpdate;
 
 internal static class ClassScheduleUpdateSlice
 {
-    internal sealed record ScheduleReplaced(int ClassId, int SlotCount, int ChangedBy);
-
     public static IEndpointRouteBuilder MapClassScheduleUpdate(this IEndpointRouteBuilder routes)
     {
         routes.MapPut("/classes/{class_id}/schedule", HandleAsync).RequireMember(createsMember: true);
@@ -56,8 +54,7 @@ internal static class ClassScheduleUpdateSlice
 
         await using (var tx = await source.BeginAsync(ct))
         {
-            await ScheduleWriter.ReplaceAsync(tx, head.Id, slots.Value!, caller.Token, ct);
-            await Outbox.WriteAsync(tx, "classes.schedule_replaced", new ScheduleReplaced(head.Id, slots.Value!.Count, caller.Token), ClassesJson.Default.ScheduleReplaced, clock, ct);
+            await ClassWrites.ReplaceScheduleAsync(tx, clock, head.Id, slots.Value!, caller.Token, ct);
             await tx.CommitAsync(ct);
         }
 

@@ -37,10 +37,14 @@ internal static class ClassGuards
 
     public static IResult ScheduleRefusal() => Problem.Detail(StatusCodes.Status403Forbidden, "You do not have permission to set this class's schedule");
 
-    public static async Task<ClassHead?> FindActiveClassAsync(NpgsqlDataSource source, long classId, CancellationToken ct)
-    {
-        var rows = await source.ListAsync(
-            $"""
+    public static async Task<ClassHead?> FindActiveClassAsync(NpgsqlDataSource source, long classId, CancellationToken ct) =>
+        (await source.ListAsync(ActiveClass(classId), ReadHead, ct)).FirstOrDefault();
+
+    public static async Task<ClassHead?> FindActiveClassAsync(DbTx tx, long classId, CancellationToken ct) =>
+        (await tx.ListAsync(ActiveClass(classId), ReadHead, ct)).FirstOrDefault();
+
+    private static Sql ActiveClass(long classId) =>
+        $"""
             select c.id as "Id", c.name as "Name", c.code as "Code", c.class_level_id as "LevelId", cl.name as "LevelName", c.gender as "Gender"
             from classes.classes c
             join platform.v_genders g on g.id = c.gender
@@ -48,11 +52,10 @@ internal static class ClassGuards
             join membership.v_members t on t.token = c.teacher
             where c.id = {classId} and c.status = 'A'
             limit 1
-            """,
-            row => new ClassHead(row.Int("Id"), row.Text("Name"), row.Text("Code"), row.IntOrNull("LevelId"), row.Text("LevelName"), row.Int("Gender")),
-            ct);
-        return rows.Count == 0 ? null : rows[0];
-    }
+            """;
+
+    private static ClassHead ReadHead(DbRow row) =>
+        new(row.Int("Id"), row.Text("Name"), row.Text("Code"), row.IntOrNull("LevelId"), row.Text("LevelName"), row.Int("Gender"));
 
     public static async Task<long?> NumericGenderAsync(NpgsqlDataSource source, Caller caller, CancellationToken ct)
     {
