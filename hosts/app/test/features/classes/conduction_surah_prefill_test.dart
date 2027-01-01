@@ -203,6 +203,11 @@ Future<void> _save(
   WidgetTester tester, {
   String label = 'Save Conduction',
 }) async {
+  final longer = find.byIcon(Icons.add);
+  if (longer.evaluate().isNotEmpty) {
+    await tester.ensureVisible(longer);
+    await tester.tap(longer);
+  }
   final save = find.text(label);
   await tester.scrollUntilVisible(
     save,

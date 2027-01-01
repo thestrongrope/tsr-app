@@ -195,6 +195,7 @@ void main() {
               conducted: true,
               aqaedConducted: true,
               aqaedTopic: 'Tawheed',
+              duration: 60,
             ),
             attendance: const [_present],
           ),
@@ -242,6 +243,7 @@ void main() {
         find.widgetWithText(TextFormField, 'Topic covered (required)...'),
         'Tawheed',
       );
+      await tester.tap(find.byIcon(Icons.add));
     }
     await tester.tap(
       find.text(path == '/form' ? 'Save Conduction' : 'Update Conduction'),

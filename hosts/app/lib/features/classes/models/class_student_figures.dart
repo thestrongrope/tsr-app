@@ -80,6 +80,28 @@ class ClassStudentFigures {
   final List<FigureTopic> topics;
   final List<StudentFigures> students;
 
+  /// The students from the highest attendance to the lowest, those who had no
+  /// class to attend last.
+  List<StudentFigures> get byAttendance =>
+      _highestFirst((s) => s.expected > 0 ? s.attendance : null);
+
+  /// By the marks of all their MCQs, which are out of the same total for
+  /// everyone, so the percentages have the same order. Those who answered none
+  /// are last.
+  List<StudentFigures> get byMcq =>
+      _highestFirst((s) => s.mcqAttempted > 0 ? s.mcqCorrect : null);
+
+  List<StudentFigures> get byRecitation => _highestFirst((s) => s.recitation);
+
+  /// Equal figures go by name, then token; no figure (null) goes last.
+  List<StudentFigures> _highestFirst(int? Function(StudentFigures) figure) =>
+      [...students]..sort((a, b) {
+        final byFigure = (figure(b) ?? -1).compareTo(figure(a) ?? -1);
+        if (byFigure != 0) return byFigure;
+        final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        return byName != 0 ? byName : a.token.compareTo(b.token);
+      });
+
   /// Nothing to show: no students, or none of them has any activity in the
   /// range and no MCQ was published.
   bool get isEmpty =>
