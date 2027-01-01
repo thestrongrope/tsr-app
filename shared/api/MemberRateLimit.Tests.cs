@@ -25,6 +25,17 @@ public sealed class MemberRateLimitTests
     private MemberRateLimit Limit() => new(clock);
 
     [Test]
+    public void Several_calls_are_taken_together_or_none_of_them()
+    {
+        var limit = Limit();
+        Assert.That(limit.Allow(Geo, 900003, Max, Window, Max - 1), Is.True);
+
+        Assert.That(limit.Allow(Geo, 900003, Max, Window, 2), Is.False, "two do not fit");
+        Assert.That(limit.Allow(Geo, 900003, Max, Window), Is.True, "the refused two took nothing");
+        Assert.That(limit.Allow(Geo, 900003, Max, Window), Is.False);
+    }
+
+    [Test]
     public void The_retry_time_is_the_seconds_until_the_oldest_call_leaves_the_window_and_is_never_below_one()
     {
         var limit = Limit();

@@ -27,15 +27,22 @@ class ConnectedAppsRepository {
     return (
       app: _text(body, 'app'),
       changes: body is Map<String, dynamic> && body['changes'] == true,
+      feedback: body is Map<String, dynamic> && body['feedback'] == true,
     );
   }
 
-  /// Allows the request, and with [changes] consents to changes too. Answers
-  /// the address to send the person back to.
-  Future<String> allow(String id, {bool changes = false}) async => _text(
+  /// Allows the request, and with [changes] or [feedback] consents to those
+  /// too. Answers the address to send the person back to.
+  Future<String> allow(
+    String id, {
+    bool changes = false,
+    bool feedback = false,
+  }) async => _text(
     await _apiClient.post<dynamic>(
       '${_request(id)}/allow',
-      data: changes ? {'changes': true} : null,
+      data: changes || feedback
+          ? {if (changes) 'changes': true, if (feedback) 'feedback': true}
+          : null,
     ),
     'redirect',
   );

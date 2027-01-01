@@ -42,6 +42,7 @@ public static class PhpText
     /// <summary>
     /// html_entity_decode($v, ENT_QUOTES | ENT_HTML5): entities decoded once. .NET's decoder knows the HTML 4 names plus a few
     /// more; PHP knows all the HTML5 names, so an obscure name PHP decodes stays as text here (phase-3b-notes.md).
+    /// The entity of a NUL stays as text, as in PHP: the database holds no NUL.
     /// </summary>
-    public static string HtmlDecode(string value) => WebUtility.HtmlDecode(value);
+    public static string HtmlDecode(string value) => WebUtility.HtmlDecode(value).Replace("\0", "&#0;", StringComparison.Ordinal);
 }

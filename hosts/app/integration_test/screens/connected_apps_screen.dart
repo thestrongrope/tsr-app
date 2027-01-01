@@ -12,6 +12,7 @@ class ConnectedAppsScreenObject {
       find.textContaining('wants to connect to TSR', findRichText: true);
   Finder get changesText =>
       find.textContaining('It can also make changes as you');
+  Finder get feedbackBox => find.byType(CheckboxListTile);
   Finder get allowButton => find.widgetWithText(ElevatedButton, 'Allow');
   Finder get entry => find.text('Connected apps');
   Finder get disconnectButtons => find.widgetWithText(TextButton, 'Disconnect');

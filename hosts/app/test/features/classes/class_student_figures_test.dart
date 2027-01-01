@@ -95,6 +95,41 @@ class _SameNameRepository extends _FakeRepository {
   });
 }
 
+class _OrderRepository extends _FakeRepository {
+  @override
+  Future<ClassStudentFigures> getStudentFigures(
+    int classId, {
+    String? from,
+    String? to,
+  }) async => ClassStudentFigures.fromJson({
+    'from': '2025-10-22',
+    'to': '2026-10-22',
+    'totalMcqs': 4,
+    'maxMarks': {'total': 8, 'topics': []},
+    'students': [
+      for (final (token, name, expected, attendance, attempted, correct, paras)
+          in [
+            (1, 'Zed', 10, 80, 0, 0, 9),
+            (2, 'Ben', 10, 80, 2, 5, 3),
+            (3, 'Cal', 10, 90, 1, 0, 9),
+            (4, 'Dan', 0, 0, 4, 8, 0),
+            (5, 'Ben', 10, 0, 2, 5, 12),
+          ])
+        {
+          'token': token,
+          'name': name,
+          'expected': expected,
+          'present': expected * attendance ~/ 100,
+          'attendance': attendance,
+          'mcqAttempted': attempted,
+          'mcqCorrect': correct,
+          'topics': {},
+          'recitation': paras,
+        },
+    ],
+  });
+}
+
 class _FakeRepository extends ClassManageRepository {
   final List<({String? from, String? to})> calls = [];
   Object? failWith;
@@ -285,6 +320,46 @@ void main() {
       }
     },
   );
+
+  // PERFSORT-R1 to R6
+  group('each tab lists the highest figure first', () {
+    Future<List<String>> tokensOn(WidgetTester tester, String tab) async {
+      await tester.tap(find.text(tab).first);
+      await tester.pumpAndSettle();
+      return [
+        for (final text in tester.widgetList<Text>(
+          find.textContaining('Token '),
+        ))
+          text.data!,
+      ];
+    }
+
+    testWidgets('by attendance, MCQ marks and recitation', (tester) async {
+      await pumpScreen(tester, _OrderRepository());
+
+      // Zed and Ben tie at 80 and go by name; Dan had no class to attend.
+      expect(await tokensOn(tester, 'Attendance'), [
+        'Token 3',
+        'Token 2',
+        'Token 1',
+        'Token 5',
+        'Token 4',
+      ]);
+      // Two named Ben tie on marks and go by token; Zed answered none.
+      final mcq = ['Token 4', 'Token 2', 'Token 5', 'Token 3', 'Token 1'];
+      expect(await tokensOn(tester, 'MCQ'), mcq);
+      await tester.tap(find.text('%'));
+      await tester.pumpAndSettle();
+      expect(await tokensOn(tester, 'MCQ'), mcq);
+      expect(await tokensOn(tester, 'Recitation'), [
+        'Token 5',
+        'Token 3',
+        'Token 1',
+        'Token 2',
+        'Token 4',
+      ]);
+    });
+  });
 
   testWidgets('the recitation tab shows the totals', (tester) async {
     await pumpScreen(tester, _FakeRepository());

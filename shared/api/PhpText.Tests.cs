@@ -50,6 +50,7 @@ public sealed class PhpTextTests
     [TestCase("a & b", "a & b")]
     [TestCase("&nosuchentity;", "&nosuchentity;")]
     [TestCase("caf&eacute;", "caf\u00e9")]
+    [TestCase("a&#0;b&#x0;c", "a&#0;b&#0;c")]
     public void HtmlDecode_decodes_entities_once(string input, string expected) =>
         Assert.That(PhpText.HtmlDecode(input), Is.EqualTo(expected));
 }

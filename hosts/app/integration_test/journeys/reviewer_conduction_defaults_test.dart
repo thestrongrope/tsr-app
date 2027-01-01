@@ -48,7 +48,7 @@ void main() {
     // Duration. Each step waits for the total rather than reading it at once.
     // A failed `expect` inside a Patrol test hangs the run instead of
     // reporting its reason, so the steps that matter are waits.
-    await conduction.durationTotal(60).waitUntilExists();
+    await conduction.durationTotal(0).waitUntilExists();
 
     await conduction.durationHour(2).scrollTo();
     await conduction.durationHour(2).tap();

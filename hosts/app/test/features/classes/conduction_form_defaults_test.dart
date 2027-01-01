@@ -119,7 +119,7 @@ void main() {
       await tester.tap(finder);
     }
 
-    expect(find.text('60 min'), findsOneWidget);
+    expect(find.text('0 min'), findsOneWidget);
     // 2 hours (the Hours row), then 30 minutes (the Minutes row).
     await tap(find.text('2'));
     await tester.pumpAndSettle();
@@ -139,5 +139,35 @@ void main() {
     await tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
     expect(find.text('225 min'), findsOneWidget);
+  });
+
+  testWidgets('the duration starts at nothing and must be entered to save', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(level: 2));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Please enter how long the class was'), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(find.text('15 min'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(
+      find.text('At least one student must be marked present'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.byIcon(Icons.remove));
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pumpAndSettle();
+    expect(find.text('0 min'), findsOneWidget);
   });
 }

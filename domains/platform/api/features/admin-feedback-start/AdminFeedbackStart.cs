@@ -15,11 +15,6 @@ namespace Tsr.Platform.Api.Features.AdminFeedbackStart;
 
 internal static partial class AdminFeedbackStartSlice
 {
-    public const string Closed = "This feedback is closed. Mark it unhandled first.";
-
-    /// <summary>What the transaction found: the item as it stands (null: no such item), and whether it was closed or this call changed it.</summary>
-    private sealed record Outcome(FeedbackReviewItem? Item, bool WasClosed, bool Changed);
-
     [LoggerMessage(Level = LogLevel.Information, Message = "feedback.started {FeedbackId} {Operator}")]
     private static partial void LogStarted(ILogger logger, long feedbackId, int @operator);
 
@@ -69,7 +64,7 @@ internal static partial class AdminFeedbackStartSlice
             return Problem.Detail(StatusCodes.Status429TooManyRequests, FeedbackReview.Throttled);
         }
 
-        Outcome outcome;
+        FeedbackWrites.Started outcome;
         try
         {
             outcome = await SaveAsync(source, id.Value, start ? clock.GetUtcNow() : null, ct);
@@ -84,31 +79,19 @@ internal static partial class AdminFeedbackStartSlice
     }
 
     /// <param name="startedAt">The time work started; null puts the item back to received.</param>
-    private static async Task<Outcome> SaveAsync(NpgsqlDataSource source, long id, DateTimeOffset? startedAt, CancellationToken ct)
+    private static async Task<FeedbackWrites.Started> SaveAsync(NpgsqlDataSource source, long id, DateTimeOffset? startedAt, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
-        var locked = await tx.ListAsync(
-            $"select handled_at, started_at from platform.feedback where id = {id} for update",
-            row => (Closed: row.InstantOrNull("handled_at") is not null, Started: row.InstantOrNull("started_at") is not null),
-            ct);
-        if (locked.Count == 0)
+        var started = await FeedbackWrites.StartAsync(tx, id, startedAt, ct);
+        if (started.Item is not null)
         {
-            return new Outcome(null, false, false);
+            await tx.CommitAsync(ct);
         }
 
-        var (closed, started) = locked[0];
-        var changed = !closed && started != (startedAt is not null);
-        if (changed)
-        {
-            await tx.ExecuteAsync($"update platform.feedback set started_at = {startedAt} where id = {id}", ct);
-        }
-
-        var item = await FeedbackReview.ItemAsync(tx, id, ct);
-        await tx.CommitAsync(ct);
-        return new Outcome(item, closed, changed);
+        return started;
     }
 
-    private static IResult AnswerOf(Outcome outcome, bool start, long id, int reviewer, ILogger<FeedbackReviewLog> log)
+    private static IResult AnswerOf(FeedbackWrites.Started outcome, bool start, long id, int reviewer, ILogger<FeedbackReviewLog> log)
     {
         if (outcome.Item is null)
         {
@@ -117,7 +100,7 @@ internal static partial class AdminFeedbackStartSlice
 
         if (outcome.WasClosed)
         {
-            return Problem.Detail(StatusCodes.Status409Conflict, Closed);
+            return Problem.Detail(StatusCodes.Status409Conflict, FeedbackReview.StartClosed);
         }
 
         if (outcome.Changed && start)
