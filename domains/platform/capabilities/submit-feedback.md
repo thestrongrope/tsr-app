@@ -129,6 +129,8 @@ Locations: `C` = `spec/tests/SubmitFeedbackContractTests.cs`, `U` = `api/domain/
 | FEEDBACK-R54 | WHEN a reviewer records a request THEN the app SHALL let them mark it as operational (such as closing a class or giving access), and the reviewers' list SHALL show the mark | such requests are done by a person, not built | Should | Test: R as R53; Q `a recorded request is in the list, with what was chosen`; W as R53 |
 | FEEDBACK-R64 | The message of FEEDBACK-R51 SHALL NOT count as telling the sender that the item is handled (FEEDBACK-R39) | the asker must still hear the answer | Must | Test: R `The_member_still_hears_when_the_request_is_handled`; J |
 
+The same review is possible through a connected AI app, by the same rules, for whoever holds `feedback:review` and allowed it: [connector.md](../../reporting/capabilities/connector.md), REP-R195 to R203.
+
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|---|
