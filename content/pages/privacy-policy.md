@@ -6,7 +6,7 @@ metaDescription: "How The Strong Rope website, member site and mobile app collec
 language: "en"
 ---
 
-**Last updated: 31 December 2026**
+**Last updated: 2 January 2027**
 
 This policy explains what the The Strong Rope website (thestrongrope.com), the
 member site (account.thestrongrope.com) and the The Strong Rope mobile app for
@@ -294,9 +294,13 @@ students and teachers:
 - email address and mobile number
 - classes, now and before
 - for students: attendance, MCQ results and recitation
+- for people in our teams and groups: how often they meet, when they met, and
+  who came
 
-This includes students who are children. The app cannot send messages, and
-cannot change or delete these records.
+This includes students who are children. For a few administrators who have
+allowed it, the app can also change teams and classes, or answer feedback,
+which can send a message to the person who gave it. It shows each change
+first, and makes it only after the administrator says yes.
 
 **Where it goes.** What the app reads is sent to the company behind it. That
 company handles it under its own terms with the member of staff, which may let
