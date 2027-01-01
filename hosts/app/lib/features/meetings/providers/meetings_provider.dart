@@ -6,6 +6,7 @@ import '../../../core/network/api_client.dart';
 import '../../event_calendar/event_calendar_provider.dart';
 import '../../home/providers/recent_actions_provider.dart';
 import '../models/meeting.dart';
+import '../models/meeting_report.dart';
 import '../repositories/meetings_repository.dart';
 
 final meetingsRepositoryProvider = Provider<MeetingsRepository>(
@@ -16,6 +17,18 @@ final meetingProvider = FutureProvider.autoDispose.family<Meeting, int>(
   (ref, id) => ref.watch(meetingsRepositoryProvider).get(id),
   retry: (retryCount, error) => null,
 );
+
+final meetingReportProvider = FutureProvider.autoDispose<MeetingReport>(
+  (ref) => ref.watch(meetingsRepositoryProvider).report(),
+  retry: (retryCount, error) => null,
+);
+
+final meetingReportOfProvider = FutureProvider.autoDispose
+    .family<ReportDetail, ({ReportKind kind, int id})>(
+      (ref, of) =>
+          ref.watch(meetingsRepositoryProvider).reportOf(of.kind, of.id),
+      retry: (retryCount, error) => null,
+    );
 
 /// The meetings of the UTC days [from] to [to]; none for a guest, or from a
 /// server that has no meetings yet.
@@ -67,6 +80,8 @@ void meetingsChanged(WidgetRef ref, [int? id]) {
   if (id != null) ref.invalidate(meetingProvider(id));
   ref.invalidate(myMeetingsProvider);
   ref.invalidate(monthMeetingsProvider);
+  ref.invalidate(meetingReportProvider);
+  ref.invalidate(meetingReportOfProvider);
   if (ref.exists(eventCalendarProvider)) {
     unawaited(ref.read(eventCalendarProvider.notifier).refresh());
   }

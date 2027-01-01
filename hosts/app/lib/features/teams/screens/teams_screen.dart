@@ -9,6 +9,7 @@ import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../meetings/widgets/report_tab.dart';
 import '../models/teams.dart';
 import '../providers/teams_provider.dart';
 import '../widgets/busy_writes.dart';
@@ -73,7 +74,7 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with BusyWrites {
     final teams = ref.watch(adminTeamsProvider);
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: AppTheme.backgroundLight,
         appBar: AppBar(
@@ -82,11 +83,16 @@ class _TeamsScreenState extends ConsumerState<TeamsScreen> with BusyWrites {
             tabs: [
               Tab(text: 'Teams'),
               Tab(text: 'Groups'),
+              Tab(text: 'Meetings'),
             ],
           ),
         ),
         body: TabBarView(
-          children: [_tab(teams, _teamsTab), _tab(teams, _groupsTab)],
+          children: [
+            _tab(teams, _teamsTab),
+            _tab(teams, _groupsTab),
+            const ReportTab(),
+          ],
         ),
       ),
     );

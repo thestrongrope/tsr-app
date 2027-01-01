@@ -1,4 +1,5 @@
 import 'package:the_strong_rope/features/meetings/models/meeting.dart';
+import 'package:the_strong_rope/features/meetings/models/meeting_report.dart';
 import 'package:the_strong_rope/features/meetings/repositories/meetings_repository.dart';
 
 // Invented meetings, teams and members only.
@@ -69,6 +70,32 @@ Json personJson(
   'you': false,
 };
 
+Json reportJson({
+  int id = 1,
+  String kind = 'team',
+  String name = 'Alpha Desk',
+  int gender = 1,
+  String? rhythm,
+  String state = 'not_set',
+  int? overdueDays,
+  String? lastHeld,
+  String? next,
+  int waiting = 0,
+  String? reason,
+}) => {
+  'kind': kind,
+  'id': id,
+  'name': name,
+  'gender': gender,
+  'rhythm': rhythm,
+  'state': state,
+  'overdue_days': overdueDays,
+  'last_held': lastHeld,
+  'next': next,
+  'waiting': waiting,
+  'cancelled_reason': reason,
+};
+
 /// Answers from memory and records what the screens sent.
 class FakeMeetingsRepository implements MeetingsRepository {
   FakeMeetingsRepository([this.meetings = const []]);
@@ -78,6 +105,22 @@ class FakeMeetingsRepository implements MeetingsRepository {
   final List<(DateTime, DateTime)> asked = [];
   Object? refusal;
   Object? listError;
+
+  /// The report's entries, and what one team or group of it answers.
+  List<Json> entries = const [];
+  Json detail = const {};
+
+  @override
+  Future<MeetingReport> report() async => MeetingReport.fromJson({
+    'genders': [1, 2],
+    'entries': entries,
+  });
+
+  @override
+  Future<ReportDetail> reportOf(ReportKind kind, int id) async {
+    await _write('report of ${kind.name} $id');
+    return ReportDetail.fromJson(detail);
+  }
 
   Future<void> _write(String call) async {
     sent.add(call);

@@ -4,7 +4,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Access.Api.Domain;
 
 /// <summary>A group as a write sees it, its row locked.</summary>
-internal sealed record LockedGroup(int Id, string Name, int Gender);
+internal sealed record LockedGroup(int Id, string Name, int Gender, string? Rhythm);
 
 /// <summary>One changed fact of a group: the team or the member it is about (null for the group itself), by which user.</summary>
 internal sealed record GroupFact(int GroupId, string Change, int By, int? TeamId = null, int? Token = null);
@@ -40,11 +40,11 @@ internal static class GroupStore
     {
         var rows = await tx.ListAsync(
             $"""
-            select g.id as "Id", g.name as "Name", g.gender as "Gender", g.closed_at is not null as "Closed"
+            select g.id as "Id", g.name as "Name", g.gender as "Gender", g.rhythm::text as "Rhythm", g.closed_at is not null as "Closed"
             from access.team_groups g
             where g.id = {groupId} and g.gender = any({genders})
             """,
-            row => (Group: new LockedGroup(row.Int("Id"), row.Text("Name"), row.Int("Gender")), Closed: row.Bool("Closed")),
+            row => (Group: new LockedGroup(row.Int("Id"), row.Text("Name"), row.Int("Gender"), row.TextOrNull("Rhythm")), Closed: row.Bool("Closed")),
             ct);
         if (rows.Count == 0)
         {
@@ -87,7 +87,7 @@ internal static class GroupStore
     {
         var groups = await tx.ListAsync(
             $"""
-            select g.id as "Id", g.name as "Name", g.gender as "Gender"
+            select g.id as "Id", g.name as "Name", g.gender as "Gender", g.rhythm::text as "Rhythm"
             from access.team_groups g
             where g.closed_at is null and g.gender = any({genders}) and coalesce({groupId}, g.id) = g.id
               and ({member}::int is null
@@ -101,7 +101,7 @@ internal static class GroupStore
             order by g.gender, g.name, g.id
             limit {MaxGroups}
             """,
-            row => new GroupView(row.Int("Id"), row.Text("Name"), row.Int("Gender"), [], []),
+            row => new GroupView(row.Int("Id"), row.Text("Name"), row.Int("Gender"), [], [], row.TextOrNull("Rhythm")),
             ct);
         var ids = groups.Select(g => g.Id).ToArray();
         var teams = await TeamsAsync(tx, ids, ct);

@@ -206,6 +206,15 @@ class _TeamScreenState extends ConsumerState<TeamScreen> with BusyWrites {
     final bothSides = list.genders.length > 1;
     return [
       Text(sideLabel(team.gender)),
+      RhythmLine(
+        rhythm: team.rhythm,
+        onChosen: busy
+            ? null
+            : (rhythm) => _write(
+                (r) => r.update(team.id, {'rhythm': rhythm.wire}),
+                'Saved',
+              ),
+      ),
       const SizedBox(height: AppTheme.spacingMD),
       Wrap(
         spacing: 8,

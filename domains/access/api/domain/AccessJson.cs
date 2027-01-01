@@ -49,6 +49,8 @@ namespace Tsr.Access.Api.Domain;
 [JsonSerializable(typeof(MeetingsAnswer))]
 [JsonSerializable(typeof(MeetingAnswer))]
 [JsonSerializable(typeof(MeetingPersonName))]
+[JsonSerializable(typeof(MeetingReportAnswer))]
+[JsonSerializable(typeof(MeetingReportOfAnswer))]
 [JsonSerializable(typeof(Dictionary<string, object?>))]
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(string))]

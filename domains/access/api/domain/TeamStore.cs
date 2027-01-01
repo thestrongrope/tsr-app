@@ -5,7 +5,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Access.Api.Domain;
 
 /// <summary>A team as a write sees it, its row locked.</summary>
-internal sealed record LockedTeam(int Id, string Name, int Gender, bool HasHadMembers);
+internal sealed record LockedTeam(int Id, string Name, int Gender, bool HasHadMembers, string? Rhythm);
 
 /// <summary>Reading and locking teams, and the record of a change. Member names come from membership's published view.</summary>
 internal static class TeamStore
@@ -24,12 +24,12 @@ internal static class TeamStore
             $"""
             select t.id as "Id", t.name as "Name", t.gender as "Gender",
                    exists(select 1 from access.team_members m where m.team_id = t.id) as "HasHadMembers",
-                   t.closed_at is not null as "Closed"
+                   t.closed_at is not null as "Closed", t.rhythm::text as "Rhythm"
             from access.teams t
             where t.id = {teamId} and t.gender = any({genders})
             for update of t
             """,
-            row => (Team: new LockedTeam(row.Int("Id"), row.Text("Name"), row.Int("Gender"), row.Bool("HasHadMembers")), Closed: row.Bool("Closed")),
+            row => (Team: new LockedTeam(row.Int("Id"), row.Text("Name"), row.Int("Gender"), row.Bool("HasHadMembers"), row.TextOrNull("Rhythm")), Closed: row.Bool("Closed")),
             ct);
         if (rows.Count == 0)
         {
@@ -57,13 +57,13 @@ internal static class TeamStore
         var teams = await tx.ListAsync(
             $"""
             select t.id as "Id", t.name as "Name", t.gender as "Gender",
-                   exists(select 1 from access.team_members m where m.team_id = t.id) as "HasHadMembers"
+                   exists(select 1 from access.team_members m where m.team_id = t.id) as "HasHadMembers", t.rhythm::text as "Rhythm"
             from access.teams t
             where t.closed_at is null and t.gender = any({genders}) and coalesce({teamId}, t.id) = t.id
             order by t.gender, t.name, t.id
             limit {MaxTeams}
             """,
-            row => new TeamView(row.Int("Id"), row.Text("Name"), row.Int("Gender"), row.Bool("HasHadMembers"), []),
+            row => new TeamView(row.Int("Id"), row.Text("Name"), row.Int("Gender"), row.Bool("HasHadMembers"), [], row.TextOrNull("Rhythm")),
             ct);
         var members = await MembersAsync(tx, teams.Select(t => t.Id).ToArray(), ct);
         return [.. teams.Select(t => t with { Members = [.. members[t.Id].Select(m => new TeamMemberView(m.Token, m.Name, m.Position, m.StandIn))] })];

@@ -20,7 +20,7 @@ namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
 // identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change teams are listed and found only when the connection allows changes and the caller is a super admin now; those of feedback only when it allows feedback and
-// the caller may review it now (feedback:review).
+// the caller may review it now (feedback:review). meeting_report is listed and found only for a caller who holds teams:manage, on any connection.
 // Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
@@ -41,7 +41,7 @@ internal static partial class ConnectorSlice
 {
     private const string Failed = "Something went wrong. Please try again.";
 
-    private static readonly string[] RecordedFirst = [StudentTools.Name, StudentTools.Record, LookupTools.FindPeople, LookupTools.FindClasses, LookupTools.FindMcqs, ChangeTools.FindTeams, ChangeTools.Propose, ChangeTools.FindFeedback, ChangeTools.ProposeFeedback, ChangeTools.ProposeClasses];
+    private static readonly string[] RecordedFirst = [StudentTools.Name, StudentTools.Record, LookupTools.FindPeople, LookupTools.FindClasses, LookupTools.FindMcqs, ChangeTools.FindTeams, ChangeTools.Propose, ChangeTools.FindFeedback, ChangeTools.ProposeFeedback, ChangeTools.ProposeClasses, MeetingTools.Name];
 
     private static readonly (string Bucket, int Calls, int Seconds)[] Limits = [("connector-minute", 30, 60), ("connector-day", 500, 86_400)];
 
@@ -78,22 +78,23 @@ internal static partial class ConnectorSlice
     }
 
     /// <summary>
-    /// What the caller may do through this connection now: change teams, read and answer feedback, and change classes. Each needs its own consent and its own right, and the right is asked each time,
+    /// What the caller may do through this connection now: change teams, read and answer feedback, change classes, and read the meetings report. Each needs its own right, and each but the report its own consent; the right is asked each time,
     /// so that it stops at once when it is taken away (REP-R182).
     /// </summary>
-    private static async Task<(bool Teams, bool Feedback, bool Classes)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
+    private static async Task<(bool Teams, bool Feedback, bool Classes, bool Meetings)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
         var permissions = context.RequestServices.GetRequiredService<Permissions>();
         var teams = context.ConnectionAllowsChanges() && await permissions.IsSuperAdminAsync(caller, ct);
         var feedback = context.ConnectionAllowsFeedback() && await FeedbackChanges.MayAsync(permissions, caller, ct);
         var classes = context.ConnectionAllowsChanges() && await ClassChanges.MayAsync(permissions, caller, ct);
-        return (teams, feedback, classes);
+        var meetings = await MeetingReports.MayAsync(permissions, caller, ct);
+        return (teams, feedback, classes, meetings);
     }
 
     private static async Task<IEnumerable<ConnectorTool>> OfferedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
-        var (teams, feedback, classes) = await AllowedAsync(context, caller, ct);
-        return ConnectorTools.For(teams, feedback, classes, context.RequestServices.GetServices<ConnectorTool>());
+        var (teams, feedback, classes, meetings) = await AllowedAsync(context, caller, ct);
+        return ConnectorTools.For(teams, feedback, classes, meetings, context.RequestServices.GetServices<ConnectorTool>());
     }
 
     private static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken ct)
