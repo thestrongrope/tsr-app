@@ -11,7 +11,8 @@ import '../screens/admin_surface_screen.dart';
 /// TC-MCQT-R10-01: a lesson in its three languages, the right answer marked,
 /// side by side on a wide window and one at a time under the English on a
 /// narrow one. TC-MCQT-R9-01: a lesson is added, put in use, changed, put in
-/// use again, and then offered to a class of its level.
+/// use again, and then offered to a class of its level. TC-MCQT-R24-01: a
+/// paste preview names the new level and the number of questions now and after.
 /// Data: db/synthetic/patrol-standard-mcqs.sql.
 void main() {
   patrolAppTest('super admin writes a standard MCQ and a class is offered it', (
@@ -91,11 +92,35 @@ void main() {
     await $.pumpAndSettle(timeout: settle);
     await $('English · In use').waitUntilVisible();
 
-    // A class of the level is offered it.
     if (narrow) await _back($);
+    await _previewPaste($);
+
+    // A class of the level is offered it.
     await pushRoute($, '/classes/9740001/mcq/manage/standard');
     await $('Patrol added lesson - Changed').scrollTo();
   });
+}
+
+/// Previews two rows for the seeded lesson, of one question and for Ammar, at
+/// the level Miqdad; saves nothing. Starts and ends on the list.
+Future<void> _previewPaste(PatrolIntegrationTester $) async {
+  const settle = Duration(seconds: 30);
+  const row = 'EN-ZZ-PAGE-01\tAqaed\tPatrol page book\tPatrol page lesson\tOne';
+  await $(const Key('mcq-paste')).tap();
+  await $.pumpAndSettle(timeout: settle);
+  await $(const Key('mcq-paste-level')).tap();
+  await $('Miqdad').last.tap();
+  await $.pumpAndSettle(timeout: settle);
+  await $(
+    const Key('mcq-paste-text'),
+  ).enterText('$row\tPasted one?\tYes\n$row\tPasted two?\tNo');
+  await $(const Key('mcq-paste-preview')).scrollTo().tap();
+  await $.pumpAndSettle(timeout: settle);
+  await $(find.textContaining('1 question now, 2 after')).scrollTo();
+  await $(
+    find.textContaining('Will also be offered to Miqdad'),
+  ).waitUntilVisible();
+  await _back($);
 }
 
 /// Types into the page's search box and waits for the server's answer.

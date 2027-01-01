@@ -38,9 +38,9 @@ internal static class StandardMcqSetsSlice
 
         var query = context.Request.Query;
         _ = int.TryParse(query["level"], out var level);
-        var topic = query["topic"].ToString();
-        var subject = query["subject"].ToString();
-        var search = query["q"].ToString().Trim().Replace("\0", string.Empty, StringComparison.Ordinal);
+        var topic = Cleaned(query["topic"].ToString());
+        var subject = Cleaned(query["subject"].ToString());
+        var search = Cleaned(query["q"].ToString());
         var sets = await ListAsync(source, level, topic, subject, search, ct);
         var books = await source.ListAsync(
             $"""
@@ -53,6 +53,9 @@ internal static class StandardMcqSetsSlice
             ct);
         return Results.Json(new Body(McqLevels.All, books, sets), AssessmentJson.Answers.StandardMcqSets);
     }
+
+    // PostgreSQL takes no null character in a text.
+    private static string Cleaned(string filter) => filter.Trim().Replace("\0", string.Empty, StringComparison.Ordinal);
 
     private static Task<List<McqListItem>> ListAsync(NpgsqlDataSource source, int level, string topic, string subject, string search, CancellationToken ct) => source.ListAsync(
         $"""

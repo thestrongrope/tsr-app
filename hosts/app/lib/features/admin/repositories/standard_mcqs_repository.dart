@@ -68,12 +68,14 @@ class StandardMcqsRepository {
         await _apiClient.get<dynamic>('${_textPath(id, language)}/history'),
       );
 
-  /// Rows copied from a spreadsheet. A [preview] saves nothing.
+  /// Rows copied from a spreadsheet. A [preview] saves nothing; a save sends
+  /// back the [versions] the preview answered, by lesson code.
   Future<McqPaste> pasteRows(
     McqLanguage language,
     int level,
     String text, {
     required bool preview,
+    Map<String, int> versions = const {},
   }) async {
     final body = await _apiClient.post<dynamic>(
       AppConstants.standardMcqPasteEndpoint,
@@ -82,6 +84,7 @@ class StandardMcqsRepository {
         'level': level,
         'text': text,
         'preview': preview,
+        'versions': versions,
       },
     );
     return McqPaste.fromJson(body);

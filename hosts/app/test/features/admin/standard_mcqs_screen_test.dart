@@ -38,6 +38,9 @@ class _FakeRepository implements StandardMcqsRepository {
   final calls = <String>[];
   final filters = <McqFilter>[];
   Object? refusal;
+  Object? pasteRefusal;
+  Map<String, int>? sentVersions;
+  List<McqHistoryEntry> levelEntries = const [];
   McqContent? saved;
   McqPaste paste = const McqPaste(saved: false, lessons: [], faults: []);
 
@@ -88,6 +91,7 @@ class _FakeRepository implements StandardMcqsRepository {
 
   @override
   Future<List<McqHistoryEntry>> history(int id, McqLanguage language) async => [
+    ...levelEntries,
     McqHistoryEntry(
       at: DateTime.utc(2027, 1, 2, 10),
       by: 'Page Editor',
@@ -102,8 +106,13 @@ class _FakeRepository implements StandardMcqsRepository {
     int level,
     String text, {
     required bool preview,
+    Map<String, int> versions = const {},
   }) async {
     calls.add('paste ${language.id} $level $preview');
+    if (!preview) {
+      sentVersions = versions;
+      if (pasteRefusal case final e?) throw e;
+    }
     return McqPaste(
       saved: !preview,
       lessons: paste.lessons,
@@ -338,5 +347,88 @@ void main() {
     await tester.tap(find.textContaining('Page Editor'));
     await tester.pumpAndSettle();
     expect(find.text('Old question'), findsOneWidget);
+  });
+
+  Future<void> previewRows(WidgetTester tester, _FakeRepository repo) async {
+    await _tap(tester, 'mcq-paste');
+    await _tap(tester, 'mcq-paste-level');
+    await tester.tap(find.text('Abuzar').last);
+    await tester.pumpAndSettle();
+    await _type(tester, 'mcq-paste-text', 'rows');
+    await _tap(tester, 'mcq-paste-preview');
+  }
+
+  const shorter = McqPaste(
+    saved: false,
+    lessons: [
+      McqPasted(
+        code: 'EN-T-1',
+        name: 'One',
+        questions: 1,
+        change: 'changed',
+        version: 4,
+        questionsNow: 3,
+        addsLevel: 'Abuzar',
+      ),
+      McqPasted(code: 'EN-T-2', name: 'Two', questions: 2, change: 'new'),
+    ],
+    faults: [],
+  );
+
+  testWidgets(
+    'the preview says a new level and a changed number of questions, and the '
+    'save sends the versions back',
+    (tester) async {
+      final repo = await _open(tester);
+      repo.paste = shorter;
+      await previewRows(tester, repo);
+
+      expect(find.textContaining('Will also be offered to Abuzar'), findsOne);
+      expect(find.textContaining('3 questions now, 1 after'), findsOne);
+      expect(find.textContaining('2 questions'), findsOne);
+
+      await _tap(tester, 'mcq-paste-save');
+
+      expect(repo.sentVersions, {'EN-T-1': 4, 'EN-T-2': 0});
+    },
+  );
+
+  testWidgets('a refused save says why and asks for a new preview', (
+    tester,
+  ) async {
+    final repo = await _open(tester);
+    repo.paste = shorter;
+    repo.pasteRefusal = const ApiException(
+      'Someone else saved this MCQ since you opened it. Open it again.',
+      409,
+    );
+    await previewRows(tester, repo);
+
+    await _tap(tester, 'mcq-paste-save');
+
+    expect(find.textContaining('Someone else saved this MCQ'), findsOne);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('mcq-paste-save')))
+          .enabled,
+      isFalse,
+    );
+  });
+
+  testWidgets('the history says which level a paste added', (tester) async {
+    final repo = await _open(tester, wide: true);
+    repo.levelEntries = [
+      McqHistoryEntry(
+        at: DateTime.utc(2027, 1, 2, 11),
+        by: 'Page Editor',
+        action: 'level:Abuzar',
+      ),
+    ];
+    await _tap(tester, 'mcq-set-7');
+
+    await _tap(tester, 'mcq-history-en');
+
+    expect(find.text('Level Abuzar added by Page Editor'), findsOne);
+    expect(find.textContaining('first text'), findsNothing);
   });
 }

@@ -30,14 +30,20 @@ class _McqHistoryScreenState extends ConsumerState<McqHistoryScreen> {
       .read(standardMcqsRepositoryProvider)
       .history(widget.setId, widget.language);
 
+  static String _what(String action) => switch (action) {
+    'approved' => 'Put in use',
+    'saved' => 'Saved',
+    _ => 'Level ${action.replaceFirst('level:', '')} added',
+  };
+
   Widget _entry(McqHistoryEntry entry) {
-    final what = entry.action == 'approved' ? 'Put in use' : 'Saved';
+    final level = entry.action.startsWith('level:');
     final when = DateFormat('d MMM y, HH:mm').format(entry.at.toLocal());
     final before = entry.before;
     return Card(
       child: ExpansionTile(
-        title: Text('$what by ${entry.by}'),
-        subtitle: Text(before == null ? '$when · first text' : when),
+        title: Text('${_what(entry.action)} by ${entry.by}'),
+        subtitle: Text(before == null && !level ? '$when · first text' : when),
         childrenPadding: const EdgeInsets.all(12),
         children: [
           if (before != null) ...[

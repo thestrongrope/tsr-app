@@ -31,14 +31,18 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
 | MCQT-R6 | WHEN a text is put in use again THEN the system SHALL leave the copies that classes hold as they are | Must | Test: DB `TC_MCQT_R6_01` |
 | MCQT-R14 | The system SHALL keep who saved and who put in use each text, when, and the text before | Must | Test: DB `TC_MCQT_R14_01` |
 | MCQT-R22 | IF a save or a put in use names another version than the stored one THEN the system SHALL refuse it and change nothing | Must | Test: DB `TC_MCQT_R14_01` |
-| MCQT-R23 | IF a question of a text has no question or no right answer THEN the system SHALL keep it as a draft and refuse to put it in use | Must | Test: DB `A_half_written_text_is_kept_but_not_put_in_use` |
+| MCQT-R23 | IF a text has no question, or one of its questions has no question or no right answer, THEN the system SHALL keep it as a draft and refuse to put it in use | Must | Test: DB `A_half_written_text_is_kept_but_not_put_in_use`, `A_text_without_questions_is_not_put_in_use` |
+| MCQT-R24 | WHEN a paste is previewed THEN the system SHALL say which level a lesson would be newly offered to, and the number of questions now and after where they differ | Must | Test: DB `A_preview_names_the_level_a_lesson_would_get_and_the_questions_it_has_and_the_save_records_the_level`, App; Demonstration: Patrol |
+| MCQT-R25 | IF someone else saved one of the lessons of a paste since its preview THEN the system SHALL refuse the save and save nothing | Must | Test: DB `A_paste_saved_after_someone_else_saved_one_of_its_lessons_saves_nothing`, App |
+| MCQT-R26 | IF an old Gujarati MCQ that is not archived has a text's code THEN the system SHALL keep the text as a draft and refuse to put it in use | Must | Test: DB `A_text_whose_code_an_old_Gujarati_MCQ_still_has_is_saved_but_not_put_in_use` |
+| MCQT-R27 | IF a paste has more than 500 lessons THEN the system SHALL refuse it | Should | Test: DB `A_paste_has_at_most_500_lessons` |
 | MCQT-R15 | The system SHALL read rows pasted from a spreadsheet, show the lessons that would be new or changed and the rows at fault, and save nothing while a row is at fault or on a preview | Should | Test: DB `TC_MCQT_R15_02`, Unit, App |
 | MCQT-R16 | The two routes of the former MCQ sheet SHALL answer that the MCQs are now kept in TSR | Must | Test: DB `TC_MCQT_R16_02`, Hurl |
 
 ## 5. Rules and permissions
 - `standard-mcqs:update` on every route of the page (`api/domain/McqAccess.cs`).
 - The language letters of a code are the server's; nobody types those of a translation.
-- Levels are chosen when a lesson is written; a paste into another level adds that level. The level reaches the classes
+- Levels are chosen when a lesson is written; a paste into another level adds that level, which the history records. The level reaches the classes
   when the pasted text is put in use.
 - A text holds all its questions, and is saved and put in use whole.
 - Saving and putting in use do not check one language against another.
@@ -60,12 +64,14 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
 | ID | Decision | Reason |
 |---|---|---|
 | MCQT-D1 | The page works on tables of its own, and putting in use copies the text across | a draft cannot reach a class by a forgotten filter, and readers do not change |
-| MCQT-D2 | Putting in use replaces the rows of that code and language; a row that is there keeps its id | a list an app holds open still finds it |
+| MCQT-D2 | Putting in use replaces the rows of that code and language that are not deleted; a row that is there keeps its id | a list an app holds open still finds it |
 | MCQT-D3 | The sheet is not read any more | one place |
 
 ## 9. Known limitations, gaps and open questions
 - A lesson cannot be removed, taken out of use or have a level removed.
-- A new Gujarati text whose code an old Gujarati MCQ has replaces that one when it is put in use; the old one is kept in
-  `mcq_archive`.
+- A new Gujarati text whose code an old Gujarati MCQ has cannot be put in use until the old ones are archived, which no
+  route does yet.
+- Where one code stands on two levels with different headings, the first putting in use gives both the headings of the text
+  (those of the lowest level), and the other headings are not kept in the history. Production has no such case.
 - A level added to a lesson reaches the other languages only when each is saved and put in use again.
 - The moved-in lessons have no history until they are changed.

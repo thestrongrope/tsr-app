@@ -31,6 +31,8 @@ internal static class McqLevels
     public static readonly IReadOnlyList<Level> All = [new(2, "Abuzar"), new(3, "Miqdad"), new(4, "Ammar")];
 
     public static bool Known(int id) => All.Any(l => l.Id == id);
+
+    public static string NameOf(int id) => All.Single(l => l.Id == id).Name;
 }
 
 /// <summary>One question with its right answer, up to three others and why each of them is not right.</summary>
@@ -79,7 +81,7 @@ internal sealed record McqContent(string? Topic, string? Subject, string? Lesson
     public string? Fault() => HeadingFault() ?? FirstOfQuestions(question => question.Fault());
 
     /// <summary>What is still to be written before the text can be put in use; null when nothing is. Only on a cleaned text.</summary>
-    public string? Missing() => FirstOfQuestions(question => question.Missing());
+    public string? Missing() => Questions!.Count == 0 ? "Add a question before putting it in use." : FirstOfQuestions(question => question.Missing());
 
     private string? FirstOfQuestions(Func<McqQuestion, string?> check) =>
         Questions!.Select((question, index) => check(question) is { } fault ? $"Question {index + 1}: {fault}" : null).FirstOrDefault(f => f is not null);

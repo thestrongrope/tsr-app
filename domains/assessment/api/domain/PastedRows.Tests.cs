@@ -20,6 +20,12 @@ public sealed class PastedRowsTests
         Assert.That(string.Join('|', rows[1]), Is.EqualTo("\"Tawheed\" means?|z"));
     }
 
+    // Google Sheets copies a cell that holds quotes with them doubled and the cell quoted; a bare pair around a cell is read as that quoting.
+    [TestCase("\"\"\"Kun\"\"\"", "\"Kun\"")]
+    [TestCase("\"Kun\"", "Kun")]
+    public void A_whole_cell_in_quotes_is_read_as_a_spreadsheet_quotes_it(string copied, string read) =>
+        Assert.That(string.Join('|', PastedRows.Parse("a\t" + copied + "\tz")[0]), Is.EqualTo($"a|{read}|z"));
+
     [Test]
     public void Rows_of_one_lesson_become_one_lesson_with_its_questions()
     {

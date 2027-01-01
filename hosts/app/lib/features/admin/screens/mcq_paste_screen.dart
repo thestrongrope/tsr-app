@@ -46,7 +46,16 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
     try {
       final answer = await ref
           .read(standardMcqsRepositoryProvider)
-          .pasteRows(_language, _level!, _text.text, preview: preview);
+          .pasteRows(
+            _language,
+            _level!,
+            _text.text,
+            preview: preview,
+            versions: {
+              for (final lesson in _preview?.lessons ?? const <McqPasted>[])
+                lesson.code: lesson.version,
+            },
+          );
       if (!mounted) return;
       if (answer.saved) {
         AppSnackBar.showSuccess(context, message: 'Saved as drafts.');
@@ -55,7 +64,10 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
       }
       setState(() => _preview = answer);
     } catch (e) {
-      if (mounted) AppSnackBar.showError(context, message: userMessage(e));
+      if (!mounted) return;
+      AppSnackBar.showError(context, message: userMessage(e));
+      // What the preview showed may no longer be so: ask for a new one.
+      setState(() => _preview = null);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -66,6 +78,19 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
     'changed' => 'Changed',
     _ => 'No change',
   };
+
+  static String _count(int questions) =>
+      '$questions ${questions == 1 ? 'question' : 'questions'}';
+
+  static String _about(McqPasted lesson) {
+    final now = lesson.questionsNow;
+    return [
+      now == null || now == lesson.questions
+          ? _count(lesson.questions)
+          : '${_count(now)} now, ${lesson.questions} after',
+      if (lesson.addsLevel case final level?) 'Will also be offered to $level',
+    ].join('\n');
+  }
 
   List<Widget> _result(McqPaste preview) => [
     if (preview.faults.isNotEmpty) ...[
@@ -79,7 +104,7 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
     for (final lesson in preview.lessons)
       ListTile(
         title: Text('${lesson.code} · ${lesson.name}'),
-        subtitle: Text('${lesson.questions} questions'),
+        subtitle: Text(_about(lesson)),
         trailing: Text(_change(lesson.change)),
       ),
   ];

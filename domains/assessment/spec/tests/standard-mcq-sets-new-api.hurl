@@ -104,6 +104,9 @@ HTTP 200
 jsonpath "$.saved" == false
 jsonpath "$.lessons" count == 2
 jsonpath "$.lessons[0].change" == "new"
+jsonpath "$.lessons[0].version" == 0
+jsonpath "$.lessons[0].questionsNow" == null
+jsonpath "$.lessons[0].addsLevel" == null
 jsonpath "$.faults[0].row" == 2
 jsonpath "$.faults[0].fault" == "The question is empty"
 
@@ -122,6 +125,15 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 jsonpath "$.saved" == true
+
+# The same save again, without the version the lesson now has: someone else's save since the preview looks like this
+POST {{base_url}}/standard-mcqs/paste
+Authorization: {{auth_sheets_mcq}}
+Content-Type: application/json
+{"language": "en", "level": 3, "text": "EN-HURL-MCQ-02\tAqaed\tHurl book\t2\tTwo\tQ2\tA2\tb", "preview": false}
+HTTP 409
+[Asserts]
+jsonpath "$.detail" == "Someone else saved this MCQ since you opened it. Open it again."
 
 GET {{base_url}}/standard-mcqs/sets?q=hurl-mcq-02
 Authorization: {{auth_sheets_mcq}}

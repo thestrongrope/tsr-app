@@ -317,7 +317,7 @@ paths:
       operationId: standardMcqTextApprove
       summary: Put a text in use
       description: |
-        Permission standard-mcqs:update (401, 403). Every question needs its right answer (422 "Question n: ..."; a draft may still lack one). Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
+        Permission standard-mcqs:update (401, 403). A text needs at least one question and every question its right answer (422; a draft may still lack them). A code an old Gujarati MCQ in the archive still has, while that one is not archived, is 409 "An older Gujarati MCQ has this code. It can be put in use when the older ones are archived." Deleted rows of the tables in use are left as they are. Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
       security:
         - memberToken: []
       parameters:
@@ -353,7 +353,7 @@ paths:
         - {name: language, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{history: [{at, by, action: saved|approved, before: {topic, subject, lesson, name, questions, state, version} or null}]}"
+          description: "{history: [{at, by, action: "saved|approved|level:<name>", before: {topic, subject, lesson, name, questions, state, version} or null}]}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
@@ -362,7 +362,7 @@ paths:
       operationId: standardMcqPaste
       summary: Read rows pasted from a spreadsheet; preview or save them as drafts
       description: |
-        Permission standard-mcqs:update (401, 403). text is the clipboard of columns A to M (code, topic, subject, lesson, name, question, right answer, three other answers, their reasons). A preview saves nothing; a save with a faulty row saves nothing and answers 422 "Row n: ...". Slice: features/standard-mcq-paste/StandardMcqPaste.cs.
+        Permission standard-mcqs:update (401, 403). text is the clipboard of columns A to M (code, topic, subject, lesson, name, question, right answer, three other answers, their reasons). A preview saves and locks nothing; a save with a faulty row saves nothing and answers 422 "Row n: ...". At most 500 lessons (422). versions is {code: version} as the preview answered them: a save after someone else saved one of the lessons is 409 "Someone else saved this MCQ since you opened it. Open it again." and saves nothing. A level the save adds to a lesson is written in that language's history. Slice: features/standard-mcq-paste/StandardMcqPaste.cs.
       security:
         - memberToken: []
       requestBody:
@@ -377,9 +377,12 @@ paths:
                 level: {type: integer}
                 text: {type: string}
                 preview: {type: boolean}
+                versions:
+                  type: object
+                  additionalProperties: {type: integer}
       responses:
         "200":
-          description: "{saved, lessons: [{code, topic, subject, name, lesson, questions, change: new|changed|same}], faults: [{row, fault}]}"
+          description: "{saved, lessons: [{code, topic, subject, name, lesson, questions, change: new|changed|same, version, questionsNow or null, addsLevel: a level name or null}], faults: [{row, fault}]}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}

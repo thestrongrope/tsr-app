@@ -31,6 +31,12 @@ internal static class McqStore
         ReadSet,
         ct)).SingleOrDefault();
 
+    /// <summary>The set with this code, without a lock: for a reader.</summary>
+    public static async Task<McqSet?> FindSetByCodeAsync(DbTx tx, string tail, CancellationToken ct) => (await tx.ListAsync(
+        $"""select id as "Id", code_tail::text as "Code", levels as "Levels", sort_order as "SortOrder" from assessment.mcq_sets where code_tail = {tail}::citext""",
+        ReadSet,
+        ct)).SingleOrDefault();
+
     public static async Task<McqSet?> LockSetByCodeAsync(DbTx tx, string tail, CancellationToken ct) => (await tx.ListAsync(
         $"""select id as "Id", code_tail::text as "Code", levels as "Levels", sort_order as "SortOrder" from assessment.mcq_sets where code_tail = {tail}::citext for update""",
         ReadSet,

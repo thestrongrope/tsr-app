@@ -11,7 +11,7 @@ namespace Tsr.Assessment.Api.Features.StandardMcqTextApprove;
 
 // Slice: POST /standard-mcqs/sets/{id}/texts/{language}/approve {version} -> {version, state: "in_use"}: puts the text in use, that is, copies it into the tables every class and report reads. Contract: spec/api.yaml.
 // Order: standard-mcqs:update (401, 403), body (413, 422), the lesson and the language (404), the lock 5001 (409 "An update is already running. Try again in a minute."),
-// the text (404), the version the person read (409), every question with its right answer (422 "Question n: ..."). One transaction: the rows of that code and language become one row for each level of the lesson (a row that is there keeps its id,
+// the text (404), the version the person read (409), at least one question, each with its right answer (422), no old Gujarati MCQ of the same code still in use (409). Deleted rows of the tables in use are left as they are. One transaction: the rows of that code and language become one row for each level of the lesson (a row that is there keeps its id,
 // so a list an app holds open still finds it), its questions are replaced, and the history and the event are written. A class's copy is its own rows and is not touched (MCQT-R6).
 // Event assessment.standard_mcqs_updated {languageId, levelId, quizzes: 1}, one per level.
 
@@ -73,6 +73,11 @@ internal static class StandardMcqTextApproveSlice
             return Problem.Detail(StatusCodes.Status422UnprocessableEntity, missing);
         }
 
+        if (await OldGujaratiHasAsync(tx, text.Code, ct))
+        {
+            return Problem.Detail(StatusCodes.Status409Conflict, "An older Gujarati MCQ has this code. It can be put in use when the older ones are archived.");
+        }
+
         var at = clock.GetUtcNow();
         await PutInUseAsync(tx, set, of, text, caller!.Token, at, ct);
         await tx.ExecuteAsync(
@@ -88,18 +93,25 @@ internal static class StandardMcqTextApproveSlice
         return Results.Json(new Body(text.Version, McqStore.InUse), AssessmentJson.Answers.StandardMcqApproved);
     }
 
+    // The old Gujarati MCQs stay in use until they are archived; putting a text with the code of one in use would replace it.
+    private static async Task<bool> OldGujaratiHasAsync(DbTx tx, string code, CancellationToken ct) =>
+        (await tx.ListAsync(
+            $"""select code::text as "Code" from assessment.mcq_archive where code = {code}::citext and archived_at is null""",
+            row => row.Text("Code"),
+            ct)).Count > 0;
+
     private static async Task PutInUseAsync(DbTx tx, McqSet set, McqLanguage language, McqStored text, int token, DateTimeOffset at, CancellationToken ct)
     {
         var words = text.Content;
-        await tx.ExecuteAsync($"delete from assessment.standard_mcq_questions where mcq_code = {text.Code}::citext", ct);
+        await tx.ExecuteAsync($"delete from assessment.standard_mcq_questions where mcq_code = {text.Code}::citext and deleted_at is null", ct);
         await tx.ExecuteAsync(
-            $"delete from assessment.standard_mcqs where code = {text.Code}::citext and language_id = {language.LanguageId} and level_id <> all({set.Levels})",
+            $"delete from assessment.standard_mcqs where code = {text.Code}::citext and language_id = {language.LanguageId} and level_id <> all({set.Levels}) and deleted_at is null",
             ct);
         var kept = await tx.ListAsync(
             $"""
             update assessment.standard_mcqs
-            set topic = {words.Topic}, subject = {words.Subject}, lesson = {words.Lesson}, name = {words.Name}, deleted_at = null, modified_at = {at}, modified_by = {token}
-            where code = {text.Code}::citext and language_id = {language.LanguageId}
+            set topic = {words.Topic}, subject = {words.Subject}, lesson = {words.Lesson}, name = {words.Name}, modified_at = {at}, modified_by = {token}
+            where code = {text.Code}::citext and language_id = {language.LanguageId} and deleted_at is null
             returning level_id as "LevelId"
             """,
             row => row.Int("LevelId"),

@@ -313,12 +313,24 @@ class McqPasted {
     required this.name,
     required this.questions,
     required this.change,
+    this.version = 0,
+    this.questionsNow,
+    this.addsLevel,
   });
 
   final String code;
   final String name;
   final int questions;
   final String change;
+
+  /// The version of the stored text, sent back by the save; 0 for none.
+  final int version;
+
+  /// How many questions the stored text has; null for none.
+  final int? questionsNow;
+
+  /// The level an existing lesson does not have yet and would get.
+  final String? addsLevel;
 }
 
 class McqFault {
@@ -350,6 +362,15 @@ class McqPaste {
           name: _text(l['name']),
           questions: _int(l['questions']),
           change: _text(l['change']),
+          version: _int(l['version']),
+          questionsNow: switch (l['questionsNow']) {
+            final int now => now,
+            _ => null,
+          },
+          addsLevel: switch (l['addsLevel']) {
+            final String level => level,
+            _ => null,
+          },
         ),
       ),
       faults: _list(
