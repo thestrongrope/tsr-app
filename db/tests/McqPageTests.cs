@@ -1,0 +1,391 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+using NUnit.Framework;
+using Tsr.Assessment.Api;
+
+namespace Tsr.Db.Tests;
+
+/// <summary>
+/// The MCQ page, release 1 (issue 648): moving today's standard MCQs in (MCQT-R16), and the routes that write, change, put in use,
+/// keep the history and take pasted rows (MCQT-R9, R10, R14, R15). Synthetic rows only.
+/// </summary>
+[TestFixture]
+public sealed class McqPageTests
+{
+    private const int Editor = 924001;
+    private const int Nobody = 924002;
+    private const string MoveDatabase = "mcq_move";
+    private const string Stale = "Someone else saved this MCQ since you opened it. Open it again.";
+
+    private MembershipTestKit kit = null!;
+
+    [SetUp]
+    public async Task SeedAsync()
+    {
+        await MembershipTestKit.ResetAsync();
+        await TestDatabase.ExecuteAsync(
+            "truncate access.user_permissions, platform.outbox, assessment.standard_mcq_questions, assessment.standard_mcqs, assessment.mcq_sets, "
+            + "assessment.mcq_texts, assessment.mcq_text_history, assessment.mcq_archive, assessment.spot_quiz_questions, assessment.spot_quizzes restart identity cascade");
+        kit = new MembershipTestKit();
+        await MembershipTestKit.AddMemberAsync(Editor, "Page Editor", "1");
+        await MembershipTestKit.AddMemberAsync(Nobody, "Page Nobody", "1");
+        await TestDatabase.ExecuteAsync(
+            $"insert into access.user_permissions (user_id, permission) select id, 'standard-mcqs:update:all' from identity.users where token = {Editor}");
+    }
+
+    [TearDown]
+    public void Stop() => kit.Dispose();
+
+    // ---------------------------------------------------------------- moving in
+
+    private const string Oddities =
+        """
+        insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name, sort_order, deleted_at) values
+          ('EN-T-AA-01', 1, 2, 'Aqaed', 'Book', '1', 'One', 1, null),
+          ('EN-T-AA-02', 1, 3, 'Aqaed', 'Book', '2', 'Two', 2, null),
+          ('EN-T-AA-02', 1, 4, 'Aqaed', 'Book', '2', 'Two', 7, null),
+          ('EN-T-AM-03', 1, 4, 'Aqaed', 'Book', '3', 'No questions', 3, null),
+          ('EN-T-GONE', 1, 2, 'Aqaed', 'Book', '9', 'Gone', 9, now()),
+          ('UR-T-AA-02', 2, 3, 'Aqaed', 'Kitab', '2', 'Do', 1, null),
+          ('EN-T-AB-09', 2, 2, 'Aqaed', 'Kitab', '9', 'Nau', 2, null),
+          ('GU-T-AA-01', 3, 2, 'વિષય', 'પુસ્તક', '1', 'એક', 1, null),
+          ('GU-T-AA-01', 3, 2, 'વિષય', 'પુસ્તક', '1', 'બે', 2, null);
+        insert into assessment.standard_mcq_questions (mcq_code, question, answer, option1, option2, reason_option1, sort_order) values
+          ('EN-T-AA-01', 'Q1', 'A1', 'b', 'c', 'why', 1), ('EN-T-AA-01', 'Q2', 'A2', '', null, null, 2),
+          ('EN-T-AA-02', 'Q3', 'A3', 'b', null, null, 1),
+          ('UR-T-AA-02', 'S3', 'J3', 'b', null, null, 1),
+          ('EN-T-AB-09', 'S9', 'J9', 'b', null, null, 1),
+          ('GU-T-AA-01', 'પ્ર1', 'જ1', 'b', null, null, 1), ('GU-T-AA-01', 'પ્ર2', 'જ2', 'b', null, null, 2);
+        insert into assessment.spot_quizzes (class_id, topic, name, mcq_code, code, restrict_to_class, created_by) values
+          (1, 'Aqaed', 'copy', 'EN-T-AB-09', 'movecopy1', 1, 1), (2, 'Aqaed', 'copy', 'EN-T-AA-01', 'movecopy2', 1, 1);
+        """;
+
+    private const string InUse =
+        """
+        select (select json_agg(row_to_json(m) order by m.id) from assessment.standard_mcqs m) as mcqs,
+               (select json_agg(row_to_json(q) order by q.id) from assessment.standard_mcq_questions q) as questions
+        """;
+
+    [Test]
+    public async Task TC_MCQT_R16_01_Today_s_MCQs_move_in_and_the_rows_in_use_keep_their_text()
+    {
+        var owner = await FreshDatabaseBeforeThePageAsync();
+        await RunAsync(owner, Oddities);
+        var before = await TextAsync(owner, $"select replace(row_to_json(q)::text, 'EN-T-AB-09', 'UR-T-AB-09') from ({InUse}) q");
+
+        await MigrateAsync(owner, null);
+
+        Assert.That(await TextAsync(owner, $"select row_to_json(q)::text from ({InUse}) q"), Is.EqualTo(before), "only the one code changes");
+        Assert.That(
+            await TextAsync(owner, "select string_agg(code_tail || ' ' || levels::text, ';' order by code_tail) from assessment.mcq_sets"),
+            Is.EqualTo("T-AA-01 {2};T-AA-02 {3,4};T-AB-09 {2};T-AM-03 {4}"));
+        Assert.That(
+            await TextAsync(owner, "select string_agg(code || ' ' || language || ' ' || state || ' ' || jsonb_array_length(questions), ';' order by code) from assessment.mcq_texts"),
+            Is.EqualTo("EN-T-AA-01 en in_use 2;EN-T-AA-02 en in_use 1;EN-T-AM-03 en in_use 0;UR-T-AA-02 ur in_use 1;UR-T-AB-09 ur in_use 1"));
+        Assert.That(
+            await TextAsync(owner, "select questions::text from assessment.mcq_texts where code = 'EN-T-AA-01'"),
+            Does.Contain("\"question\": \"Q1\"").And.Contain("\"reason1\": \"why\"").And.Contain("\"option2\": \"c\""));
+        Assert.That(
+            await TextAsync(owner, "select code || ' ' || jsonb_array_length(headings) || ' ' || jsonb_array_length(questions) || ' ' || coalesce(archived_at::text, 'in use') from assessment.mcq_archive"),
+            Is.EqualTo("GU-T-AA-01 2 2 in use"));
+        Assert.That(
+            await TextAsync(owner, "select string_agg(mcq_code, ';' order by class_id) from assessment.spot_quizzes"),
+            Is.EqualTo("UR-T-AB-09;EN-T-AA-01"));
+    }
+
+    [Test]
+    public async Task The_move_works_on_a_database_without_the_oddities()
+    {
+        var owner = await FreshDatabaseBeforeThePageAsync();
+        await RunAsync(
+            owner,
+            "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name) values ('UR-T-1', 2, 3, 't', 's', '1', 'n')");
+
+        await MigrateAsync(owner, null);
+
+        Assert.That(await TextAsync(owner, "select string_agg(code, ';') from assessment.mcq_texts"), Is.EqualTo("UR-T-1"));
+    }
+
+    private static async Task<string> FreshDatabaseBeforeThePageAsync()
+    {
+        NpgsqlConnection.ClearAllPools();
+        await TestDatabase.ExecuteAsync($"drop database if exists {MoveDatabase} with (force)");
+        await TestDatabase.ExecuteAsync($"create database {MoveDatabase}");
+        var owner = new NpgsqlConnectionStringBuilder(TestDatabase.OwnerConnection) { Database = MoveDatabase }.ConnectionString;
+        await TestDatabase.MigrateAsProductionAsync(owner);
+        await MigrateAsync(owner, "CompetitionWinnerPrizeLabel");
+        return owner;
+    }
+
+    private static async Task MigrateAsync(string connection, string? target)
+    {
+        var builder = new DbContextOptionsBuilder<AssessmentContext>();
+        builder.UseNpgsql(connection, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", AssessmentContext.SchemaName));
+        await using var context = new AssessmentContext(builder.Options);
+        await context.GetService<IMigrator>().MigrateAsync(target);
+    }
+
+    private static async Task RunAsync(string connection, string sql)
+    {
+        await using var open = new NpgsqlConnection(connection);
+        await open.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, open);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<string> TextAsync(string connection, string sql)
+    {
+        await using var open = new NpgsqlConnection(connection);
+        await open.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, open);
+        return (string)(await command.ExecuteScalarAsync())!;
+    }
+
+    // ---------------------------------------------------------------- the routes
+
+    private const string Question = """{"question":"Q1","answer":"A1","option1":"b","option2":"c","option3":null,"reason1":"why","reason2":null,"reason3":null}""";
+
+    private static string NewLesson(string code = "EN-T-AA-01", string levels = "[3,4]", string question = Question) =>
+        $$"""{"code":"{{code}}","levels":{{levels}},"topic":"Aqaed","subject":"Book","lesson":"1","name":"One","questions":[{{question}}]}""";
+
+    private static string Text(int version, string name = "One", string questions = Question) =>
+        $$"""{"version":{{version}},"topic":"Aqaed","subject":"Book","lesson":"1","name":"{{name}}","questions":[{{questions}}]}""";
+
+    private static T[] Of<T>(params T[] items) => items;
+
+    private Task<MembershipTestKit.Reply> Send(HttpMethod method, string path, string? json = null, int caller = Editor) => kit.SendAsync(caller, method, path, json);
+
+    private async Task<int> CreateAsync(string code = "EN-T-AA-01")
+    {
+        var reply = await Send(HttpMethod.Post, "/standard-mcqs/sets", NewLesson(code));
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Created), reply.Body);
+        return JsonNode.Parse(reply.Body)!["id"]!.GetValue<int>();
+    }
+
+    private static Task<long> CountAsync(string table, string where = "true") => MembershipTestKit.CountAsync(table, where);
+
+    private static void Refused(MembershipTestKit.Reply reply, HttpStatusCode status, string detail)
+    {
+        Assert.That(reply.Status, Is.EqualTo(status), reply.Body);
+        Assert.That(JsonNode.Parse(reply.Body)!["detail"]!.GetValue<string>(), Is.EqualTo(detail));
+    }
+
+    [TestCase("GET", "/standard-mcqs/sets")]
+    [TestCase("GET", "/standard-mcqs/sets/1")]
+    [TestCase("POST", "/standard-mcqs/sets")]
+    [TestCase("PUT", "/standard-mcqs/sets/1/texts/en")]
+    [TestCase("POST", "/standard-mcqs/sets/1/texts/en/approve")]
+    [TestCase("GET", "/standard-mcqs/sets/1/texts/en/history")]
+    [TestCase("POST", "/standard-mcqs/paste")]
+    public async Task TC_MCQT_R9_02_Without_the_permission_every_route_is_refused(string method, string path)
+    {
+        var reply = await Send(new HttpMethod(method), path, method == "GET" ? null : "{}", Nobody);
+        var unsigned = await kit.SendUnsignedAsync(new HttpMethod(method), path);
+
+        Refused(reply, HttpStatusCode.Forbidden, "You do not have permission to do that");
+        Assert.That(unsigned.Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task TC_MCQT_R12_01_A_new_lesson_reaches_the_tables_in_use_only_when_it_is_approved()
+    {
+        var id = await CreateAsync();
+        Assert.That(await CountAsync("assessment.standard_mcqs"), Is.Zero);
+
+        var reply = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":1}""");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "code = 'EN-T-AA-01' and language_id = 1 and level_id in (3, 4) and topic = 'Aqaed' and name = 'One'"), Is.EqualTo(2));
+        Assert.That(await CountAsync("assessment.standard_mcq_questions", "mcq_code = 'EN-T-AA-01' and question = 'Q1' and answer = 'A1' and option2 = 'c' and reason_option1 = 'why'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_texts", $"state = 'in_use' and approved_by = {Editor} and approved_at is not null"), Is.EqualTo(1));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'assessment.standard_mcqs_updated'"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task TC_MCQT_R6_01_Approving_again_keeps_the_row_in_use_and_a_class_s_copy()
+    {
+        var id = await CreateAsync();
+        await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":1}""");
+        var rowId = await TestDatabase.ScalarAsync<int>("select id from assessment.standard_mcqs where level_id = 3", TestDatabase.OwnerConnection);
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, class_id, topic, name, mcq_code, code, restrict_to_class, created_by) values (1, 1, 'Aqaed', 'copy', 'EN-T-AA-01', 'keepcopy1', 1, 1); "
+            + "insert into assessment.spot_quiz_questions (spot_quiz_id, question, option1, answer) values (1, 'Q1', 'A1', 1)");
+
+        var changed = Question.Replace("Q1", "Q1 changed", StringComparison.Ordinal);
+        await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", Text(1, "Two", changed));
+        Assert.That(await CountAsync("assessment.standard_mcq_questions", "question = 'Q1'"), Is.EqualTo(1), "a draft changes nothing in use");
+        var reply = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":2}""");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("assessment.standard_mcqs", $"id = {rowId} and name = 'Two'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.standard_mcqs"), Is.EqualTo(2));
+        Assert.That(await CountAsync("assessment.standard_mcq_questions", "question = 'Q1 changed'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.standard_mcq_questions"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.spot_quiz_questions", "question = 'Q1'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_MCQT_R14_01_Every_save_and_approval_has_who_when_and_the_text_before_and_an_old_version_changes_nothing()
+    {
+        var id = await CreateAsync();
+        var saved = await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", Text(1, "Two"));
+        var stale = await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", Text(1, "Three"));
+        var staleApproval = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":1}""");
+        await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":2}""");
+
+        var history = await Send(HttpMethod.Get, $"/standard-mcqs/sets/{id}/texts/en/history");
+
+        Assert.That(saved.Body, Is.EqualTo("""{"version":2,"state":"draft"}"""));
+        Refused(stale, HttpStatusCode.Conflict, Stale);
+        Refused(staleApproval, HttpStatusCode.Conflict, Stale);
+        var entries = JsonNode.Parse(history.Body)!["history"]!.AsArray();
+        Assert.That(entries.Select(e => e!["action"]!.GetValue<string>()), Is.EqualTo(Of("approved", "saved", "saved")));
+        Assert.That(entries.Select(e => e!["by"]!.GetValue<string>()), Is.All.EqualTo("Page Editor"));
+        Assert.That(entries[1]!["before"]!["name"]!.GetValue<string>(), Is.EqualTo("One"));
+        Assert.That(entries[2]!["before"], Is.Null);
+        Assert.That(entries[0]!["at"]!.GetValue<string>(), Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task A_translation_gets_the_code_of_the_server_and_the_three_texts_are_read_together()
+    {
+        var id = await CreateAsync();
+
+        var saved = await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", Text(0, "એક"));
+        var read = await Send(HttpMethod.Get, $"/standard-mcqs/sets/{id}");
+
+        Assert.That(saved.Status, Is.EqualTo(HttpStatusCode.OK), saved.Body);
+        var set = JsonNode.Parse(read.Body)!;
+        Assert.That(set["code"]!.GetValue<string>(), Is.EqualTo("T-AA-01"));
+        Assert.That(set["texts"]!.AsArray().Select(t => t!["code"]!.GetValue<string>()), Is.EqualTo(Of("EN-T-AA-01", "GU-T-AA-01")));
+        Assert.That(set["texts"]![1]!["name"]!.GetValue<string>(), Is.EqualTo("એક"));
+        Assert.That(set["texts"]![0]!["questions"]![0]!["answer"]!.GetValue<string>(), Is.EqualTo("A1"));
+        Assert.That(await CountAsync("assessment.mcq_texts", "language = 'gu' and english_version = 1"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task What_cannot_be_saved_is_refused_by_name()
+    {
+        var id = await CreateAsync();
+
+        Refused(await Send(HttpMethod.Post, "/standard-mcqs/sets", NewLesson("ur-t-aa-01")), HttpStatusCode.Conflict, "A lesson with this code already exists");
+        Refused(await Send(HttpMethod.Post, "/standard-mcqs/sets", NewLesson("EN-T-2", "[1]")), HttpStatusCode.UnprocessableEntity, "Choose at least one level");
+        Refused(await Send(HttpMethod.Post, "/standard-mcqs/sets", NewLesson(" ")), HttpStatusCode.UnprocessableEntity, "The code is empty");
+        Refused(
+            await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", Text(1, new string('n', 101))),
+            HttpStatusCode.UnprocessableEntity,
+            "The name is longer than 100 characters");
+        Refused(await Send(HttpMethod.Put, "/standard-mcqs/sets/999/texts/en", Text(0)), HttpStatusCode.NotFound, "Standard MCQ not found");
+        Refused(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/fr", Text(0)), HttpStatusCode.NotFound, "Standard MCQ not found");
+        Refused(await Send(HttpMethod.Get, "/standard-mcqs/sets/999"), HttpStatusCode.NotFound, "Standard MCQ not found");
+        Refused(await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/ur/approve", """{"version":1}"""), HttpStatusCode.NotFound, "Standard MCQ not found");
+        Assert.That(await CountAsync("assessment.mcq_text_history"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task The_list_filters_and_searches_and_says_the_state_in_each_language()
+    {
+        var id = await CreateAsync();
+        await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/ur", Text(0, "Ek"));
+        await Send(HttpMethod.Post, "/standard-mcqs/sets", NewLesson("EN-T-AA-02", "[2]", Question.Replace("Q1", "Needle", StringComparison.Ordinal)));
+
+        async Task<string> CodesAsync(string query) => string.Join(
+            ',', JsonNode.Parse((await Send(HttpMethod.Get, "/standard-mcqs/sets" + query)).Body)!["sets"]!.AsArray().Select(s => s!["code"]!.GetValue<string>()));
+
+        var all = JsonNode.Parse((await Send(HttpMethod.Get, "/standard-mcqs/sets")).Body)!;
+        Assert.That(await CodesAsync(string.Empty), Is.EqualTo("T-AA-01,T-AA-02"));
+        Assert.That(all["sets"]![0]!["en"]!.GetValue<string>(), Is.EqualTo("draft"));
+        Assert.That(all["sets"]![0]!["ur"]!.GetValue<string>(), Is.EqualTo("draft"));
+        Assert.That(all["sets"]![0]!["gu"], Is.Null);
+        Assert.That(all["sets"]![0]!["questionCount"]!.GetValue<int>(), Is.EqualTo(1));
+        Assert.That(all["levels"]!.AsArray().Select(l => l!["name"]!.GetValue<string>()), Is.EqualTo(Of("Abuzar", "Miqdad", "Ammar")));
+        Assert.That(all["books"]![0]!["subject"]!.GetValue<string>(), Is.EqualTo("Book"));
+        Assert.That(await CodesAsync("?level=2"), Is.EqualTo("T-AA-02"));
+        Assert.That(await CodesAsync("?q=needle"), Is.EqualTo("T-AA-02"));
+        Assert.That(await CodesAsync("?q=aa-01"), Is.EqualTo("T-AA-01"));
+        Assert.That(await CodesAsync("?q=question"), Is.Empty);
+        Assert.That(await CodesAsync("?topic=Aqaed&subject=Book"), Is.EqualTo("T-AA-01,T-AA-02"));
+        Assert.That(await CodesAsync("?subject=Other"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Approving_is_refused_while_another_update_holds_the_lock()
+    {
+        var id = await CreateAsync();
+        await using var blocker = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await blocker.OpenAsync();
+        await using var transaction = await blocker.BeginTransactionAsync();
+        await using var take = new NpgsqlCommand("select pg_advisory_xact_lock(5001)", blocker);
+        await take.ExecuteNonQueryAsync();
+
+        var reply = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":1}""");
+
+        Refused(reply, HttpStatusCode.Conflict, "An update is already running. Try again in a minute.");
+        Assert.That(await CountAsync("assessment.standard_mcqs"), Is.Zero);
+    }
+
+    private static string Paste(string text, bool preview, string language = "en", int level = 2) =>
+        new JsonObject { ["language"] = language, ["level"] = level, ["text"] = text, ["preview"] = preview }.ToJsonString();
+
+    private static string Row(string code, string question, string lesson = "1") => $"{code}\tAqaed\tBook\t{lesson}\tOne\t{question}\tA1\tb\tc\t\twhy";
+
+    [Test]
+    public async Task TC_MCQT_R15_02_A_preview_shows_what_would_change_and_saves_nothing()
+    {
+        await CreateAsync();
+        var text = Row("EN-T-AA-01", "Q1") + "\n" + Row("EN-T-AA-05", "\"two\nlines\"", "5") + "\n" + Row("EN-T-AA-06", string.Empty, "6");
+
+        var reply = await Send(HttpMethod.Post, "/standard-mcqs/paste", Paste(text, preview: true, level: 3));
+        var refused = await Send(HttpMethod.Post, "/standard-mcqs/paste", Paste(text, preview: false, level: 3));
+
+        var body = JsonNode.Parse(reply.Body)!;
+        Assert.That(body["saved"]!.GetValue<bool>(), Is.False);
+        Assert.That(body["lessons"]!.AsArray().Select(l => l!["code"]!.GetValue<string>() + " " + l["change"]!.GetValue<string>()),
+            Is.EqualTo(Of("EN-T-AA-01 same", "EN-T-AA-05 new", "EN-T-AA-06 new")));
+        Assert.That(body["faults"]![0]!["row"]!.GetValue<int>(), Is.EqualTo(3));
+        Assert.That(body["faults"]![0]!["fault"]!.GetValue<string>(), Is.EqualTo("The question is empty"));
+        Refused(refused, HttpStatusCode.UnprocessableEntity, "Row 3: The question is empty");
+        Assert.That(await CountAsync("assessment.mcq_sets"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_text_history"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Pasted_rows_are_saved_as_drafts_and_add_the_level_chosen()
+    {
+        await CreateAsync();
+        var text = Row("EN-T-AA-01", "Q1 changed") + "\n" + Row("EN-T-AA-05", "Q5", "5");
+
+        var reply = await Send(HttpMethod.Post, "/standard-mcqs/paste", Paste(text, preview: false));
+        var again = await Send(HttpMethod.Post, "/standard-mcqs/paste", Paste(text, preview: false));
+
+        Assert.That(JsonNode.Parse(reply.Body)!["saved"]!.GetValue<bool>(), Is.True, reply.Body);
+        Assert.That(JsonNode.Parse(again.Body)!["lessons"]!.AsArray().Select(l => l!["change"]!.GetValue<string>()), Is.EqualTo(Of("same", "same")));
+        Assert.That(await CountAsync("assessment.mcq_sets", "code_tail = 'T-AA-01' and levels = '{2,3,4}'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_sets", "code_tail = 'T-AA-05' and levels = '{2}'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_texts", "state = 'draft'"), Is.EqualTo(2));
+        Assert.That(await CountAsync("assessment.mcq_texts", "code = 'EN-T-AA-01' and version = 2 and questions->0->>'question' = 'Q1 changed'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_text_history"), Is.EqualTo(3));
+        Assert.That(await CountAsync("assessment.standard_mcqs"), Is.Zero);
+    }
+
+    [Test]
+    public async Task A_paste_needs_a_language_and_a_level()
+    {
+        Refused(await Send(HttpMethod.Post, "/standard-mcqs/paste", Paste("x", true, "fr")), HttpStatusCode.UnprocessableEntity, "Choose a language");
+        Refused(await Send(HttpMethod.Post, "/standard-mcqs/paste", Paste("x", true, level: 9)), HttpStatusCode.UnprocessableEntity, "Choose a level");
+    }
+
+    [TestCase("GET", "/standard-mcqs/sources")]
+    [TestCase("POST", "/standard-mcqs/update")]
+    public async Task TC_MCQT_R16_02_The_sheet_routes_are_gone_and_change_nothing(string method, string path)
+    {
+        var reply = await Send(new HttpMethod(method), path, method == "GET" ? null : """{"languages":[1],"levels":[1]}""");
+
+        Refused(reply, HttpStatusCode.Gone, "Standard MCQs are now kept in TSR, on the Standard MCQs page.");
+        Assert.That((await kit.SendUnsignedAsync(new HttpMethod(method), path)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+}

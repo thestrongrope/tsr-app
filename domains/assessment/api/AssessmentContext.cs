@@ -27,6 +27,14 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<StandardMcqQuestion> StandardMcqQuestions => Set<StandardMcqQuestion>();
 
+    public DbSet<McqSetRow> McqSets => Set<McqSetRow>();
+
+    public DbSet<McqTextRow> McqTexts => Set<McqTextRow>();
+
+    public DbSet<McqTextHistoryRow> McqTextHistory => Set<McqTextHistoryRow>();
+
+    public DbSet<McqArchiveRow> McqArchive => Set<McqArchiveRow>();
+
     public DbSet<QuizCampaign> QuizCampaigns => Set<QuizCampaign>();
 
     public DbSet<QuizState> QuizStates => Set<QuizState>();
@@ -58,6 +66,7 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
         ConfigureCompetitions(modelBuilder);
         ConfigureSpotQuizzes(modelBuilder);
         ConfigureStandardMcqs(modelBuilder);
+        ConfigureMcqPage(modelBuilder);
 
         modelBuilder.Entity<QuizState>(state =>
         {
@@ -219,6 +228,57 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             question.Property(q => q.ReasonOption2).HasMaxLength(500);
             question.Property(q => q.ReasonOption3).HasMaxLength(500);
             question.Property(q => q.CreatedAt).HasDefaultValueSql(Now);
+        });
+    }
+
+    // The MCQ page (issue 648): one lesson is one set with up to three texts; only approving copies a text into the standard MCQ tables.
+    private static void ConfigureMcqPage(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<McqSetRow>(set =>
+        {
+            set.ToTable("mcq_sets");
+            set.Property(s => s.CodeTail).HasColumnType("citext");
+            set.HasIndex(s => s.CodeTail).IsUnique().HasDatabaseName("mcq_sets_code_tail");
+        });
+
+        modelBuilder.Entity<McqTextRow>(text =>
+        {
+            text.ToTable("mcq_texts", table =>
+            {
+                table.HasCheckConstraint("mcq_texts_language", "language in ('en', 'ur', 'gu')");
+                table.HasCheckConstraint("mcq_texts_state", "state in ('draft', 'in_use', 'look_again')");
+            });
+            text.HasKey(t => new { t.SetId, t.Language });
+            text.Property(t => t.Language).HasColumnType("citext");
+            text.Property(t => t.Code).HasColumnType("citext");
+            text.Property(t => t.Topic).HasColumnType("citext");
+            text.Property(t => t.Subject).HasColumnType("citext");
+            text.Property(t => t.Lesson).HasColumnType("citext");
+            text.Property(t => t.Name).HasColumnType("citext");
+            text.Property(t => t.Questions).HasColumnType("jsonb");
+            text.Property(t => t.State).HasColumnType("citext");
+            text.HasOne<McqSetRow>().WithMany().HasForeignKey(t => t.SetId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<McqTextHistoryRow>(entry =>
+        {
+            entry.ToTable("mcq_text_history");
+            entry.Property(e => e.Language).HasColumnType("citext");
+            entry.Property(e => e.Action).HasColumnType("citext");
+            entry.Property(e => e.Before).HasColumnType("jsonb");
+            entry.Property(e => e.At).HasDefaultValueSql(Now);
+            entry.HasOne<McqSetRow>().WithMany().HasForeignKey(e => e.SetId).OnDelete(DeleteBehavior.Cascade);
+            entry.HasIndex(e => new { e.SetId, e.Language }).HasDatabaseName("idx_mcq_text_history_text");
+        });
+
+        modelBuilder.Entity<McqArchiveRow>(archive =>
+        {
+            archive.ToTable("mcq_archive");
+            archive.HasKey(a => a.Code);
+            archive.Property(a => a.Code).HasColumnType("citext");
+            archive.Property(a => a.Headings).HasColumnType("jsonb");
+            archive.Property(a => a.Questions).HasColumnType("jsonb");
+            archive.HasOne<McqSetRow>().WithMany().HasForeignKey(a => a.Covers).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

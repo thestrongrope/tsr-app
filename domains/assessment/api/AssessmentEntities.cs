@@ -449,3 +449,81 @@ internal sealed class CompetitionThemePictureRow
 
     public int ChangedBy { get; set; }
 }
+
+internal sealed class McqSetRow
+{
+    public int Id { get; set; }
+
+    public string CodeTail { get; set; } = string.Empty;
+
+    public int[] Levels { get; set; } = [];
+
+    public int SortOrder { get; set; }
+}
+
+internal sealed class McqTextRow
+{
+    public int SetId { get; set; }
+
+    public string Language { get; set; } = string.Empty;
+
+    public string Code { get; set; } = string.Empty;
+
+    public string Topic { get; set; } = string.Empty;
+
+    public string Subject { get; set; } = string.Empty;
+
+    public string Lesson { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Questions { get; set; } = "[]";
+
+    public string State { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    public bool ByAi { get; set; }
+
+    public int? ApprovedBy { get; set; }
+
+    public DateTimeOffset? ApprovedAt { get; set; }
+
+    public int? AssignedTo { get; set; }
+
+    public DateTimeOffset? AssignedAt { get; set; }
+
+    public int? EnglishVersion { get; set; }
+}
+
+internal sealed class McqTextHistoryRow
+{
+    public long Id { get; set; }
+
+    public int SetId { get; set; }
+
+    public string Language { get; set; } = string.Empty;
+
+    public string Action { get; set; } = string.Empty;
+
+    public int ByToken { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    public string? Before { get; set; }
+}
+
+internal sealed class McqArchiveRow
+{
+    public string Code { get; set; } = string.Empty;
+
+    public int LevelId { get; set; }
+
+    public string Headings { get; set; } = "[]";
+
+    public string Questions { get; set; } = "[]";
+
+    public int? Covers { get; set; }
+
+    public DateTimeOffset? ArchivedAt { get; set; }
+}
