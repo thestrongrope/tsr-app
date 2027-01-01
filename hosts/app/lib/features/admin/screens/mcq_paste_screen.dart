@@ -121,6 +121,7 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
             'topic, subject, lesson, name, question, right answer, three other '
             'answers and their three reasons.',
           ),
+          const SizedBox(height: 16),
           DropdownButtonFormField<McqLanguage>(
             key: const Key('mcq-paste-language'),
             initialValue: _language,
@@ -134,6 +135,7 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
               _preview = null;
             }),
           ),
+          const SizedBox(height: 16),
           DropdownButtonFormField<int>(
             key: const Key('mcq-paste-level'),
             initialValue: _level,
@@ -148,7 +150,7 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
               _preview = null;
             }),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextField(
             key: const Key('mcq-paste-text'),
             controller: _text,
@@ -166,6 +168,7 @@ class _McqPasteScreenState extends ConsumerState<McqPasteScreen> {
             onPressed: _ready ? () => _send(preview: true) : null,
             child: const Text('Preview'),
           ),
+          const SizedBox(height: 8),
           FilledButton(
             key: const Key('mcq-paste-save'),
             onPressed: _savable ? () => _send(preview: false) : null,

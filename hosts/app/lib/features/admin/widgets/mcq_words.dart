@@ -4,10 +4,12 @@ import 'package:intl/intl.dart' show Bidi;
 import '../../../core/theme/app_theme.dart';
 import '../models/standard_mcqs.dart';
 
-/// The direction a text is read in, from its own letters: an Arabic verse is
-/// read right to left, the English around the next question left to right.
+/// The direction a text is read in: right to left only when it has nothing but
+/// Arabic, as the three languages around a verse are read left to right.
 TextDirection directionOf(String text) =>
-    Bidi.detectRtlDirectionality(text) ? TextDirection.rtl : TextDirection.ltr;
+    Bidi.hasAnyRtl(text) && !Bidi.hasAnyLtr(text)
+    ? TextDirection.rtl
+    : TextDirection.ltr;
 
 String mcqStateLabel(String? state) => switch (state) {
   'in_use' => 'In use',

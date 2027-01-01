@@ -42,4 +42,14 @@ void main() {
     );
     expect(directionOf('પ્રશ્ન'), TextDirection.ltr);
   });
+
+  test('a sentence around a verse keeps the direction of its own words', () {
+    for (final text in [
+      'What does قُلْ هُوَ اللَّهُ أَحَدٌ teach us?',
+      'قُلْ هُوَ اللَّهُ أَحَدٌ hamein kya sikhata hai?',
+      'قُلْ هُوَ اللَّهُ أَحَدٌ આપણને શું શીખવે છે?',
+    ]) {
+      expect(directionOf(text), TextDirection.ltr, reason: text);
+    }
+  });
 }
