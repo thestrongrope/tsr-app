@@ -214,6 +214,9 @@ POST,/me/meetings/{id}/record,access,create,built
 POST,/me/meetings/{id}/people,access,create,built
 DELETE,/me/meetings/{id}/people/{number},access,create,built
 GET,/me/meetings/{id}/person,access,create,built
+GET,/admin/meetings/report,access,create,built
+GET,/admin/meetings/report/teams/{id},access,create,built
+GET,/admin/meetings/report/groups/{id},access,create,built
 GET,/admin/members/{token},classes,create,built
 POST,/admin/members/{token}/enrolments,classes,create,built
 GET,/admin/extra-students/{token}/link/{member_token},classes,create,built

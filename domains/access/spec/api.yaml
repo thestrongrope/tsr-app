@@ -854,6 +854,55 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /admin/meetings/report:
+    get:
+      operationId: getMeetingReport
+      summary: Every open team and group, how often it should meet and whether it is overdue
+      description: |
+        Needs teams:manage (403 "You cannot manage teams"); the entries are of the caller's sides. Overdue entries come first, the longest overdue first, then those on time, then when needed,
+        does not meet and not set, each by name. Overdue: no held meeting for more than 10 days (weekly), 17 (fortnightly) or 35 (monthly), in calendar days of the last held meeting's time zone,
+        or, before the first, in UTC days from the day the rhythm was set. No minutes, agenda, place or link.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [genders, entries]
+                properties:
+                  genders: { type: array, items: { $ref: "#/components/schemas/Gender" } }
+                  entries: { type: array, items: { $ref: "#/components/schemas/ReportEntry" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /admin/meetings/report/teams/{id}:
+    get:
+      operationId: getTeamMeetingReport
+      summary: One team's past meetings of the last 12 months and each person's share
+      description: For a holder of teams:manage on its side or a present coordinator of the team; to anybody else, and for a closed or unknown one, 404 "Team not found".
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/MeetingReportOf" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/meetings/report/groups/{id}:
+    get:
+      operationId: getGroupMeetingReport
+      summary: One group's past meetings of the last 12 months and each person's share
+      description: For a holder of teams:manage on its side or the group's lead; to anybody else, and for a closed or unknown one, 404 "Group not found".
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/MeetingReportOf" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /me/meetings:
     get:
       operationId: listMyMeetings
@@ -1141,6 +1190,38 @@ components:
             required: [meeting]
             properties:
               meeting: { $ref: "#/components/schemas/Meeting" }
+    MeetingReportOf:
+      description: One team or group of the report, with its past meetings (newest first) and shares (by name)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [entry, meetings, people]
+            properties:
+              entry: { $ref: "#/components/schemas/ReportEntry" }
+              meetings:
+                type: array
+                items:
+                  type: object
+                  required: [date, time, timezone, state, reason]
+                  properties:
+                    date: { type: string, format: date }
+                    time: { type: string }
+                    timezone: { type: string }
+                    state: { type: string, enum: [held, cancelled, waiting] }
+                    reason: { type: [string, "null"], description: "Why it was cancelled" }
+              people:
+                type: array
+                description: "Of the held meetings: everybody invited to one. Names only"
+                items:
+                  type: object
+                  required: [name, present, of, represented, not_marked]
+                  properties:
+                    name: { type: string }
+                    present: { type: integer }
+                    of: { type: integer, description: "Held meetings invited to, without the excused and the not marked" }
+                    represented: { type: integer, description: "Of those present, by their stand-in" }
+                    not_marked: { type: integer }
     Team:
       description: The team as the list shows it
       content:
@@ -1281,6 +1362,21 @@ components:
                   represented: { type: boolean, description: "Not present themselves, and their stand-in is" }
                   you: { type: boolean }
     Gender: { type: integer, enum: [1, 2], description: "1 gents, 2 ladies" }
+    ReportEntry:
+      type: object
+      required: [kind, id, name, gender, rhythm, state, overdue_days, last_held, next, waiting, cancelled_reason]
+      properties:
+        kind: { type: string, enum: [team, group] }
+        id: { type: integer }
+        name: { type: string }
+        gender: { $ref: "#/components/schemas/Gender" }
+        rhythm: { type: [string, "null"], enum: [weekly, fortnightly, monthly, when_needed, does_not_meet, null] }
+        state: { type: string, enum: [overdue, on_time, when_needed, does_not_meet, not_set] }
+        overdue_days: { type: [integer, "null"], description: "Days past the rhythm's limit" }
+        last_held: { type: [string, "null"], format: date }
+        next: { type: [string, "null"], format: date, description: "The next planned one that has not ended" }
+        waiting: { type: integer, description: "Ended, neither recorded nor cancelled" }
+        cancelled_reason: { type: [string, "null"], description: "Set when the last meeting whose time has come was cancelled" }
     Position: { type: string, enum: [coordinator, data_administrator, member] }
     Rhythm: { type: string, enum: [weekly, fortnightly, monthly, when_needed, does_not_meet], description: "How often a team or group should meet, set by hand" }
     Team:

@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Tsr.Access.Api.Features.AdminMeetingReportOf;
+using Tsr.Access.Api.Features.AdminMeetingsReport;
 using Tsr.Access.Api.Features.AdminPermissionGrant;
 using Tsr.Access.Api.Features.AdminPermissionMember;
 using Tsr.Access.Api.Features.AdminPermissionMembers;
@@ -135,6 +137,8 @@ public static class AccessModule
         routes.MapMeMeetingPersonAdd();
         routes.MapMeMeetingPersonRemove();
         routes.MapMeMeetingPerson();
+        routes.MapAdminMeetingsReport();
+        routes.MapAdminMeetingReportOf();
         return routes;
     }
 }
