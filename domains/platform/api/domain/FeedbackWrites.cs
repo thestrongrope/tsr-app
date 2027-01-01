@@ -10,14 +10,14 @@ namespace Tsr.Platform.Api.Domain;
 /// </summary>
 internal static class FeedbackWrites
 {
-    /// <summary>What marking found: the item as it stands (null: no such item) and, when this call changed it, the values it replaced.</summary>
-    public sealed record Marked(FeedbackReviewItem? Item, bool Changed, int? PreviousHandler, DateTimeOffset? PreviousHandledAt, string? TellResult);
+    /// <summary>What marking found: the item as it stands (null: no such item) and, when this call changed it, the values it replaced and the message it sent.</summary>
+    public sealed record Marked(FeedbackReviewItem? Item, bool Changed, int? PreviousHandler, DateTimeOffset? PreviousHandledAt, string? TellResult, FeedbackNotice? Notice = null);
 
     /// <summary>What starting or unstarting found: the item as it stands (null: no such item), and whether it was closed or this call changed it.</summary>
     public sealed record Started(FeedbackReviewItem? Item, bool WasClosed, bool Changed);
 
-    /// <summary>What recording did: the item (new, or an earlier one sent again), or why there is none.</summary>
-    public sealed record Recorded(FeedbackReviewItem? Item, bool IsNew, FeedbackRefusal? Refusal)
+    /// <summary>What recording did: the item (new, or an earlier one sent again) and the message of a new one, or why there is none.</summary>
+    public sealed record Recorded(FeedbackReviewItem? Item, bool IsNew, FeedbackRefusal? Refusal, FeedbackNotice? Notice = null)
     {
         public static Recorded Refused(FeedbackRefusal refusal) => new(null, false, refusal);
     }
@@ -39,13 +39,13 @@ internal static class FeedbackWrites
 
         var (previousAt, previousBy) = locked[0];
         var changed = (previousAt is not null) != (ask is not null);
-        var tellResult = ask is null ? null : await TellAsync(tx, notices, clock, id, ask, changed, ct);
+        var (tellResult, notice) = ask is null ? (null, null) : await TellAsync(tx, notices, clock, id, ask, changed, ct);
         if (changed)
         {
             await WriteAsync(tx, clock, id, reviewer, ask, ct);
         }
 
-        return new Marked(await FeedbackReview.ItemAsync(tx, id, ct), changed, previousBy, previousAt, tellResult);
+        return new Marked(await FeedbackReview.ItemAsync(tx, id, ct), changed, previousBy, previousAt, tellResult, notice);
     }
 
     /// <param name="startedAt">The time work started; null puts the item back to received.</param>
@@ -100,8 +100,9 @@ internal static class FeedbackWrites
         }
 
         var item = await StoreAsync(tx, clock, reviewer, member.UserId, recording, ct);
-        await notices.SendAsync(tx, FeedbackRecord.NoticeOf(item.Id, member.Token, item.Text), ct);
-        return new Recorded(item, true, null);
+        var notice = FeedbackRecord.NoticeOf(item.Id, member.Token, item.Text);
+        await notices.SendAsync(tx, notice, ct);
+        return new Recorded(item, true, null, notice);
     }
 
     /// <summary>What this reviewer already recorded with the clientId; null when nothing. The text is compared here, not in SQL: the column ignores letter case.</summary>
@@ -121,32 +122,33 @@ internal static class FeedbackWrites
         return same ? new Recorded(await FeedbackReview.ItemAsync(tx, row.Id, ct), false, null) : Recorded.Refused(OtherDetails);
     }
 
-    private static async Task<string> TellAsync(DbTx tx, IFeedbackNotice notices, TimeProvider clock, long id, FeedbackAsk ask, bool changed, CancellationToken ct)
+    private static async Task<(string Result, FeedbackNotice? Sent)> TellAsync(DbTx tx, IFeedbackNotice notices, TimeProvider clock, long id, FeedbackAsk ask, bool changed, CancellationToken ct)
     {
         if (!ask.TellSender)
         {
-            return TellResult.NotAsked;
+            return (TellResult.NotAsked, null);
         }
 
         if (!changed)
         {
-            return TellResult.AlreadyHandled;
+            return (TellResult.AlreadyHandled, null);
         }
 
         var item = (await FeedbackReview.ItemAsync(tx, id, ct))!;
         if (item.ToldAt is not null)
         {
-            return TellResult.AlreadyTold;
+            return (TellResult.AlreadyTold, null);
         }
 
         if (item.AccountToken is not int token)
         {
-            return TellResult.NoAccount;
+            return (TellResult.NoAccount, null);
         }
 
-        await notices.SendAsync(tx, FeedbackReply.NoticeOf(item.Id, token, item.Text, ask.Note, ask.ReleasedVersion), ct);
+        var notice = FeedbackReply.NoticeOf(item.Id, token, item.Text, ask.Note, ask.ReleasedVersion);
+        await notices.SendAsync(tx, notice, ct);
         await tx.ExecuteAsync($"update platform.feedback set told_at = {clock.GetUtcNow()}, told_note = {ask.Note} where id = {id}", ct);
-        return TellResult.Told;
+        return (TellResult.Told, notice);
     }
 
     private static async Task WriteAsync(DbTx tx, TimeProvider clock, long id, int reviewer, FeedbackAsk? ask, CancellationToken ct)

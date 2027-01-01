@@ -135,7 +135,8 @@ internal static partial class FeedbackReview
         former ? new FeedbackSender(FormerMember, null) : new FeedbackSender(PhpText.HtmlDecode(name!), token);
 
     // PHP's ORDER BY, whole: unhandled first (newest sent first), then handled (newest handled first), then newest sent, then the higher id.
-    public static async Task<IReadOnlyList<FeedbackReviewItem>> PageAsync(NpgsqlDataSource source, long offset, int limit, CancellationToken ct) =>
+    // The screen asks for all; an AI app can narrow to open or handled items and to one sender's member number.
+    public static async Task<IReadOnlyList<FeedbackReviewItem>> PageAsync(NpgsqlDataSource source, long offset, int limit, CancellationToken ct, bool? handled = null, int? sender = null) =>
         await source.ListAsync(
             $"""
             select f.id, f.message::text as message, f.created_at, f.handled_at, f.handled_by, f.started_at, f.told_at, f.told_note::text as told_note, f.released_version::text as released_version, f.user_id,
@@ -146,6 +147,7 @@ internal static partial class FeedbackReview
             from platform.feedback f
             left join membership.v_members m on m.user_id = f.user_id
             left join membership.v_members r on r.user_id = f.recorded_by
+            where ({handled}::boolean is null or (f.handled_at is not null) = {handled}::boolean) and ({sender}::int is null or m.token = {sender}::int)
             order by case when f.handled_at is null then 0 else 1 end,
                      case when f.handled_at is null then f.created_at end desc nulls last,
                      f.handled_at desc nulls last,
@@ -176,6 +178,14 @@ internal static partial class FeedbackReview
             ct);
         return rows.Count == 0 ? null : rows[0];
     }
+
+    public static async Task<int> CountAsync(NpgsqlDataSource source, bool? handled, int? sender, CancellationToken ct) =>
+        await source.ScalarAsync<int>(
+            $"""
+            select count(*)::int from platform.feedback f left join membership.v_members m on m.user_id = f.user_id
+            where ({handled}::boolean is null or (f.handled_at is not null) = {handled}::boolean) and ({sender}::int is null or m.token = {sender}::int)
+            """,
+            ct) ?? 0;
 
     public static async Task<FeedbackCounts> CountsAsync(NpgsqlDataSource source, CancellationToken ct)
     {

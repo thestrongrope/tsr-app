@@ -19,7 +19,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
-// identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change TSR are listed and found only when the connection allows changes and the caller is a super admin now.
+// identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change TSR are listed and found only when the connection allows changes and the caller is a super admin now; those of feedback need the consent to feedback as well.
 // Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
@@ -40,7 +40,7 @@ internal static partial class ConnectorSlice
 {
     private const string Failed = "Something went wrong. Please try again.";
 
-    private static readonly string[] RecordedFirst = [StudentTools.Name, StudentTools.Record, LookupTools.FindPeople, LookupTools.FindClasses, LookupTools.FindMcqs, ChangeTools.FindTeams, ChangeTools.Propose];
+    private static readonly string[] RecordedFirst = [StudentTools.Name, StudentTools.Record, LookupTools.FindPeople, LookupTools.FindClasses, LookupTools.FindMcqs, ChangeTools.FindTeams, ChangeTools.Propose, ChangeTools.FindFeedback, ChangeTools.ProposeFeedback];
 
     private static readonly (string Bucket, int Calls, int Seconds)[] Limits = [("connector-minute", 30, 60), ("connector-day", 500, 86_400)];
 
@@ -81,7 +81,7 @@ internal static partial class ConnectorSlice
     {
         var services = context.RequestServices;
         var changes = context.ConnectionAllowsChanges() && await services.GetRequiredService<Permissions>().IsSuperAdminAsync(caller, ct);
-        return ConnectorTools.For(changes, services.GetServices<ConnectorTool>());
+        return ConnectorTools.For(changes, changes && context.ConnectionAllowsFeedback(), services.GetServices<ConnectorTool>());
     }
 
     private static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken ct)
