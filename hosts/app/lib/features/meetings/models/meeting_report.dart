@@ -3,6 +3,7 @@
 library;
 
 import '../../teams/models/teams.dart';
+import 'meeting.dart' show MeetingMark;
 
 enum ReportKind {
   team('Team', 'teams'),
@@ -88,13 +89,22 @@ class MeetingReport {
   final List<ReportEntry> entries;
 }
 
+/// A person of a held meeting. A null [mark] is not marked.
+typedef ReportAttendee = ({
+  String name,
+  MeetingMark? mark,
+  bool represented,
+  bool uninvited,
+});
+
 /// A past meeting: `held`, `cancelled` with its reason, or `waiting` to be
-/// recorded.
+/// recorded. Only a held one has [people].
 typedef ReportMeeting = ({
   String date,
   String time,
   String state,
   String? reason,
+  List<ReportAttendee>? people,
 });
 
 /// One person's attendance: present [present] of [of] meetings.
@@ -124,6 +134,16 @@ class ReportDetail {
             time: m['time'] as String,
             state: m['state'] as String,
             reason: m['reason'] as String?,
+            people: (m['people'] as List?)
+                ?.map(
+                  (p) => (
+                    name: p['name'] as String,
+                    mark: MeetingMark.fromWire(p['mark']),
+                    represented: p['represented'] as bool,
+                    uninvited: p['uninvited'] as bool,
+                  ),
+                )
+                .toList(),
           ),
       ],
       people: [

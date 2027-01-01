@@ -199,7 +199,7 @@ The rules are classes' (`ClassLookups`), read from the database: the search inde
 
 ### Meetings (`meeting_report`)
 - **Offered** to whoever holds `teams:manage`, for their side, on any connection: it only reads what that person sees in TSR (TEAM-R83 in access's `meetings.md`). Anybody else gets "Unknown tool".
-- **The answer is access's** (`MeetingReports`, which the app's routes use), so the two cannot differ. Without `team_id` or `group_id` the whole report, which `state` (`overdue`, `on_time`, `waiting`, `not_set`) and `gender` narrow; with one, its meetings and shares. Never minutes, agenda, place or link.
+- **The answer is access's** (`MeetingReports`, which the app's routes use), so the two cannot differ. Without `team_id` or `group_id` the whole report, which `state` (`overdue`, `on_time`, `waiting`, `not_set`) and `gender` narrow; with one, its meetings and shares, each held meeting with its people (name, mark, represented, uninvited; an empty name for a member with none on record, and no erased account). Never minutes, agenda, place or link.
 - **Setting a rhythm** is the action `set_rhythm` of `propose_team_changes` (TEAM-R84): `team_id` or `group_id`, and `rhythm`.
 - A call is recorded before it answers, with kind `teams`, as `find_teams`.
 

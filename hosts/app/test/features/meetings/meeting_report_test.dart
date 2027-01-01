@@ -69,6 +69,44 @@ FakeMeetingsRepository _meetings() => FakeMeetingsRepository()
         'timezone': 'UTC',
         'state': 'held',
         'reason': null,
+        'people': [
+          {
+            'name': 'Demo Chief',
+            'mark': 'absent',
+            'represented': true,
+            'uninvited': false,
+          },
+          {
+            'name': 'Demo Extra',
+            'mark': null,
+            'represented': false,
+            'uninvited': false,
+          },
+          {
+            'name': 'Demo Lead',
+            'mark': 'present',
+            'represented': false,
+            'uninvited': false,
+          },
+          {
+            'name': 'Demo Scribe',
+            'mark': 'excused',
+            'represented': false,
+            'uninvited': false,
+          },
+          {
+            'name': 'Demo Twin',
+            'mark': 'absent',
+            'represented': false,
+            'uninvited': false,
+          },
+          {
+            'name': 'Demo Visitor',
+            'mark': 'present',
+            'represented': false,
+            'uninvited': true,
+          },
+        ],
       },
     ],
     'people': [
@@ -216,6 +254,52 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: text);
     }
   });
+
+  for (final size in const [Size(375, 2400), Size(1200, 2000)]) {
+    testWidgets('TC-TEAM-R39-02 a held meeting opens to its people by mark, '
+        '${size.width} wide', (tester) async {
+      await _pump(
+        tester,
+        const TeamsScreen(),
+        FakeTeamsRepository(),
+        _meetings(),
+        size: size,
+      );
+      await _meetingsTab(tester);
+      await _tap(tester, _key('report-team-1'));
+      expect(find.text('Demo Visitor'), findsNothing);
+
+      await _tap(tester, find.text('8 February 2027, 11:00'));
+
+      // Each heading above the names under it, in this order.
+      final order = [
+        'Present',
+        'Demo Lead',
+        'Demo Visitor',
+        'Represented by a stand-in',
+        'Demo Chief',
+        'Absent',
+        'Demo Twin',
+        'Excused',
+        'Demo Scribe',
+        'Not marked',
+        'Demo Extra',
+      ];
+      double top(String text) => tester
+          .getTopLeft(
+            find.descendant(
+              of: _key('meeting-people-2'),
+              matching: find.text(text),
+            ),
+          )
+          .dy;
+      for (var i = 1; i < order.length; i++) {
+        expect(top(order[i]), greaterThan(top(order[i - 1])), reason: order[i]);
+      }
+      expect(find.text('Came uninvited'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('TC-TEAM-R20-01 the rhythm of a team and of a group is set on '
       'its page', (tester) async {

@@ -90,6 +90,12 @@ jsonpath "$.meetings[0].state" == "held"
 jsonpath "$.people" count == 2
 jsonpath "$.people[?(@.name=='Hurl Report Person 932022')].present" == 1
 jsonpath "$.people[?(@.name=='Hurl Report Person 932023')].not_marked" == 1
+# TC-TEAM-R39-02: who came to the held meeting, by name.
+jsonpath "$.meetings[0].people" count == 2
+jsonpath "$.meetings[0].people[?(@.name=='Hurl Report Person 932022')].mark" == "present"
+jsonpath "$.meetings[0].people[?(@.name=='Hurl Report Person 932023')].represented" == false
+jsonpath "$.meetings[0].people[?(@.name=='Hurl Report Person 932023')].uninvited" == false
+body not contains "number"
 body not contains "secret"
 
 GET {{base_url}}/admin/meetings/report/groups/{{group}}

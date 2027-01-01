@@ -70,8 +70,9 @@ public static class MeetingReports
             return null;
         }
 
-        return new MeetingReportOfAnswer(
-            found[0].Entry, await MeetingsAsync(read, now, teamId, groupId, ct), await SharesAsync(read, now, teamId, groupId, ct));
+        var marks = await MarksAsync(read, now, teamId, groupId, ct);
+        var names = await MeetingViews.NamesAsync(read, [.. marks.Select(m => m.Token).Distinct()], ct);
+        return new MeetingReportOfAnswer(found[0].Entry, await MeetingsAsync(read, now, teamId, groupId, Attendees(marks, names), ct), Shares(marks, names));
     }
 
     private static async Task<int[]> ReachAsync(Permissions permissions, Caller caller, CancellationToken ct)
@@ -127,10 +128,11 @@ public static class MeetingReports
     }
 
     // The past meetings of the last 12 months, newest first; one still running is none of the three.
-    private static async Task<IReadOnlyList<ReportMeeting>> MeetingsAsync(DbTx tx, DateTimeOffset now, int? teamId, int? groupId, CancellationToken ct) =>
+    private static async Task<IReadOnlyList<ReportMeeting>> MeetingsAsync(
+        DbTx tx, DateTimeOffset now, int? teamId, int? groupId, ILookup<int, ReportAttendee> attendees, CancellationToken ct) =>
         await tx.ListAsync(
             $"""
-            select m.starts_at as "StartsAt", m.timezone::text as "Timezone", m.status::text as "Status", case when m.status = 'cancelled' then m.cancel_reason::text end as "Reason"
+            select m.id as "Id", m.starts_at as "StartsAt", m.timezone::text as "Timezone", m.status::text as "Status", case when m.status = 'cancelled' then m.cancel_reason::text end as "Reason"
             from access.meetings m
             where (m.team_id = {teamId} or m.group_id = {groupId}) and m.starts_at >= {now.AddMonths(-MonthsBack)} and m.starts_at <= {now}
               and (m.status <> 'planned' or m.starts_at + make_interval(mins => m.length_minutes) <= {now})
@@ -139,20 +141,20 @@ public static class MeetingReports
             """,
             row =>
             {
+                var id = row.Int("Id");
                 var zone = row.Text("Timezone");
                 var local = MeetingViews.LocalOf(row.Instant("StartsAt"), zone);
                 var status = row.Text("Status");
                 var reason = row.TextOrNull("Reason");
                 return new ReportMeeting(
                     local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), local.ToString("HH:mm", CultureInfo.InvariantCulture), zone,
-                    status == MeetingRights.Planned ? "waiting" : status, reason);
+                    status == MeetingRights.Planned ? "waiting" : status, reason, status == MeetingStore.Held ? [.. attendees[id]] : null);
             },
             ct);
 
-    // By name. Names only: a member number leaves the server only to those who may record a meeting (MEET-Q1).
-    private static async Task<IReadOnlyList<ReportShare>> SharesAsync(DbTx tx, DateTimeOffset now, int? teamId, int? groupId, CancellationToken ct)
-    {
-        var marks = await tx.ListAsync(
+    // What the held meetings of the last 12 months wrote down about each person: read once, for the shares and for who came to each.
+    private static async Task<IReadOnlyList<Mark>> MarksAsync(DbTx tx, DateTimeOffset now, int? teamId, int? groupId, CancellationToken ct) =>
+        await tx.ListAsync(
             $"""
             select p.meeting_id as "MeetingId", p.token as "Token", p.invited::text as "Invited", p.mark::text as "Mark", p.stands_in_for as "For"
             from access.meeting_people p
@@ -163,16 +165,21 @@ public static class MeetingReports
             """,
             row => new Mark(row.Int("MeetingId"), row.Int("Token"), row.Text("Invited"), row.TextOrNull("Mark"), row.IntArray("For")),
             ct);
-        var shares = MeetingReport.Shares(marks);
-        var names = await MeetingViews.NamesAsync(tx, [.. shares.Keys], ct);
-        return
-        [
-            .. shares
-                .OrderBy(s => names.GetValueOrDefault(s.Key, string.Empty), StringComparer.OrdinalIgnoreCase)
-                .ThenBy(s => s.Key)
-                .Select(s => new ReportShare(names.GetValueOrDefault(s.Key, string.Empty), s.Value.Present, s.Value.Of, s.Value.Represented, s.Value.NotMarked)),
-        ];
-    }
+
+    // By name, then number, as on a meeting's own screen. Names only: a member number leaves the server only to those who may record a meeting (MEET-Q1).
+    private static ILookup<int, ReportAttendee> Attendees(IReadOnlyList<Mark> marks, IReadOnlyDictionary<int, string> names) =>
+        MeetingReport.Attendance(marks)
+            .OrderBy(c => names.GetValueOrDefault(c.Token, string.Empty), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.Token)
+            .ToLookup(c => c.MeetingId, c => new ReportAttendee(names.GetValueOrDefault(c.Token, string.Empty), c.Value, c.Represented, c.Uninvited));
+
+    private static IReadOnlyList<ReportShare> Shares(IReadOnlyList<Mark> marks, IReadOnlyDictionary<int, string> names) =>
+    [
+        .. MeetingReport.Shares(marks)
+            .OrderBy(s => names.GetValueOrDefault(s.Key, string.Empty), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(s => s.Key)
+            .Select(s => new ReportShare(names.GetValueOrDefault(s.Key, string.Empty), s.Value.Present, s.Value.Of, s.Value.Represented, s.Value.NotMarked)),
+    ];
 
     private static string DayOf(DateTimeOffset at, string timezone) => MeetingViews.LocalOf(at, timezone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

@@ -52,7 +52,7 @@ R = `db/tests/MeetingReportTests.cs`, RU = `domains/access/api/domain/MeetingRep
 | TEAM-R29 | WHEN HR opens the meetings report THE system SHALL show for each team and group of their side the last meeting held, the next planned, how many wait to be recorded and whether it is overdue, the longest overdue first | Where to act | Must | Test: R, RU, RH, AW `R29` |
 | TEAM-R30 | The system SHALL show those marked "does not meet" or "when needed" apart, never as overdue, and SHALL NOT leave them out | Nothing goes unseen | Must | Test: R, RU, RH, AW `R30` |
 | TEAM-R31 | WHEN HR, a team's coordinator or a group's lead opens attendance THE system SHALL show each person's share of the held meetings of the last 12 months they were invited to, excused ones left out | Who comes | Must | Test: R, RU, RH, AW `R31` |
-| TEAM-R39 | The system SHALL show HR whether each meeting was held and each person's share, and SHALL NOT put minutes, agenda, place or link in any answer of the report | Minutes are the team's | Must | Test: R, RH, CM `R39` |
+| TEAM-R39 | The system SHALL show HR whether each meeting was held, who came to each held one (by name, with their mark, represented and uninvited) and each person's share, and SHALL NOT put minutes, agenda, place or link in any answer of the report | Minutes are the team's | Must | Test: R, RH, CM, AW `R39` |
 | TEAM-R63 | WHERE a coordinator was not present and their stand-in was THE system SHALL count them as present and say how often that was | The place was filled | Must | Test: R, RU `R63` |
 | TEAM-R64 | The system SHALL count for a person only the meetings they were invited to | Joining late is not absence | Must | Test: R, RU `R64` |
 | TEAM-R65 | IF an invited person has no mark THEN the system SHALL count them as not marked, outside the share, and not absent | Nothing is guessed | Must | Test: R, RU `R65` |
@@ -82,7 +82,7 @@ R = `db/tests/MeetingReportTests.cs`, RU = `domains/access/api/domain/MeetingRep
   - The form: date, time, length, place, link, agenda and, for a new one, a repeat with its end. A new meeting is set in the phone's zone; a change keeps the meeting's own zone and sends only what changed. Who leads is chosen when changing. A repeat asks "This one" or "This and all after it".
   - Recording: one tap marks present, absent or excused (a second tap clears), people who came uninvited are added by number, then the minutes. What was typed stays when saving fails. The same page corrects a held meeting.
   - Calendar and Home's card of today (`features/event_calendar/`). A server without meetings (404) shows none and everything else works.
-  - Manage, People, "Teams", tab "Meetings": overdue, then on time, then the others; one opens its attendance and meetings. "Should meet" with "Change" on a team's and a group's page. "Attendance" in "My teams" for a team's coordinator and a group's lead.
+  - Manage, People, "Teams", tab "Meetings": overdue, then on time, then the others; one opens its attendance and meetings, and a held meeting opens to its people by mark. "Should meet" with "Change" on a team's and a group's page. "Attendance" in "My teams" for a team's coordinator and a group's lead.
 - **Report API:** `GET /admin/meetings/report` and `/admin/meetings/report/{teams or groups}/{id}`; the rhythm is `rhythm` of `PATCH /admin/teams/{id}` and `PATCH /admin/team-groups/{id}`; contract tests in `spec/tests/admin-meetings-report.hurl`. Read for the connector by `MeetingReports` (`api/MeetingReports.cs`), which the routes use too.
 - **API:** the nine `/me/meetings` routes and `can_schedule` on `GET /me/teams`; shapes and refusals in `spec/api.yaml`, contract tests in `spec/tests/meetings.hurl` (run by `tools/contract-grants.sh test`).
 - **Events:** none. Nobody is notified.
@@ -104,7 +104,6 @@ R = `db/tests/MeetingReportTests.cs`, RU = `domains/access/api/domain/MeetingRep
 - **Not built:** reminders.
 - A rhythm cannot be taken back to "not set".
 - A meeting held but not recorded looks like none; the report says how many wait.
-- The report says who came as each person's share, not meeting by meeting.
 - A repeat's rule is not kept: its end cannot be extended, only a new repeat made.
 - A planned meeting already past, of a team closed since, stays planned and is seen by nobody but a guest.
 - Who leads a meeting is chosen from the people of that meeting, so only after it is scheduled.

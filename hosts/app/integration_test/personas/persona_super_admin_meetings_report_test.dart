@@ -7,7 +7,7 @@ import '../screens/teams_screen.dart';
 
 /// Persona journey of the report of overdue meetings (issue 200): the super
 /// admin sets how often a team should meet, sees it overdue in the Meetings tab
-/// and opens its attendance.
+/// opens its attendance and then the held meeting.
 ///
 /// Fixture: db/synthetic/patrol-teams.sql, which holds a meeting of Writing Desk
 /// of 30 days ago and no rhythm.
@@ -53,5 +53,7 @@ void main() {
     await $('Attendance, last 12 months').waitUntilVisible(timeout: settle);
     await $('Meetings, last 12 months').scrollTo();
     await $('Held').scrollTo();
+    await press($('Held'));
+    await $('Came uninvited').scrollTo();
   });
 }

@@ -107,4 +107,15 @@ public sealed class MeetingReportTests
         Assert.That(Share(shares, 1), Is.EqualTo("none"));
         Assert.That(Share(shares, 2), Is.EqualTo("none"));
     }
+
+    [Test]
+    public void TC_TEAM_R39_02_who_was_taken_off_is_not_named_and_who_came_uninvited_is()
+    {
+        var came = MeetingReport.Attendance(
+            [Of(1, 1, "absent"), Of(1, 2, "present", "by_team", 1), Of(1, 3, null, "taken_off"), Of(1, 4, "present", "uninvited"), Of(2, 1, "absent")]);
+
+        Assert.That(
+            string.Join(", ", came.Select(c => $"{c.MeetingId}:{c.Token} {c.Value} {c.Represented} {c.Uninvited}")),
+            Is.EqualTo("1:1 absent True False, 1:2 present False False, 1:4 present False True, 2:1 absent False False"));
+    }
 }

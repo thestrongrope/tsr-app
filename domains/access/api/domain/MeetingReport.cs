@@ -12,6 +12,9 @@ internal sealed record Mark(int MeetingId, int Token, string Invited, string? Va
 /// <summary>A person's attendance: present out of the meetings that count, how many of those by a stand-in, and how many they were not marked at.</summary>
 internal sealed record Share(int Present, int Of, int Represented, int NotMarked);
 
+/// <summary>One person of one held meeting: their mark (null is not marked), whether their stand-in came for them and whether they came uninvited.</summary>
+internal sealed record Came(int MeetingId, int Token, string? Value, bool Represented, bool Uninvited);
+
 /// <summary>The rules of the meetings report (issue 200, TEAM R29 to R31, R63 to R68), with no database.</summary>
 internal static class MeetingReport
 {
@@ -61,12 +64,28 @@ internal static class MeetingReport
     /// </summary>
     public static IReadOnlyDictionary<int, Share> Shares(IReadOnlyList<Mark> marks)
     {
-        var represented = marks.Where(m => m.Value == Present).SelectMany(m => m.StandsInFor.Select(t => (m.MeetingId, Token: t))).ToHashSet();
+        var represented = RepresentedIn(marks);
         return marks
             .Where(m => m.Invited is MeetingPeople.ByTeam or MeetingRights.ByHand)
             .GroupBy(m => m.Token)
             .ToDictionary(person => person.Key, person => ShareOf([.. person], represented));
     }
+
+    /// <summary>Who each of the held meetings names, as the meeting's own screen does: everybody but those taken off.</summary>
+    public static IReadOnlyList<Came> Attendance(IReadOnlyList<Mark> marks)
+    {
+        var represented = RepresentedIn(marks);
+        return
+        [
+            .. marks
+                .Where(m => m.Invited != MeetingRights.TakenOff)
+                .Select(m => new Came(
+                    m.MeetingId, m.Token, m.Value, m.Value != Present && represented.Contains((m.MeetingId, m.Token)), m.Invited == MeetingPeople.Uninvited)),
+        ];
+    }
+
+    private static HashSet<(int, int)> RepresentedIn(IReadOnlyList<Mark> marks) =>
+        marks.Where(m => m.Value == Present).SelectMany(m => m.StandsInFor.Select(t => (m.MeetingId, Token: t))).ToHashSet();
 
     private static Share ShareOf(IReadOnlyList<Mark> marks, HashSet<(int, int)> represented)
     {

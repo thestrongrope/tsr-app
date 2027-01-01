@@ -59,6 +59,8 @@ public sealed partial class ConnectorTests
         Assert.That(ofGroup.ToJsonString(), Is.EqualTo((await RouteAsync(Super, $"/groups/{group}")).ToJsonString()));
         Assert.That(EntryNames(report), Is.EqualTo(AllThree));
         Assert.That(ofTeam["people"]!.AsArray(), Has.Count.EqualTo(2));
+        Assert.That(
+            ofTeam["meetings"]![0]!["people"]!.AsArray().Select(p => p!["mark"]?.ToString() ?? "not marked"), Is.EquivalentTo(Of("present", "not marked")), "TC-TEAM-R39-02");
         foreach (var answer in new[] { report, ofTeam, ofGroup })
         {
             Assert.That(answer.ToJsonString(), Does.Not.Contain("secret").And.Not.Contain("minutes").And.Not.Contain("agenda"), "TC-TEAM-R39-01");

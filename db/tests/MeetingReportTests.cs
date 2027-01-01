@@ -236,6 +236,44 @@ public sealed partial class MeetingsTests
         }
     }
 
+    // Each meeting's people as "name mark [represented] [uninvited]", or "no list".
+    private static IEnumerable<string> WhoCame(JsonNode report) =>
+        report["meetings"]!.AsArray().Select(m => $"{m!["date"]} " + (m["people"] is JsonArray people
+            ? string.Join(", ", people.Select(p => $"{p!["name"]} {p["mark"]?.ToString() ?? "not marked"}{((bool)p["represented"]! ? " represented" : string.Empty)}{((bool)p["uninvited"]! ? " uninvited" : string.Empty)}"))
+            : "no list"));
+
+    [Test]
+    public async Task TC_TEAM_R39_02_each_held_meeting_says_who_came_and_no_other_meeting_does()
+    {
+        await HrAsync();
+        await JoinAsync(team, Guest);
+        var body = TeamBody("2027-02-08");
+        body["place"] = "secret-place";
+        body["agenda"] = "secret-agenda";
+        await HeldAsync(body, Coord, Marks((Coord, "absent"), (StandIn, "present"), (DataAdmin, "absent"), (Member, "excused"), (Stranger, "present")), "secret-minutes");
+        await ScheduledAsync(Coord, TeamBody("2027-02-15"));
+        await CancelAsync(await ScheduledAsync(Coord, TeamBody("2027-02-22")), Coord, "Holiday");
+
+        foreach (var caller in new[] { Super, Hr, Coord })
+        {
+            var report = await ReportOfAsync("teams", team, caller);
+
+            Assert.That(
+                WhoCame(report),
+                Is.EqualTo(Of(
+                    "2027-02-22 no list",
+                    "2027-02-15 no list",
+                    "2027-02-08 Mt Coord absent represented, Mt Data absent, Mt Guest not marked, Mt Member excused, Mt Standin present, Mt Stranger present uninvited")));
+            var text = report.ToJsonString();
+            foreach (var word in new[] { "\"number\"", "token", "secret", "agenda", "minutes", "place", "link" })
+            {
+                Assert.That(text, Does.Not.Contain(word));
+            }
+        }
+
+        Refused(await kit.SendAsync(Member, HttpMethod.Get, $"{Report}/teams/{team}"), HttpStatusCode.NotFound, "Team not found");
+    }
+
     [Test]
     public async Task TC_TEAM_R63_01_the_coordinator_whose_stand_in_came_is_represented()
     {

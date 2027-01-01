@@ -53,3 +53,7 @@ WHERE t.name = 'Patrol Writing Desk' AND c.email = 'persona.gentsadmin@demo.inva
 INSERT INTO access.meetings (team_id, starts_at, timezone, length_minutes, status, created_by, recorded_by, recorded_at)
 SELECT t.id, now() - interval '30 days', 'Asia/Kolkata', 60, 'held', t.created_by, t.created_by, now() - interval '30 days'
 FROM access.teams t WHERE t.name = 'Patrol Writing Desk';
+
+INSERT INTO access.meeting_people (meeting_id, token, invited, mark, stands_in_for)
+SELECT m.id, u.token, 'uninvited', 'present', array[]::int[] FROM access.meetings m, access.teams t, identity.users u
+WHERE t.id = m.team_id AND t.name = 'Patrol Writing Desk' AND u.email = 'persona.coord@demo.invalid';

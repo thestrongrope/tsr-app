@@ -1210,6 +1210,17 @@ components:
                     timezone: { type: string }
                     state: { type: string, enum: [held, cancelled, waiting] }
                     reason: { type: [string, "null"], description: "Why it was cancelled" }
+                    people:
+                      type: array
+                      description: "Only of a held meeting: its people by name, as on the meeting's own screen, without those taken off. Names only; an erased account is in no list"
+                      items:
+                        type: object
+                        required: [name, mark, represented, uninvited]
+                        properties:
+                          name: { type: string, description: "Empty when the member has no name on record" }
+                          mark: { type: [string, "null"], enum: [present, absent, excused, null], description: "Null is not marked" }
+                          represented: { type: boolean, description: "Not present, and their stand-in was" }
+                          uninvited: { type: boolean }
               people:
                 type: array
                 description: "Of the held meetings: everybody invited to one. Names only"

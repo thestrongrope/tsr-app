@@ -148,7 +148,7 @@ public sealed class AccessJsonTests
             var entry = new ReportEntry("team", 1, text.ToString()!, 1, "weekly", "overdue", 2, "2027-03-01", null, 1, text.ToString());
             yield return Pair(new MeetingReportAnswer([1, 2], [entry]), AccessJson.Answers.MeetingReportAnswer);
             yield return Pair(
-                new MeetingReportOfAnswer(entry, [new ReportMeeting("2027-03-01", "11:00", "UTC", "cancelled", text.ToString())], [new ReportShare(text.ToString()!, 1, 2, 0, 0)]),
+                new MeetingReportOfAnswer(entry, [new ReportMeeting("2027-03-01", "11:00", "UTC", "cancelled", text.ToString()), new ReportMeeting("2027-03-01", "11:00", "UTC", "held", null, [new ReportAttendee(text.ToString()!, null, false, true)])], [new ReportShare(text.ToString()!, 1, 2, 0, 0)]),
                 AccessJson.Answers.MeetingReportOfAnswer);
 
             var roles = new[] { new ApplicableRoleBody(text, "Member", "role", 1), new ApplicableRoleBody(3, "Gents admin", "role", 2) };
