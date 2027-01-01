@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
+import '../screens/conduction_screen.dart';
 
 /// Persona journey (issue 385): a teacher records whether a class met in person
 /// or online.
@@ -47,6 +48,11 @@ void main() {
     await $('Online').tap();
     await $.pumpAndSettle();
     expect(_chosen(), {'Online'});
+
+    final conduction = ConductionScreenObject($);
+    await conduction.durationHour(1).scrollTo();
+    await conduction.durationHour(1).tap();
+    await conduction.durationTotal(60).waitUntilExists();
 
     // The least a conducted session needs: one topic per subject (the
     // subjects sit above the roster, so they come first), then everyone present.

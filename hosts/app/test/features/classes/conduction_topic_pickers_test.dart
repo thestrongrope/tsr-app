@@ -261,6 +261,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _tap(tester, find.byIcon(Icons.add));
     await _tap(tester, find.text('Save Conduction'));
 
     expect(

@@ -236,13 +236,14 @@ class _AttendanceTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final students = figures.byAttendance;
     return _FiguresTable(
       headers: const ['Name', 'Expected', 'Present', 'Attendance'],
       rows: [
-        for (final s in figures.students)
+        for (final s in students)
           [s.name, '${s.expected}', '${s.present}', '${s.attendance}%'],
       ],
-      tokens: [for (final s in figures.students) s.token],
+      tokens: [for (final s in students) s.token],
     );
   }
 }
@@ -254,12 +255,13 @@ class _RecitationTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final students = figures.byRecitation;
     return _FiguresTable(
       headers: const ['Name', 'Recitation'],
       rows: [
-        for (final s in figures.students) [s.name, '${s.recitation}'],
+        for (final s in students) [s.name, '${s.recitation}'],
       ],
-      tokens: [for (final s in figures.students) s.token],
+      tokens: [for (final s in students) s.token],
     );
   }
 }
@@ -283,6 +285,7 @@ class _McqTableState extends State<_McqTable> {
   @override
   Widget build(BuildContext context) {
     final f = widget.figures;
+    final students = f.byMcq;
     return Column(
       children: [
         Padding(
@@ -305,7 +308,7 @@ class _McqTableState extends State<_McqTable> {
               for (final t in f.topics) t.name,
             ],
             rows: [
-              for (final s in f.students)
+              for (final s in students)
                 [
                   s.name,
                   _cell(s.mcqAttempted, f.totalMcqs),
@@ -314,7 +317,7 @@ class _McqTableState extends State<_McqTable> {
                     _cell(s.topicCorrect[t.name] ?? 0, t.max),
                 ],
             ],
-            tokens: [for (final s in f.students) s.token],
+            tokens: [for (final s in students) s.token],
           ),
         ),
       ],
