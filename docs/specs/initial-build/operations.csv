@@ -279,6 +279,7 @@ GET,/admin/donors,membership,create,built
 GET,/admin/donors/download,membership,create,built
 GET,/admin/access-log,platform,create,built
 GET,/admin/access-log/download,platform,create,built
+GET,/admin/connected-changes,platform,create,built
 GET,/admin/feedback,platform,member,built
 POST,/admin/feedback,platform,member,built
 GET,/admin/feedback/members,platform,member,built

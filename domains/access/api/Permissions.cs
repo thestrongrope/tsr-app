@@ -117,6 +117,13 @@ public sealed class Permissions
     public async Task<int> RoleIdAsync(Caller caller, CancellationToken ct) =>
         await _source.ScalarAsync<int>($"select u.roleid from access.user_roles as u where u.user_id = {caller.UserId} limit 1", ct) ?? 0;
 
+    /// <summary>Is the caller a super admin now? The role is read fresh each time: never a cached answer, and no named grant counts.</summary>
+    public async Task<bool> IsSuperAdminAsync(Caller caller, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        return await RoleIdAsync(caller, ct) == ClassAccessRules.RoleSuperAdmin;
+    }
+
     private async Task RequireKnownAsync(string action, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);

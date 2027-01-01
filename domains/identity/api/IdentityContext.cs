@@ -202,6 +202,9 @@ internal sealed class AppConnection
 
     /// <summary>No longer read or written since student attendance follows the member's own access (issue 535). A later release drops the column: the version before this one still reads it.</summary>
     public DateTimeOffset? StudentsAllowedAt { get; set; }
+
+    /// <summary>When a super admin allowed this app to make changes as them; null and it only reads.</summary>
+    public DateTimeOffset? ChangesAllowedAt { get; set; }
 }
 
 /// <summary>

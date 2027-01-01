@@ -287,6 +287,7 @@ internal static class AdminDeletionCompleteSlice
     {
         // First: it takes the member's lock, which the extra-student link also takes before it touches this member's rows.
         await AccessCommands.EraseTeamsAsync(tx, token, ct);
+        await ConnectedChanges.EraseAsync(tx, token, ct);
         var recipients = members.Where(m => !string.IsNullOrEmpty(m.Mobile)).Select(m => m.Mobile!).Distinct().ToList();
         recipients.AddRange(await NotificationsErasure.EraseDevicesAsync(tx, token, ct));
         await NotificationsErasure.EraseEventSettingsAsync(tx, token, ct);

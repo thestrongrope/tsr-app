@@ -22,7 +22,7 @@ public sealed class SchemaPhaseTests
     [
         "platform.outbox", "content.articles", "membership.member_profiles", "access.roles", "access.user_roles", "assessment.quiz_state",
         "content.published_articles", "content.categories", "content.publications", "content.refresh_state", "content.event_calendar",
-        "content.latest_videos", "platform.report_runs", "platform.report_messages", "platform.made_reports", "platform.made_report_versions", "platform.report_questions", "platform.report_history",
+        "content.latest_videos", "platform.report_runs", "platform.report_messages", "platform.made_reports", "platform.made_report_versions", "platform.report_questions", "platform.report_history", "platform.connected_changes",
         "identity.app_connections", "identity.app_connection_keys", "classes.syllabus_copy_requests",
         "assessment.competitions", "assessment.competition_episodes", "assessment.competition_questions",
         "assessment.competition_entries", "assessment.competition_winners", "assessment.competition_left_out",
