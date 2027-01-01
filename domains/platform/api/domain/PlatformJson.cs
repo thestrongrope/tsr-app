@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
+using Tsr.Platform.Api.Features.AdminConnectedChanges;
 using Tsr.Platform.Api.Features.AdminFeedbackMembers;
 using Tsr.Platform.Api.Features.Health;
 using Tsr.Platform.Api.Features.MyFeedback;
@@ -20,6 +21,7 @@ namespace Tsr.Platform.Api.Domain;
 [JsonSerializable(typeof(FeedbackItemAnswer))]
 [JsonSerializable(typeof(FeedbackMembersAnswer))]
 [JsonSerializable(typeof(MyFeedbackPage))]
+[JsonSerializable(typeof(AdminConnectedChangesSlice.ConnectedChangesAnswer))]
 [JsonSerializable(typeof(Dictionary<string, object?>), TypeInfoPropertyName = "Answer")]
 [JsonSerializable(typeof(List<Dictionary<string, object?>>), TypeInfoPropertyName = "AnswerList")]
 [JsonSerializable(typeof(int))]

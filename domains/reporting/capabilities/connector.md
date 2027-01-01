@@ -3,15 +3,16 @@
 Owner domain: `reporting` · Status: released
 
 ## 1. Purpose
-A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks it about the reports, and keeps questions to ask again by a short name. That includes looking up people and classes, the attendance of students, and one student's record of attendance, MCQs and recitation. The app answers from live figures, within what that member may see: connecting it gives it no more, and holds nothing back by a setting or permission of its own. TSR runs no AI.
+A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks it about the reports (and, a super admin, changes teams through it), and keeps questions to ask again by a short name. That includes looking up people and classes, the attendance of students, and one student's record of attendance, MCQs and recitation. The app answers from live figures, within what that member may see: connecting it gives it no more, and holds nothing back by a setting or permission of its own. TSR runs no AI.
 
 ## 2. Actors and scope
 - **Actors:** a member who may open reports, through their AI app.
 - **In scope:** listing, running, opening a figure, asking a question; the history of the reports run and the questions asked, saving a question under a short name and running it; looking up people (students, teachers, members in no class) and classes; the attendance of one student or of one class's students; one student's record, and keeping and saving a question about them; the limits and the record of requests.
-- **Out of scope:** changing, sharing or deleting a report; messages; ages, parents, donors, dates of birth; the questions and answers of MCQs; remarks, the TSR score and rank of a student; comparing students, or the record of a whole class; classes a student has left, and closed classes. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
+- **Changes (super admins):** teams, groups of teams, their members, positions and stand-ins.
+- **Out of scope:** changing, sharing or deleting a report; other changes (classes and students are later releases; roles, permissions, deletions and messages stay in TSR); messages; ages, parents, donors, dates of birth; the questions and answers of MCQs; remarks, the TSR score and rank of a student; comparing students, or the record of a whole class; classes a student has left, and closed classes. Signing in, the list of apps, disconnecting and switching the connector off are identity's.
 
 ## 3. Requirements (current behaviour)
-"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs`, `ReportHistoryTests.cs`, `ConnectorStudentTests.cs`, `ConnectorRecordTests.cs`, `ConnectorLookupTests.cs` and `ConnectorLookupMcqTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97, R98 and R145 to R153 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
+"DB" is `db/tests/ConnectorTests.cs`, `ConnectorSavedTests.cs`, `ReportHistoryTests.cs`, `ConnectorStudentTests.cs`, `ConnectorRecordTests.cs`, `ConnectorLookupTests.cs`, `ConnectorLookupMcqTests.cs` and `ConnectorChangeTests.cs`, which signs in as an AI app does. The contract is `spec/tests/connector.hurl`. REP-R82 to R85, R87, R97, R98 and R145 to R153 (connecting, the lists, switching off) are identity's: its `CLAUDE.md`, "The connector"; `db/tests/AppConnectionTests.cs`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
@@ -21,7 +22,7 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R91 | IF a request asks for something the system does not have THEN it SHALL say what, by name, and SHALL NOT answer the rest as if whole | The rest looks whole | Must | Test: DB `TC_REP_R91_01...` |
 | REP-R92 | Each answer SHALL state its period, filters and conditions, and what each figure means | An AI may explain a right number wrongly | Must | Test: DB `TC_REP_R92_01...`; `ToolAnswers.Tests.cs` |
 | REP-R93 | IF an answer is longer than 200 rows THEN the system SHALL say how many rows there are and where the next part starts | Never cut silently | Must | Test: DB `TC_REP_R93_01...` |
-| REP-R94 | The report tools SHALL offer no phone numbers, emails, member numbers or students; no tool SHALL send a message, share, change or delete | Those leave TSR only where asked for by name: REP-R108 to R131 | Must | Test: DB `TC_REP_R94_01...` |
+| REP-R94 | The report tools SHALL offer no phone numbers, emails, member numbers or students; no tool SHALL send a message, share or delete, and no tool SHALL change anything in TSR but `make_change` for a super admin (REP-R172) | Those leave TSR only where asked for by name: REP-R108 to R131 | Must | Test: DB `TC_REP_R94_01...` |
 | REP-R95 | The system SHALL record each tool call with who, which app, which report, when and how many rows, never the rows or a search text, in the usage record | To see what is used | Must | Test: DB `TC_REP_R95_01...` |
 | REP-R96 | IF a person has made 30 requests in a minute or 500 in a day THEN the system SHALL refuse the next one and say how long to wait | A looping AI app must not slow TSR | Must | Test: DB `TC_REP_R96_01...` |
 | REP-R99 | The connector SHALL tell the AI app to show figures that can be compared as an interactive chart with the table, and to say how many classes have no form | Easier to read; a low percentage is often missing forms | Should | Test: DB `TC_REP_R99_01...` |
@@ -65,6 +66,18 @@ A member connects their own AI app (Claude, Claude Code, ChatGPT) to TSR, asks i
 | REP-R129 | IF a lookup's answer is longer than 200 rows THEN the system SHALL say how many there are and where the next part starts | Never cut silently | Must | Test: DB `TC_REP_R129_01...` |
 | REP-R130 | The system SHALL record who looked up, from which app, which kind, when and how many were found; never what was typed or who was found | To see what left | Must | Test: DB `TC_REP_R130_01...`, `_02` |
 | REP-R131 | The page where an app is allowed SHALL say that names, contact details, attendance, MCQ results and recitation of members, children too, go to the company behind the app, and that the app can read the person's own history of reports with what they searched for | The person decides knowing it | Must | Test: `connect_screen_test.dart` `TC-REP-R131-01` |
+| REP-R172 | WHERE the person is a super admin the system SHALL offer the changes of teams; to everyone else it SHALL offer none and refuse one that is asked for | Super admins only; no new setting or permission | Must | Test: DB `TC_REP_R172_01...`, `_02` |
+| REP-R173 | The system SHALL apply to each change the same rules and checks as TSR's own screens | One truth | Must | Test: DB `TC_REP_R173_01...` |
+| REP-R174 | WHEN a change is asked for THEN the system SHALL first answer what would change, with names, member numbers and the old and new values, and change nothing | The person sees before it happens | Must | Test: DB `TC_REP_R174_01...` to `_03` |
+| REP-R175 | WHEN the person agrees THEN the system SHALL make exactly the change that was shown | A yes is for what was read | Must | Test: DB `TC_REP_R175_01...` to `_06` |
+| REP-R176 | IF what was shown has changed since, or is older than ten minutes THEN the system SHALL change nothing and show it afresh | TSR moves on | Must | Test: DB `TC_REP_R176_01...` to `_03` |
+| REP-R177 | IF more than one person or team matches THEN the system SHALL ask which, and never choose: a change names members by number and teams by id | A guess changes another | Must | Test: DB `TC_REP_R177_01...` to `_03` |
+| REP-R178 | The system SHALL take up to 50 changes of one action together, and make all of them or none | Half a list is worse than none | Should | Test: DB `TC_REP_R178_01...` |
+| REP-R179 | The system SHALL say beforehand if a change sends someone a notice, as the same change in TSR does; no change of teams sends one | No surprise | Must | Test: DB `TC_REP_R179_01...` |
+| REP-R180 | The system SHALL record each change with who, which app, what and when, with the old and new values in its lines, and show super admins that list in TSR | What was done through an app can be found and put back | Must | Test: DB `TC_REP_R180_01...` to `_04` |
+| REP-R181 | The person SHALL allow changes once, on a page that says what the app will be able to change; until then the app only reads | Reading was allowed, not changing | Must | Test: DB `TC_REP_R181_01...`, `_02`; the app's tests |
+| REP-R182 | WHEN the connection is ended, or the person is no longer a super admin THEN changes SHALL stop at once | Leaving works at once | Must | Test: DB `TC_REP_R182_01...` |
+| REP-R183 | WHEN a release adds new changes of a kind already allowed THEN the person SHALL NOT have to remove and add the connection again on TSR's side | Added once | Must | Test: DB `TC_REP_R183_01...` |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -151,6 +164,17 @@ The rules are classes' (`ClassLookups`), read from the database: the search inde
 - Where several rows of a level and language share a code, the first of the sheet is the one listed, as on the standard list.
 - Rows are by level, language and code, then the class's own quizzes newest first.
 
+### Changing teams (`find_teams`, `propose_team_changes`, `make_change`)
+- **Offered** only when the connection was allowed to make changes (identity, `changes_allowed_at`) and the caller is a super admin now; otherwise they are not listed and a call is "Unknown tool". A named grant of `teams:manage` is not enough.
+- **The rules are access's** (`TeamChanges`, which runs the writes of the team and group screens): the same words come back, "Change N of M: " before them when several were asked. A name where a number belongs is refused.
+- **Actions**, one for each call, 1 to 50 changes: `open_team`, `change_team`, `close_team`, `open_group`, `change_group`, `close_group`, `add_member`, `move_member` (out of one team and into another, together), `change_position`, `remove_member`, `set_stand_in`, `remove_stand_in`.
+- **Every line names its team or group with side and number**, `the team Example (gents, no. 12)`, as two may have one name; one that the list itself opens has no number yet.
+- **Every meeting that would be cancelled is said**, without a limit.
+- **An account deletion never runs beside a proposal or a change** (an advisory lock of platform's), so neither deadlocks and no deleted member's name is stored afterwards.
+- **A proposal is the change made and rolled back.** Its lines are read from what differed, so they hold the consequences too: stand-ins ended, people leaving a group, meetings cancelled. A change that changes nothing makes no proposal.
+- **Making it** locks the proposal, runs the same changes again and commits only when the lines are the same and it is at most ten minutes old. Otherwise nothing is made and a fresh proposal is answered; a refusal by now ends the proposal. It is made once. Another person's proposal, or another app's, is "There is no such proposal".
+- **No notice is sent** by any team change, and the answers say so.
+
 ## 6. Interfaces
 - **API:** `POST /mcp` (Model Context Protocol, stateless). identity's `RequireConnection` sets the caller and the app.
 
@@ -168,14 +192,19 @@ The rules are classes' (`ClassLookups`), read from the database: the search inde
 | `find_classes` | code, level, teacher, gender, city, country, address, weekday, state, closedFrom, closedTo, offset | `matched`, `state`, `classes` (code, level, teacher, city, country, times, students, state, `closed`: on, how, why), `total`, `nextOffset` |
 | `find_mcqs` | subject, topic, lesson, level, language, name, class, publishedFrom, publishedTo, offset | `matched`, `mcqs` (code, topic, subject, lesson, name, level, language; with a class: `own`, `published`, `publishedOn`, `deactivated`), `total`, `nextOffset` |
 | `student_record` | class, student, number, from, to, parts, offset | `period`, `counts`, `student` (name, number, class, level), for each part asked `attendance` (sessions, present, percentage, note, dates), `mcqs` (published, answered, answeredPercentage, correct, questions, score, note, rows) and `recitation` (total, note, dates: date, class, recitation), `nextOffset`, `question` (its kept number; `key` and `saved` when run again). Several matches: as `student_attendance` |
+| `find_teams` | name (part of it), gender, number | `teams` and `groups` as `GET /admin/teams` answers them |
+| `propose_team_changes` | action, changes (objects of the action's values) | `proposal` (its number), `lines`, `notice`, `next`; nothing to change: no number |
+| `make_change` | proposal | `made` true with `lines`; or `made` false with `why`, a fresh `proposal` and its `lines` |
 | `student_attendance` | class, student, number, from, to, offset | `period`, `counts`, `class`, `students` (name, class, sessions, present, absent, percentage, note), for one student `dates` (date, present), `total`, `nextOffset` (parts of 200). Several matches: `question`, `matches` (name, number, class), `more` |
 
-All but `save_question` are marked read-only; none is destructive. Cells, conditions, the choices of a filter, names and places hold text that members typed; the tool descriptions say they are data.
+All but `save_question` and `make_change` are marked read-only; `make_change` alone is marked destructive, so that an AI app asks for a yes. Cells, conditions, the choices of a filter, names and places hold text that members typed; the tool descriptions say they are data.
 
 ## 7. Data
+`platform.connected_changes` (platform's `ConnectedChanges`): the proposals and, once made, the record of changes: who, app, action, the values asked, the lines, when. A proposal not made is deleted after a day, a made change after 12 months (by the first tool call of a day in each process). Account deletion blanks the lines that name the member and the values that hold their number. Super admins read the made ones at `GET /admin/connected-changes`.
+
 `platform.report_questions` (user id, app, the question as JSON, search text, dates, first and last asked, times, and for one about a student its short name and days): the question, never an answer; read by its owner only; no end date and no limit; removed by its owner and with the account. A saved question is a row of `platform.made_reports` ([saved-reports.md](saved-reports.md)).
 
-`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`, `questions`, `save`, `run`, `students`, `record`, `people`, `classes`, `mcqs`. A `record` row has `class_id` and as rows 1, or with no class the number of students named; a saved question about a student that runs is a `run` row with `class_id` and no key. A `students` row has no key, `class_id` when the answer is of one class, searched when a name was given, and as rows the number of students named in the answer. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. `student_attendance`, `student_record`, a `run_saved` that names a student, `find_people` and `find_classes` answer only when their row was written. A `people` or `classes` row has no key or class, searched true and as rows the number found. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
+`platform.report_runs`, with `app` (null for the member's own runs); kinds `list`, `view`, `detail`, `figures`, `ask`, `questions`, `save`, `run`, `students`, `record`, `people`, `classes`, `mcqs`, `teams`, `propose`, `change`. `find_teams` and `propose_team_changes` answer only when their row was written; `make_change` answers what it did. A `record` row has `class_id` and as rows 1, or with no class the number of students named; a saved question about a student that runs is a `run` row with `class_id` and no key. A `students` row has no key, `class_id` when the answer is of one class, searched when a name was given, and as rows the number of students named in the answer. A refused call is a row with 0 rows and gender 0; one refused by the limits, or for a tool there is not, is not recorded. `student_attendance`, `student_record`, a `run_saved` that names a student, `find_people` and `find_classes` answer only when their row was written. A `people` or `classes` row has no key or class, searched true and as rows the number found. Rows with an app are deleted after 12 months, by the first tool call of a day in each process; account deletion removes a member's rows.
 
 ## 8. Decisions in force
 | ID | Decision | Reason |

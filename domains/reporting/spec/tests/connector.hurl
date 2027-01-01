@@ -414,6 +414,113 @@ DELETE {{base_url}}/connected-apps/{{connection}}
 Authorization: {{auth_r2_super}}
 HTTP 204
 
+# Changes to teams (REP-R172 to R181): a super admin allows them. Only a proposal is made here, which changes nothing.
+GET {{base_url}}/oauth/authorize
+[QueryStringParams]
+response_type: code
+client_id: https://claude.ai/oauth/claude-code-client-metadata
+redirect_uri: http://localhost:53101/callback
+code_challenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+code_challenge_method: S256
+HTTP 302
+[Captures]
+request: header "Location" regex "request=([A-Za-z0-9_-]{43})$"
+
+GET {{base_url}}/connected-apps/requests/{{request}}
+Authorization: {{auth_r2_super}}
+HTTP 200
+[Asserts]
+jsonpath "$.changes" == true
+
+POST {{base_url}}/connected-apps/requests/{{request}}/allow
+Authorization: {{auth_r2_super}}
+Content-Type: application/json
+{"changes": true}
+HTTP 200
+[Captures]
+code: jsonpath "$.redirect" regex "[?&]code=([A-Za-z0-9_-]{43})" redact
+
+POST {{base_url}}/oauth/token
+[FormParams]
+grant_type: authorization_code
+client_id: https://claude.ai/oauth/claude-code-client-metadata
+code: {{code}}
+code_verifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+redirect_uri: http://localhost:53101/callback
+HTTP 200
+[Captures]
+key_changes: jsonpath "$.access_token" redact
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+HTTP 200
+[Asserts]
+body contains "propose_team_changes"
+body contains "make_change"
+body contains "\"destructiveHint\":true"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+HTTP 200
+[Asserts]
+body not contains "make_change"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_team_changes", "arguments": {"action": "open_team", "changes": [{"name": "Contract proposal", "gender": 1}]}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "Open the team Contract proposal (gents)"
+body contains "No notice is sent."
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_teams", "arguments": {"name": "Contract proposal"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body not contains "Contract proposal"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_change", "arguments": {"proposal": 2000000000}}}
+HTTP 200
+[Asserts]
+body contains "There is no such proposal"
+
+GET {{base_url}}/admin/connected-changes
+Authorization: {{auth_r2_super}}
+HTTP 200
+[Asserts]
+jsonpath "$.page" == 1
+
+GET {{base_url}}/admin/connected-changes
+Authorization: {{auth_r2_gadmin}}
+HTTP 403
+
+GET {{base_url}}/connected-apps
+Authorization: {{auth_r2_super}}
+HTTP 200
+[Captures]
+connection: jsonpath "$.apps[0].id"
+
+DELETE {{base_url}}/connected-apps/{{connection}}
+Authorization: {{auth_r2_super}}
+HTTP 204
+
 # 8. TC-REP-R86-01: disconnected, the next request is refused
 GET {{base_url}}/connected-apps
 Authorization: {{auth_r2_gadmin}}

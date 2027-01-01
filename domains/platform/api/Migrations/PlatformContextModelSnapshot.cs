@@ -111,6 +111,67 @@ namespace Tsr.Platform.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Platform.Api.ConnectedChangeEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("action");
+
+                    b.Property<string>("App")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("app");
+
+                    b.Property<string>("Changes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changes");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<DateTimeOffset?>("MadeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("made_at");
+
+                    b.Property<DateTimeOffset>("ProposedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at");
+
+                    b.Property<DateTimeOffset?>("ReplacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replaced_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MadeAt")
+                        .IsDescending()
+                        .HasDatabaseName("idx_connected_changes_made");
+
+                    b.ToTable("connected_changes", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_connected_changes_action_length", "char_length(\"action\") <= 20");
+
+                            t.HasCheckConstraint("ck_connected_changes_app_length", "char_length(\"app\") <= 20");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Platform.Api.Feedback", b =>
                 {
                     b.Property<int>("Id")

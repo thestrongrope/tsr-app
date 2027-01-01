@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -14,12 +13,6 @@ namespace Tsr.Access.Api.Features.AdminTeamUpdate;
 
 internal static class AdminTeamUpdateSlice
 {
-    private const string NothingSent = "Send a name or a gender.";
-    private const string SideFixed = "The side cannot change once the team has had members";
-    private const string InAGroup = "The side cannot change while the team is in a group.";
-
-    private sealed record Sent(string? Name, int? Gender);
-
     public static IEndpointRouteBuilder MapAdminTeamUpdate(this IEndpointRouteBuilder routes)
     {
         routes.MapPatch("/admin/teams/{id}", HandleAsync).RequireMember(createsMember: true);
@@ -40,93 +33,15 @@ internal static class AdminTeamUpdateSlice
             return bodyRefusal;
         }
 
-        var sent = Read(body!);
-        return sent.Refusal is not null
-            ? sent.Refusal.ToResult()
-            : await WriteAsync(source, clock, AdminMembers.IdOf(id), sent.Value!, context.GetCaller()!.UserId, genders!, ct);
-    }
-
-    private static Outcome<Sent> Read(JsonBody body)
-    {
-        if (!body.Has("name") && !body.Has("gender"))
+        var edit = TeamWrites.ReadEdit(body!);
+        if (edit.Failed)
         {
-            return Outcome<Sent>.Fail(StatusCodes.Status422UnprocessableEntity, NothingSent);
+            return edit.Refusal!.ToResult();
         }
 
-        var name = body.Has("name") ? TeamInput.Name(body) : default;
-        var gender = body.Has("gender") ? TeamInput.Gender(body) : default;
-        var invalid = name.Refusal ?? gender.Refusal;
-        return invalid is not null
-            ? Outcome<Sent>.Fail(invalid)
-            : Outcome<Sent>.Ok(new Sent(name.Value, body.Has("gender") ? gender.Value : null));
-    }
-
-    private static async Task<IResult> WriteAsync(NpgsqlDataSource source, TimeProvider clock, int teamId, Sent sent, int operatorId, int[] genders, CancellationToken ct)
-    {
+        var teamId = AdminMembers.IdOf(id);
         await using var tx = await source.BeginAsync(ct);
-        if (sent.Gender is not null)
-        {
-            await GroupStore.LockAsync(tx, ct);
-        }
-
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, teamId, genders, ct);
-        if (closedOrMissing is not null)
-        {
-            return closedOrMissing.ToResult();
-        }
-
-        var next = team! with
-        {
-            Name = sent.Name ?? team.Name,
-            Gender = sent.Gender ?? team.Gender,
-        };
-        var refused = await RefuseAsync(tx, team, next, genders, ct);
-        if (refused is not null)
-        {
-            return refused.ToResult();
-        }
-
-        await SaveAsync(tx, clock, team, next, operatorId, ct);
-        return await TeamStore.CommitAsync(tx, team.Id, genders, ct);
+        var refused = await TeamWrites.ChangeAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), teamId, edit.Value!, ct);
+        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, teamId, genders!, ct);
     }
-
-    private static async Task<Refusal?> RefuseAsync(DbTx tx, LockedTeam team, LockedTeam next, int[] genders, CancellationToken ct)
-    {
-        if (next.Gender == team.Gender)
-        {
-            return null;
-        }
-
-        if (!genders.Contains(next.Gender))
-        {
-            return new Refusal(StatusCodes.Status403Forbidden, TeamGuard.NotThatSide);
-        }
-
-        if (team.HasHadMembers)
-        {
-            return new Refusal(StatusCodes.Status409Conflict, SideFixed);
-        }
-
-        // A closed group has let its teams go, so any live row is a present group.
-        return await tx.ScalarAsync<int>($"select 1 from access.team_group_teams where team_id = {team.Id} and ended_at is null limit 1", ct) is null
-            ? null
-            : new Refusal(StatusCodes.Status422UnprocessableEntity, InAGroup);
-    }
-
-    private static async Task SaveAsync(DbTx tx, TimeProvider clock, LockedTeam team, LockedTeam next, int operatorId, CancellationToken ct)
-    {
-        if (!string.Equals(next.Name, team.Name, StringComparison.Ordinal))
-        {
-            await tx.ExecuteAsync($"update access.teams set name = {next.Name} where id = {team.Id}", ct);
-            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "renamed", null, operatorId), team.Name, next.Name, ct);
-        }
-
-        if (next.Gender != team.Gender)
-        {
-            await tx.ExecuteAsync($"update access.teams set gender = {next.Gender} where id = {team.Id}", ct);
-            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "gender_changed", null, operatorId), Text(team.Gender), Text(next.Gender), ct);
-        }
-    }
-
-    private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 }

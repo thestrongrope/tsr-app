@@ -1,14 +1,16 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/permissions/capabilities.dart';
 import 'package:the_strong_rope/core/models/permissions_payload.dart';
+import 'package:the_strong_rope/core/router/route_config.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/connected_apps/providers/connected_apps_provider.dart';
 import 'package:the_strong_rope/features/connected_apps/screens/connected_apps_screen.dart';
+import 'package:the_strong_rope/features/connected_apps/screens/connected_changes_screen.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
 
@@ -205,6 +207,57 @@ void main() {
 
     expect(repository.posted, ['disconnect-any 7']);
     expect(find.text('Member 2'), findsNothing);
+  });
+
+  testWidgets('TC-REP-R180 only a super admin is offered the changes made', (
+    tester,
+  ) async {
+    await pump(tester, const ConnectedAppsScreen());
+    expect(find.text('Changes made by AI apps'), findsNothing);
+    expect(repository.asked, isNot(contains('changes 1')));
+  });
+
+  testWidgets('TC-REP-R180 a super admin opens the changes made', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: AppRoutes.connectedApps,
+      routes: [
+        GoRoute(
+          path: AppRoutes.connectedApps,
+          builder: (_, _) => const ConnectedAppsScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.connectedChanges,
+          builder: (_, _) => const ConnectedChangesScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.binding.setSurfaceSize(const Size(600, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => auth),
+          connectedAppsRepositoryProvider.overrideWithValue(repository),
+          capabilitiesProvider.overrideWithValue(
+            capabilities(superAdmin: true),
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Changes made by AI apps'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No changes have been made by an AI app yet.'),
+      findsOneWidget,
+    );
+    expect(repository.asked, contains('changes 1'));
   });
 
   testWidgets('TC-REP-R85-01 a load failure offers Retry', (tester) async {

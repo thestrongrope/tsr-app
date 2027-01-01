@@ -141,6 +141,10 @@ namespace Tsr.Identity.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("app");
 
+                    b.Property<DateTimeOffset?>("ChangesAllowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changes_allowed_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

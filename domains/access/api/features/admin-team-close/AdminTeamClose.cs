@@ -27,47 +27,12 @@ internal static class AdminTeamCloseSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
-        await GroupStore.LockAsync(tx, ct);
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
+        var refused = await TeamWrites.CloseAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), AdminMembers.IdOf(id), ct);
+        if (refused is not null)
         {
-            return closedOrMissing.ToResult();
+            return refused.ToResult();
         }
 
-        var operatorId = context.GetCaller()!.UserId;
-        var now = clock.GetUtcNow();
-        // While the members still stand, so that those invited to a coming meeting are written down and see it cancelled.
-        await MeetingStore.CancelComingAsync(tx, clock, team!.Id, null, "The team was closed.", operatorId, ct);
-        var ended = await tx.ListAsync(
-            $"""
-            update access.team_members set ended_at = {now}, ended_by = {operatorId}
-            where team_id = {team!.Id} and ended_at is null
-            returning token as "Token", position::text as "Position"
-            """,
-            row => (Token: row.Int("Token"), Position: row.Text("Position")),
-            ct);
-        foreach (var (token, position) in ended)
-        {
-            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_removed", token, operatorId), position, null, ct);
-        }
-
-        // Ended with the team, after the memberships (the order an account deletion takes them in); only "closed" is recorded.
-        await tx.ExecuteAsync($"update access.team_stand_ins set ended_at = {now}, ended_by = {operatorId} where team_id = {team.Id} and ended_at is null", ct);
-        var groups = await tx.ListAsync(
-            $"""
-            update access.team_group_teams set ended_at = {now}, ended_by = {operatorId}
-            where team_id = {team.Id} and ended_at is null
-            returning group_id as "GroupId"
-            """,
-            row => row.Int("GroupId"),
-            ct);
-        foreach (var groupId in groups)
-        {
-            await GroupStore.RecordAsync(tx, clock, new GroupFact(groupId, "team_removed", operatorId, TeamId: team.Id), null, null, ct);
-        }
-
-        await tx.ExecuteAsync($"update access.teams set closed_at = {now}, closed_by = {operatorId} where id = {team.Id}", ct);
-        await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "closed", null, operatorId), null, null, ct);
         await tx.CommitAsync(ct);
         return Results.Json(new ClosedAnswer(true), AccessJson.Answers.ClosedAnswer);
     }

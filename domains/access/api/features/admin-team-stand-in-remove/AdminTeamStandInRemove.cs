@@ -12,8 +12,6 @@ namespace Tsr.Access.Api.Features.AdminTeamStandInRemove;
 
 internal static class AdminTeamStandInRemoveSlice
 {
-    private const string NoStandIn = "They have no stand-in.";
-
     public static IEndpointRouteBuilder MapAdminTeamStandInRemove(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/admin/teams/{id}/members/{token}/stand-in/remove", HandleAsync).RequireMember(createsMember: true);
@@ -28,21 +26,9 @@ internal static class AdminTeamStandInRemoveSlice
             return refusal.ToResult();
         }
 
+        var teamId = AdminMembers.IdOf(id);
         await using var tx = await source.BeginAsync(ct);
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
-        {
-            return closedOrMissing.ToResult();
-        }
-
-        var coordinator = AdminMembers.TokenOf(token);
-        if (await StandInStore.RefuseCoordinatorAsync(tx, team!.Id, coordinator, ct) is { } refused)
-        {
-            return refused.ToResult();
-        }
-
-        return await StandInStore.EndAsync(tx, clock, team.Id, coordinator, null, context.GetCaller()!.UserId, ct) == 0
-            ? Problem.Detail(StatusCodes.Status404NotFound, NoStandIn)
-            : await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
+        var refused = await TeamWrites.RemoveStandInAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), teamId, AdminMembers.TokenOf(token), ct);
+        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, teamId, genders!, ct);
     }
 }

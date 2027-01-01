@@ -285,8 +285,11 @@ internal static class AdminDeletionCompleteSlice
     // Before the profile mobile is cleared, not after: outbound_messages has no member key, so a member's rows are found only by matching their recipient values.
     private static async Task EraseMemberAsync(DbTx tx, IMemberErasure memberErasure, int token, List<Member> members, CancellationToken ct)
     {
-        // First: it takes the member's lock, which the extra-student link also takes before it touches this member's rows.
+        // Before the member's lock: an AI app's proposal or change under way ends first.
+        await ConnectedChanges.HoldForErasureAsync(tx, ct);
+        // Then: it takes the member's lock, which the extra-student link also takes before it touches this member's rows.
         await AccessCommands.EraseTeamsAsync(tx, token, ct);
+        await ConnectedChanges.EraseAsync(tx, token, ct);
         var recipients = members.Where(m => !string.IsNullOrEmpty(m.Mobile)).Select(m => m.Mobile!).Distinct().ToList();
         recipients.AddRange(await NotificationsErasure.EraseDevicesAsync(tx, token, ct));
         await NotificationsErasure.EraseEventSettingsAsync(tx, token, ct);

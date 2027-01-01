@@ -27,19 +27,12 @@ internal static class AdminTeamGroupCloseSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
-        await GroupStore.LockAsync(tx, ct);
-        var (group, closedOrMissing) = await GroupStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
+        var refused = await GroupWrites.CloseAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), AdminMembers.IdOf(id), ct);
+        if (refused is not null)
         {
-            return closedOrMissing.ToResult();
+            return refused.ToResult();
         }
 
-        var operatorId = context.GetCaller()!.UserId;
-        var now = clock.GetUtcNow();
-        await MeetingStore.CancelComingAsync(tx, clock, null, group!.Id, "The group was closed.", operatorId, ct);
-        await tx.ExecuteAsync($"update access.team_group_teams set ended_at = {now}, ended_by = {operatorId} where group_id = {group!.Id} and ended_at is null", ct);
-        await tx.ExecuteAsync($"update access.team_groups set closed_at = {now}, closed_by = {operatorId} where id = {group.Id}", ct);
-        await GroupStore.RecordAsync(tx, clock, new GroupFact(group.Id, "closed", operatorId), null, null, ct);
         await tx.CommitAsync(ct);
         return Results.Json(new ClosedAnswer(true), AccessJson.Answers.ClosedAnswer);
     }

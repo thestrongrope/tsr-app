@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_manage.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/widgets.dart';
@@ -23,7 +25,7 @@ String _when(ConnectedApp app) {
 }
 
 /// Connected apps (535): the address to give an AI app, what is connected, and
-/// Disconnect. A super admin also sees everyone's.
+/// Disconnect. A super admin also sees everyone's, and the changes AI apps made.
 class ConnectedAppsScreen extends ConsumerStatefulWidget {
   const ConnectedAppsScreen({super.key});
 
@@ -138,6 +140,15 @@ class _ConnectedAppsScreenState extends ConsumerState<ConnectedAppsScreen> {
   List<Widget> _everyones() => [
     const SizedBox(height: AppTheme.sectionSpacing),
     const AppSectionHeader(title: "Everyone's"),
+    const SizedBox(height: AppTheme.spacingMD),
+    AppSurfaceCard(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Changes made by AI apps'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push(AppRoutes.connectedChanges),
+      ),
+    ),
     const SizedBox(height: AppTheme.spacingMD),
     ...ref
         .watch(everyonesAppsProvider)

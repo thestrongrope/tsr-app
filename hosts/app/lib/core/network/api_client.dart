@@ -741,6 +741,8 @@ bool hasPrivateBody(String path) =>
     // A redirect holds a sign-in code; the admin list holds names (535).
     _isUnder(path, AppConstants.connectedAppsEndpoint) ||
     _isUnder(path, AppConstants.adminConnectedAppsEndpoint) ||
+    // Its lines name members (535).
+    _isUnder(path, AppConstants.adminConnectedChangesEndpoint) ||
     path.startsWith(AppConstants.reportsRegistrationsEndpoint) ||
     _isUnder(path, AppConstants.adminFeedbackEndpoint) ||
     path == AppConstants.feedbackEndpoint ||

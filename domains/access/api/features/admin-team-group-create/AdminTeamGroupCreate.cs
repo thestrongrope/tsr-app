@@ -12,8 +12,6 @@ namespace Tsr.Access.Api.Features.AdminTeamGroupCreate;
 
 internal static class AdminTeamGroupCreateSlice
 {
-    private sealed record NewGroup(string Name, int Gender, int[] TeamIds);
-
     public static IEndpointRouteBuilder MapAdminTeamGroupCreate(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/admin/team-groups", HandleAsync).RequireMember(createsMember: true);
@@ -34,42 +32,14 @@ internal static class AdminTeamGroupCreateSlice
             return bodyRefusal;
         }
 
-        var name = TeamInput.Name(body!);
-        var gender = TeamInput.Gender(body!);
-        var teamIds = body!.Has("team_ids") ? TeamInput.TeamIds(body) : Outcome<int[]>.Ok([]);
-        var invalid = name.Refusal ?? gender.Refusal ?? teamIds.Refusal;
-        if (invalid is not null)
+        var group = GroupWrites.ReadNew(body!);
+        if (group.Failed)
         {
-            return invalid.ToResult();
+            return group.Refusal!.ToResult();
         }
 
-        if (!genders!.Contains(gender.Value))
-        {
-            return Problem.Detail(StatusCodes.Status403Forbidden, TeamGuard.NotThatSide);
-        }
-
-        var group = new NewGroup(name.Value!, gender.Value, teamIds.Value!);
-        return await InsertAsync(source, clock, group, context.GetCaller()!.UserId, genders!, ct);
-    }
-
-    private static async Task<IResult> InsertAsync(NpgsqlDataSource source, TimeProvider clock, NewGroup group, int operatorId, int[] genders, CancellationToken ct)
-    {
         await using var tx = await source.BeginAsync(ct);
-        await GroupStore.LockAsync(tx, ct);
-        if (await GroupStore.RefuseTeamsAsync(tx, group.TeamIds, group.Gender, ct) is { } badTeams)
-        {
-            return badTeams.ToResult();
-        }
-
-        var id = await tx.ScalarAsync<int>(
-            $"insert into access.team_groups (name, gender, created_by, created_at) values ({group.Name}, {group.Gender}, {operatorId}, {clock.GetUtcNow()}) returning id",
-            ct);
-        await GroupStore.RecordAsync(tx, clock, new GroupFact(id!.Value, "created", operatorId), null, group.Name, ct);
-        foreach (var teamId in group.TeamIds)
-        {
-            await GroupStore.AddTeamAsync(tx, clock, id.Value, teamId, operatorId, ct);
-        }
-
-        return await GroupStore.CommitAsync(tx, id.Value, genders, ct);
+        var id = await GroupWrites.CreateAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), group.Value!, ct);
+        return id.Failed ? id.Refusal!.ToResult() : await GroupStore.CommitAsync(tx, id.Value, genders!, ct);
     }
 }

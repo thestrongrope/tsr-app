@@ -161,6 +161,8 @@ class AppConstants {
   static const String reportHistoryEndpoint = '/report-history';
   static const String connectedAppsEndpoint = '/connected-apps';
   static const String adminConnectedAppsEndpoint = '/admin/connected-apps';
+  static const String adminConnectedChangesEndpoint =
+      '/admin/connected-changes';
   static const String reportsThisWeekEndpoint = '/reports/this-week';
   static const String searchEndpoint = '/search';
   static const String reportsRegistrationsEndpoint = '/reports/registrations';
