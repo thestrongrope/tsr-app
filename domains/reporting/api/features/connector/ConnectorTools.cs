@@ -222,7 +222,7 @@ internal static class ConnectorTools
             + "change_class: class_id and any of teacher, start_date, language, format, location, address, city, country, tags (the whole new list); null clears a detail the screen can clear. "
             + "add_class_time and remove_class_time: class_id, time. move_class_time: class_id, from, to. set_class_week: class_id, times (the whole week). "
             + "close_class: class_id, type (completed or shutdown), date (YYYY-MM-DD), reason; a closed class cannot be reopened. "
-            + "A time is {\"day\":\"saturday\",\"time\":\"19:30\",\"timezone\":\"Asia/Kolkata\"}." + PeopleData,
+            + "Level, language, tags, days and timezones are names, never numbers. A time is {\"day\":\"saturday\",\"time\":\"19:30\",\"timezone\":\"Asia/Kolkata\"}." + PeopleData,
             [
                 ("action", """{"type":"string","enum":["open_class","change_class","add_class_time","move_class_time","remove_class_time","set_class_week","close_class"]}"""),
                 ("changes", """{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object"},"description":"The values of each change"}"""),

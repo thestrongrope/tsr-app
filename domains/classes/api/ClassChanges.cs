@@ -16,6 +16,8 @@ public static class ClassChanges
 
     public const string JustCreated = "This class was just created";
 
+    private const string NotAllowed = "You do not have permission to do that";
+
     /// <summary>The actions there are.</summary>
     public static IReadOnlyList<string> Actions => ClassChangeAsks.Actions;
 
@@ -49,6 +51,11 @@ public static class ClassChanges
         }
 
         await LockAsync(tx, asks, ct);
+        if (!await Permissions.IsStillSuperAdminAsync(tx, caller, ct))
+        {
+            return Refused(NotAllowed, 0);
+        }
+
         var steps = new ClassChangeSteps(tx, clock, caller.Token, ct);
         var lines = new List<ChangeLine>(asks.Count);
         foreach (var ask in asks)
@@ -66,29 +73,32 @@ public static class ClassChanges
     }
 
     /// <summary>
-    /// The screen's one class a minute of the same side, level, location, city and country, shared with its route: false says one was just created. Asked when classes are about to be
-    /// committed, after <see cref="PreviewOrMakeAsync"/> made them on the same transaction; any other change takes no turn.
+    /// The screen's one class a minute of the same side, level, location, city and country, shared with its route. Asked when classes are about to be committed, after
+    /// <see cref="PreviewOrMakeAsync"/> made them on the same transaction; any other change takes no turn. The turns of all the openings are taken, or none. Null when they were; else why not.
     /// </summary>
-    public static async Task<bool> TakeTurnsAsync(DbTx tx, MemberRateLimit limit, string action, JsonElement changes, CancellationToken ct)
+    public static async Task<string?> TakeTurnsAsync(DbTx tx, MemberRateLimit limit, string action, JsonElement changes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
         ArgumentNullException.ThrowIfNull(limit);
         if (action != ClassChangeAsks.Open)
         {
-            return true;
+            return null;
         }
 
         var steps = new ClassChangeSteps(tx, TimeProvider.System, 0, ct);
+        var signatures = new List<int>();
         foreach (var values in changes.EnumerateArray())
         {
             var input = await steps.NewClassAsync(ClassChangeAsks.Read(action, values).Value!);
-            if (!limit.Allow("class_create", ClassWrites.Signature(input.Value!), 1, 60))
+            if (!input.IsSuccess)
             {
-                return false;
+                return input.Error;
             }
+
+            signatures.Add(ClassWrites.Signature(input.Value!));
         }
 
-        return true;
+        return limit.AllowEach("class_create", signatures, 1, 60) ? null : JustCreated;
     }
 
     // The classes' rows, by id, before any write.

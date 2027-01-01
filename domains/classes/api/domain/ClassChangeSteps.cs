@@ -128,8 +128,8 @@ internal sealed partial class ClassChangeSteps(DbTx tx, TimeProvider clock, int 
             return Result.Fail<ChangeLine>(edit.Error!);
         }
 
-        var differences = await DifferencesAsync(ask, present, edit.Value!, tagNames);
-        if (differences.All(d => d.Old == d.New))
+        var (same, differences) = await DifferencesAsync(ask, present, edit.Value!, tagNames);
+        if (same)
         {
             return Nothing(head);
         }
@@ -193,8 +193,8 @@ internal sealed partial class ClassChangeSteps(DbTx tx, TimeProvider clock, int 
         });
     }
 
-    // Each named detail as it was and as it will be, in the order the screen has them.
-    private async Task<List<ClassChangeLines.Difference>> DifferencesAsync(ClassChangeAsk ask, Present was, ClassWrites.ClassEdit will, IReadOnlyList<(int Id, string Name)> tagNames)
+    // Each named detail as it was and as it will be, in the order the screen has them, and whether all are the same. They are compared as they are, and worded for a line after.
+    private async Task<(bool Same, List<ClassChangeLines.Difference> Named)> DifferencesAsync(ClassChangeAsk ask, Present was, ClassWrites.ClassEdit will, IReadOnlyList<(int Id, string Name)> tagNames)
     {
         string? Tags(IEnumerable<int> ids)
         {
@@ -214,10 +214,19 @@ internal sealed partial class ClassChangeSteps(DbTx tx, TimeProvider clock, int 
             ("country", "country", Quoted(was.Country), Quoted(will.Text["country"])),
             ("tags", "tags", Tags(was.Tags), Tags(will.Tags)),
         ];
-        return [.. all.Where(d => ask.Has(d.Name)).Select(d => new ClassChangeLines.Difference(d.Label, d.Old ?? "none", d.New ?? "none"))];
+        var named = all.Where(d => ask.Has(d.Name)).ToList();
+        return (named.All(d => d.Old == d.New), [.. named.Select(d => new ClassChangeLines.Difference(d.Label, Worded(d.Name, d.Old), Worded(d.Name, d.New)))]);
     }
 
-    private static string? Quoted(string? text) => string.IsNullOrEmpty(text) ? null : $"\"{PhpText.HtmlDecode(text)}\"";
+    private static string? Quoted(string? text) => string.IsNullOrEmpty(text) ? null : PhpText.HtmlDecode(text);
+
+    // A typed text is quoted on the line; a teacher's and a tag's name cannot hold a quotation mark of their own there either.
+    private static string Worded(string name, string? value) => value switch
+    {
+        null => "none",
+        _ when name is "location" or "address" or "city" or "country" => $"\"{ClassChangeLines.Typed(value)}\"",
+        _ => ClassChangeLines.Typed(value),
+    };
 
     private static Result<ChangeLine> Nothing(Head head) => Result.Fail<ChangeLine>($"Nothing would change in class {head.Code}");
 

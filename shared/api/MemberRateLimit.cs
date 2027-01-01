@@ -60,6 +60,39 @@ public sealed class MemberRateLimit(TimeProvider clock)
         }
     }
 
+    /// <summary>One call for each of <paramref name="tokens"/>, recorded for all of them or for none.</summary>
+    public bool AllowEach(string bucket, IReadOnlyCollection<int> tokens, int maxCalls, int windowSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+
+        var now = clock.GetUtcNow().ToUnixTimeSeconds();
+        lock (gate)
+        {
+            // The gate is entered again by Allow: no other caller comes between the looking and the recording.
+            var full = tokens.Any(token =>
+            {
+                if (!calls.TryGetValue((bucket, token), out var recent))
+                {
+                    return false;
+                }
+
+                recent.Forget(now);
+                return recent.Times.Count >= maxCalls;
+            });
+            if (full)
+            {
+                return false;
+            }
+
+            foreach (var token in tokens)
+            {
+                Allow(bucket, token, maxCalls, windowSeconds);
+            }
+
+            return true;
+        }
+    }
+
     /// <summary>Whole seconds until the member's oldest recorded call leaves the window, so that a call is allowed again (at least 1; 1 when nothing is recorded). For a <c>Retry-After</c> header.</summary>
     public int RetryAfterSeconds(string bucket, int token, int windowSeconds)
     {

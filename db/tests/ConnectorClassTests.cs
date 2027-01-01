@@ -3,8 +3,12 @@ using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using NUnit.Framework;
+using Tsr.Classes.Api;
+using Tsr.Classes.Api.Domain;
 using Tsr.Identity.Api;
+using Tsr.Shared.Api;
 using static Tsr.Db.Tests.SavedWeeklyWorld;
 
 namespace Tsr.Db.Tests;
@@ -281,7 +285,7 @@ public sealed partial class ConnectorTests
         Assert.That(
             Lines(proposal),
             Is.EqualTo((string[])[$"Change {Wk1}: start date from 2019-01-07 to none; language from English to Urdu; tags from Evening to Evening, Youth."]).AsCollection);
-        Assert.That((string)proposal["confirm"]!, Is.EqualTo($"Change {Wk1}."));
+        Assert.That((string)proposal["confirm"]!, Is.EqualTo($"Change {Wk1}: start date to none; language to Urdu; tags to Evening, Youth."));
         foreach (var same in (string[])["\"language\":\"English\"", "\"location\":\"Wk Hall\",\"tags\":[\"Evening\"]"])
         {
             Assert.That(await ClassRefusalAsync("change_class", Of(98602 - 1, same.Replace("\"location\":\"Wk Hall\"", "\"city\":\"Solo\"", StringComparison.Ordinal))), Is.EqualTo("Nothing would change in class WK-1"), same);
@@ -700,4 +704,169 @@ public sealed partial class ConnectorTests
         Assert.That(stored, Does.Not.Contain("Wk Teacher Ba").And.Not.Contain("929112").And.Not.Contain("Gonecity"));
         Assert.That(stored, Does.Contain("Keptcity").And.Contain("Wk Teacher Alif"));
     }
+
+    // ---- the security review's findings ----
+
+    // Waits until the call is done or some session of the database waits for a lock.
+    private static async Task UntilWaitingAsync(Task call)
+    {
+        for (var i = 0; i < 100 && !call.IsCompleted; i++)
+        {
+            if (await TestDatabase.ScalarAsync<long>("select count(*) from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()", TestDatabase.OwnerConnection) > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(50);
+        }
+    }
+
+    private static async Task<NpgsqlTransaction> HoldClassAsync(NpgsqlConnection connection)
+    {
+        await connection.OpenAsync();
+        var tx = await connection.BeginTransactionAsync();
+        await using var command = new NpgsqlCommand("select id from classes.classes where id = 98601 for update", connection, tx);
+        await command.ExecuteNonQueryAsync();
+        return tx;
+    }
+
+    private static ScheduleInput.Slot ScreenSlot(int? id, int day, int hour) =>
+        new(id is int number ? System.Text.Json.JsonElement.Parse(number.ToString(CultureInfo.InvariantCulture)) : default, day, hour, 0, "Asia/Kolkata", []);
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TC_REP_R176_04_a_week_the_screen_saves_while_a_change_of_times_is_made_is_not_lost(bool adds)
+    {
+        var (monday, wednesday) = await TwoSlotsAsync();
+        var proposal = await ProposedClassAsync("add_class_time", Of(98601, "\"time\":" + SaturdayTime));
+        await using var source = NpgsqlDataSource.Create(TestDatabase.AppConnection);
+        await using var screen = await source.BeginAsync(CancellationToken.None);
+        // The screen's save, not yet committed: Monday moved to Friday, or a Friday added.
+        ScheduleInput.Slot[] saved = adds
+            ? [ScreenSlot(monday, 1, 18), ScreenSlot(wednesday, 3, 7), ScreenSlot(null, 5, 18)]
+            : [ScreenSlot(monday, 5, 18), ScreenSlot(wednesday, 3, 7)];
+        await ClassWrites.ReplaceScheduleAsync(screen, clock, 98601, saved, Super, CancellationToken.None);
+
+        var making = CallAsync(Super, "make_class_change", Confirmed(proposal));
+        await UntilWaitingAsync(making);
+        await screen.CommitAsync(CancellationToken.None);
+        var answer = System.Text.Json.Nodes.JsonNode.Parse((await making).Text)!;
+
+        Assert.That((bool)answer["made"]!, Is.False, answer.ToJsonString());
+        Assert.That(Lines(answer)[0], Does.Contain("Friday 18:00 Asia/Kolkata"));
+        Assert.That(await SlotsAsync(), Does.Not.Contain(" 6 19:30").And.Contain(" 5 18:0"));
+        Assert.That((bool)(await ClassMadeAsync(answer))["made"]!, Is.True);
+        Assert.That(await SlotsAsync(), Does.Contain(" 6 19:30").And.Contain(" 5 18:0"));
+    }
+
+    [Test]
+    public async Task TC_REP_R176_05_the_screens_save_of_times_waits_for_a_change_of_the_class()
+    {
+        await ClassWorldAsync();
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await using var held = await HoldClassAsync(connection);
+
+        var saving = kit.SendAsync(Super, HttpMethod.Put, "/classes/98601/schedule", """{"schedules":[{"day":5,"hour":18,"minute":0,"timezone":"Asia/Kolkata"}]}""");
+        await UntilWaitingAsync(saving);
+
+        Assert.That(saving.IsCompleted, Is.False);
+        await held.CommitAsync();
+        Assert.That((await saving).Status, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task TC_REP_R182_02_a_role_taken_away_while_a_change_waits_stops_it()
+    {
+        await ClassWorldAsync();
+        var make = Confirmed(await ProposedClassAsync("close_class", Closing(98601)));
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await using var held = await HoldClassAsync(connection);
+        var making = RefusalAsync(Super, "make_class_change", make);
+        await UntilWaitingAsync(making);
+        await TestDatabase.ExecuteAsync(
+            $"update access.user_roles set roleid = (select roleid from access.user_roles where user_id = (select id from identity.users where token = {GentsAdmin}) limit 1) "
+            + $"where user_id = (select id from identity.users where token = {Super})");
+
+        await held.CommitAsync();
+
+        Assert.That(await making, Is.EqualTo("You do not have permission to do that"));
+        Assert.That(await MembershipTestKit.CountAsync("classes.classes", "id = 98601 and status = 'A'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_REP_R194_02_a_quotation_mark_in_typed_text_cannot_pass_for_another_detail()
+    {
+        await ClassWorldAsync();
+        await ClassesAsync("city = 'So\"lo'", 98601);
+
+        var changed = await ProposedClassAsync("change_class", Of(98601, "\"city\":\"X\\\"; teacher from \\\"A\\\" to \\\"B\""));
+        var closed = await ProposedClassAsync("close_class", Closing(98601).Replace("Too few students", "a\\\"b", StringComparison.Ordinal));
+        var opened = await ProposedClassAsync("open_class", Opening("A\\\"B"));
+
+        Assert.That(Lines(changed)[0], Does.Contain("city from \"So'lo\" to \"X'; teacher from 'A' to 'B\"."));
+        Assert.That((string)changed["confirm"]!, Does.Contain("city to \"X'; teacher from 'A' to 'B\"."));
+        Assert.That(Lines(closed)[0], Does.Contain("reason \"a'b\""));
+        Assert.That(Lines(opened)[0], Does.Contain("location \"A'B\""));
+        Assert.That(
+            Lines(await ProposedClassAsync("change_class", Of(98601, "\"city\":\"So'lo\"")))[0], Does.Contain("city from \"So'lo\" to \"So'lo\""), "a quotation mark made a single one is still a change");
+    }
+
+    [Test]
+    public async Task TC_REP_R175_09_confirm_names_what_changes()
+    {
+        await TwoSlotsAsync();
+
+        var changed = await ProposedClassAsync("change_class", Of(98601, $"\"teacher\":{TeacherBa},\"city\":\"X\""));
+        var times = await ProposedClassAsync("remove_class_time", Of(98601, "\"time\":" + MondayTime));
+
+        Assert.That(
+            (string)changed["confirm"]!,
+            Is.EqualTo($"Change {Wk1}: teacher from Wk Teacher Alif (929111) to Wk Teacher Ba (929112); city to \"X\"."));
+        Assert.That((string)times["confirm"]!, Is.EqualTo($"Change the times of {Wk1} to Wednesday 07:00 Asia/Kolkata."));
+    }
+
+    [TestCase("open_class", "\"level\":99999", "Unknown level: 99999. There are: SALMAN, ABUZAR, MIQDAD, BILAL")]
+    [TestCase("open_class", "\"tags\":[9901]", "Unknown tag: 9901. There are: Evening, Youth")]
+    [TestCase("open_class", "\"language\":2", "Unknown language: 2. There are: English, Urdu, Gujarati")]
+    [TestCase("change_class", "\"language\":2", "Unknown language: 2. There are: English, Urdu, Gujarati")]
+    [TestCase("change_class", "\"tags\":[9901]", "Unknown tag: 9901. There are: Evening, Youth")]
+    [TestCase("add_class_time", "\"time\":{\"day\":6,\"time\":\"10:00\",\"timezone\":\"Asia/Kolkata\"}", "Unknown weekday: 6. There are: monday, ")]
+    [TestCase("add_class_time", "\"time\":{\"day\":\"monday\",\"time\":\"10:00\",\"timezone\":5}", "timezone is not one of the supported timezones. There are: ")]
+    public async Task TC_REP_R187_02_a_value_with_a_name_is_not_taken_as_a_number(string action, string value, string refusal)
+    {
+        await ClassWorldAsync();
+        var named = value[..value.IndexOf(':', StringComparison.Ordinal)].Trim('"');
+        var change = System.Text.Json.Nodes.JsonNode.Parse(action == "open_class" ? Opening() : Of(98601))!.AsObject();
+        change[named] = System.Text.Json.Nodes.JsonNode.Parse("{" + value + "}")![named]!.DeepClone();
+
+        Assert.That(await ClassRefusalAsync(action, change.ToJsonString()), Does.StartWith(refusal));
+    }
+
+    [Test]
+    public async Task TC_REP_R173_04_a_refused_opening_uses_up_no_other_classs_minute()
+    {
+        await ClassWorldAsync();
+        var both = await ProposedClassAsync("open_class", Opening("One"), Opening("Two"));
+        Assert.That(await ScreenOnHostAsync("/classes", OpeningBody("Two")), Is.EqualTo(HttpStatusCode.Created));
+        var fresh = await ClassMadeAsync(both);
+
+        Assert.That(await RefusalAsync(Super, "make_class_change", Confirmed(fresh)), Is.EqualTo("This class was just created"));
+
+        Assert.That((bool)(await ClassMadeAsync(await ProposedClassAsync("open_class", Opening("One"))))["made"]!, Is.True);
+    }
+
+    [Test]
+    public async Task TC_REP_R173_05_a_teacher_who_can_no_longer_be_given_is_refused_when_the_turns_are_taken()
+    {
+        await ClassWorldAsync();
+        await TestDatabase.ExecuteAsync($"delete from classes.class_students where token_no = {TeacherBa}");
+        await using var source = NpgsqlDataSource.Create(TestDatabase.AppConnection);
+        await using var tx = await source.BeginAsync(CancellationToken.None);
+        using var changes = System.Text.Json.JsonDocument.Parse("[" + Opening() + "]");
+
+        var refusal = await ClassChanges.TakeTurnsAsync(tx, new MemberRateLimit(clock), "open_class", changes.RootElement, CancellationToken.None);
+
+        Assert.That(refusal, Is.EqualTo("teacher is not a member who can be assigned"));
+    }
 }
+

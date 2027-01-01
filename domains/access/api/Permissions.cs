@@ -12,6 +12,15 @@ namespace Tsr.Access.Api;
 /// </summary>
 public sealed class Permissions
 {
+    /// <summary>The super admin role as it is now, asked on the caller's transaction: a change asks it after it has its locks, so that a role taken away while it waited stops it.</summary>
+    public static async Task<bool> IsStillSuperAdminAsync(DbTx tx, Caller caller, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentNullException.ThrowIfNull(caller);
+        var role = await tx.ScalarAsync<int>($"select roleid from access.user_roles where user_id = {caller.UserId} limit 1", ct);
+        return caller.Token != 0 && role == ClassAccessRules.RoleSuperAdmin;
+    }
+
     private readonly NpgsqlDataSource _source;
     private readonly IClassScopes _classes;
     private readonly Dictionary<int, UserAccess> _resolved = [];

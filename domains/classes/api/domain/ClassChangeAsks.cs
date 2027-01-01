@@ -69,16 +69,16 @@ internal static partial class ClassChangeAsks
             : Result.Fail<ClassChangeAsk>("class_id must be the number find_classes gives");
     }
 
-    /// <summary>A name as the id it has in <paramref name="known"/>; not given or null stays so, and what is not text goes as it was sent.</summary>
+    /// <summary>A name as the id it has in <paramref name="known"/>; not given or null stays so, and anything but a name, a number too, is refused with the names there are.</summary>
     public static Result<JsonNode?> IdOfName(JsonElement value, IReadOnlyList<(int Id, string Name)> known, string what)
     {
-        if (value.ValueKind != JsonValueKind.String)
+        if (value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
         {
-            return Result.Ok(Raw(value));
+            return Result.Ok<JsonNode?>(null);
         }
 
-        var name = value.GetString()!;
-        var found = known.FirstOrDefault(k => string.Equals(k.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+        var name = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+        var found = value.ValueKind == JsonValueKind.String ? known.FirstOrDefault(k => string.Equals(k.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)) : default;
         return found.Name is null
             ? Result.Fail<JsonNode?>($"Unknown {what}: {Short(name)}. There are: {string.Join(", ", known.Select(k => k.Name))}")
             : Result.Ok<JsonNode?>(JsonValue.Create(found.Id));
@@ -121,12 +121,13 @@ internal static partial class ClassChangeAsks
         }
 
         var slot = new JsonObject();
-        if (time.TryGetProperty("day", out var day) && day.ValueKind == JsonValueKind.String)
+        if (time.TryGetProperty("day", out var day) && day.ValueKind != JsonValueKind.Null)
         {
-            var at = Array.IndexOf(Days, day.GetString()!.Trim().ToLowerInvariant());
+            var named = day.ValueKind == JsonValueKind.String ? day.GetString()! : day.GetRawText();
+            var at = day.ValueKind == JsonValueKind.String ? Array.IndexOf(Days, named.Trim().ToLowerInvariant()) : -1;
             if (at < 0)
             {
-                return Result.Fail<JsonNode?>($"Unknown weekday: {Short(day.GetString()!)}. There are: {string.Join(", ", Days)}");
+                return Result.Fail<JsonNode?>($"Unknown weekday: {Short(named)}. There are: {string.Join(", ", Days)}");
             }
 
             slot["day"] = JsonValue.Create(at + 1);
@@ -141,6 +142,11 @@ internal static partial class ClassChangeAsks
 
         if (time.TryGetProperty("timezone", out var zone))
         {
+            if (zone.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
+            {
+                return Result.Fail<JsonNode?>(WithZones(ScheduleInput.UnknownZone));
+            }
+
             slot["timezone"] = Raw(zone);
         }
 

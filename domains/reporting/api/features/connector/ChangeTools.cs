@@ -197,9 +197,10 @@ internal static partial class ChangeTools
             }
 
             // The screens' limit on opening the same class twice, asked only now that it would be committed; refused, the transaction is dropped and the proposal stands.
-            if (kind == Classes && !await ClassChanges.TakeTurnsAsync(tx, call.Context.RequestServices.GetRequiredService<MemberRateLimit>(), proposal.Action, changes.RootElement, call.Ct))
+            if (kind == Classes
+                && await ClassChanges.TakeTurnsAsync(tx, call.Context.RequestServices.GetRequiredService<MemberRateLimit>(), proposal.Action, changes.RootElement, call.Ct) is { } noTurn)
             {
-                return ToolOutcome.Refused(ClassChanges.JustCreated);
+                return ToolOutcome.Refused(noTurn);
             }
 
             await tx.CommitAsync(call.Ct);

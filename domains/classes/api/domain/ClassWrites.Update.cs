@@ -237,9 +237,13 @@ internal static partial class ClassWrites
     public static Task WriteUpdatedAsync(DbTx tx, TimeProvider clock, int classId, int by, CancellationToken ct) =>
         Outbox.WriteAsync(tx, "classes.class_updated", new ClassUpdated(classId, by), ClassesJson.Default.ClassUpdated, clock, ct);
 
-    /// <summary>The weekly slots replaced, topics of kept slots left alone, and one event. Nothing is committed.</summary>
+    /// <summary>
+    /// The weekly slots replaced, topics of kept slots left alone, and one event. Nothing is committed. The class's row is locked first: the screen's save and a change through an AI app
+    /// (which locks it before it reads the week) take turns, and neither writes over what it has not read.
+    /// </summary>
     public static async Task ReplaceScheduleAsync(DbTx tx, TimeProvider clock, int classId, IReadOnlyList<ScheduleInput.Slot> slots, int by, CancellationToken ct)
     {
+        await tx.ListAsync($"""select id as "Id" from classes.classes where id = {classId} for update""", row => row.Int("Id"), ct);
         await ScheduleWriter.ReplaceAsync(tx, classId, slots, by, ct);
         await Outbox.WriteAsync(tx, "classes.schedule_replaced", new ScheduleReplaced(classId, slots.Count, by), ClassesJson.Default.ScheduleReplaced, clock, ct);
     }
