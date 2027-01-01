@@ -7,12 +7,6 @@ namespace Tsr.Access.Api;
 /// <summary>One change asked for: an action of <see cref="TeamChanges.Actions"/> and its values, a JSON object.</summary>
 public sealed record TeamChangeAsk(string Action, JsonElement Values);
 
-/// <summary>One thing that changes, in words, with the old and new values and the members it names.</summary>
-public sealed record TeamChangeLine(string Text, string? Old, string? New, IReadOnlyList<int> Members);
-
-/// <summary>What came of the changes, or why one was refused: <paramref name="Failed"/> is its number, from 1, and 0 when none in particular.</summary>
-public sealed record TeamChangeResult(IReadOnlyList<TeamChangeLine> Lines, string? Refusal, int Failed);
-
 /// <summary>
 /// The published command for changing teams and groups through an AI app, for super admins only. It runs the checks and writes of the /admin/teams and /admin/team-groups routes
 /// (<see cref="TeamWrites"/>, <see cref="GroupWrites"/>) on the caller's transaction and says what came of them. Nothing is committed here: the caller commits to make the changes and rolls back to preview them.
@@ -27,7 +21,7 @@ public static class TeamChanges
     public static IReadOnlyList<string> Actions => TeamSteps.Actions;
 
     /// <summary>All of them or none: at the first refusal the caller must roll back.</summary>
-    public static async Task<TeamChangeResult> PreviewOrMakeAsync(DbTx tx, TimeProvider clock, Caller caller, IReadOnlyList<TeamChangeAsk> changes, CancellationToken ct)
+    public static async Task<ChangeResult> PreviewOrMakeAsync(DbTx tx, TimeProvider clock, Caller caller, IReadOnlyList<TeamChangeAsk> changes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
         ArgumentNullException.ThrowIfNull(clock);
@@ -57,7 +51,7 @@ public static class TeamChanges
 
         var scope = await TeamSnapshot.LockAsync(tx, steps, ct);
         var before = await TeamSnapshot.ReadAsync(tx, clock, actor.Genders, scope, steps, ct);
-        var lines = new List<TeamChangeLine>();
+        var lines = new List<ChangeLine>();
         var opened = new OpenedHere([], []);
         for (var i = 0; i < steps.Count; i++)
         {
@@ -72,7 +66,7 @@ public static class TeamChanges
             before = after;
         }
 
-        return new TeamChangeResult(lines, null, 0);
+        return new ChangeResult(lines, null, 0);
     }
 
     /// <summary>
@@ -106,5 +100,5 @@ public static class TeamChanges
             : null;
     }
 
-    private static TeamChangeResult Refused(string detail, int failed) => new([], detail, failed);
+    private static ChangeResult Refused(string detail, int failed) => new([], detail, failed);
 }

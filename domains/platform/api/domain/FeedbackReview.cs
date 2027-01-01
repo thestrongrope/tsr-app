@@ -49,6 +49,8 @@ internal static partial class FeedbackReview
 
     public const string FormerMember = "Former member";
 
+    public const string StartClosed = "This feedback is closed. Mark it unhandled first.";
+
     // PHP: max(1, (int) ($_GET["page"] ?? 1)) and min(100, max(1, (int) ($_GET["pageSize"] ?? 50))). An empty pageSize is (int) "" = 0, so 1.
     public static (long Page, int PageSize) PagingOf(HttpContext context)
     {

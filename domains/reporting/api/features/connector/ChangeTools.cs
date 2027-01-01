@@ -131,20 +131,20 @@ internal static class ChangeTools
             : Answered(new ProposalAnswer(false, Fresh, fresh, Texts(result.Lines), fresh is null ? Nothing : NoNotice, fresh is null ? null : Next), result.Lines.Count);
     }
 
-    private static async Task<TeamChangeResult> TriedAsync(DbTx tx, ToolCall call, string action, JsonElement changes)
+    private static async Task<ChangeResult> TriedAsync(DbTx tx, ToolCall call, string action, JsonElement changes)
     {
         await tx.ExecuteAsync($"savepoint proposal", call.Ct);
         TeamChangeAsk[] asked = [.. changes.EnumerateArray().Select(c => new TeamChangeAsk(action, c))];
         return await TeamChanges.PreviewOrMakeAsync(tx, Clock(call), call.Caller, asked, call.Ct);
     }
 
-    private static Task<int> AddAsync(DbTx tx, ToolCall call, string action, string changes, IReadOnlyList<TeamChangeLine> lines) =>
+    private static Task<int> AddAsync(DbTx tx, ToolCall call, string action, string changes, IReadOnlyList<ChangeLine> lines) =>
         ConnectedChanges.AddAsync(
             tx, new ProposedChange(call.Caller.UserId, call.Context.GetConnectedApp()!, action, changes, Json(lines)), Clock(call).GetUtcNow(), call.Ct);
 
-    private static string Json(IReadOnlyList<TeamChangeLine> lines) => JsonSerializer.Serialize(lines, ReportingJson.Answers.IReadOnlyListTeamChangeLine);
+    private static string Json(IReadOnlyList<ChangeLine> lines) => JsonSerializer.Serialize(lines, ReportingJson.Answers.IReadOnlyListChangeLine);
 
-    private static string[] Texts(IReadOnlyList<TeamChangeLine> lines) => [.. lines.Select(l => l.Text)];
+    private static string[] Texts(IReadOnlyList<ChangeLine> lines) => [.. lines.Select(l => l.Text)];
 
     private static ToolOutcome Answered(ProposalAnswer answer, int rows) =>
         new(JsonSerializer.Serialize(answer, ReportingJson.Answers.ProposalAnswer), false, Rows: rows);
