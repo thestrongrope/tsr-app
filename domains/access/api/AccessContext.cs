@@ -39,9 +39,16 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
 
     public DbSet<TeamGroupChange> TeamGroupChanges => Set<TeamGroupChange>();
 
+    public DbSet<Meeting> Meetings => Set<Meeting>();
+
+    public DbSet<MeetingPerson> MeetingPeople => Set<MeetingPerson>();
+
+    public DbSet<MeetingChange> MeetingChanges => Set<MeetingChange>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureTeams(modelBuilder);
+        ConfigureMeetings(modelBuilder);
 
         modelBuilder.Entity<Role>(role =>
         {
@@ -166,6 +173,62 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
         });
 
         ConfigureTeamGroups(modelBuilder);
+    }
+
+    // A meeting is one date of a team or a group; a repeat writes its dates at once, under one series.
+    private static void ConfigureMeetings(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Meeting>(meeting =>
+        {
+            meeting.Property(m => m.Timezone).HasMaxLength(64);
+            meeting.Property(m => m.Place).HasMaxLength(200);
+            meeting.Property(m => m.Link).HasMaxLength(500);
+            meeting.Property(m => m.Agenda).HasMaxLength(4000);
+            meeting.Property(m => m.Status).HasMaxLength(10);
+            meeting.Property(m => m.CancelReason).HasMaxLength(500);
+            meeting.Property(m => m.Minutes).HasMaxLength(20000);
+            meeting.Property(m => m.CreatedAt).HasDefaultValueSql("now()");
+            meeting.HasOne<Team>().WithMany().HasForeignKey(m => m.TeamId).OnDelete(DeleteBehavior.Restrict);
+            meeting.HasOne<TeamGroup>().WithMany().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Restrict);
+            meeting.HasIndex(m => new { m.TeamId, m.StartsAt }).IsUnique().HasFilter("team_id is not null and status <> 'cancelled'").HasDatabaseName("uq_meetings_team_start");
+            meeting.HasIndex(m => new { m.GroupId, m.StartsAt }).IsUnique().HasFilter("group_id is not null and status <> 'cancelled'").HasDatabaseName("uq_meetings_group_start");
+            meeting.HasIndex(m => m.TeamId).HasDatabaseName("idx_meetings_team");
+            meeting.HasIndex(m => m.GroupId).HasDatabaseName("idx_meetings_group");
+            meeting.HasIndex(m => m.StartsAt).HasDatabaseName("idx_meetings_starts_at");
+            meeting.HasIndex(m => m.Series).HasDatabaseName("idx_meetings_series");
+            meeting.HasIndex(m => m.LedBy).HasDatabaseName("idx_meetings_led_by");
+            meeting.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_meetings_one_owner", "num_nonnulls(team_id, group_id) = 1");
+                t.HasCheckConstraint("ck_meetings_length", "length_minutes between 5 and 720");
+                t.HasCheckConstraint("ck_meetings_status", "status in ('planned', 'held', 'cancelled')");
+            });
+        });
+
+        modelBuilder.Entity<MeetingPerson>(person =>
+        {
+            person.ToTable("meeting_people");
+            person.Property(p => p.Invited).HasMaxLength(10);
+            person.Property(p => p.Mark).HasMaxLength(10);
+            person.Property(p => p.StandsInFor).HasDefaultValueSql("'{}'");
+            person.HasOne<Meeting>().WithMany().HasForeignKey(p => p.MeetingId).OnDelete(DeleteBehavior.Restrict);
+            person.HasIndex(p => new { p.MeetingId, p.Token }).IsUnique().HasDatabaseName("uq_meeting_people_person");
+            person.HasIndex(p => p.Token).HasDatabaseName("idx_meeting_people_token");
+            person.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_meeting_people_invited", "invited in ('by_team', 'by_hand', 'uninvited', 'taken_off')");
+                t.HasCheckConstraint("ck_meeting_people_mark", "mark in ('present', 'absent', 'excused')");
+            });
+        });
+
+        modelBuilder.Entity<MeetingChange>(change =>
+        {
+            change.Property(c => c.Change).HasMaxLength(20);
+            change.Property(c => c.ChangedAt).HasDefaultValueSql("now()");
+            change.HasOne<Meeting>().WithMany().HasForeignKey(c => c.MeetingId).OnDelete(DeleteBehavior.Restrict);
+            change.HasIndex(c => c.MeetingId).HasDatabaseName("idx_meeting_changes_meeting");
+            change.HasIndex(c => c.Token).HasDatabaseName("idx_meeting_changes_token");
+        });
     }
 
     // A group's rows of teams end as memberships do. Its people are not stored, but for the lead.
@@ -329,6 +392,79 @@ internal sealed class TeamGroupChange
     public int GroupId { get; set; }
 
     public int? TeamId { get; set; }
+
+    public int? Token { get; set; }
+
+    public string Change { get; set; } = string.Empty;
+
+    public string? OldValue { get; set; }
+
+    public string? NewValue { get; set; }
+
+    public int ChangedBy { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+}
+
+internal sealed class Meeting
+{
+    public int Id { get; set; }
+
+    public int? TeamId { get; set; }
+
+    public int? GroupId { get; set; }
+
+    public Guid? Series { get; set; }
+
+    public DateTimeOffset StartsAt { get; set; }
+
+    public string Timezone { get; set; } = string.Empty;
+
+    public int LengthMinutes { get; set; }
+
+    public string? Place { get; set; }
+
+    public string? Link { get; set; }
+
+    public string? Agenda { get; set; }
+
+    public int? LedBy { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public string? CancelReason { get; set; }
+
+    public string? Minutes { get; set; }
+
+    public int CreatedBy { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int? RecordedBy { get; set; }
+
+    public DateTimeOffset? RecordedAt { get; set; }
+}
+
+internal sealed class MeetingPerson
+{
+    public int Id { get; set; }
+
+    public int MeetingId { get; set; }
+
+    public int Token { get; set; }
+
+    public string Invited { get; set; } = string.Empty;
+
+    public int[] StandsInFor { get; set; } = [];
+
+    public string? Mark { get; set; }
+}
+
+internal sealed class MeetingChange
+{
+    public int Id { get; set; }
+
+    public int MeetingId { get; set; }
 
     public int? Token { get; set; }
 

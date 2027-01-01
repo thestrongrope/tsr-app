@@ -1,6 +1,6 @@
 # Teams (who belongs to which team)
 
-Owner domain: `access` · Status: partial (release 1 of issue 200: teams, their members and groups; meetings, action points and rights from a team are not built)
+Owner domain: `access` · Status: partial (release 1 of issue 200: teams, their members and groups; their meetings are `meetings.md`; action points and rights from a team are not built)
 
 ## 1. Purpose
 HR keeps TSR's teams of volunteers and their members in the app, and each member sees the teams they belong to and who else is in them.
@@ -10,7 +10,7 @@ Neither a team nor a group gives anybody a right.
 ## 2. Actors and scope
 - **Actors:** a holder of `teams:manage` (HR; the super admin holds it for every team); any member, for their own teams; a team's coordinator, for their own stand-in.
 - **In scope:** defining, changing and closing a team, adding, moving and removing its members, groups of teams, a coordinator's stand-in, the record of every change, finding the person to add, a person's teams, "My teams".
-- **Out of scope:** meetings, action points, rights that follow from a team, messages to a team, sending someone in one's place to a single meeting (issue 200, later releases or features).
+- **Out of scope:** meetings (`meetings.md`), action points, rights that follow from a team, messages to a team, sending someone in one's place to a single meeting (issue 200, later releases or features).
 
 ## 3. Requirements (current behaviour)
 DB = `db/tests/TeamsTests*.cs`, unit = `domains/access/api/domain/TeamRules.Tests.cs`, Hurl = `domains/access/spec/tests/teams.hurl`, widget = `hosts/app/test/features/teams/`; each test carries the id `TC-<requirement>`. The requirement numbers are those of issue 200.
@@ -29,7 +29,7 @@ DB = `db/tests/TeamsTests*.cs`, unit = `domains/access/api/domain/TeamRules.Test
 | TEAM-R15 | WHEN a holder lists teams THE system SHALL show each present team of their reach with its members and positions | HR's overview | Must | Test: DB, widget `R15` |
 | TEAM-R16 | WHEN a holder searches for someone to add THE system SHALL show name, member number, codes of the active classes attended and taught, city and present teams, and no phone number, email address or class name | Two accounts of one person can be told apart; nothing more is needed | Must | Test: DB, widget `R16` |
 | TEAM-R17 | IF the person is already in the team, or the number is the shared guest number (0), THEN the system SHALL refuse and say why | One live membership per person and team | Must | Test: DB `R17` |
-| TEAM-R18 | WHEN a holder closes a team THE system SHALL end its memberships, take it off every list and out of every group, and keep its history; a closed team SHALL NOT be changed or opened again | Ended teams stay readable | Must | Test: DB `R18`; Patrol |
+| TEAM-R18 | WHEN a holder closes a team THE system SHALL cancel its coming meetings (TEAM-R58 in `meetings.md`), end its memberships, take it off every list and out of every group, and keep its history; a closed team SHALL NOT be changed or opened again | Ended teams stay readable | Must | Test: DB `R18`; Patrol |
 | TEAM-R19 | WHEN a holder opens a person THE system SHALL show their present and past teams on the sides the holder reaches | HR sees a volunteer's service | Should | Test: DB, widget `R19` |
 | TEAM-R40 | WHEN an account deletion is completed THE system SHALL delete the person's memberships, every standing in they are part of and the changes recorded about them, and clear them as a lead; the teams and groups stand | Erasure | Must | Test: DB `R40` |
 | TEAM-R41 | WHEN a holder creates a group THE system SHALL record its name, its gender and the teams they choose | Teams that work together are seen together | Must | Test: DB, Hurl, widget `R41`; Patrol |
@@ -55,7 +55,7 @@ DB = `db/tests/TeamsTests*.cs`, unit = `domains/access/api/domain/TeamRules.Test
 ## 5. Rules and permissions
 - `teams:manage:all`: the super admin role. `teams:manage:gents` and `teams:manage:ladies`: given by name on the Access screen, by the super admin; no role holds them. Every route takes its reach from `TeamRules.GendersOf`.
 - People are found on both sides whatever the reach (TEAM-R4); their teams are shown only on the sides reached.
-- `GET /me/teams` needs no permission: it answers the caller's own teams and groups only. A plain member of a team does not see the groups the team is in.
+- `GET /me/teams` needs no permission: it answers the caller's own teams and groups only, each with `can_schedule` for its meetings. A plain member of a team does not see the groups the team is in.
 - A coordinator sets their own stand-in on `/me/teams`, without `teams:manage`; a holder does it for any coordinator of a team they reach. Being a coordinator is checked in the same transaction as the write.
 
 ## 6. Interfaces
@@ -83,4 +83,4 @@ Kept without a limit; on account deletion: TEAM-R40. A row in `team_members`, en
 ## 9. Known limitations, gaps and open questions
 - **Phones:** the screens reach phones with the first store build after 2.1.0; until then a holder of only `teams:manage` sees Manage without a Teams tile there. The web app has them with the server release.
 - **Web addresses:** only the list and "My teams" have an address of their own; one team, one group, the picker and a person open from them.
-- **Not built:** meetings, action points and rights that follow from a team (issue 200).
+- **Not built:** action points and rights that follow from a team (issue 200).

@@ -9,10 +9,12 @@ import '../../../../core/router/route_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_surface_card.dart';
 import '../../../event_calendar/calendar_view_data.dart';
+import '../../../event_calendar/class_times.dart';
 import '../../../event_calendar/day_entries.dart';
 import '../../../event_calendar/event_calendar_models.dart';
 import '../../../event_calendar/event_calendar_provider.dart';
 import '../../../event_calendar/shown_events.dart';
+import '../../../meetings/screens/meeting_screen.dart';
 
 /// Today in the member's own calendar, and the way into it (issue 441). Home
 /// shows no calendar failure: without a saved copy the card is only the way in.
@@ -98,9 +100,11 @@ class _TodayCardState extends ConsumerState<TodayCard> {
     final events = data.byDay[today] ?? const <ShownEvent>[];
     final classes =
         classTimesByDay(data.calendar.classes, today, today)[today] ?? const [];
+    final meetings = meetingsByDay(data.calendar.meetings)[today] ?? const [];
+    final empty = events.isEmpty && classes.isEmpty && meetings.isEmpty;
     final updated = plainDay(data.calendar.fetchedAt.toLocal());
     final published = data.calendar.calendars.isNotEmpty;
-    final next = events.isEmpty && classes.isEmpty
+    final next = empty
         ? data.shown
               .where(
                 (s) =>
@@ -125,9 +129,23 @@ class _TodayCardState extends ConsumerState<TodayCard> {
           look: classLook,
           title: '${time.code}, ${DateFormat('h:mm a').format(time.at)}',
         ),
+      for (final meeting in meetings)
+        InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => MeetingScreen(id: meeting.id),
+            ),
+          ),
+          child: _TodayRow(
+            look: meetingLookOf(meeting),
+            title:
+                '${meeting.name}, '
+                '${DateFormat('h:mm a').format(phoneTime(meeting.startsAt))}',
+          ),
+        ),
       if (!published)
         const Text('Open the calendar')
-      else if (events.isEmpty && classes.isEmpty)
+      else if (empty)
         const Text('Nothing today'),
       if (next != null) ...[
         const SizedBox(height: AppTheme.spacingSM),
@@ -172,7 +190,7 @@ class _TodayRow extends StatelessWidget {
                   look.label,
                   style: textTheme.labelMedium?.copyWith(color: look.color),
                 ),
-                Text(title, style: textTheme.bodyLarge),
+                Text(title, style: titleStyle(look, textTheme.bodyLarge)),
                 for (final note in notes)
                   Text(note, style: textTheme.bodySmall),
               ],

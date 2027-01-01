@@ -7,12 +7,15 @@ import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
 import 'package:the_strong_rope/core/theme/app_theme.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
+import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
+import 'package:the_strong_rope/features/meetings/providers/meetings_provider.dart';
 import 'package:the_strong_rope/features/notifications/providers/user_notifications_provider.dart';
 import 'package:the_strong_rope/features/profile/presentation/me_screen.dart';
 import 'package:the_strong_rope/features/teams/models/teams.dart';
 import 'package:the_strong_rope/features/teams/providers/teams_provider.dart';
 import 'package:the_strong_rope/features/teams/screens/my_teams_screen.dart';
 
+import '../meetings/fake_meetings_repository.dart';
 import 'fake_teams_repository.dart';
 
 // A member's own teams (issue 200): the tile on Me and its screen.
@@ -74,6 +77,8 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         currentUserProvider.overrideWithValue(_member),
+        recentActionsMemberProvider.overrideWithValue(_member.token),
+        meetingsRepositoryProvider.overrideWithValue(FakeMeetingsRepository()),
         unreadNotificationCountProvider.overrideWithValue(0),
         teamsRepositoryProvider.overrideWithValue(repository),
       ],

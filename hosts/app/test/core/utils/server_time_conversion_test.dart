@@ -42,6 +42,9 @@ const _allowed = <String, String>{
       'the Undo hold stamp this phone wrote itself, in UTC with a Z',
   'features/event_calendar/event_calendar_models.dart':
       'calendar dates, and the fetch stamp this phone wrote itself, with a Z',
+  'features/meetings/models/meeting.dart': 'sent with a Z',
+  'features/meetings/screens/meeting_form_screen.dart':
+      'the date and wall time of the meeting\'s own zone, shown as written',
   'features/classes/screens/scheduled_notifications_screen.dart':
       'send_at is a wall clock in the notification\'s own zone, shown as written; '
       'next_run is sent with an offset',

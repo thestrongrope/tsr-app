@@ -7,7 +7,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Features.AdminTeamClose;
 
-// Slice: POST /admin/teams/{id}/close -> {closed: true}. Every live membership ends, the team leaves every group and is closed, in one transaction: a "member_removed" change for each, then "closed".
+// Slice: POST /admin/teams/{id}/close -> {closed: true}. Coming meetings are cancelled, every live membership ends, the team leaves every group and is closed, in one transaction: a "member_removed" change for each, then "closed".
 // Sign-in (401), teams:manage (403), 404 outside the reach, 409 closed already. A closed team is not opened again. Contract: spec/api.yaml.
 
 internal static class AdminTeamCloseSlice
@@ -36,6 +36,8 @@ internal static class AdminTeamCloseSlice
 
         var operatorId = context.GetCaller()!.UserId;
         var now = clock.GetUtcNow();
+        // While the members still stand, so that those invited to a coming meeting are written down and see it cancelled.
+        await MeetingStore.CancelComingAsync(tx, clock, team!.Id, null, "The team was closed.", operatorId, ct);
         var ended = await tx.ListAsync(
             $"""
             update access.team_members set ended_at = {now}, ended_by = {operatorId}

@@ -140,6 +140,12 @@ public sealed class AccessJsonTests
                 AccessJson.Answers.ClassAccessOptionsAnswer);
             yield return Pair(new PreviewAnswer([new PreviewClass(7, "C7", text)], 1, "abc123"), AccessJson.Answers.PreviewAnswer);
 
+            var person = new MeetingPersonView(900001, text.ToString()!, "by_team", null, [text.ToString()!], true, false);
+            var detail = new MeetingDetail { Id = 1, Team = new MeetingOf(1, text.ToString()!), StartsAt = "2027-03-01T11:00:00Z", Place = text.ToString(), People = [person] };
+            yield return Pair(new MeetingAnswer(detail), AccessJson.Answers.MeetingAnswer);
+            yield return Pair(new MeetingsAnswer([new MeetingSummary { Id = 2, Group = new MeetingOf(2, text.ToString()!), Waiting = true }]), AccessJson.Answers.MeetingsAnswer);
+            yield return Pair(new MeetingPersonName(text.ToString()!), AccessJson.Answers.MeetingPersonName);
+
             var roles = new[] { new ApplicableRoleBody(text, "Member", "role", 1), new ApplicableRoleBody(3, "Gents admin", "role", 2) };
             yield return Pair(
                 new UserPermissionsResponse(1, ["a:b"], 3, "Gents admin", roles, true, 2, 1, false, true, "2026-11-22T10:00:00"),

@@ -8,6 +8,7 @@
 # rows 9750001 and up; the header says who is who), which first deletes every grant and rule a run created for those tokens, then one token per signed-in fixture member in
 # <vars folder>/grants.vars (test) or build/parity-php/grants.vars (parity) as auth_grants_<token>=Bearer ... Files named *-new-api.hurl hold cases PHP gets wrong; they run on the new API only.
 # spec/tests/teams.hurl (teams, issue 200; PHP has no such routes) runs on the test side only, after db/synthetic/teams-fixtures.sql (members 932001 to 932005).
+# spec/tests/meetings.hurl (team meetings, issue 200) too, after db/synthetic/meetings-fixtures.sql (members 932011 to 932016), with meeting_next, a date a week from today.
 # No two files change the same member (Hurl runs files in parallel). Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
 
@@ -42,11 +43,12 @@ case "$SIDE" in
     "$ROOT/tools/require-synthetic-stack.sh" "$TSR_TEST_PROJECT"
     test_sql < db/synthetic/grants-fixtures.sql
     test_sql < db/synthetic/teams-fixtures.sql
-    TOKENS+=(932001 932002 932003 932004 932005)
+    test_sql < db/synthetic/meetings-fixtures.sql
+    TOKENS+=(932001 932002 932003 932004 932005 932011 932012 932013 932014 932015 932016)
     # Files named *-php-only.hurl pin what only PHP does (the new API is stricter by the owner's decision); they run on PHP only.
     KEPT=()
     for f in "${FILES[@]}"; do case "$f" in *-php-only.hurl) ;; *) KEPT+=("$f") ;; esac; done
-    FILES=("${KEPT[@]}" domains/access/spec/tests/teams.hurl)
+    FILES=("${KEPT[@]}" domains/access/spec/tests/teams.hurl domains/access/spec/tests/meetings.hurl)
     MINT="tools/dev-auth/mint-token.sh"
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/grants.vars" ;;
@@ -77,4 +79,4 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+hurl --test --variable "base_url=$BASE" --variable "meeting_next=$(jq -rn 'now + 7 * 86400 | strftime("%Y-%m-%d")')" --variables-file "$VARS" "$@" "${FILES[@]}"

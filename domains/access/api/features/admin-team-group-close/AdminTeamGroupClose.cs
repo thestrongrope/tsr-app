@@ -7,7 +7,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Features.AdminTeamGroupClose;
 
-// Slice: POST /admin/team-groups/{id}/close -> {closed: true}. The group lets its teams go and is closed, in one transaction, with one change "closed"; the teams stand
+// Slice: POST /admin/team-groups/{id}/close -> {closed: true}. Its coming meetings are cancelled, the group lets its teams go and is closed, in one transaction, with one change "closed"; the teams stand
 // unchanged. Sign-in (401), teams:manage (403), 404 outside the reach, 409 closed already. A closed group is not opened again. Contract: spec/api.yaml.
 
 internal static class AdminTeamGroupCloseSlice
@@ -36,6 +36,7 @@ internal static class AdminTeamGroupCloseSlice
 
         var operatorId = context.GetCaller()!.UserId;
         var now = clock.GetUtcNow();
+        await MeetingStore.CancelComingAsync(tx, clock, null, group!.Id, "The group was closed.", operatorId, ct);
         await tx.ExecuteAsync($"update access.team_group_teams set ended_at = {now}, ended_by = {operatorId} where group_id = {group!.Id} and ended_at is null", ct);
         await tx.ExecuteAsync($"update access.team_groups set closed_at = {now}, closed_by = {operatorId} where id = {group.Id}", ct);
         await GroupStore.RecordAsync(tx, clock, new GroupFact(group.Id, "closed", operatorId), null, null, ct);
