@@ -29,6 +29,10 @@ void main() {
     await $.pumpAndSettle(timeout: settle);
     await conduction.addFormTitle.waitUntilVisible();
 
+    await conduction.durationHour(1).scrollTo();
+    await conduction.durationHour(1).tap();
+    await conduction.durationTotal(60).waitUntilExists();
+
     await $('Other').scrollTo();
     await $('Other').tap();
     await $.pumpAndSettle(timeout: settle);

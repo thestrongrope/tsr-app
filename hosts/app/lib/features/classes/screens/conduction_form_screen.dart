@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -221,7 +222,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
   void _resetFields() {
     _conductedOn = null;
     _conducted = true;
-    _duration = 60;
+    _duration = 0;
     _quranSurahId = null;
     _quranVerse = null;
     _nonConductionReason = '';
@@ -277,7 +278,9 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
   // The day the record being edited was on when it was opened.
   DateTime? _dayBeforeEdit;
   bool _conducted = true;
-  int _duration = 60;
+
+  /// Minutes; 0 until the teacher enters it, and a held class needs it.
+  int _duration = 0;
   int? _quranSurahId;
   int? _quranVerse;
   String _nonConductionReason = '';
@@ -463,7 +466,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
       _conductedOn = session.conductedOn;
       _dayBeforeEdit = session.conductedOn;
       _conducted = session.conducted;
-      _duration = session.duration ?? 60;
+      _duration = session.duration ?? 0;
       _quranSurahId = session.quranRecitationSurah;
       _quranVerse = session.quranRecitationVerse;
       _nonConductionReason = session.nonConductionReason ?? '';
@@ -921,7 +924,8 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
             label: 'Hours',
             values: _durationHours,
             selected: _duration ~/ 60,
-            onSelected: (hours) => _setDuration(hours * 60 + _duration % 60),
+            onSelected: (hours) =>
+                setState(() => _duration = hours * 60 + _duration % 60),
           ),
           const SizedBox(height: 12),
           _buildDurationChips(
@@ -930,7 +934,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
             values: _durationMinutes,
             selected: _duration % 60,
             onSelected: (minutes) =>
-                _setDuration(_duration ~/ 60 * 60 + minutes),
+                setState(() => _duration = _duration ~/ 60 * 60 + minutes),
           ),
           const SizedBox(height: 12),
           Row(
@@ -939,7 +943,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
                 icon: Icons.remove,
                 label: 'Shorter by 15 minutes',
                 onTap: () {
-                  if (_duration > 15) setState(() => _duration -= 15);
+                  setState(() => _duration = math.max(0, _duration - 15));
                 },
               ),
               Expanded(
@@ -965,11 +969,6 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
         ],
       ),
     );
-  }
-
-  /// A duration of nothing is not a session, so 0 hours and 0 minutes is ignored.
-  void _setDuration(int minutes) {
-    if (minutes > 0) setState(() => _duration = minutes);
   }
 
   /// One row of the web form's duration buttons, as a segmented button so the
@@ -1367,6 +1366,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
     }
 
     if (_conducted) {
+      if (_duration == 0) {
+        AppSnackBar.showError(
+          context,
+          message: 'Please enter how long the class was',
+        );
+        return;
+      }
+
       // 1. At least one student must be present
       final anyPresent =
           _students.any((s) => s.present) ||
