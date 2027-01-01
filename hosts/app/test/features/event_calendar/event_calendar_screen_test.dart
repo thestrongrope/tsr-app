@@ -705,6 +705,7 @@ void _views() {
     await tapKey(tester, 'event_calendar_view_week');
     await tester.tap(find.text('Friday 18 June 2027'));
     await tester.pumpAndSettle();
+    await tapKey(tester, 'event_calendar_view_week');
     final chosen = tester.widget<Container>(
       byKey('event_calendar_week_2027-06-18'),
     );

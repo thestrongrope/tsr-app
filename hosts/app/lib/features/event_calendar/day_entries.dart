@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_surface_card.dart';
 import 'calendar_view_data.dart';
 import 'class_times.dart';
+import 'hour_grid.dart';
 import 'shown_events.dart';
 
 const calendarsDiffer = 'Calendars can differ by a day';
@@ -33,8 +34,8 @@ List<String> entryNotes(CalendarSnapshot data, ShownEvent shown) {
   ];
 }
 
-/// One day's Hijri date (or why there is none), events and class times, as
-/// text.
+/// One day's Hijri date (or why there is none), events and class times: as
+/// text, or with the class times on an [HourGrid].
 class DayEntries extends StatelessWidget {
   const DayEntries({
     super.key,
@@ -46,6 +47,7 @@ class DayEntries extends StatelessWidget {
     required this.onClassTap,
     this.onDayTap,
     this.selected,
+    this.clock,
   });
 
   final CalendarSnapshot data;
@@ -60,6 +62,9 @@ class DayEntries extends StatelessWidget {
 
   /// Said to a screen reader where one of several days is selected.
   final bool? selected;
+
+  /// Given, the class times are drawn hour by hour, with the present time.
+  final DateTime Function()? clock;
 
   @override
   Widget build(BuildContext context) {
@@ -100,20 +105,44 @@ class DayEntries extends StatelessWidget {
             details: entryNotes(data, shown),
             onTap: () => onEventTap(shown),
           ),
-        for (final time in classes)
-          _Entry(
-            key: ValueKey(
-              'event_calendar_class_${time.classId}_${isoDate(day)}_'
-              '${DateFormat('HHmm').format(time.at)}',
+        if (clock case final clock?)
+          // Another day is another grid, which opens at its own place.
+          KeyedSubtree(
+            key: ValueKey(day),
+            child: HourGrid(
+              key: const ValueKey('event_calendar_hours'),
+              day: day,
+              clock: clock,
+              entries: [for (final time in classes) _timed(time)],
             ),
-            look: classLook,
-            title: time.code,
-            details: [DateFormat('h:mm a').format(time.at)],
-            onTap: () => onClassTap(time.classId),
-          ),
+          )
+        else
+          for (final time in classes)
+            _Entry(
+              key: _classKey(time),
+              look: classLook,
+              title: time.code,
+              details: [DateFormat('h:mm a').format(time.at)],
+              onTap: () => onClassTap(time.classId),
+            ),
       ],
     );
   }
+
+  Key _classKey(ClassTime time) => ValueKey(
+    'event_calendar_class_${time.classId}_${isoDate(day)}_'
+    '${DateFormat('HHmm').format(time.at)}',
+  );
+
+  /// A class has no known end, so it is drawn as one hour.
+  TimedEntry _timed(ClassTime time) => (
+    key: _classKey(time),
+    start: time.at,
+    length: const Duration(hours: 1),
+    title: time.code,
+    look: classLook,
+    onTap: () => onClassTap(time.classId),
+  );
 }
 
 class _Entry extends StatelessWidget {
