@@ -88,6 +88,38 @@ internal static partial class ClassWrites
         return Result.Ok(new ClassEdit(language, IsNull(started) ? null : started.GetString(), format.GetString()!, text, teacher.Value, tags.Value!, slots.Value!));
     }
 
+    internal sealed record Optional(string? StartedOn, int? LanguageId, string Format, string? Address);
+
+    /// <summary>What opening a class may give besides the route's fields, checked as a correction checks it; one not given is the column's default.</summary>
+    public static Result<Optional> ParseOptional(JsonBody body)
+    {
+        if (!TryLanguage(body.Get("languageId"), out var language))
+        {
+            return Result.Fail<Optional>("languageId is not a known language");
+        }
+
+        var started = body.Get("startedOn");
+        if (!IsNull(started) && !IsRealDate(started))
+        {
+            return Result.Fail<Optional>("startedOn must be a date as YYYY-MM-DD");
+        }
+
+        var format = IsNull(body.Get("format")) ? "Offline" : body.Get("format").ToString();
+        if (format is not ("Online" or "Offline"))
+        {
+            return Result.Fail<Optional>("format must be Online or Offline");
+        }
+
+        var address = OptionalText(body.Get("address"), "address");
+        return address.IsSuccess
+            ? Result.Ok(new Optional(IsNull(started) ? null : started.GetString(), language, format, address.Value))
+            : Result.Fail<Optional>(address.Error!);
+    }
+
+    public static Task<int> SaveOptionalAsync(DbTx tx, int classId, Optional o, CancellationToken ct) =>
+        tx.ExecuteAsync(
+            $"update classes.classes set started_on = {o.StartedOn}::date, language_id = {o.LanguageId}, format = {o.Format}, address = {o.Address} where id = {classId}", ct);
+
     private static bool IsNull(JsonElement value) => value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined;
 
     // PHP: isset(LANGUAGES[$value]) with array-key rules: an int, a whole float, true, or text that is a canonical integer, naming 1 to 3.

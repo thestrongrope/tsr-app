@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Tsr.Access.Api;
+using Tsr.Classes.Api;
 using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
 using Tsr.Shared.Api;
@@ -11,8 +12,8 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 /// <summary>
-/// The tools that change teams, for super admins, and that answer feedback, for those who may review it (ConnectorSlice lists them to nobody else). A proposal is the change made by the owning domain's command (access,
-/// or platform for feedback) and undone; making it makes it again and commits only when it says the same lines, within ten minutes. The record of a made change is the proposal's own
+/// The tools that change teams and classes, for super admins, and that answer feedback, for those who may review it (ConnectorSlice lists them to nobody else). A proposal is the change made by the owning domain's command
+/// (access, classes, or platform for feedback) and undone; making it makes it again and commits only when it says the same lines, within ten minutes. The record of a made change is the proposal's own
 /// row (platform), in the same transaction.
 /// </summary>
 internal static partial class ChangeTools
@@ -23,14 +24,11 @@ internal static partial class ChangeTools
     public const string FindFeedback = "find_feedback";
     public const string ProposeFeedback = "propose_feedback_changes";
     public const string MakeFeedback = "make_feedback_change";
+    public const string ProposeClasses = "propose_class_changes";
+    public const string MakeClass = "make_class_change";
 
     private const string NoNotice = "No notice is sent.";
-    private const string NextTeams = "Show these lines to the person and call make_change only after their yes.";
-    private const string NextFeedback = "Show these lines to the person and call make_feedback_change, with the proposal number and confirm, only after their yes.";
-    private const string NotConfirmed = "The argument confirm must be exactly the text propose_feedback_changes answered: nothing was made.";
     private const string Nul = "A value must not hold a NUL character";
-    private const string FreshTeams = "The teams have changed or the proposal is older than ten minutes: nothing was made.";
-    private const string FreshFeedback = "The feedback has changed or the proposal is older than ten minutes: nothing was made.";
     private const string Nothing = "Nothing would change.";
     private const string NoSuch = "There is no such proposal";
     private const string AlreadyMade = "This change has already been made";
@@ -39,6 +37,21 @@ internal static partial class ChangeTools
     private const string Savepoint = "proposal";
 
     private static readonly TimeSpan Life = TimeSpan.FromMinutes(10);
+
+    // What is said of each kind of change, which only its own make tool makes.
+    private sealed record Kind(string Next, string Fresh, string NotConfirmed);
+
+    private static readonly Kind Teams = new("Show these lines to the person and call make_change only after their yes.", "The teams have changed or the proposal is older than ten minutes: nothing was made.", string.Empty);
+    private static readonly Kind Feedback = Confirmable(MakeFeedback, ProposeFeedback, "feedback has");
+    private static readonly Kind Classes = Confirmable(MakeClass, ProposeClasses, "classes have");
+
+    private static Kind Confirmable(string make, string propose, string subject) => new(
+        $"Show these lines to the person and call {make}, with the proposal number and confirm, only after their yes.",
+        $"The {subject} changed or the proposal is older than ten minutes: nothing was made.",
+        $"The argument confirm must be exactly the text {propose} answered: nothing was made.");
+
+    private static Kind KindOf(string action) =>
+        FeedbackChanges.Actions.Contains(action) ? Feedback : ClassChanges.Actions.Contains(action) ? Classes : Teams;
 
     public static async Task<ToolOutcome> FindAsync(ToolCall call)
     {
@@ -78,6 +91,8 @@ internal static partial class ChangeTools
     public static Task<ToolOutcome> ProposeTeamsAsync(ToolCall call) => ProposeAsync(call, TeamChanges.Actions);
 
     public static Task<ToolOutcome> ProposeFeedbackAsync(ToolCall call) => ProposeAsync(call, FeedbackChanges.Actions);
+
+    public static Task<ToolOutcome> ProposeClassesAsync(ToolCall call) => ProposeAsync(call, ClassChanges.Actions);
 
     private static async Task<ToolOutcome> ProposeAsync(ToolCall call, IReadOnlyList<string> actions)
     {
@@ -125,16 +140,18 @@ internal static partial class ChangeTools
         var number = await AddAsync(tx, call, action, changes, result.Lines);
         await tx.CommitAsync(call.Ct);
         return Answered(
-            new ProposalAnswer(null, null, number, Texts(result.Lines), Notice(result), Confirm(result.Lines), FeedbackChanges.Actions.Contains(action) ? NextFeedback : NextTeams),
+            new ProposalAnswer(null, null, number, Texts(result.Lines), Notice(result), Confirm(result.Lines), KindOf(action).Next),
             result.Lines.Count);
     }
 
-    public static Task<ToolOutcome> MakeAsync(ToolCall call) => MakeAsync(call, feedback: false, confirm: null);
+    public static Task<ToolOutcome> MakeAsync(ToolCall call) => MakeAsync(call, Teams, confirm: null);
 
-    public static Task<ToolOutcome> MakeFeedbackAsync(ToolCall call) => MakeAsync(call, feedback: true, call.Arguments.Required("confirm"));
+    public static Task<ToolOutcome> MakeFeedbackAsync(ToolCall call) => MakeAsync(call, Feedback, call.Arguments.Required("confirm"));
 
-    // Each tool is offered only to who may make what it makes (ConnectorSlice), and makes no proposal of the other kind.
-    private static async Task<ToolOutcome> MakeAsync(ToolCall call, bool feedback, string? confirm)
+    public static Task<ToolOutcome> MakeClassAsync(ToolCall call) => MakeAsync(call, Classes, call.Arguments.Required("confirm"));
+
+    // Each tool is offered only to who may make what it makes (ConnectorSlice), and makes no proposal of another kind.
+    private static async Task<ToolOutcome> MakeAsync(ToolCall call, Kind kind, string? confirm)
     {
         var number = call.Arguments.Whole("proposal", BadNumber, 1);
         if (call.Arguments.Refusal is not null || number is not { } id)
@@ -145,7 +162,7 @@ internal static partial class ChangeTools
         await using var tx = await Db(call).BeginAsync(call.Ct);
         await ConnectedChanges.HoldAsync(tx, call.Ct);
         var proposal = await ConnectedChanges.LockAsync(tx, id, call.Caller.UserId, call.Context.GetConnectedApp()!, call.Ct);
-        if (proposal is not null && FeedbackChanges.Actions.Contains(proposal.Action) != feedback)
+        if (proposal is not null && KindOf(proposal.Action) != kind)
         {
             proposal = null;
         }
@@ -164,8 +181,8 @@ internal static partial class ChangeTools
         var clock = Clock(call);
         var now = clock.GetUtcNow();
         using var changes = JsonDocument.Parse(proposal.Changes);
-        var feedback = FeedbackChanges.Actions.Contains(proposal.Action);
-        if (feedback && !FeedbackChanges.TakeTurns(call.Context.RequestServices.GetRequiredService<MemberRateLimit>(), call.Caller.UserId, changes.RootElement.GetArrayLength()))
+        var kind = KindOf(proposal.Action);
+        if (kind == Feedback && !FeedbackChanges.TakeTurns(call.Context.RequestServices.GetRequiredService<MemberRateLimit>(), call.Caller.UserId, changes.RootElement.GetArrayLength()))
         {
             return ToolOutcome.Refused(FeedbackChanges.Throttled);
         }
@@ -176,7 +193,13 @@ internal static partial class ChangeTools
         {
             if (confirm != Confirm(result.Lines))
             {
-                return ToolOutcome.Refused(NotConfirmed);
+                return ToolOutcome.Refused(kind.NotConfirmed);
+            }
+
+            // The screens' limit on opening the same class twice, asked only now that it would be committed; refused, the transaction is dropped and the proposal stands.
+            if (kind == Classes && !await ClassChanges.TakeTurnsAsync(tx, call.Context.RequestServices.GetRequiredService<MemberRateLimit>(), proposal.Action, changes.RootElement, call.Ct))
+            {
+                return ToolOutcome.Refused(ClassChanges.JustCreated);
             }
 
             await tx.CommitAsync(call.Ct);
@@ -191,8 +214,8 @@ internal static partial class ChangeTools
             ? ToolOutcome.Refused(refusal)
             : Answered(
                 new ProposalAnswer(
-                    false, feedback ? FreshFeedback : FreshTeams, fresh, Texts(result.Lines), fresh is null ? Nothing : Notice(result),
-                    fresh is null ? null : Confirm(result.Lines), fresh is null ? null : feedback ? NextFeedback : NextTeams),
+                    false, kind.Fresh, fresh, Texts(result.Lines), fresh is null ? Nothing : Notice(result),
+                    fresh is null ? null : Confirm(result.Lines), fresh is null ? null : kind.Next),
                 result.Lines.Count);
     }
 
@@ -203,6 +226,11 @@ internal static partial class ChangeTools
         {
             var notices = call.Context.RequestServices.GetRequiredService<IFeedbackNotice>();
             return await FeedbackChanges.PreviewOrMakeAsync(tx, Clock(call), notices, call.Caller, action, changes, call.Ct);
+        }
+
+        if (ClassChanges.Actions.Contains(action))
+        {
+            return await ClassChanges.PreviewOrMakeAsync(tx, Clock(call), call.Caller, action, changes, call.Ct);
         }
 
         TeamChangeAsk[] asked = [.. changes.EnumerateArray().Select(c => new TeamChangeAsk(action, c))];
@@ -223,7 +251,7 @@ internal static partial class ChangeTools
 
     private static string Json(IReadOnlyList<ChangeLine> lines) => JsonSerializer.Serialize(lines, ReportingJson.Answers.IReadOnlyListChangeLine);
 
-    // What make_feedback_change must be given: a line for each change that has one, which those of teams do not.
+    // What make_feedback_change and make_class_change must be given: a line for each change that has one, which those of teams do not.
     private static string? Confirm(IReadOnlyList<ChangeLine> lines) =>
         lines.Any(l => l.Confirm is not null) ? string.Join('\n', lines.Select(l => l.Confirm)) : null;
 
