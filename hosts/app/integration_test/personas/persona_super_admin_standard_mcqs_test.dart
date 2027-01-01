@@ -35,8 +35,8 @@ void main() {
     await _search($, 'ZZ-PAGE-01');
     await $(const Key('mcq-set-9740001')).tap();
     await $.pumpAndSettle(timeout: settle);
-    await $('Patrol English question?').waitUntilVisible();
-    await $('Patrol Urdu sawal?').waitUntilVisible();
+    await $('Patrol English question?').scrollTo();
+    await $('Patrol Urdu sawal?').scrollTo();
     await $('Right answer').first.waitUntilVisible();
     final narrow = find
         .byKey(const Key('mcq-language-gu'))
@@ -52,7 +52,7 @@ void main() {
         reason: 'the languages stand side by side',
       );
     }
-    await $('Patrol Gujarati prashn?').waitUntilVisible();
+    await $('Patrol Gujarati prashn?').scrollTo();
     if (narrow) await _back($);
 
     // A new lesson.
@@ -92,6 +92,7 @@ void main() {
     await $('English · In use').waitUntilVisible();
 
     // A class of the level is offered it.
+    if (narrow) await _back($);
     await pushRoute($, '/classes/9740001/mcq/manage/standard');
     await $('Patrol added lesson - Changed').scrollTo();
   });

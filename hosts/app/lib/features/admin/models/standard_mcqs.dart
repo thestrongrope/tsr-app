@@ -4,6 +4,8 @@
 // Strict about the envelope, tolerant about the fields: a body that is not the
 // answer throws, so the screen can say it did not work.
 
+import '../../../core/utils/api_datetime.dart';
+
 String _text(Object? value) => value is String ? value : '';
 
 int _int(Object? value) => value is int ? value : 0;
@@ -291,7 +293,9 @@ class McqHistoryEntry {
   static List<McqHistoryEntry> listFromJson(Object? json) => _list(
     _envelope(json, 'history')['history'],
     (e) => McqHistoryEntry(
-      at: DateTime.parse(_text(e['at'])),
+      at:
+          parseApiDateTime(_text(e['at'])) ??
+          (throw const FormatException('A history entry without its time')),
       by: _text(e['by']),
       action: _text(e['action']),
       before: switch (e['before']) {

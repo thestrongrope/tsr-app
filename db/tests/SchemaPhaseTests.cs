@@ -16,7 +16,7 @@ public sealed class SchemaPhaseTests
     /// <summary>
     /// Tables that exist in PostgreSQL but never in PHP: platform's outbox, the articles, the profile split off <c>users</c>, the role tables,
     /// content's copy of the website's published content files (the Library reads), its event calendar and its saved latest videos, the report logs, the syllabus hard copy requests
-    /// and the quizzes of our own.
+    /// the quizzes of our own and the MCQ page.
     /// </summary>
     private static readonly string[] NotFromPhp =
     [
@@ -28,6 +28,7 @@ public sealed class SchemaPhaseTests
         "assessment.competition_entries", "assessment.competition_winners", "assessment.competition_left_out",
         "assessment.competition_pictures", "assessment.competition_themes", "assessment.competition_theme_pictures",
         "access.teams", "access.team_members", "access.team_changes", "access.team_groups", "access.team_group_teams", "access.team_stand_ins", "access.team_group_changes", "access.meetings", "access.meeting_people", "access.meeting_changes",
+        "assessment.mcq_sets", "assessment.mcq_texts", "assessment.mcq_text_history", "assessment.mcq_archive",
     ];
 
     private const string History = "__ef_migrations_history";
@@ -38,6 +39,7 @@ public sealed class SchemaPhaseTests
         "FK_competition_left_out_competitions_competition_id c", "FK_competition_pictures_competitions_competition_id c", "FK_competition_questions_competition_episodes_episode_id c",
         "FK_competition_theme_pictures_competition_themes_theme_id c",
         "FK_competition_winners_competitions_competition_id c",
+        "FK_mcq_archive_mcq_sets_covers r", "FK_mcq_text_history_mcq_sets_set_id c", "FK_mcq_texts_mcq_sets_set_id c",
         "fk_notifier_sent_run c", "fk_syllabus_level r", "fk_user_notifications_notification c",
     ];
 
@@ -80,7 +82,8 @@ public sealed class SchemaPhaseTests
     public async Task Foreign_keys_inside_the_new_schemas_delete_as_PHP_declares_them()
     {
         // PHP names ON DELETE CASCADE for two keys and nothing for the syllabus one, which is RESTRICT: a level in use cannot be removed.
-        // The competition keys are ours: a removed quiz or episode takes its questions, entries and lists with it.
+        // The competition keys are ours: a removed quiz or episode takes its questions, entries and lists with it,
+        // and a removed MCQ lesson its texts and history; one that an archived MCQ covers stays.
         var keys = await ColumnAsync(
             "select c.conname || ' ' || c.confdeltype::text from pg_constraint c join pg_namespace n on n.oid = c.connamespace "
             + "where c.contype = 'f' and n.nspname in ('classes', 'assessment', 'notifications')");

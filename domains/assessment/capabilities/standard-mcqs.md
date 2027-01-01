@@ -67,4 +67,5 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
 - A lesson cannot be removed, taken out of use or have a level removed.
 - A new Gujarati text whose code an old Gujarati MCQ has replaces that one when it is put in use; the old one is kept in
   `mcq_archive`.
+- A level added to a lesson reaches the other languages only when each is saved and put in use again.
 - The moved-in lessons have no history until they are changed.
