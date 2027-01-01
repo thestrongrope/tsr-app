@@ -38,33 +38,9 @@ internal static class AdminTeamMemberPositionSlice
             return position.Refusal!.ToResult();
         }
 
+        var teamId = AdminMembers.IdOf(id);
         await using var tx = await source.BeginAsync(ct);
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
-        {
-            return closedOrMissing.ToResult();
-        }
-
-        var member = AdminMembers.TokenOf(token);
-        var held = await tx.ListAsync(
-            $"""select position::text as "Position" from access.team_members where team_id = {team!.Id} and token = {member} and ended_at is null for update""",
-            row => row.Text("Position"),
-            ct);
-        if (held.Count == 0)
-        {
-            return Problem.Detail(StatusCodes.Status404NotFound, TeamStore.NotInTeam);
-        }
-
-        if (held[0] != position.Value)
-        {
-            var operatorId = context.GetCaller()!.UserId;
-            await tx.ExecuteAsync($"update access.team_members set position = {position.Value} where team_id = {team.Id} and token = {member} and ended_at is null", ct);
-            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "position_changed", member, operatorId), held[0], position.Value, ct);
-            // One who stops coordinating has no stand-in; one who becomes a coordinator stands in for nobody.
-            await StandInStore.EndAsync(
-                tx, clock, team.Id, held[0] == "coordinator" ? member : null, position.Value == "coordinator" ? member : null, operatorId, ct);
-        }
-
-        return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
+        var refused = await TeamWrites.ChangePositionAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), teamId, AdminMembers.TokenOf(token), position.Value!, ct);
+        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, teamId, genders!, ct);
     }
 }

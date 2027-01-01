@@ -15,6 +15,7 @@ public sealed class AccessPublicApiTests
 
     private static readonly string[] Today =
     [
+        "TYPE TeamChanges", "TYPE TeamChangeAsk", "TYPE TeamChangeLine", "TYPE TeamChangeResult",
         "AccessEngine..ctor()",
         "AccessScopes..ctor(System.Nullable`1[System.Int32] Gender, System.Collections.Generic.IReadOnlyList`1[System.Int32] Assigned, System.Collections.Generic.IReadOnlyList`1[System.Int32] AssignedGenders, System.Collections.Generic.IReadOnlyList`1[System.Int32] Own, System.Collections.Generic.IReadOnlyList`1[System.Int32] Taught, System.Collections.Generic.IReadOnlyList`1[System.Int32] Enrolled)",
         "AccessScopes.Assigned:System.Collections.Generic.IReadOnlyList`1[System.Int32] get,init",

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -10,6 +11,7 @@ namespace Tsr.Identity.Api.Features.ConnectRequestAnswer;
 
 // Slice: POST /connected-apps/requests/{id}/allow and /refuse -> {redirect}: the answer of the person on the Allow page. A request is answered once.
 // Allow (403 for a member who may not connect) makes the connection and its code, which lasts 60 seconds and belongs to this member; refuse sends the app access_denied.
+// Allow takes an optional body {changes: true}: only then, and only for a super admin, may the connection make changes (REP-R181). A page that sends nothing leaves the app reading only.
 
 internal static class ConnectRequestAnswerSlice
 {
@@ -38,6 +40,13 @@ internal static class ConnectRequestAnswerSlice
             return Problem.Detail(StatusCodes.Status404NotFound, Gone);
         }
 
+        var (body, unreadable) = await RequestBodies.ReadAsync(context.Request, ct);
+        if (unreadable is not null)
+        {
+            return unreadable;
+        }
+
+        var changes = body!.Get("changes").ValueKind == JsonValueKind.True && await permissions.IsSuperAdminAsync(caller, ct);
         var now = clock.GetUtcNow();
         await using var tx = await source.BeginAsync(ct);
         var request = await AppConnections.ConsumeRequestAsync(tx, id, Listed, now, ct);
@@ -47,7 +56,7 @@ internal static class ConnectRequestAnswerSlice
         }
 
         var code = ConnectorKeys.New();
-        await AppConnections.AddConnectionAsync(tx, caller.UserId, code, id, request.App, now, ct);
+        await AppConnections.AddConnectionAsync(tx, caller.UserId, code, id, request.App, changes, now, ct);
         await tx.CommitAsync(ct);
         return ReturnTo(Connector.Back(request.RedirectUri, "code", code, request.State, settings.Url));
     }

@@ -26,30 +26,9 @@ internal static class AdminTeamMemberRemoveSlice
             return refusal.ToResult();
         }
 
+        var teamId = AdminMembers.IdOf(id);
         await using var tx = await source.BeginAsync(ct);
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
-        {
-            return closedOrMissing.ToResult();
-        }
-
-        var member = AdminMembers.TokenOf(token);
-        var operatorId = context.GetCaller()!.UserId;
-        var ended = await tx.ListAsync(
-            $"""
-            update access.team_members set ended_at = {clock.GetUtcNow()}, ended_by = {operatorId}
-            where team_id = {team!.Id} and token = {member} and ended_at is null
-            returning position::text as "Position"
-            """,
-            row => row.Text("Position"),
-            ct);
-        if (ended.Count == 0)
-        {
-            return Problem.Detail(StatusCodes.Status404NotFound, TeamStore.NotInTeam);
-        }
-
-        await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_removed", member, operatorId), ended[0], null, ct);
-        await StandInStore.EndAsync(tx, clock, team.Id, member, member, operatorId, ct);
-        return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
+        var refused = await TeamWrites.RemoveMemberAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), teamId, AdminMembers.TokenOf(token), ct);
+        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, teamId, genders!, ct);
     }
 }

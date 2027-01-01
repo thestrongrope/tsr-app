@@ -7,6 +7,7 @@ using Npgsql;
 using Tsr.Platform.Api.Domain;
 using Tsr.Platform.Api.Features.AdminAccessLog;
 using Tsr.Platform.Api.Features.AdminAccessLogDownload;
+using Tsr.Platform.Api.Features.AdminConnectedChanges;
 using Tsr.Platform.Api.Features.AdminFeedbackList;
 using Tsr.Platform.Api.Features.AdminFeedbackMark;
 using Tsr.Platform.Api.Features.AdminFeedbackMembers;
@@ -85,6 +86,7 @@ public static class PlatformModule
         routes.MapGeoCities();
         routes.MapAdminAccessLog();
         routes.MapAdminAccessLogDownload();
+        routes.MapAdminConnectedChanges();
         routes.MapAdminFeedbackList();
         routes.MapAdminFeedbackMark();
         routes.MapAdminFeedbackStart();

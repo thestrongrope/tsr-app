@@ -1,5 +1,9 @@
 import '../../../core/utils/api_datetime.dart';
 
+/// What the Allow page is told: the name of the app that asks, and whether it
+/// may also make changes.
+typedef ConnectRequest = ({String app, bool changes});
+
 /// One AI app a person has connected (535).
 class ConnectedApp {
   const ConnectedApp({

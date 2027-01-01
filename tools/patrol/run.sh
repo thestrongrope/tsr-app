@@ -222,9 +222,9 @@ run_one() {
   out="$(mktemp -t tsr-patrol-run)"
   ( cd "$APP_DIR" && patrol_run_limited "$TIMEOUT_SECS" "$PATROL" test --device "$DEVICE" --target "$1" "${defines[@]}" 2>&1 | tee "$out" ) || status=$?
   kill "$approver" 2> /dev/null || true
-  # A run in which no test started exits 0 (seen on iOS: the app crashed at launch): that is a failure, not a pass.
-  if [ "$status" -eq 0 ] && grep -q "Total: 0$" "$out"; then
-    echo "patrol-run: no test ran in $1" >&2
+  # A run in which no test started, or whose test never finished, exits 0 (seen on iOS: the app crashed at launch, or stopped on the way back from the browser): that is a failure, not a pass.
+  if [ "$status" -eq 0 ] && grep -q "Successful: 0$" "$out"; then
+    echo "patrol-run: no test finished in $1" >&2
     status=1
   fi
   rm -f "$out"

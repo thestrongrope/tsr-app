@@ -5,6 +5,7 @@ import 'package:the_strong_rope/core/models/user.dart';
 import 'package:the_strong_rope/features/auth/models/auth_state.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/connected_apps/models/connected_app.dart';
+import 'package:the_strong_rope/features/connected_apps/models/connected_change.dart';
 import 'package:the_strong_rope/features/connected_apps/repositories/connected_apps_repository.dart';
 
 /// Invented members: nobody here is real.
@@ -69,11 +70,17 @@ class FakeRepository implements ConnectedAppsRepository {
   List<ConnectedApp> apps = [];
   List<ConnectedApp> everyones = [];
 
+  /// Whether the Allow page is told that the app may also make changes.
+  bool offersChanges = false;
+
+  /// The pages of the list of changes, the first first.
+  List<List<ConnectedChange>> changePages = [[]];
+
   @override
-  Future<String> requestingApp(String id) async {
+  Future<ConnectRequest> requestingApp(String id) async {
     asked.add('request $id');
     if (readError != null) throw readError!;
-    return 'Claude Code';
+    return (app: 'Claude Code', changes: offersChanges);
   }
 
   Future<String> _post(String what) async {
@@ -84,7 +91,8 @@ class FakeRepository implements ConnectedAppsRepository {
   }
 
   @override
-  Future<String> allow(String id) => _post('allow $id');
+  Future<String> allow(String id, {bool changes = false}) =>
+      _post(changes ? 'allow $id with changes' : 'allow $id');
 
   @override
   Future<String> refuse(String id) => _post('refuse $id');
@@ -104,6 +112,17 @@ class FakeRepository implements ConnectedAppsRepository {
   Future<List<ConnectedApp>> everyone() async {
     asked.add('everyone');
     return List.of(everyones);
+  }
+
+  @override
+  Future<ConnectedChangesPage> changes({int page = 1}) async {
+    asked.add('changes $page');
+    if (readError != null) throw readError!;
+    return ConnectedChangesPage(
+      changes: changePages[page - 1],
+      page: page,
+      pages: changePages.length,
+    );
   }
 
   @override

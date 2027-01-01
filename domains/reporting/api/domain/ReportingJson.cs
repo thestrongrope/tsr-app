@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Tsr.Access.Api;
 using Tsr.Reporting.Api.Features.Connector;
 using Tsr.Reporting.Api.Features.ReportList;
 using Tsr.Reporting.Api.Features.ReportMake;
@@ -36,6 +37,8 @@ namespace Tsr.Reporting.Api.Domain;
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(PhpFloat))]
+[JsonSerializable(typeof(ProposalAnswer))]
+[JsonSerializable(typeof(IReadOnlyList<TeamChangeLine>))]
 internal sealed partial class ReportingJson : JsonSerializerContext
 {
     /// <summary>For the answer: the host's own options (web defaults and the relaxed encoder, so '+' and non-ASCII text stay as written).</summary>

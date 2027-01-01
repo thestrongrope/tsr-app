@@ -12,8 +12,6 @@ namespace Tsr.Access.Api.Features.AdminTeamMemberAdd;
 
 internal static class AdminTeamMemberAddSlice
 {
-    private const string AlreadyIn = "They are already in this team.";
-
     public static IEndpointRouteBuilder MapAdminTeamMemberAdd(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/admin/teams/{id}/members", HandleAsync).RequireMember(createsMember: true);
@@ -34,42 +32,15 @@ internal static class AdminTeamMemberAddSlice
             return bodyRefusal;
         }
 
-        var token = TeamInput.Token(body!);
-        var position = TeamInput.Position(body!);
-        var invalid = token.Refusal ?? position.Refusal;
-        if (invalid is not null)
+        var member = TeamWrites.ReadMember(body!);
+        if (member.Failed)
         {
-            return invalid.ToResult();
+            return member.Refusal!.ToResult();
         }
 
+        var teamId = AdminMembers.IdOf(id);
         await using var tx = await source.BeginAsync(ct);
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
-        {
-            return closedOrMissing.ToResult();
-        }
-
-        await MemberLock.TakeAsync(tx, token.Value, ct);
-        if (!await TeamPeople.ExistsAsync(tx, token.Value, ct))
-        {
-            return Problem.Detail(StatusCodes.Status404NotFound, TeamPeople.NotFound);
-        }
-
-        var operatorId = context.GetCaller()!.UserId;
-        var added = await tx.ScalarAsync<int>(
-            $"""
-            insert into access.team_members (team_id, token, position, added_by, added_at)
-            values ({team!.Id}, {token.Value}, {position.Value}, {operatorId}, {clock.GetUtcNow()})
-            on conflict (team_id, token) where ended_at is null do nothing
-            returning id
-            """,
-            ct);
-        if (added is null)
-        {
-            return Problem.Detail(StatusCodes.Status409Conflict, AlreadyIn);
-        }
-
-        await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "member_added", token.Value, operatorId), null, position.Value, ct);
-        return await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
+        var refused = await TeamWrites.AddMemberAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), teamId, member.Value!, ct);
+        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, teamId, genders!, ct);
     }
 }

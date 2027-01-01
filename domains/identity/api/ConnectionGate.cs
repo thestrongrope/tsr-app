@@ -41,6 +41,11 @@ internal sealed class ConnectionGate(
         await AppConnections.TouchAsync(source, connection.Id, now, ct);
         context.SetCaller(caller);
         context.SetConnectedApp(connection.App);
+        if (connection.Changes)
+        {
+            context.SetConnectionAllowsChanges();
+        }
+
         return null;
     }
 

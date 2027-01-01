@@ -44,6 +44,8 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
 
     public DbSet<ReportHistoryEntry> ReportHistory => Set<ReportHistoryEntry>();
 
+    public DbSet<ConnectedChangeEntry> ConnectedChanges => Set<ConnectedChangeEntry>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureGeo(modelBuilder);
@@ -133,6 +135,16 @@ internal sealed class PlatformContext(DbContextOptions<PlatformContext> options)
             history.Property(h => h.City).HasMaxLength(255);
             history.Property(h => h.App).HasMaxLength(50);
             history.HasIndex(h => new { h.UserId, h.ReportKey, h.RanAt }).IsDescending(false, false, true).HasDatabaseName("idx_report_history_user");
+        });
+
+        modelBuilder.Entity<ConnectedChangeEntry>(change =>
+        {
+            change.ToTable("connected_changes");
+            change.Property(c => c.App).HasMaxLength(20);
+            change.Property(c => c.Action).HasMaxLength(20);
+            change.Property(c => c.Changes).HasColumnType("jsonb");
+            change.Property(c => c.Lines).HasColumnType("jsonb");
+            change.HasIndex(c => c.MadeAt).IsDescending().HasDatabaseName("idx_connected_changes_made");
         });
 
         modelBuilder.Entity<MadeReportVersionEntry>(version =>
@@ -585,4 +597,26 @@ internal sealed class OutboundMessage
 
     /// <summary>When a worker last claimed the row (status <c>sending</c>); a claim older than ten minutes is taken over by the next worker (PlatformCommands.ClaimMessagesAsync).</summary>
     public DateTimeOffset? ClaimedAt { get; set; }
+}
+
+/// <summary>A change to TSR that an AI app proposed for a super admin, and when it was made. <c>Lines</c> is what was shown; see <see cref="ConnectedChanges"/>.</summary>
+internal sealed class ConnectedChangeEntry
+{
+    public int Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public string App { get; set; } = string.Empty;
+
+    public string Action { get; set; } = string.Empty;
+
+    public string Changes { get; set; } = string.Empty;
+
+    public string Lines { get; set; } = string.Empty;
+
+    public DateTimeOffset ProposedAt { get; set; }
+
+    public DateTimeOffset? MadeAt { get; set; }
+
+    public DateTimeOffset? ReplacedAt { get; set; }
 }

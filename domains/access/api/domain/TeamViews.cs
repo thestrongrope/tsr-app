@@ -32,6 +32,9 @@ internal sealed record GroupAnswer(GroupView Group);
 /// <summary>What closing a team or a group answers.</summary>
 internal sealed record ClosedAnswer(bool Closed);
 
+/// <summary>The present teams and groups of the sides named: GET /admin/teams, and the same narrowed for a connected AI app.</summary>
+internal sealed record TeamsAnswer(IReadOnlyList<int> Genders, IReadOnlyList<TeamView> Teams, IReadOnlyList<GroupView> Groups);
+
 /// <summary>What every write to one team answers.</summary>
 internal sealed record TeamAnswer(TeamView Team);
 

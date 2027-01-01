@@ -32,17 +32,12 @@ internal static class AdminTeamStandInSetSlice
             return bodyRefusal;
         }
 
-        await using var tx = await source.BeginAsync(ct);
-        var (team, closedOrMissing) = await TeamStore.OpenAsync(tx, AdminMembers.IdOf(id), genders!, ct);
-        if (closedOrMissing is not null)
-        {
-            return closedOrMissing.ToResult();
-        }
-
         // A token that is no member number names nobody, and is refused after the coordinator's checks.
         var chosen = TeamInput.Token(body!);
         var standIn = chosen.Failed ? 0 : chosen.Value;
-        var refused = await StandInStore.SetAsync(tx, clock, team!.Id, AdminMembers.TokenOf(token), standIn, context.GetCaller()!.UserId, ct);
-        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, team.Id, genders!, ct);
+        var teamId = AdminMembers.IdOf(id);
+        await using var tx = await source.BeginAsync(ct);
+        var refused = await TeamWrites.SetStandInAsync(tx, clock, new TeamActor(context.GetCaller()!.UserId, genders!), teamId, AdminMembers.TokenOf(token), standIn, ct);
+        return refused is not null ? refused.ToResult() : await TeamStore.CommitAsync(tx, teamId, genders!, ct);
     }
 }

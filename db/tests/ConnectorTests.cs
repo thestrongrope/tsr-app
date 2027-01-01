@@ -47,6 +47,8 @@ public sealed partial class ConnectorTests
 
     private readonly FixedClock clock = new(At(Today));
     private readonly Dictionary<int, (string Key, DateTimeOffset Until)> keys = [];
+    // Who allows changes when they connect; the others send the Allow as a page that does not know of changes.
+    private readonly HashSet<int> changing = [];
     private MembershipTestKit kit = null!;
     private WebApplicationFactory<Program> connector = null!;
 
@@ -60,6 +62,7 @@ public sealed partial class ConnectorTests
             "truncate platform.made_reports cascade; truncate platform.report_questions restart identity");
         kit = Kit(clock);
         keys.Clear();
+        changing.Clear();
         connector = TestApi.Create().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
@@ -97,7 +100,7 @@ public sealed partial class ConnectorTests
         using var client = connector.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var request = await AskAsync(client);
 
-        using var allowed = await AllowAsync(client, person, request);
+        using var allowed = await AllowAsync(client, person, request, changing.Contains(person) ? """{"changes":true}""" : null);
         var body = await allowed.Content.ReadAsStringAsync();
         Assert.That(allowed.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
         var code = HttpUtility.ParseQueryString(new Uri(JsonNode.Parse(body)!["redirect"]!.GetValue<string>()).Query)["code"]!;
@@ -119,9 +122,12 @@ public sealed partial class ConnectorTests
         return asked.Headers.Location!.OriginalString.Split("request=")[1];
     }
 
-    private static async Task<HttpResponseMessage> AllowAsync(HttpClient client, int person, string request)
+    private static async Task<HttpResponseMessage> AllowAsync(HttpClient client, int person, string request, string? body = null)
     {
-        using var allow = new HttpRequestMessage(HttpMethod.Post, $"/connected-apps/requests/{request}/allow");
+        using var allow = new HttpRequestMessage(HttpMethod.Post, $"/connected-apps/requests/{request}/allow")
+        {
+            Content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json"),
+        };
         foreach (var (name, value) in TestApi.SignedInAs("uid-" + person, MembershipTestKit.EmailOf(person)))
         {
             allow.Headers.Add(name, value);

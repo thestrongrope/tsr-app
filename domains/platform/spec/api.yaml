@@ -280,6 +280,24 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /admin/connected-changes:
+    get:
+      operationId: listConnectedChanges
+      summary: The changes made through connected AI apps, newest first (super admin)
+      description: 'At most 50 a page; made changes are kept 12 months. Slice: features/admin-connected-changes/AdminConnectedChanges.cs.'
+      security:
+        - memberToken: []
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: "{changes: [{id, by, app, madeAt, lines}], page, pages}"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /admin/feedback:
     get:
       operationId: listAdminFeedback
