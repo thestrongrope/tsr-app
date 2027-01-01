@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../meetings/models/meeting.dart';
 import 'calendar_view_data.dart';
 import 'class_times.dart';
 import 'event_calendar_models.dart';
@@ -22,6 +23,7 @@ class MonthGrid extends StatelessWidget {
     required this.lastDay,
     required this.events,
     required this.classes,
+    required this.meetings,
     required this.onSelected,
   });
 
@@ -32,6 +34,7 @@ class MonthGrid extends StatelessWidget {
   final DateTime lastDay;
   final Map<DateTime, List<ShownEvent>> events;
   final Map<DateTime, List<ClassTime>> classes;
+  final Map<DateTime, List<MeetingSummary>> meetings;
   final ValueChanged<DateTime> onSelected;
 
   @override
@@ -88,6 +91,8 @@ class MonthGrid extends StatelessWidget {
         '${lookOf(shown.event).label}: ${shown.event.title}',
       for (final time in classes[day] ?? const <ClassTime>[])
         '${classLook.label}: ${time.code}',
+      for (final meeting in meetings[day] ?? const <MeetingSummary>[])
+        '${meetingLookOf(meeting).label}: ${meeting.name}',
     ].join(', ');
   }
 
@@ -108,6 +113,7 @@ class MonthGrid extends StatelessWidget {
       for (final shown in events[day] ?? const <ShownEvent>[])
         lookOf(shown.event),
       if (classes.containsKey(day)) classLook,
+      if (meetings.containsKey(day)) meetingLook,
     };
     final marks = {
       for (final shown in events[day] ?? const <ShownEvent>[])

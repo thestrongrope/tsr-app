@@ -1,4 +1,4 @@
-# Event calendar (several calendars, TSR events and class times)
+# Event calendar (several calendars, TSR events, class times and team meetings)
 
 Owner domain: `content` (the published list); the screens and a member's choices are in `hosts/app/lib/features/event_calendar/` · Status: partial (CAL-R1 to R42 are on production since 0.15.17; CAL-R46 to R61 are built and tested on the local stacks, not released)
 
@@ -6,7 +6,7 @@ Owner domain: `content` (the published list); the screens and a member's choices
 
 ## 1. Purpose
 A signed-in member sees, in one place, the dates of the calendars they choose to follow (each printed Islamic calendar
-as its own, and the TSR calendar) together with their weekly class times. A printed calendar does not change, but
+as its own, and the TSR calendar) together with their weekly class times and the team meetings they are invited to. A printed calendar does not change, but
 sightings differ by region, so a member may move a Hijri month by a day for themselves. Days of celebration and of
 mourning are told apart at a glance, and Home says what today is.
 
@@ -27,7 +27,7 @@ mourning are told apart at a glance, and Home says what today is.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|
-| CAL-R1 | The system SHALL show a signed-in member one calendar, by month, week or day and as an agenda list, holding TSR events and the member's class times together, each kind distinguishable without relying on colour alone. | One place | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R1-01 to 03, "a day of the grid shows the Hijri number and one icon per kind"; `PJ` |
+| CAL-R1 | The system SHALL show a signed-in member one calendar, by month, week or day and as an agenda list, holding TSR events, the member's class times and their team meetings together, each kind distinguishable without relying on colour alone. | One place | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R1-01 to 03, "a day of the grid shows the Hijri number and one icon per kind"; `PJ` |
 | CAL-R2 | The system SHALL show, for an event, its title, kind, English date and Hijri date and, for an occasion, the date each offered printed calendar gives. | Members compare calendars | Must | Test: `HU` case 2; `F/event_calendar_screen_test.dart` TC-CAL-R2-01, 02; `PJ` |
 | CAL-R3 | The system SHALL show the weekly times of the classes the member attends or teaches, and not of classes they only manage, each by its class code, never its name. | An admin may manage hundreds | Must | Test: `F/class_times_test.dart` TC-CAL-R3-01, 02 |
 | CAL-R4 | The system SHALL show one Hijri date for each day, counted from the month starts of the member's main calendar and the member's own adjustments to it. | Two Hijri dates in one day confuse | Must | Test: `F/hijri_date_test.dart` TC-CAL-R4-01 to 03; `F/shown_events_test.dart` TC-CAL-R34-01; `F/event_calendar_screen_test.dart` "a day of the grid shows the Hijri number and one icon per kind" |
@@ -70,9 +70,12 @@ mourning are told apart at a glance, and Home says what today is.
 | CAL-R62 | WHEN a member taps a class time in any view, THEN the system SHALL open that class's page. | The class is what they came for | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R62-01; `PJ` |
 | CAL-R63 | The app's search SHALL find the calendar for a signed-in member, and going back SHALL return to the search. | A page search cannot find looks missing | Must | Test: `hosts/app/test/features/search/destinations_test.dart` "a member finds the Calendar"; `hosts/app/test/core/router/push_shell_route_from_root_test.dart` "the calendar opens over search"; `PJ` |
 | CAL-R64 | WHILE a phone's own bar covers the foot of the screen, the system SHALL end every calendar page's last item above it. | The last item was cut off | Must | Test: `F/event_calendar_screen_test.dart` "ends above the phone's own bar"; `PJ` |
-| CAL-R65 | The Day view SHALL show the day hour by hour, each class at its time and as long as it lasts, those that overlap side by side, and what lasts all day above the hours. The hours run from 6:00 to midnight, further where an entry or the present time lies outside; a line marks the present time on today; they open at the first entry, or at now on a today with none. A screen reader reads the entries in order of time, without the empty hours. | A day's shape at a glance | Must | Test: `HG` TC-R72-01; `DV` TC-R72-01 |
+| CAL-R65 | The Day view SHALL show the day hour by hour, each class and meeting at its time and as long as it lasts, those that overlap side by side, and what lasts all day above the hours. The hours run from 6:00 to midnight, further where an entry or the present time lies outside; a line marks the present time on today; they open at the first entry, or at now on a today with none. A screen reader reads the entries in order of time, without the empty hours. | A day's shape at a glance | Must | Test: `HG` TC-R72-01; `DV` TC-R72-01 |
 | CAL-R66 | WHEN a member taps a day's heading in the month, week or agenda view, THEN the system SHALL open that day in the Day view. | One way into a day | Must | Test: `DV` TC-R73-01 |
 | CAL-R67 | WHERE an entry has no known end, as a class, the system SHALL show it as one hour long. | A class publishes only its start | Must | Test: `DV` TC-R74-01 |
+
+Team meetings in the calendar and on Home (their icon, word and colour, tap to open, cancelled, offline copy) are
+TEAM-R70, R71, R75 and R76 in `domains/access/capabilities/meetings.md`.
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
@@ -82,7 +85,8 @@ mourning are told apart at a glance, and Home says what today is.
 
 ## 5. Rules and permissions
 `GET /calendar` needs a sign-in and no permission; the answer is the same for every member and holds no member data.
-Class times come from `GET /classes`, which `access` already scopes. The rules that check a list before it is accepted
+Class times come from `GET /classes`, which `access` already scopes, and meetings from `GET /me/meetings` (`access`),
+the member's invitations only; if that call alone fails the calendar still updates, with the meetings saved last. The rules that check a list before it is accepted
 are `api/domain/EventCalendarRules.cs`; one fault refuses the whole list:
 - version 1, at least one calendar and one event; at most 20 calendars, 2,000 events, 120 month starts in a calendar
   and 40 dates for an event;
@@ -105,7 +109,7 @@ are `api/domain/EventCalendarRules.cs`; one fault refuses the whole list:
 ## 7. Data
 - `content.event_calendar`, one row: the last accepted list, when it was accepted, and when and why a read last
   failed. No personal data.
-- On the device: the saved copy `event_calendar:<token>` (list and class times; removed at sign-out) and the choices
+- On the device: the saved copy `event_calendar:<token>` (list, class times and meetings; removed at sign-out) and the choices
   `calendar_choices:<token>` (kept at sign-out, removed with the account). Neither is sent to the server.
 
 ## 8. Decisions in force

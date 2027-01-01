@@ -11,6 +11,9 @@ import '../../core/widgets/content_width_cap.dart';
 import '../../core/widgets/refreshable_content.dart';
 import '../../core/widgets/sign_in_invite.dart';
 import '../../core/widgets/tab_bar_inset.dart';
+import '../meetings/models/meeting.dart';
+import '../meetings/providers/meetings_provider.dart';
+import '../meetings/screens/meeting_screen.dart';
 import 'calendar_choices_store.dart';
 import 'calendar_view_data.dart';
 import 'class_times.dart';
@@ -117,8 +120,12 @@ class _CalendarState extends ConsumerState<_Calendar> {
     var selected = _selected ?? today;
     if (selected.isBefore(first)) selected = first;
     if (selected.isAfter(last)) selected = last;
+    final (meetings, meetingsFailed) = _meetings(data, selected);
     return RefreshableContent(
-      onRefresh: ref.read(eventCalendarProvider.notifier).refresh,
+      onRefresh: () {
+        ref.invalidate(monthMeetingsProvider);
+        return ref.read(eventCalendarProvider.notifier).refresh();
+      },
       child: SingleChildScrollView(
         key: const ValueKey('event_calendar_screen_list'),
         controller: _page,
@@ -134,16 +141,41 @@ class _CalendarState extends ConsumerState<_Calendar> {
             _viewSwitch(today, selected),
             _header(today, selected, first, last),
             ..._notes(data, selected),
-            ..._days(data, today, selected, first, last),
+            if (meetingsFailed) const Text('Meetings could not be loaded.'),
+            ..._days(data, meetings, today, selected, first, last),
           ],
         ),
       ),
     );
   }
 
+  /// The saved meetings and, for a month they do not cover, that month's; and
+  /// whether asking for those failed.
+  (Map<DateTime, List<MeetingSummary>>, bool) _meetings(
+    CalendarSnapshot data,
+    DateTime selected,
+  ) {
+    final byId = {for (final m in data.calendar.meetings) m.id: m};
+    final (from, to) = meetingDays(data.calendar.fetchedAt);
+    // The grid also shows a few days of the months either side. A day is kept
+    // in hand at each end: the window is of UTC days.
+    final covered =
+        DateTime.utc(selected.year, selected.month, -6).isAfter(from) &&
+        DateTime.utc(selected.year, selected.month + 1, 7).isBefore(to);
+    if (covered) return (meetingsByDay(byId.values), false);
+    final asked = ref.watch(
+      monthMeetingsProvider(DateTime.utc(selected.year, selected.month)),
+    );
+    for (final m in asked.value ?? const <MeetingSummary>[]) {
+      byId[m.id] = m;
+    }
+    return (meetingsByDay(byId.values), asked.hasError);
+  }
+
   /// The chosen view's days; the grid has the selected day under it.
   List<Widget> _days(
     CalendarSnapshot data,
+    Map<DateTime, List<MeetingSummary>> meetings,
     DateTime today,
     DateTime selected,
     DateTime first,
@@ -166,6 +198,8 @@ class _CalendarState extends ConsumerState<_Calendar> {
       day: date,
       events: events[date] ?? const [],
       classes: classes[date] ?? const [],
+      meetings: meetings[date] ?? const [],
+      onMeetingTap: _openMeeting,
       onEventTap: _openEvent,
       onClassTap: _openClass,
       onDayTap: onDayTap,
@@ -182,6 +216,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
           selected,
           events,
           classes,
+          meetings,
           (date) => day(date, onDayTap: () => _openDay(date)),
         ),
       ],
@@ -218,6 +253,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
           lastDay: last,
           events: events,
           classes: classes,
+          meetings: meetings,
           onSelected: _select,
         ),
         const SizedBox(height: AppTheme.spacingLG),
@@ -466,11 +502,13 @@ class _CalendarState extends ConsumerState<_Calendar> {
     DateTime month,
     Map<DateTime, List<ShownEvent>> events,
     Map<DateTime, List<ClassTime>> classes,
+    Map<DateTime, List<MeetingSummary>> meetings,
     Widget Function(DateTime date) day,
   ) {
     final days = {
       ...events.keys,
       ...classes.keys,
+      ...meetings.keys,
     }.where((date) => sameMonth(date, month)).toList()..sort();
     return Column(
       key: const ValueKey('event_calendar_agenda'),
@@ -483,6 +521,12 @@ class _CalendarState extends ConsumerState<_Calendar> {
         ],
       ],
     );
+  }
+
+  void _openMeeting(int id) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => MeetingScreen(id: id)));
   }
 
   /// The class page is inside the tabs and the calendar is not, so `go`; see

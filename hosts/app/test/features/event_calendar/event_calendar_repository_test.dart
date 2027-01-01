@@ -84,6 +84,7 @@ void main() {
           if (calendarFailure case final failure?) throw failure;
           return answer;
         },
+    fetchMeetings: (_, _) async => const [],
     fetchClasses: () async {
       if (classesFailure case final failure?) throw failure;
       return classes;

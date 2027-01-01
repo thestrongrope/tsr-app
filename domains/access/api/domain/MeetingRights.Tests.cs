@@ -6,10 +6,10 @@ public sealed class MeetingRightsTests
 {
     // position | in group | leads group | leads meeting | row | status  =>  sees, invited, changes, records
     private static string Team(string? position, string? row = null, string status = "planned", bool leadsMeeting = false) =>
-        Say(MeetingRights.Of(new MeetingFacts(status, true, position, false, false, leadsMeeting, row)));
+        Say(MeetingRights.Of(new MeetingFacts(status, true, position, false, false, false, leadsMeeting, row)));
 
-    private static string Group(bool inGroup, bool lead = false, bool leadsMeeting = false, string? row = null, string status = "planned") =>
-        Say(MeetingRights.Of(new MeetingFacts(status, false, null, inGroup, lead, leadsMeeting, row)));
+    private static string Group(bool inGroup, bool lead = false, bool leadsMeeting = false, string? row = null, string status = "planned", bool open = true) =>
+        Say(MeetingRights.Of(new MeetingFacts(status, false, null, open, inGroup, lead, leadsMeeting, row)));
 
     private static string Say(MeetingRight r) => $"{(r.Sees ? "sees" : "-")} {(r.Invited ? "invited" : "-")} {(r.Changes ? "changes" : "-")} {(r.Records ? "records" : "-")}";
 
@@ -49,6 +49,14 @@ public sealed class MeetingRightsTests
         Assert.That(Group(false, leadsMeeting: true, row: "by_hand"), Is.EqualTo("sees invited - records"));
         Assert.That(Group(false, leadsMeeting: true), Is.EqualTo("- - - -"), "named to lead and no longer invited");
         Assert.That(Group(false), Is.EqualTo("- - - -"));
+    }
+
+    [Test]
+    public void TC_R54_01_who_led_a_groups_meeting_corrects_it_only_while_still_of_the_open_group()
+    {
+        Assert.That(Group(true, leadsMeeting: true, row: "by_team", status: "held"), Is.EqualTo("sees invited - records"));
+        Assert.That(Group(false, leadsMeeting: true, row: "by_team", status: "held"), Is.EqualTo("sees invited - -"), "left the group since");
+        Assert.That(Group(false, leadsMeeting: true, row: "by_hand", open: false), Is.EqualTo("sees invited - -"), "a guest, and the group is closed");
     }
 
     [Test]

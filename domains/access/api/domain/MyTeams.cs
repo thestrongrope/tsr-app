@@ -65,7 +65,7 @@ internal static class MyTeams
             [.. members.Where(m => m.Token != token).Select(m => new Other(m.Name, m.Position, coordinates ? m.Id : null))],
             members.FirstOrDefault(m => m.Token == token)?.StandIn?.Name,
             [.. members.Where(m => m.StandIn?.Token == token).Select(m => m.Name)],
-            MeetingRights.Of(new MeetingFacts(MeetingRights.Planned, true, position, false, false, false, null)).Changes);
+            MeetingRights.Of(new MeetingFacts(MeetingRights.Planned, true, position, false, false, false, false, null)).Changes);
     }
 
     // The others only; one coordinator stood in for in two teams of the group is named once.

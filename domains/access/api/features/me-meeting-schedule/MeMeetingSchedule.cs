@@ -44,10 +44,16 @@ internal static class MeMeetingScheduleSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
-        await MeetingStore.LockOwnerAsync(tx, request!.TeamId, ct);
-        if (await RefuseAsync(tx, request, caller.Token, ct) is { } refused)
+        // Before the lock, so that somebody who may not schedule does not queue on it; and again under it.
+        if (await RefuseAsync(tx, request!, caller.Token, ct) is { } refused)
         {
             return refused.ToResult();
+        }
+
+        await MeetingStore.LockOwnerAsync(tx, request!.TeamId, ct);
+        if ((await RefuseAsync(tx, request, caller.Token, ct) ?? await RefuseLeaderAsync(tx, request, ct)) is { } late)
+        {
+            return late.ToResult();
         }
 
         var first = await InsertAsync(tx, clock, request, caller.UserId, ct);
@@ -89,7 +95,7 @@ internal static class MeMeetingScheduleSlice
         var lead = request.GroupId is int groupId ? await tx.ScalarAsync<int>($"select lead_token from access.team_groups where id = {groupId} and closed_at is null", ct) : null;
         var position = request.TeamId is int teamId ? await StandInStore.PositionAsync(tx, teamId, token, ct) : null;
         var right = MeetingRights.Of(new MeetingFacts(
-            MeetingRights.Planned, request.TeamId is not null, position, expected.Any(p => p.Token == token), lead == token, false, null));
+            MeetingRights.Planned, request.TeamId is not null, position, request.GroupId is not null, expected.Any(p => p.Token == token), lead == token, false, null));
         if (!right.Sees)
         {
             return new Refusal(StatusCodes.Status404NotFound, request.TeamId is null ? NoGroup : TeamStore.NotFound);
@@ -100,7 +106,7 @@ internal static class MeMeetingScheduleSlice
             return new Refusal(StatusCodes.Status409Conflict, NoLead);
         }
 
-        return right.Changes ? await RefuseLeaderAsync(tx, request, ct) : MeetingStore.MayNotChange(request.TeamId);
+        return right.Changes ? null : MeetingStore.MayNotChange(request.TeamId);
     }
 
     // Whoever is named to lead is invited: under their lock, so that a deletion cannot complete between this and the insert.

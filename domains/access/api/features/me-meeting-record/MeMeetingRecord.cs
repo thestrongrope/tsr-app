@@ -60,7 +60,12 @@ internal static class MeMeetingRecordSlice
             return refused.ToResult();
         }
 
-        var held = await GatherAsync(tx, seen!.Row, request!, ct);
+        if (MeetingLookups.RefuseBatch(await UnknownAsync(tx, seen!.Row, request!, ct)) is { } batch)
+        {
+            return batch.ToResult();
+        }
+
+        var held = await GatherAsync(tx, seen.Row, request!, ct);
         if (await RefuseStrangersAsync(tx, limit, caller.Token, held.Strangers, ct) is { } unknown)
         {
             return unknown.ToResult();
@@ -122,6 +127,14 @@ internal static class MeMeetingRecordSlice
 
         mark = what.ValueKind == JsonValueKind.String ? what.GetString() : null;
         return what.ValueKind == JsonValueKind.Null || mark is Present or "absent" or "excused";
+    }
+
+    // How many of the numbers sent are neither on the meeting nor of its team or group.
+    private static async Task<int> UnknownAsync(DbTx tx, MeetingRow meeting, Request request, CancellationToken ct)
+    {
+        var known = (await MeetingPeople.ComputedAsync(tx, meeting.TeamId, meeting.GroupId, ct)).Select(p => p.Token)
+            .Concat((await MeetingPeople.RowsAsync(tx, meeting.Id, ct)).Select(r => r.Token));
+        return request.Marks.Keys.Except(known).Count();
     }
 
     // Everybody the record names, or who is already on it, is locked before anything is read of them for writing.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../meetings/models/meeting.dart';
 import 'calendar_choices_store.dart';
 import 'class_times.dart';
 import 'event_calendar_models.dart';
@@ -68,6 +69,27 @@ const EntryLook classLook = (
   icon: Icons.school_outlined,
   color: AppTheme.mediumText,
 );
+
+const EntryLook meetingLook = (
+  label: 'Meeting',
+  icon: Icons.groups_outlined,
+  color: AppTheme.mediumText,
+);
+
+const EntryLook cancelledMeetingLook = (
+  label: 'Meeting, cancelled',
+  icon: Icons.groups_outlined,
+  color: AppTheme.mediumText,
+);
+
+EntryLook meetingLookOf(MeetingSummary meeting) =>
+    meeting.cancelled ? cancelledMeetingLook : meetingLook;
+
+/// [style], struck through for what is cancelled.
+TextStyle? titleStyle(EntryLook look, TextStyle? style) =>
+    look == cancelledMeetingLook
+    ? style?.copyWith(decoration: TextDecoration.lineThrough)
+    : style;
 
 EntryLook lookOf(ListedEvent event) => switch ((event.kind, event.mark)) {
   (EventKind.occasion, EventMark.celebration) => (
@@ -282,6 +304,20 @@ List<(int, int)> monthsToAdjust(
         if (given.calendar == calendarId) given.date,
   ]..sort();
   return dates.isEmpty ? null : (dates.first, dates.last);
+}
+
+/// Meetings by the day they fall on, in the phone's time, earliest first.
+Map<DateTime, List<MeetingSummary>> meetingsByDay(
+  Iterable<MeetingSummary> meetings,
+) {
+  final byDay = <DateTime, List<MeetingSummary>>{};
+  final sorted = [...meetings]
+    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  for (final meeting in sorted) {
+    final day = plainDay(phoneTime(meeting.startsAt));
+    byDay.putIfAbsent(day, () => []).add(meeting);
+  }
+  return byDay;
 }
 
 /// Class times by the day they fall on, in the phone's time.

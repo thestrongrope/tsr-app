@@ -1050,7 +1050,7 @@ paths:
       summary: Invite one person to one planned meeting by their whole member number
       description: |
         Those who may change the meeting. Either side (gents, ladies). 404 "Meeting not found" or "Member not found" (unknown, deleted, or number 0); 403;
-        409 "They are already invited.", "This meeting has been recorded." or "This meeting is cancelled."; 429 "Too many lookups. Please wait a minute and try again."
+        409 "They are already invited.", "This meeting has been recorded." or "This meeting is cancelled."; 429 "Too many lookups. Please wait a minute and try again." or "Too many lookups today. Please try again tomorrow."
       security:
         - memberToken: []
       parameters:
@@ -1096,7 +1096,7 @@ paths:
       summary: The name behind one whole member number, before adding them
       description: |
         Those who may record the meeting. 404 "Meeting not found" or "Member not found" (not a whole number, unknown, deleted, or 0); 403;
-        429 "Too many lookups. Please wait a minute and try again.": 20 a minute for each member, shared with adding a person.
+        429 "Too many lookups. Please wait a minute and try again." (20) or "Too many lookups today. Please try again tomorrow." (100), for each member, shared with adding a person.
       security:
         - memberToken: []
       parameters:

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_surface_card.dart';
+import '../meetings/models/meeting.dart';
 import 'calendar_view_data.dart';
 import 'class_times.dart';
 import 'hour_grid.dart';
@@ -45,6 +46,8 @@ class DayEntries extends StatelessWidget {
     required this.classes,
     required this.onEventTap,
     required this.onClassTap,
+    required this.meetings,
+    required this.onMeetingTap,
     this.onDayTap,
     this.selected,
     this.clock,
@@ -56,6 +59,8 @@ class DayEntries extends StatelessWidget {
   final List<ClassTime> classes;
   final void Function(ShownEvent shown) onEventTap;
   final void Function(int classId) onClassTap;
+  final List<MeetingSummary> meetings;
+  final void Function(int id) onMeetingTap;
 
   /// Makes the heading a button.
   final VoidCallback? onDayTap;
@@ -93,7 +98,7 @@ class DayEntries extends StatelessWidget {
         ),
         if (hijriLine != null) Text(hijriLine, style: textTheme.bodyMedium),
         const SizedBox(height: AppTheme.spacingSM),
-        if (events.isEmpty && classes.isEmpty)
+        if (events.isEmpty && classes.isEmpty && meetings.isEmpty)
           const Text('Nothing on this day'),
         for (final shown in events)
           _Entry(
@@ -113,10 +118,13 @@ class DayEntries extends StatelessWidget {
               key: const ValueKey('event_calendar_hours'),
               day: day,
               clock: clock,
-              entries: [for (final time in classes) _timed(time)],
+              entries: [
+                for (final time in classes) _timed(time),
+                for (final meeting in meetings) _timedMeeting(meeting),
+              ],
             ),
           )
-        else
+        else ...[
           for (final time in classes)
             _Entry(
               key: _classKey(time),
@@ -125,6 +133,17 @@ class DayEntries extends StatelessWidget {
               details: [DateFormat('h:mm a').format(time.at)],
               onTap: () => onClassTap(time.classId),
             ),
+          for (final meeting in meetings)
+            _Entry(
+              key: _meetingKey(meeting),
+              look: meetingLookOf(meeting),
+              title: meeting.name,
+              details: [
+                DateFormat('h:mm a').format(phoneTime(meeting.startsAt)),
+              ],
+              onTap: () => onMeetingTap(meeting.id),
+            ),
+        ],
       ],
     );
   }
@@ -132,6 +151,18 @@ class DayEntries extends StatelessWidget {
   Key _classKey(ClassTime time) => ValueKey(
     'event_calendar_class_${time.classId}_${isoDate(day)}_'
     '${DateFormat('HHmm').format(time.at)}',
+  );
+
+  Key _meetingKey(MeetingSummary meeting) =>
+      ValueKey('event_calendar_meeting_${meeting.id}');
+
+  TimedEntry _timedMeeting(MeetingSummary meeting) => (
+    key: _meetingKey(meeting),
+    start: phoneTime(meeting.startsAt),
+    length: meeting.length,
+    title: meeting.name,
+    look: meetingLookOf(meeting),
+    onTap: () => onMeetingTap(meeting.id),
   );
 
   /// A class has no known end, so it is drawn as one hour.
@@ -180,7 +211,7 @@ class _Entry extends StatelessWidget {
                     look.label,
                     style: textTheme.labelMedium?.copyWith(color: look.color),
                   ),
-                  Text(title, style: textTheme.titleLarge),
+                  Text(title, style: titleStyle(look, textTheme.titleLarge)),
                   for (final line in details)
                     Text(line, style: textTheme.bodySmall),
                 ],

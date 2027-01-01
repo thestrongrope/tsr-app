@@ -28,7 +28,7 @@ internal static class MeetingStore
     private const string NotLeader = "Only the group's lead or the person leading this meeting can do that.";
     private const int MaxRows = 1000;
 
-    /// <summary>The meeting <paramref name="id"/>, or those starting in [<paramref name="from"/>, <paramref name="to"/>) that the caller may have a part in, by start.</summary>
+    /// <summary>The meeting <paramref name="id"/>, or those starting in [<paramref name="from"/>, <paramref name="to"/>) that the caller may have a part in, by start. Agenda and minutes are read for one meeting only.</summary>
     public static async Task<IReadOnlyList<SeenMeeting>> LoadAsync(DbTx tx, int token, int? id, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
         var rows = await tx.ListAsync(
@@ -36,7 +36,7 @@ internal static class MeetingStore
             select * from (
               select m.id as "Id", m.team_id as "TeamId", m.group_id as "GroupId", t.name::text as "TeamName", g.name::text as "GroupName", m.series::text as "Series",
                      m.starts_at as "StartsAt", m.timezone::text as "Timezone", m.length_minutes as "Length", m.place::text as "Place", m.link::text as "Link",
-                     m.agenda::text as "Agenda", m.led_by as "LedBy", m.status::text as "Status", m.cancel_reason::text as "CancelReason", m.minutes::text as "Minutes",
+                     case when {id}::int is not null then m.agenda end::text as "Agenda", m.led_by as "LedBy", m.status::text as "Status", m.cancel_reason::text as "CancelReason", case when {id}::int is not null then m.minutes end::text as "Minutes",
                      (select tm.position::text from access.team_members tm where tm.team_id = t.id and t.closed_at is null and tm.token = {token} and tm.ended_at is null) as "Position",
                      coalesce(g.closed_at is null and (g.lead_token = {token} or exists (
                        select 1 from access.team_group_teams gt
@@ -44,6 +44,7 @@ internal static class MeetingStore
                        where gt.group_id = g.id and gt.ended_at is null
                          and (exists (select 1 from access.team_members x where x.team_id = held.id and x.token = {token} and x.ended_at is null and x.position = 'coordinator')
                            or exists (select 1 from access.team_stand_ins s where s.team_id = held.id and s.token = {token} and s.ended_at is null)))), false) as "InGroup",
+                     g.id is not null and g.closed_at is null as "GroupOpen",
                      coalesce(g.closed_at is null and g.lead_token = {token}, false) as "LeadsGroup",
                      mp.invited::text as "Invited"
               from access.meetings m
@@ -68,16 +69,18 @@ internal static class MeetingStore
         return found.Count == 1 && found[0].Right.Sees ? found[0] : null;
     }
 
-    /// <summary>For a write: takes the team's row or the groups' lock, then reads the meeting for the caller (404 "Meeting not found").</summary>
+    /// <summary>
+    /// For a write: reads the meeting for the caller (404 "Meeting not found"), takes the team's row or the groups' lock, and reads it again under the lock.
+    /// The first read keeps somebody with no part in it from queuing on a lock that others need.
+    /// </summary>
     public static async Task<Outcome<SeenMeeting>> OpenAsync(DbTx tx, int token, int id, CancellationToken ct)
     {
-        var owners = await tx.ListAsync($"""select team_id as "TeamId" from access.meetings where id = {id}""", row => row.IntOrNull("TeamId"), ct);
-        if (owners.Count == 0)
+        if (await FindAsync(tx, token, id, ct) is not { } before)
         {
             return Outcome<SeenMeeting>.Fail(StatusCodes.Status404NotFound, NotFound);
         }
 
-        await LockOwnerAsync(tx, owners[0], ct);
+        await LockOwnerAsync(tx, before.Row.TeamId, ct);
         var seen = await FindAsync(tx, token, id, ct);
         return seen is null ? Outcome<SeenMeeting>.Fail(StatusCodes.Status404NotFound, NotFound) : Outcome<SeenMeeting>.Ok(seen);
     }
@@ -170,7 +173,7 @@ internal static class MeetingStore
         var status = row.Text("Status");
         var ledBy = row.IntOrNull("LedBy");
         var facts = new MeetingFacts(
-            status, teamId is not null, row.TextOrNull("Position"), row.Bool("InGroup"), row.Bool("LeadsGroup"), ledBy == token, row.TextOrNull("Invited"));
+            status, teamId is not null, row.TextOrNull("Position"), row.Bool("GroupOpen"), row.Bool("InGroup"), row.Bool("LeadsGroup"), ledBy == token, row.TextOrNull("Invited"));
         return new MeetingRow(
             row.Int("Id"), teamId, row.IntOrNull("GroupId"), row.TextOrNull("TeamName"), row.TextOrNull("GroupName"), row.TextOrNull("Series"),
             row.Instant("StartsAt"), row.Text("Timezone"), row.Int("Length"), row.TextOrNull("Place"), row.TextOrNull("Link"), row.TextOrNull("Agenda"), ledBy,

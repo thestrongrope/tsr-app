@@ -1,10 +1,10 @@
 namespace Tsr.Access.Api.Domain;
 
 /// <summary>
-/// What is known of a caller and one meeting. <paramref name="Position"/> is their present position in the meeting's team; <paramref name="InGroup"/> that they are among the present people of its group;
+/// What is known of a caller and one meeting. <paramref name="Position"/> is their present position in the meeting's team; <paramref name="GroupOpen"/> that its group is not closed; <paramref name="InGroup"/> that they are among the present people of its group;
 /// <paramref name="LeadsMeeting"/> that they are named to lead this one; <paramref name="Row"/> what is written about them on it (by_team, by_hand, uninvited, taken_off), if anything.
 /// </summary>
-internal sealed record MeetingFacts(string Status, bool OfTeam, string? Position, bool InGroup, bool LeadsGroup, bool LeadsMeeting, string? Row);
+internal sealed record MeetingFacts(string Status, bool OfTeam, string? Position, bool GroupOpen, bool InGroup, bool LeadsGroup, bool LeadsMeeting, string? Row);
 
 /// <summary>What the caller may do with it: see it; they are invited; change it and its people; record or cancel it.</summary>
 internal sealed record MeetingRight(bool Sees, bool Invited, bool Changes, bool Records);
@@ -22,7 +22,9 @@ internal static class MeetingRights
         var invited = Invited(facts, present);
         var runsTeam = facts.OfTeam && facts.Position is "coordinator" or "data_administrator";
         var changes = runsTeam || (!facts.OfTeam && facts.LeadsGroup);
-        var records = changes || (!facts.OfTeam && facts.LeadsMeeting && invited);
+        // Recorded once, only somebody still of the group corrects it.
+        var leads = facts.GroupOpen && facts.LeadsMeeting && invited && (facts.Status == Planned || facts.InGroup);
+        var records = changes || leads;
         return new MeetingRight(present || invited || records, invited, changes, records);
     }
 

@@ -1,10 +1,18 @@
 /*
- * Fixture for the Patrol journey of a member's own teams and groups (issue 200, persona_member_my_teams_test.dart), loaded by tools/patrol-lane.sh for that journey only.
+ * Fixture for the Patrol journeys of a member's own teams, groups and meetings (issue 200, persona_member_my_teams_test.dart and persona_coordinator_meetings_test.dart),
+ * loaded by tools/patrol-lane.sh for those journeys only.
  * Two invented gents teams and one group of them, made by the persona super admin. Reading Desk: the persona coordinator as its coordinator, the persona member as its data
  * administrator and the invented "Persona Link Member" as a member (the coordinator chooses a stand-in of these two). Writing Desk: the persona gents admin as its
  * coordinator and the persona member as a member who stands in for them, so sees the group. The group Patrol Circle is led by the persona coordinator. Finance is in no team.
  * Synthetic only (tokens 900000 and up); re-runnable: it replaces only the rows of the teams and group it owns.
  */
+CREATE TEMPORARY TABLE patrol_meetings AS SELECT id FROM access.meetings
+WHERE team_id IN (SELECT id FROM access.teams WHERE name IN ('Patrol Reading Desk', 'Patrol Writing Desk'))
+   OR group_id IN (SELECT id FROM access.team_groups WHERE name = 'Patrol Circle');
+DELETE FROM access.meeting_changes WHERE meeting_id IN (SELECT id FROM patrol_meetings);
+DELETE FROM access.meeting_people WHERE meeting_id IN (SELECT id FROM patrol_meetings);
+DELETE FROM access.meetings WHERE id IN (SELECT id FROM patrol_meetings);
+DROP TABLE patrol_meetings;
 DELETE FROM access.team_group_changes WHERE group_id IN (SELECT id FROM access.team_groups WHERE name = 'Patrol Circle');
 DELETE FROM access.team_group_teams WHERE group_id IN (SELECT id FROM access.team_groups WHERE name = 'Patrol Circle');
 DELETE FROM access.team_groups WHERE name = 'Patrol Circle';

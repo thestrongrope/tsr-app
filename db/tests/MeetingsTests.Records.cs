@@ -60,7 +60,9 @@ public sealed partial class MeetingsTests
     [Test]
     public async Task TC_R58_01_closing_a_group_cancels_its_coming_meetings_and_keeps_the_past_ones()
     {
-        var held = await GroupMeetingAsync(Past);
+        var body = GroupBody(Past);
+        body["led_by_number"] = Coord2;
+        var held = await ScheduledAsync(Lead, body);
         var coming = await GroupMeetingAsync();
         await RecordAsync(held, Lead, minutes: "m");
 
@@ -68,6 +70,7 @@ public sealed partial class MeetingsTests
 
         Assert.That((await MineAsync(Coord2)).Select(m => $"{m["id"]}:{m["status"]}:{m["cancel_reason"]}"), Is.EqualTo(Of($"{held}:held:", $"{coming}:cancelled:The group was closed.")));
         Refused(await RecordAsync(held, Lead), HttpStatusCode.Forbidden, NotLeader);
+        Refused(await RecordAsync(held, Coord2), HttpStatusCode.Forbidden, NotLeader);
         Assert.That((string)(await OpenAsync(held, Lead))["minutes"]!, Is.EqualTo("m"));
     }
 
@@ -89,6 +92,34 @@ public sealed partial class MeetingsTests
         await holder.CommitAsync();
         var reply = await pending;
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+    }
+
+    [Test]
+    public async Task TC_R27_02_who_may_not_write_is_refused_without_waiting_for_a_lock()
+    {
+        var ofTeam = await TeamMeetingAsync();
+        var ofGroup = await GroupMeetingAsync();
+        var past = await TeamMeetingAsync(Past);
+        (int, string?)[] many = [.. Enumerable.Range(Stranger, 21).Select(number => (number, (string?)"present"))];
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await connection.OpenAsync();
+        await using var holder = await connection.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand($"select pg_advisory_xact_lock(6002), pg_advisory_xact_lock(6001, {Stranger})", connection, holder))
+        {
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        var limit = TimeSpan.FromSeconds(3);
+        Refused(await RecordAsync(past, Coord, Marks(many)).WaitAsync(limit), HttpStatusCode.TooManyRequests, "Too many lookups. Please wait a minute and try again.");
+        await using (var hold = new NpgsqlCommand($"select 1 from access.teams where id = {team} for update", connection, holder))
+        {
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        Refused(await ScheduleAsync(Stranger, GroupBody(Next, "15:00")).WaitAsync(limit), HttpStatusCode.NotFound, "Group not found");
+        Refused(await ScheduleAsync(Stranger, TeamBody(Next, "15:00")).WaitAsync(limit), HttpStatusCode.NotFound, "Team not found");
+        Refused(await CancelAsync(ofGroup, Stranger).WaitAsync(limit), HttpStatusCode.NotFound, NotFound);
+        Refused(await CancelAsync(ofTeam, Stranger).WaitAsync(limit), HttpStatusCode.NotFound, NotFound);
     }
 
     [Test]
