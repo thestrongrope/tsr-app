@@ -84,6 +84,7 @@ public static class MeetingReports
 
     // The open teams and groups, or one of them, each with what is beside it in the report and whether the caller coordinates or leads it.
     // A meeting is waiting once it has ended, planned; the next one is a planned one that has not.
+    // Each reads only its own meetings, by its index: teams and groups apart, because an "or" of the two walks the meetings of all of them.
     private static async Task<IReadOnlyList<(ReportEntry Entry, bool Runs)>> OwnersAsync(
         DbTx tx, DateTimeOffset now, int? teamId, int? groupId, int token, CancellationToken ct) =>
         await tx.ListAsync(
@@ -96,17 +97,18 @@ public static class MeetingReports
               select 'group', g.id, g.name::text, g.gender, g.rhythm::text, g.rhythm_set_at, null::int, g.id, coalesce(g.lead_token = {token}, false)
               from access.team_groups g where g.closed_at is null)
             select o.kind as "Kind", o.id as "Id", o.name as "Name", o.gender as "Gender", o.rhythm as "Rhythm", o.rhythm_set_at as "SetAt", o.runs and {token} > 0 as "Runs",
-                   h.starts_at as "HeldAt", h.timezone::text as "HeldZone", n.starts_at as "NextAt", n.timezone::text as "NextZone", w.waiting as "Waiting", l.reason as "Reason"
+                   m.held_at as "HeldAt", m.held_zone as "HeldZone", m.next_at as "NextAt", m.next_zone as "NextZone", m.waiting as "Waiting", m.reason as "Reason"
             from owners o
-            left join lateral (select m.starts_at, m.timezone from access.meetings m
-              where (m.team_id = o.team_id or m.group_id = o.group_id) and m.status = 'held' order by m.starts_at desc limit 1) h on true
-            left join lateral (select m.starts_at, m.timezone from access.meetings m
-              where (m.team_id = o.team_id or m.group_id = o.group_id) and m.status = 'planned' and m.starts_at + make_interval(mins => m.length_minutes) > {now}
-              order by m.starts_at limit 1) n on true
-            cross join lateral (select count(*)::int as waiting from access.meetings m
-              where (m.team_id = o.team_id or m.group_id = o.group_id) and m.status = 'planned' and m.starts_at + make_interval(mins => m.length_minutes) <= {now}) w
-            left join lateral (select case when m.status = 'cancelled' then m.cancel_reason::text end as reason from access.meetings m
-              where (m.team_id = o.team_id or m.group_id = o.group_id) and m.starts_at <= {now} order by m.starts_at desc, m.id desc limit 1) l on true
+            cross join lateral (
+              select max(x.starts_at) filter (where x.status = 'held') as held_at,
+                     (array_agg(x.timezone::text order by x.starts_at desc) filter (where x.status = 'held'))[1] as held_zone,
+                     min(x.starts_at) filter (where x.status = 'planned' and x.ends_at > {now}) as next_at,
+                     (array_agg(x.timezone::text order by x.starts_at) filter (where x.status = 'planned' and x.ends_at > {now}))[1] as next_zone,
+                     (count(*) filter (where x.status = 'planned' and x.ends_at <= {now}))::int as waiting,
+                     (array_agg(case when x.status = 'cancelled' then x.cancel_reason::text end order by x.starts_at desc, x.id desc) filter (where x.starts_at <= {now}))[1] as reason
+              from (select m.*, m.starts_at + make_interval(mins => m.length_minutes) as ends_at from access.meetings m where m.team_id = o.team_id
+                    union all
+                    select m.*, m.starts_at + make_interval(mins => m.length_minutes) from access.meetings m where m.group_id = o.group_id) x) m
             where (({teamId}::int is null and {groupId}::int is null) or o.team_id = {teamId} or o.group_id = {groupId})
             order by o.kind, o.id
             limit {MaxOwners}
