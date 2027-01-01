@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Routing;
 using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Identity.Api.Domain;
+using Tsr.Platform.Api;
 using Tsr.Shared.Api;
 
 namespace Tsr.Identity.Api.Features.ConnectRequestGet;
 
-// Slice: GET /connected-apps/requests/{id} -> {app, changes, feedback}: the name the Allow page shows (REP-R83), and for a super admin that the app would make changes (REP-R181) and read and answer feedback (REP-R203). A member; 404 while the connector is off (before the sign-in),
+// Slice: GET /connected-apps/requests/{id} -> {app, changes, feedback}: the name the Allow page shows (REP-R83), and for a super admin that the app would make changes (REP-R181),
+// and for somebody who may review feedback that they can let it read and answer it (REP-R203). A member; 404 while the connector is off (before the sign-in),
 // 404 for a request that is unknown, answered, over (10 minutes) or of an app since taken off the list; 403 for a member who may not connect.
 
 internal static class ConnectRequestGetSlice
@@ -34,7 +36,8 @@ internal static class ConnectRequestGetSlice
             return Problem.Forbidden();
         }
 
-        var superAdmin = await permissions.IsSuperAdminAsync(caller, ct);
-        return Results.Json(new ConnectorAnswers.RequestingApp(ConnectedAppTitles.Of(app), superAdmin, superAdmin), IdentityJson.Answers.RequestingApp);
+        var changes = await permissions.IsSuperAdminAsync(caller, ct);
+        var feedback = await FeedbackChanges.MayAsync(permissions, caller, ct);
+        return Results.Json(new ConnectorAnswers.RequestingApp(ConnectedAppTitles.Of(app), changes, feedback), IdentityJson.Answers.RequestingApp);
     }
 }

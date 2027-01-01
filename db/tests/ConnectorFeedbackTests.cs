@@ -109,12 +109,11 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
-    public async Task TC_REP_R195_02_a_CC_admin_and_a_connection_with_changes_only_have_neither_tool()
+    public async Task TC_REP_R195_02_a_super_admin_who_did_not_tick_the_box_has_neither_tool()
     {
         await FeedbackWorldAsync();
         reviewing.Remove(Super);
         changing.Add(GentsAdmin);
-        reviewing.Add(GentsAdmin);
 
         Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo((string[])[.. Tools, .. ChangeToolNames]));
         Assert.That(await ToolNamesAsync(GentsAdmin), Is.EquivalentTo(Tools));
@@ -123,6 +122,59 @@ public sealed partial class ConnectorTests
             Assert.That(await RefusalAsync(Super, tool), Is.EqualTo("Unknown tool: " + tool));
             Assert.That(await RefusalAsync(GentsAdmin, tool), Is.EqualTo("Unknown tool: " + tool));
         }
+    }
+
+    // A member who is no super admin, given the review of feedback by name, who ticked the box.
+    private async Task ReviewerByGrantAsync()
+    {
+        await GiveAsync(Coordinator, "feedback:review:all");
+        allowing[Coordinator] = """{"feedback":true}""";
+    }
+
+    [Test]
+    public async Task TC_REP_R195_02_a_named_grant_with_a_ticked_box_has_the_feedback_tools_and_no_team_tool()
+    {
+        await FeedbackWorldAsync();
+        await ReviewerByGrantAsync();
+        var item = await ItemAsync();
+
+        Assert.That(await ToolNamesAsync(Coordinator), Is.EquivalentTo((string[])[.. Tools, .. FeedbackToolNames, "make_change"]));
+        var team = ChangesOf("open_team", """{"name":"New","gender":1}""");
+        Assert.That(await RefusalAsync(Coordinator, "propose_team_changes", team), Is.EqualTo("Unknown tool: propose_team_changes"));
+        var proposal = await AnswerAsync(Coordinator, "propose_feedback_changes", ChangesOf("close_feedback", Id(item)));
+        var made = await AnswerAsync(Coordinator, "make_change", $$"""{"proposal":{{proposal["proposal"]}}}""");
+
+        Assert.That((bool)made["made"]!, Is.True);
+        Assert.That(await SentAsync(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TC_REP_R203_01_a_grant_taken_away_between_proposal_and_make_change_refuses_it()
+    {
+        await FeedbackWorldAsync();
+        await ReviewerByGrantAsync();
+        var item = await ItemAsync();
+        var proposal = await AnswerAsync(Coordinator, "propose_feedback_changes", ChangesOf("close_feedback", Id(item)));
+        var before = await FeedbackWrittenAsync();
+        await TestDatabase.ExecuteAsync("delete from access.user_permissions where permission = 'feedback:review:all'");
+
+        var refused = await RefusalAsync(Coordinator, "make_change", $$"""{"proposal":{{proposal["proposal"]}}}""");
+
+        Assert.That(refused, Is.EqualTo("Unknown tool: make_change"));
+        Assert.That(await FeedbackWrittenAsync(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task TC_REP_R203_01_a_proposal_of_teams_needs_the_consent_and_role_of_teams()
+    {
+        await FeedbackWorldAsync();
+        var proposal = await ProposedAsync("open_team", """{"name":"New","gender":1}""");
+        var make = $$"""{"proposal":{{proposal["proposal"]}}}""";
+        allowing[Super] = """{"feedback":true}""";
+        keys.Remove(Super);
+
+        Assert.That(await RefusalAsync(Super, "make_change", make), Is.EqualTo("There is no such proposal"));
+        Assert.That(await MembershipTestKit.CountAsync("access.teams"), Is.Zero);
     }
 
     // ---- the rules of the screen ----
@@ -457,10 +509,11 @@ public sealed partial class ConnectorTests
     // ---- the consent ----
 
     [TestCase(Super, """{"changes":true}""", false)]
-    [TestCase(Super, """{"feedback":true}""", false)]
-    [TestCase(GentsAdmin, """{"changes":true,"feedback":true}""", false)]
+    [TestCase(Super, """{"feedback":true}""", true)]
     [TestCase(Super, """{"changes":true,"feedback":true}""", true)]
-    public async Task TC_REP_R203_01_only_a_super_admins_Allow_of_changes_and_feedback_allows_feedback(int person, string allow, bool allowed)
+    [TestCase(GentsAdmin, """{"feedback":true}""", false)]
+    [TestCase(GentsAdmin, """{"changes":true,"feedback":true}""", false)]
+    public async Task TC_REP_R203_01_only_a_ticked_box_of_somebody_who_may_review_allows_feedback(int person, string allow, bool allowed)
     {
         await FeedbackWorldAsync();
         allowing[person] = allow;
@@ -486,10 +539,13 @@ public sealed partial class ConnectorTests
         Assert.That(await ProposalsAsync("made_at is null and replaced_at is null"), Is.EqualTo(1));
     }
 
-    [TestCase(Super, true)]
-    [TestCase(GentsAdmin, false)]
-    public async Task TC_REP_R203_02_the_Allow_page_is_told_whether_the_app_would_read_and_answer_feedback(int person, bool feedback)
+    [TestCase(Super, true, true)]
+    [TestCase(GentsAdmin, false, false)]
+    [TestCase(Coordinator, false, true)]
+    public async Task TC_REP_R203_02_the_Allow_page_is_told_whether_to_offer_the_box(int person, bool changes, bool feedback)
     {
+        await FeedbackWorldAsync();
+        await GiveAsync(Coordinator, "feedback:review:all");
         using var client = connector.CreateClient(new() { AllowAutoRedirect = false });
         var request = await AskAsync(client);
         using var asked = new HttpRequestMessage(HttpMethod.Get, "/connected-apps/requests/" + request);
@@ -500,7 +556,8 @@ public sealed partial class ConnectorTests
 
         using var response = await client.SendAsync(asked);
 
-        Assert.That((bool)JsonNode.Parse(await response.Content.ReadAsStringAsync())!["feedback"]!, Is.EqualTo(feedback));
+        var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        Assert.That(((bool)answer["changes"]!, (bool)answer["feedback"]!), Is.EqualTo((changes, feedback)));
     }
 
     // ---- all or none, and the account deletion ----

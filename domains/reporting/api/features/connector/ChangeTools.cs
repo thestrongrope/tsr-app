@@ -10,7 +10,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 /// <summary>
-/// The tools that change teams and answer feedback, for super admins (ConnectorSlice lists them to nobody else). A proposal is the change made by the owning domain's command (access,
+/// The tools that change teams, for super admins, and that answer feedback, for those who may review it (ConnectorSlice lists them to nobody else). A proposal is the change made by the owning domain's command (access,
 /// or platform for feedback) and undone; making it makes it again and commits only when it says the same lines, within ten minutes. The record of a made change is the proposal's own
 /// row (platform), in the same transaction.
 /// </summary>
@@ -66,19 +66,13 @@ internal static class ChangeTools
             return ToolOutcome.Refused(bad);
         }
 
-        if (!await MayAnswerFeedbackAsync(call))
-        {
-            return ToolOutcome.Refused("You do not have permission to do that");
-        }
-
         var (json, rows) = await FeedbackChanges.ListAsync(Db(call), state == "all" ? null : state == "closed", member, offset, call.Ct);
         return new ToolOutcome(json, false, Rows: rows);
     }
 
     public static Task<ToolOutcome> ProposeTeamsAsync(ToolCall call) => ProposeAsync(call, TeamChanges.Actions);
 
-    public static async Task<ToolOutcome> ProposeFeedbackAsync(ToolCall call) =>
-        await MayAnswerFeedbackAsync(call) ? await ProposeAsync(call, FeedbackChanges.Actions) : ToolOutcome.Refused("You do not have permission to do that");
+    public static Task<ToolOutcome> ProposeFeedbackAsync(ToolCall call) => ProposeAsync(call, FeedbackChanges.Actions);
 
     private static async Task<ToolOutcome> ProposeAsync(ToolCall call, IReadOnlyList<string> actions)
     {
@@ -131,12 +125,12 @@ internal static class ChangeTools
         }
 
         // Asked before the transaction, so that one connection is held at a time.
-        var answersFeedback = call.Context.ConnectionAllowsFeedback() && await MayAnswerFeedbackAsync(call);
+        var allowed = await ConnectorSlice.AllowedAsync(call.Context, call.Caller, call.Ct);
         await using var tx = await Db(call).BeginAsync(call.Ct);
         await ConnectedChanges.HoldAsync(tx, call.Ct);
         var proposal = await ConnectedChanges.LockAsync(tx, id, call.Caller.UserId, call.Context.GetConnectedApp()!, call.Ct);
-        // A proposal belongs to a person and an app: another connection of theirs may not have been allowed feedback.
-        if (proposal is not null && FeedbackChanges.Actions.Contains(proposal.Action) && !answersFeedback)
+        // A proposal belongs to a person and an app: this connection, and the person now, must be allowed what it changes.
+        if (proposal is not null && !(FeedbackChanges.Actions.Contains(proposal.Action) ? allowed.Feedback : allowed.Teams))
         {
             proposal = null;
         }
@@ -191,9 +185,6 @@ internal static class ChangeTools
         TeamChangeAsk[] asked = [.. changes.EnumerateArray().Select(c => new TeamChangeAsk(action, c))];
         return await TeamChanges.PreviewOrMakeAsync(tx, Clock(call), call.Caller, asked, call.Ct);
     }
-
-    private static Task<bool> MayAnswerFeedbackAsync(ToolCall call) =>
-        FeedbackChanges.MayAsync(call.Context.RequestServices.GetRequiredService<Permissions>(), call.Caller, call.Ct);
 
     // Said of what would be sent, or was: a change of teams sends nothing.
     private static string Notice(ChangeResult result) => result.Messages switch

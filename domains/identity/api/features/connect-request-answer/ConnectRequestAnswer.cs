@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Npgsql;
 using Tsr.Access.Api;
 using Tsr.Identity.Api.Domain;
+using Tsr.Platform.Api;
 using Tsr.Shared.Api;
 
 namespace Tsr.Identity.Api.Features.ConnectRequestAnswer;
@@ -12,7 +13,7 @@ namespace Tsr.Identity.Api.Features.ConnectRequestAnswer;
 // Slice: POST /connected-apps/requests/{id}/allow and /refuse -> {redirect}: the answer of the person on the Allow page. A request is answered once.
 // Allow (403 for a member who may not connect) makes the connection and its code, which lasts 60 seconds and belongs to this member; refuse sends the app access_denied.
 // Allow takes an optional body {changes: true}: only then, and only for a super admin, may the connection make changes (REP-R181). A page that sends nothing leaves the app reading only.
-// Feedback needs {feedback: true} as well (REP-R203): an older page says the app cannot send messages and sends {changes: true} alone.
+// Feedback has its own consent (REP-R203): {feedback: true}, from somebody who may review feedback (feedback:review), with or without changes. An older page sends {changes: true} alone.
 
 internal static class ConnectRequestAnswerSlice
 {
@@ -48,7 +49,7 @@ internal static class ConnectRequestAnswerSlice
         }
 
         var changes = body!.Get("changes").ValueKind == JsonValueKind.True && await permissions.IsSuperAdminAsync(caller, ct);
-        var feedback = changes && body.Get("feedback").ValueKind == JsonValueKind.True;
+        var feedback = body.Get("feedback").ValueKind == JsonValueKind.True && await FeedbackChanges.MayAsync(permissions, caller, ct);
         var now = clock.GetUtcNow();
         await using var tx = await source.BeginAsync(ct);
         var request = await AppConnections.ConsumeRequestAsync(tx, id, Listed, now, ct);

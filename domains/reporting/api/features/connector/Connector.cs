@@ -19,7 +19,8 @@ using Tsr.Shared.Api;
 namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
-// identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change TSR are listed and found only when the connection allows changes and the caller is a super admin now; those of feedback need the consent to feedback as well.
+// identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change teams are listed and found only when the connection allows changes and the caller is a super admin now; those of feedback only when it allows feedback and
+// the caller may review it now (feedback:review); make_change when either holds.
 // Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
@@ -76,12 +77,22 @@ internal static partial class ConnectorSlice
         return new ListToolsResult { Tools = [.. tools.Select(ConnectorTools.Of)] };
     }
 
-    // The role is asked each time, so that the tools of changing stop at once when it is taken away (REP-R182).
+    /// <summary>
+    /// What the caller may do through this connection now: change teams, and read and answer feedback. Each needs its own consent and its own right, and the right is asked each time,
+    /// so that it stops at once when it is taken away (REP-R182).
+    /// </summary>
+    public static async Task<(bool Teams, bool Feedback)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
+    {
+        var permissions = context.RequestServices.GetRequiredService<Permissions>();
+        var teams = context.ConnectionAllowsChanges() && await permissions.IsSuperAdminAsync(caller, ct);
+        var feedback = context.ConnectionAllowsFeedback() && await FeedbackChanges.MayAsync(permissions, caller, ct);
+        return (teams, feedback);
+    }
+
     private static async Task<IEnumerable<ConnectorTool>> OfferedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
-        var services = context.RequestServices;
-        var changes = context.ConnectionAllowsChanges() && await services.GetRequiredService<Permissions>().IsSuperAdminAsync(caller, ct);
-        return ConnectorTools.For(changes, changes && context.ConnectionAllowsFeedback(), services.GetServices<ConnectorTool>());
+        var (teams, feedback) = await AllowedAsync(context, caller, ct);
+        return ConnectorTools.For(teams, feedback, context.RequestServices.GetServices<ConnectorTool>());
     }
 
     private static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken ct)

@@ -206,7 +206,7 @@ internal sealed class AppConnection
     /// <summary>When a super admin allowed this app to make changes as them; null and it only reads.</summary>
     public DateTimeOffset? ChangesAllowedAt { get; set; }
 
-    /// <summary>When they allowed it to read members' feedback and answer it as well; never set without <see cref="ChangesAllowedAt"/>.</summary>
+    /// <summary>When they allowed it to read members' feedback and answer it; a consent of its own, beside <see cref="ChangesAllowedAt"/>.</summary>
     public DateTimeOffset? FeedbackAllowedAt { get; set; }
 }
 
