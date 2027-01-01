@@ -209,6 +209,7 @@ class McqText extends McqContent {
     required this.code,
     required this.state,
     required this.version,
+    this.inUse = false,
     super.topic,
     super.subject,
     super.lesson,
@@ -220,6 +221,9 @@ class McqText extends McqContent {
   final String code;
   final String state;
   final int version;
+
+  /// Classes are offered this text, maybe in an older wording than this draft.
+  final bool inUse;
 
   McqContent get content => McqContent(
     topic: topic,
@@ -267,6 +271,7 @@ class McqSet {
       code: _text(json['code']),
       state: _text(json['state']),
       version: _int(json['version']),
+      inUse: json['inUse'] == true,
       topic: content.topic,
       subject: content.subject,
       lesson: content.lesson,

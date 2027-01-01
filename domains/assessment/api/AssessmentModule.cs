@@ -54,6 +54,7 @@ using Tsr.Assessment.Api.Features.StandardMcqSet;
 using Tsr.Assessment.Api.Features.StandardMcqSetCreate;
 using Tsr.Assessment.Api.Features.StandardMcqTextSave;
 using Tsr.Assessment.Api.Features.StandardMcqTextApprove;
+using Tsr.Assessment.Api.Features.StandardMcqTextWithdraw;
 using Tsr.Assessment.Api.Features.StandardMcqTextHistory;
 using Tsr.Assessment.Api.Features.StandardMcqPaste;
 using Tsr.Assessment.Api.Features.StandardMcqSheetGone;
@@ -143,6 +144,7 @@ public static class AssessmentModule
         routes.MapStandardMcqSetCreate();
         routes.MapStandardMcqTextSave();
         routes.MapStandardMcqTextApprove();
+        routes.MapStandardMcqTextWithdraw();
         routes.MapStandardMcqTextHistory();
         routes.MapStandardMcqPaste();
         routes.MapStandardMcqSheetGone();

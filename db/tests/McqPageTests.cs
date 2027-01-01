@@ -180,6 +180,7 @@ public sealed class McqPageTests
     [TestCase("PUT", "/standard-mcqs/sets/1/texts/en")]
     [TestCase("POST", "/standard-mcqs/sets/1/texts/en/approve")]
     [TestCase("GET", "/standard-mcqs/sets/1/texts/en/history")]
+    [TestCase("POST", "/standard-mcqs/sets/1/texts/en/withdraw")]
     [TestCase("POST", "/standard-mcqs/paste")]
     public async Task TC_MCQT_R9_02_Without_the_permission_every_route_is_refused(string method, string path)
     {
@@ -521,6 +522,101 @@ public sealed class McqPageTests
         Assert.That(await CountAsync("assessment.standard_mcqs"), Is.EqualTo(4));
         Assert.That(await CountAsync("assessment.standard_mcq_questions", "question = 'Gone' and deleted_at is not null"), Is.EqualTo(1));
         Assert.That(await CountAsync("assessment.standard_mcq_questions", "question = 'Q1'"), Is.EqualTo(1));
+    }
+
+    private const string NotInUse = "This MCQ is not in use.";
+
+    private Task<MembershipTestKit.Reply> Withdraw(int id, string language, int version) =>
+        Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/{language}/withdraw", $$"""{"version":{{version}}}""");
+
+    private async Task<bool> InUseAsync(int id, string language) =>
+        JsonNode.Parse((await Send(HttpMethod.Get, $"/standard-mcqs/sets/{id}")).Body)!["texts"]!.AsArray()
+            .Single(t => t!["language"]!.GetValue<string>() == language)!["inUse"]!.GetValue<bool>();
+
+    private async Task ApproveAsync(int id, string language, int version)
+    {
+        var reply = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/{language}/approve", $$"""{"version":{{version}}}""");
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+    }
+
+    [Test]
+    public async Task TC_MCQT_R22_01_A_text_taken_out_of_use_is_offered_to_no_class_and_nothing_else_changes()
+    {
+        var id = await CreateAsync();
+        await ApproveAsync(id, "en", 1);
+        await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/ur", Text(0, "Ek"));
+        await ApproveAsync(id, "ur", 1);
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, class_id, topic, name, mcq_code, code, restrict_to_class, created_by) values (1, 1, 'Aqaed', 'copy', 'EN-T-AA-01', 'keepcopy1', 1, 1); "
+            + "insert into assessment.spot_quiz_questions (spot_quiz_id, question, option1, answer) values (1, 'Q1', 'A1', 1); truncate platform.outbox");
+
+        var stale = await Withdraw(id, "en", 9);
+        var reply = await Withdraw(id, "en", 1);
+        var again = await Withdraw(id, "en", 1);
+
+        Refused(stale, HttpStatusCode.Conflict, Stale);
+        Assert.That(reply.Body, Is.EqualTo("""{"version":1,"state":"draft"}"""));
+        Refused(again, HttpStatusCode.Conflict, NotInUse);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "language_id = 1"), Is.Zero);
+        Assert.That(await CountAsync("assessment.standard_mcq_questions", "mcq_code = 'EN-T-AA-01'"), Is.Zero);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "language_id = 2"), Is.EqualTo(2), "the other language stays in use");
+        Assert.That(await CountAsync("assessment.standard_mcq_questions", "mcq_code = 'UR-T-AA-01'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.spot_quizzes", "mcq_code = 'EN-T-AA-01'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.spot_quiz_questions"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_texts", "language = 'en' and state = 'draft'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.mcq_text_history", $"action = 'withdrawn' and language = 'en' and by_token = {Editor} and at is not null"), Is.EqualTo(1));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'assessment.standard_mcqs_updated'"), Is.EqualTo(2));
+        Assert.That(await InUseAsync(id, "en"), Is.False);
+        Assert.That(await InUseAsync(id, "ur"), Is.True);
+
+        await ApproveAsync(id, "en", 1);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "language_id = 1"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task A_text_edited_after_it_was_put_in_use_can_still_be_taken_out_of_use()
+    {
+        var id = await CreateAsync();
+        await ApproveAsync(id, "en", 1);
+        await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", Text(1, "Two"));
+        Assert.That(await InUseAsync(id, "en"), Is.True, "the older wording is still offered");
+
+        var reply = await Withdraw(id, "en", 2);
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("assessment.standard_mcqs"), Is.Zero);
+        Assert.That(await CountAsync("assessment.mcq_texts", "name = 'Two' and state = 'draft' and version = 2"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task A_text_never_put_in_use_does_not_take_an_old_Gujarati_MCQ_of_its_code_out_of_use()
+    {
+        var id = await CreateAsync();
+        await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", Text(0));
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.mcq_archive (code, level_id, headings, questions) values ('GU-T-AA-01', 2, '[]', '[]'); "
+            + "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name) values ('GU-T-AA-01', 3, 2, 't', 's', '1', 'old'); "
+            + "insert into assessment.standard_mcq_questions (mcq_code, question, answer, option1) values ('GU-T-AA-01', 'q', 'a', 'b')");
+
+        Assert.That(await InUseAsync(id, "gu"), Is.False);
+        Refused(await Withdraw(id, "gu", 1), HttpStatusCode.Conflict, NotInUse);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "name = 'old'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.standard_mcq_questions"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Taking_out_of_use_keeps_the_questions_another_language_has_under_the_same_code()
+    {
+        var id = await CreateAsync();
+        await ApproveAsync(id, "en", 1);
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name) values ('EN-T-AA-01', 3, 2, 't', 's', '1', 'shared')");
+
+        var reply = await Withdraw(id, "en", 1);
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("assessment.standard_mcqs", "name = 'shared'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("assessment.standard_mcq_questions"), Is.EqualTo(1));
     }
 
     [TestCase("topic=%00")]

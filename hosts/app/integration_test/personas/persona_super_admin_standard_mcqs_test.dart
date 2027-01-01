@@ -13,6 +13,8 @@ import '../screens/admin_surface_screen.dart';
 /// narrow one. TC-MCQT-R9-01: a lesson is added, put in use, changed, put in
 /// use again, and then offered to a class of its level. TC-MCQT-R24-01: a
 /// paste preview names the new level and the number of questions now and after.
+/// TC-MCQT-R22-01: the new lesson is taken out of use and the class is no longer
+/// offered it.
 /// Data: db/synthetic/patrol-standard-mcqs.sql.
 void main() {
   patrolAppTest('super admin writes a standard MCQ and a class is offered it', (
@@ -98,6 +100,20 @@ void main() {
     // A class of the level is offered it.
     await pushRoute($, '/classes/9740001/mcq/manage/standard');
     await $('Patrol added lesson - Changed').scrollTo();
+    await _back($);
+
+    // Taken out of use, it is offered no more.
+    await _search($, 'ZZ-PAGE-NEW');
+    await $('ZZ-PAGE-NEW · Changed').tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-withdraw-en')).scrollTo().tap();
+    await $(const Key('mcq-withdraw-confirm')).tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $('English · Draft').waitUntilVisible();
+    await pushRoute($, '/classes/9740001/mcq/manage/standard');
+    // The seeded lesson shows that the list is there; the withdrawn one is not.
+    await $('Patrol page lesson - One').scrollTo();
+    expect($('Patrol added lesson - Changed'), findsNothing);
   });
 }
 

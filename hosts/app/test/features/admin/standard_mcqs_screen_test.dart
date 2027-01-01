@@ -39,6 +39,7 @@ class _FakeRepository implements StandardMcqsRepository {
   final filters = <McqFilter>[];
   Object? refusal;
   Object? pasteRefusal;
+  McqText? urdu;
   Map<String, int>? sentVersions;
   List<McqHistoryEntry> levelEntries = const [];
   McqContent? saved;
@@ -61,7 +62,7 @@ class _FakeRepository implements StandardMcqsRepository {
     levels: const [2],
     texts: [
       _text(McqLanguage.english, 'English question', 'English right'),
-      _text(McqLanguage.urdu, 'Urdu sawal', 'Urdu jawab'),
+      urdu ?? _text(McqLanguage.urdu, 'Urdu sawal', 'Urdu jawab'),
     ],
   );
 
@@ -86,6 +87,12 @@ class _FakeRepository implements StandardMcqsRepository {
   @override
   Future<void> approve(int id, McqLanguage language, int version) async {
     calls.add('approve $id ${language.id} $version');
+    if (refusal case final e?) throw e;
+  }
+
+  @override
+  Future<void> withdraw(int id, McqLanguage language, int version) async {
+    calls.add('withdraw $id ${language.id} $version');
     if (refusal case final e?) throw e;
   }
 
@@ -430,5 +437,69 @@ void main() {
 
     expect(find.text('Level Abuzar added by Page Editor'), findsOne);
     expect(find.textContaining('first text'), findsNothing);
+  });
+
+  McqText urduText({required String state, required bool inUse}) => McqText(
+    language: McqLanguage.urdu,
+    code: 'UR-T-1',
+    state: state,
+    version: 5,
+    inUse: inUse,
+  );
+
+  testWidgets('taking out of use is offered only where something is in use', (
+    tester,
+  ) async {
+    final repo = await _open(tester, wide: true);
+    repo.urdu = urduText(state: 'draft', inUse: false);
+    await _tap(tester, 'mcq-set-7');
+
+    expect(find.byKey(const Key('mcq-withdraw-ur')), findsNothing);
+    expect(find.text('An older wording is still in use.'), findsNothing);
+  });
+
+  testWidgets(
+    'a draft with an older wording in use says so and is taken out of use only '
+    'after a question',
+    (tester) async {
+      final repo = await _open(tester, wide: true);
+      repo.urdu = urduText(state: 'draft', inUse: true);
+      await _tap(tester, 'mcq-set-7');
+      expect(find.text('An older wording is still in use.'), findsOne);
+
+      await _tap(tester, 'mcq-withdraw-ur');
+      expect(
+        find.text(
+          'Take this MCQ out of use? Classes will no longer be offered it. '
+          'Classes that already have it keep it.',
+        ),
+        findsOne,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, isEmpty);
+
+      await _tap(tester, 'mcq-withdraw-ur');
+      await _tap(tester, 'mcq-withdraw-confirm');
+
+      expect(repo.calls, ['withdraw 7 ur 5']);
+    },
+  );
+
+  testWidgets('the history says a text was taken out of use', (tester) async {
+    final repo = await _open(tester, wide: true);
+    repo.levelEntries = [
+      McqHistoryEntry(
+        at: DateTime.utc(2027, 1, 2, 11),
+        by: 'Page Editor',
+        action: 'withdrawn',
+        before: const McqContent(),
+      ),
+    ];
+    await _tap(tester, 'mcq-set-7');
+
+    await _tap(tester, 'mcq-history-en');
+
+    expect(find.text('Taken out of use by Page Editor'), findsOne);
   });
 }

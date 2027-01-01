@@ -21,8 +21,6 @@ internal static class StandardMcqTextApproveSlice
 
     internal sealed record Body(int Version, string State);
 
-    internal sealed record Updated(int LanguageId, int LevelId, int Quizzes);
-
     public static IEndpointRouteBuilder MapStandardMcqTextApprove(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/standard-mcqs/sets/{id}/texts/{language}/approve", HandleAsync).RequireMember(createsMember: true);
@@ -84,10 +82,7 @@ internal static class StandardMcqTextApproveSlice
             $"update assessment.mcq_texts set state = {McqStore.InUse}, approved_by = {caller.Token}, approved_at = {at} where set_id = {set.Id} and language = {of.Id}::citext",
             ct);
         await McqStore.HistoryAsync(tx, set.Id, of.Id, "approved", text, caller.Token, at, ct);
-        foreach (var level in set.Levels)
-        {
-            await Outbox.WriteAsync(tx, "assessment.standard_mcqs_updated", new Updated(of.LanguageId, level, 1), AssessmentJson.Default.Updated, clock, ct);
-        }
+        await McqStore.AnnounceAsync(tx, of, set.Levels, clock, ct);
 
         await tx.CommitAsync(ct);
         return Results.Json(new Body(text.Version, McqStore.InUse), AssessmentJson.Answers.StandardMcqApproved);

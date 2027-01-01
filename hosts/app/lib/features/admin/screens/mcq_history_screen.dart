@@ -33,6 +33,7 @@ class _McqHistoryScreenState extends ConsumerState<McqHistoryScreen> {
   static String _what(String action) => switch (action) {
     'approved' => 'Put in use',
     'saved' => 'Saved',
+    'withdrawn' => 'Taken out of use',
     _ => 'Level ${action.replaceFirst('level:', '')} added',
   };
 

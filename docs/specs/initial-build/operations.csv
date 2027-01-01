@@ -302,6 +302,7 @@ GET,/standard-mcqs/sets/{id},assessment,create,built
 POST,/standard-mcqs/sets,assessment,create,built
 PUT,/standard-mcqs/sets/{id}/texts/{language},assessment,create,built
 POST,/standard-mcqs/sets/{id}/texts/{language}/approve,assessment,create,built
+POST,/standard-mcqs/sets/{id}/texts/{language}/withdraw,assessment,create,built
 GET,/standard-mcqs/sets/{id}/texts/{language}/history,assessment,create,built
 POST,/standard-mcqs/paste,assessment,create,built
 GET,/admin/teachers,classes,create,built

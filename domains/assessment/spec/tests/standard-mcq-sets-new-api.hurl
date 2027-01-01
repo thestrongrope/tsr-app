@@ -88,6 +88,41 @@ jsonpath "$.sets[0].en" == "in_use"
 jsonpath "$.sets[0].ur" == "draft"
 jsonpath "$.levels" count == 3
 
+# Taking out of use (MCQT-R22): only with the permission, only what is in use, at the version read
+POST {{base_url}}/standard-mcqs/sets/{{set_id}}/texts/en/withdraw
+Authorization: {{auth_sheets_revoked}}
+Content-Type: application/json
+{"version": 1}
+HTTP 403
+
+POST {{base_url}}/standard-mcqs/sets/{{set_id}}/texts/ur/withdraw
+Authorization: {{auth_sheets_mcq}}
+Content-Type: application/json
+{"version": 1}
+HTTP 409
+[Asserts]
+jsonpath "$.detail" == "This MCQ is not in use."
+
+POST {{base_url}}/standard-mcqs/sets/{{set_id}}/texts/en/withdraw
+Authorization: {{auth_sheets_mcq}}
+Content-Type: application/json
+{"version": 9}
+HTTP 409
+
+POST {{base_url}}/standard-mcqs/sets/{{set_id}}/texts/en/withdraw
+Authorization: {{auth_sheets_mcq}}
+Content-Type: application/json
+{"version": 1}
+HTTP 200
+[Asserts]
+jsonpath "$.state" == "draft"
+
+GET {{base_url}}/standard-mcqs/sets/{{set_id}}
+Authorization: {{auth_sheets_mcq}}
+HTTP 200
+[Asserts]
+jsonpath "$.texts[0].inUse" == false
+
 GET {{base_url}}/standard-mcqs/sets/0
 Authorization: {{auth_sheets_mcq}}
 HTTP 404

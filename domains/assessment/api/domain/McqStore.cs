@@ -5,6 +5,9 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Domain;
 
 /// <summary>A lesson: its code without the language letters and the levels it is offered to.</summary>
+/// <summary>The payload of assessment.standard_mcqs_updated.</summary>
+internal sealed record McqUpdated(int LanguageId, int LevelId, int Quizzes);
+
 internal sealed record McqSet(int Id, string Code, int[] Levels, int SortOrder);
 
 /// <summary>A lesson's text in one language, as stored.</summary>
@@ -18,6 +21,29 @@ internal static class McqStore
 {
     public const string Draft = "draft";
     public const string InUse = "in_use";
+
+    /// <summary>Tells lists and search that the standard MCQs of these levels in one language changed, one event for each level.</summary>
+    public static async Task AnnounceAsync(DbTx tx, McqLanguage language, IEnumerable<int> levels, TimeProvider clock, CancellationToken ct)
+    {
+        foreach (var level in levels)
+        {
+            await Outbox.WriteAsync(tx, "assessment.standard_mcqs_updated", new McqUpdated(language.LanguageId, level, 1), AssessmentJson.Default.McqUpdated, clock, ct);
+        }
+    }
+
+    /// <summary>
+    /// Whether classes are offered the text of this code and language, in whatever wording: the tables in use hold it. An old Gujarati MCQ that is
+    /// not archived is not the text of that code: it was never put in use from the page.
+    /// </summary>
+    public static async Task<bool> IsInUseAsync(DbTx tx, string code, McqLanguage language, CancellationToken ct) => (await tx.ListAsync(
+        $"""
+        select code::text as "Code" from assessment.standard_mcqs
+        where code = {code}::citext and language_id = {language.LanguageId} and deleted_at is null
+          and ({language.LanguageId} <> 3 or not exists (select 1 from assessment.mcq_archive a where a.code = {code}::citext and a.archived_at is null))
+        limit 1
+        """,
+        row => row.Text("Code"),
+        ct)).Count > 0;
 
     public static IResult NotFound() => Problem.Detail(StatusCodes.Status404NotFound, "Standard MCQ not found");
 

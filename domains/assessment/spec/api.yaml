@@ -275,7 +275,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{id, code, levels, texts: [{language: en|ur|gu, code, topic, subject, lesson, name, questions, state, version}]}"
+          description: "{id, code, levels, texts: [{language: en|ur|gu, code, topic, subject, lesson, name, questions, state, version, inUse: classes are offered it, maybe in an older wording}]}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
@@ -311,6 +311,35 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets/{id}/texts/{language}/withdraw:
+    post:
+      operationId: standardMcqTextWithdraw
+      summary: Take a text out of use
+      description: |
+        Permission standard-mcqs:update (401, 403). The MCQ leaves the standard MCQs of that language, at every level, and the text becomes a draft; a draft edited after it was put in use can be taken out too. A text that is not in use is 409 "This MCQ is not in use.". Class copies, the other languages and the archive are not touched. Under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-withdraw/StandardMcqTextWithdraw.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: language, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: {type: integer}
+      responses:
+        "200":
+          description: "{version, state: draft}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
   /standard-mcqs/sets/{id}/texts/{language}/approve:
     post:
@@ -353,7 +382,7 @@ paths:
         - {name: language, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{history: [{at, by, action: "saved|approved|level:<name>", before: {topic, subject, lesson, name, questions, state, version} or null}]}"
+          description: "{history: [{at, by, action: "saved|approved|withdrawn|level:<name>", before: {topic, subject, lesson, name, questions, state, version} or null}]}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}

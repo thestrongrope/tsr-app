@@ -10,12 +10,13 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.StandardMcqSet;
 
 // Slice: GET /standard-mcqs/sets/{id} -> one lesson with its texts (English, Roman Urdu, Gujarati; only those written). Contract: spec/api.yaml.
+// inUse: classes are offered the text, which may be an older wording than the draft shown.
 // Order: standard-mcqs:update (401, 403), the lesson (404 "Standard MCQ not found"). Reads only.
 
 internal static class StandardMcqSetSlice
 {
     internal sealed record Text(
-        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version);
+        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version, bool InUse);
 
     internal sealed record Body(int Id, string Code, int[] Levels, IReadOnlyList<Text> Texts);
 
@@ -46,9 +47,14 @@ internal static class StandardMcqSetSlice
             return McqStore.NotFound();
         }
 
-        var texts = (await McqStore.TextsAsync(tx, setId, ct))
-            .Select(t => new Text(t.Language, t.Code, t.Content.Topic!, t.Content.Subject!, t.Content.Lesson!, t.Content.Name!, t.Content.Questions!, t.State, t.Version))
-            .ToList();
+        var texts = new List<Text>();
+        foreach (var t in await McqStore.TextsAsync(tx, setId, ct))
+        {
+            var inUse = await McqStore.IsInUseAsync(tx, t.Code, McqLanguage.Of(t.Language)!, ct);
+            var words = t.Content;
+            texts.Add(new Text(t.Language, t.Code, words.Topic!, words.Subject!, words.Lesson!, words.Name!, words.Questions!, t.State, t.Version, inUse));
+        }
+
         return Results.Json(new Body(set.Id, set.Code, set.Levels, texts), AssessmentJson.Answers.StandardMcqSet);
     }
 }

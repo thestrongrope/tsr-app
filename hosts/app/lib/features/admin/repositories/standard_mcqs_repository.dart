@@ -63,6 +63,13 @@ class StandardMcqsRepository {
         data: {'version': version},
       );
 
+  /// Takes the text out of use: classes are no longer offered it.
+  Future<void> withdraw(int id, McqLanguage language, int version) =>
+      _apiClient.post<dynamic>(
+        '${_textPath(id, language)}/withdraw',
+        data: {'version': version},
+      );
+
   Future<List<McqHistoryEntry>> history(int id, McqLanguage language) async =>
       McqHistoryEntry.listFromJson(
         await _apiClient.get<dynamic>('${_textPath(id, language)}/history'),
