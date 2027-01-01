@@ -69,14 +69,14 @@ PUT {{base_url}}/admin/competitions/{{grand}}
 Authorization: {{auth_sheets_quiz}}
 {
   "version": 1, "title": "Synthetic Grand",
-  "registration_at": "2027-01-01T09:00:00+05:30", "ends_at": "2027-01-02T22:00:00+05:30", "leaves_home_at": "2027-01-05T00:00:00+05:30",
+  "registration_at": "2097-01-01T09:00:00+05:30", "ends_at": "2097-01-02T22:00:00+05:30", "leaves_home_at": "2097-01-05T00:00:00+05:30",
   "passing_percent": 80, "recent_winner_episodes": 2, "prizes": [{"label": "First", "winners": 1}], "excluded_countries": ["Cuba"], "minimum_episodes": null,
-  "episodes": [{"id": {{episode}}, "starts_at": "2027-01-02T21:00:00+05:30"}]
+  "episodes": [{"id": {{episode}}, "starts_at": "2097-01-02T21:00:00+05:30"}]
 }
 HTTP 200
 [Asserts]
 jsonpath "$.version" == 2
-jsonpath "$.ends_at" == "2027-01-02T22:00:00+05:30"
+jsonpath "$.ends_at" == "2097-01-02T22:00:00+05:30"
 jsonpath "$.excluded_countries[0]" == "Cuba"
 jsonpath "$.prizes[0].winners" == 1
 jsonpath "$.missing" count == 1
@@ -238,8 +238,8 @@ PUT {{base_url}}/admin/competitions/{{mega}}
 Authorization: {{auth_sheets_quiz}}
 {
   "version": 1, "title": "Synthetic Mega",
-  "passing_percent": 60, "recent_winner_episodes": 2, "ends_at": "2027-02-10T21:00:00+05:30", "minimum_episodes": 2,
-  "episodes": [{"starts_at": "2027-02-01T21:00:00+05:30"}, {"starts_at": "2027-02-02T21:00:00+05:30"}]
+  "passing_percent": 60, "recent_winner_episodes": 2, "ends_at": "2097-02-10T21:00:00+05:30", "minimum_episodes": 2,
+  "episodes": [{"starts_at": "2097-02-01T21:00:00+05:30"}, {"starts_at": "2097-02-02T21:00:00+05:30"}]
 }
 HTTP 200
 [Asserts]
