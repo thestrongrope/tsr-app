@@ -10,6 +10,7 @@ internal static class TeamInput
     private const string BadGender = "Choose Gents or Ladies.";
     private const string BadTeams = "team_ids must be a list of teams.";
     private const string BadPosition = "The position must be Coordinator, Data administrator or Member.";
+    private const string BadRhythm = "Choose weekly, fortnightly, monthly, when needed or does not meet.";
     private const string GuestToken = "The guest number is shared and cannot be in a team.";
 
     public static Outcome<string> Name(JsonBody body)
@@ -50,6 +51,13 @@ internal static class TeamInput
         var value = body.Get("position");
         var position = value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;
         return TeamRules.IsPosition(position) ? Outcome<string>.Ok(position) : Invalid<string>(BadPosition);
+    }
+
+    public static Outcome<string> Rhythm(JsonBody body)
+    {
+        var value = body.Get("rhythm");
+        var rhythm = value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;
+        return TeamRules.IsRhythm(rhythm) ? Outcome<string>.Ok(rhythm) : Invalid<string>(BadRhythm);
     }
 
     public static Outcome<int> Token(JsonBody body, string field = "token") => Number(body, field) switch

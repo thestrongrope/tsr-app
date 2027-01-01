@@ -163,6 +163,15 @@ class _GroupScreenState extends ConsumerState<GroupScreen> with BusyWrites {
     final lead = group.people.where((p) => p.lead).firstOrNull;
     return [
       Text(sideLabel(group.gender)),
+      RhythmLine(
+        rhythm: group.rhythm,
+        onChosen: busy
+            ? null
+            : (rhythm) => _send(
+                (r) => r.updateGroup(group.id, {'rhythm': rhythm.wire}),
+                'Saved',
+              ),
+      ),
       const SizedBox(height: AppTheme.spacingMD),
       Wrap(
         spacing: 8,

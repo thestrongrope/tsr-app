@@ -1,6 +1,6 @@
 /*
- * Fixture for the Patrol journeys of a member's own teams, groups and meetings (issue 200, persona_member_my_teams_test.dart and persona_coordinator_meetings_test.dart),
- * loaded by tools/patrol-lane.sh for those journeys only.
+ * Fixture for the Patrol journeys of a member's own teams, groups and meetings (issue 200, persona_member_my_teams_test.dart, persona_coordinator_meetings_test.dart and
+ * persona_super_admin_meetings_report_test.dart), loaded by tools/patrol-lane.sh for those journeys only.
  * Two invented gents teams and one group of them, made by the persona super admin. Reading Desk: the persona coordinator as its coordinator, the persona member as its data
  * administrator and the invented "Persona Link Member" as a member (the coordinator chooses a stand-in of these two). Writing Desk: the persona gents admin as its
  * coordinator and the persona member as a member who stands in for them, so sees the group. The group Patrol Circle is led by the persona coordinator. Finance is in no team.
@@ -48,3 +48,12 @@ WHERE g.name = 'Patrol Circle' AND t.name IN ('Patrol Reading Desk', 'Patrol Wri
 INSERT INTO access.team_stand_ins (team_id, coordinator_token, token, added_by)
 SELECT t.id, c.token, m.token, t.created_by FROM access.teams t, identity.users c, identity.users m
 WHERE t.name = 'Patrol Writing Desk' AND c.email = 'persona.gentsadmin@demo.invalid' AND m.email = 'persona.member@demo.invalid';
+
+-- A meeting of Writing Desk held 30 days ago: once HR sets it weekly, the report shows it overdue.
+INSERT INTO access.meetings (team_id, starts_at, timezone, length_minutes, status, created_by, recorded_by, recorded_at)
+SELECT t.id, now() - interval '30 days', 'Asia/Kolkata', 60, 'held', t.created_by, t.created_by, now() - interval '30 days'
+FROM access.teams t WHERE t.name = 'Patrol Writing Desk';
+
+INSERT INTO access.meeting_people (meeting_id, token, invited, mark, stands_in_for)
+SELECT m.id, u.token, 'uninvited', 'present', array[]::int[] FROM access.meetings m, access.teams t, identity.users u
+WHERE t.id = m.team_id AND t.name = 'Patrol Writing Desk' AND u.email = 'persona.coord@demo.invalid';

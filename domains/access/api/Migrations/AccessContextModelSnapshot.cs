@@ -491,6 +491,15 @@ namespace Tsr.Access.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("name");
 
+                    b.Property<string>("Rhythm")
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("rhythm");
+
+                    b.Property<DateTimeOffset?>("RhythmSetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rhythm_set_at");
+
                     b.HasKey("Id");
 
                     b.ToTable("teams", "access", t =>
@@ -500,6 +509,10 @@ namespace Tsr.Access.Api.Migrations
                             t.HasCheckConstraint("ck_teams_name_filled", "name <> ''");
 
                             t.HasCheckConstraint("ck_teams_name_length", "char_length(\"name\") <= 100");
+
+                            t.HasCheckConstraint("ck_teams_rhythm", "rhythm in ('weekly', 'fortnightly', 'monthly', 'when_needed', 'does_not_meet')");
+
+                            t.HasCheckConstraint("ck_teams_rhythm_length", "char_length(\"rhythm\") <= 20");
                         });
                 });
 
@@ -563,7 +576,7 @@ namespace Tsr.Access.Api.Migrations
 
                     b.ToTable("team_changes", "access", t =>
                         {
-                            t.HasCheckConstraint("ck_team_changes_change", "change in ('created', 'renamed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed', 'stand_in_set', 'stand_in_removed')");
+                            t.HasCheckConstraint("ck_team_changes_change", "change in ('created', 'renamed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed', 'stand_in_set', 'stand_in_removed', 'rhythm_changed')");
 
                             t.HasCheckConstraint("ck_team_changes_change_length", "char_length(\"change\") <= 20");
 
@@ -614,6 +627,15 @@ namespace Tsr.Access.Api.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("name");
 
+                    b.Property<string>("Rhythm")
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("rhythm");
+
+                    b.Property<DateTimeOffset?>("RhythmSetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rhythm_set_at");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LeadToken")
@@ -626,6 +648,10 @@ namespace Tsr.Access.Api.Migrations
                             t.HasCheckConstraint("ck_team_groups_name_filled", "name <> ''");
 
                             t.HasCheckConstraint("ck_team_groups_name_length", "char_length(\"name\") <= 100");
+
+                            t.HasCheckConstraint("ck_team_groups_rhythm", "rhythm in ('weekly', 'fortnightly', 'monthly', 'when_needed', 'does_not_meet')");
+
+                            t.HasCheckConstraint("ck_team_groups_rhythm_length", "char_length(\"rhythm\") <= 20");
                         });
                 });
 
@@ -688,7 +714,7 @@ namespace Tsr.Access.Api.Migrations
 
                     b.ToTable("team_group_changes", "access", t =>
                         {
-                            t.HasCheckConstraint("ck_team_group_changes_change", "change in ('created', 'renamed', 'team_added', 'team_removed', 'lead_set', 'lead_removed', 'closed')");
+                            t.HasCheckConstraint("ck_team_group_changes_change", "change in ('created', 'renamed', 'team_added', 'team_removed', 'lead_set', 'lead_removed', 'closed', 'rhythm_changed')");
 
                             t.HasCheckConstraint("ck_team_group_changes_change_length", "char_length(\"change\") <= 20");
 

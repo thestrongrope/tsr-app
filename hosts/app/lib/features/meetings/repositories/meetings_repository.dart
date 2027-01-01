@@ -3,8 +3,10 @@ import 'package:intl/intl.dart';
 
 import '../../../core/network/api_client.dart';
 import '../models/meeting.dart';
+import '../models/meeting_report.dart';
 
 const _path = '/me/meetings';
+const _reportPath = '/admin/meetings/report';
 
 /// The API calls of team meetings (issue 200). The server decides who may do
 /// each; every refusal carries its reason.
@@ -76,6 +78,16 @@ class MeetingsRepository {
 
   Future<void> removePerson(int id, int number) =>
       _apiClient.delete<dynamic>('$_path/$id/people/$number');
+
+  /// HR's report of every open team and group, in the server's order.
+  Future<MeetingReport> report() async =>
+      MeetingReport.fromJson(await _apiClient.get<dynamic>(_reportPath));
+
+  /// One team's or group's past meetings and shares.
+  Future<ReportDetail> reportOf(ReportKind kind, int id) async =>
+      ReportDetail.fromJson(
+        await _apiClient.get<dynamic>('$_reportPath/${kind.path}/$id'),
+      );
 
   Meeting _meeting(Object? body) =>
       Meeting.fromJson((body as Json)['meeting'] as Json);

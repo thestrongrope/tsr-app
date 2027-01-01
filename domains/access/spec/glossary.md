@@ -19,5 +19,6 @@
 | **Membership** | One person in one team. It ends (when, by whom); it is deleted only with the account. | `access.team_members` |
 | **Meeting** | One date of a team's or a group's meeting: `planned`, `held` or `cancelled`. A repeat writes its dates at once, under one series. | `access.meetings` |
 | **Invited** | Of a planned meeting: who the team or group has today (`by_team`), with those added (`by_hand`) and taken off by hand. Written down when recorded or cancelled; `uninvited` came without being invited. A guest of a meeting is one added by hand. | `access.meeting_people` |
+| **Rhythm** | How often HR says a team or group should meet: weekly, fortnightly, monthly, when needed, does not meet; or not set. **Overdue:** no held meeting for longer than it allows. | `access.teams.rhythm`, `team_groups.rhythm` |
 | **Represented** | A coordinator not present whose stand-in is. Worked out, never stored. | `MeetingViews` |
 | **Guest** | A user with token 0: holds nothing. | `Caller.Token == 0` |

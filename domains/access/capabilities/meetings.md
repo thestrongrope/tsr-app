@@ -1,14 +1,14 @@
 # Team meetings
 
-Owner domain: `access` · Status: partial (issue 200, release 3 part A: routes and app screens, not released; no report of overdue teams and groups)
+Owner domain: `access` · Status: partial (issue 200, release 3: part A, the meetings, and part B, the rhythm and the report of overdue teams and groups; not released)
 
 ## 1. Purpose
-A team or a group schedules its meetings, members see when and where the next one is, and whoever runs it records who came and what was agreed.
+A team or a group schedules its meetings, members see when and where the next one is, and whoever runs it records who came and what was agreed. HR sets how often each should meet and sees which are overdue.
 
 ## 2. Actors and scope
 - **Actors:** a team's coordinators and data administrators; a group's lead; the person named to lead a group's meeting; anybody invited.
-- **In scope:** scheduling once or repeated, changing, cancelling, guests, recording and correcting, the caller's own meetings, their screens and their place in the calendar, closing a team or group, account deletion.
-- **Out of scope:** reminders, action points, how often a team should meet and the report of overdue ones, HR's and the super admin's view.
+- **In scope:** scheduling once or repeated, changing, cancelling, guests, recording and correcting, the caller's own meetings, their screens and their place in the calendar, closing a team or group, account deletion; the rhythm, the report of overdue teams and groups and the shares of attendance.
+- **Out of scope:** reminders, action points, and reading another team's minutes from the report.
 
 ## 3. Requirements (current behaviour)
 DB = `db/tests/MeetingsTests*.cs`, unit = `domains/access/api/domain/MeetingRights.Tests.cs` and `Repeats.Tests.cs`, Hurl = `domains/access/spec/tests/meetings.hurl`; W = `hosts/app/test/features/meetings/`; CW = `hosts/app/test/features/event_calendar/meetings_in_calendar_test.dart`; Patrol = `hosts/app/integration_test/personas/persona_coordinator_meetings_test.dart` (written, not yet run); each test carries the id `TC-<requirement>`. The requirement numbers are those of issue 200.
@@ -43,6 +43,25 @@ DB = `db/tests/MeetingsTests*.cs`, unit = `domains/access/api/domain/MeetingRigh
 | TEAM-R75 | WHEN a meeting is cancelled THE system SHALL keep it in the calendar and lists, struck through and said as cancelled | Not removed unseen | Must | Test: CW `R75`, W `meeting_screen_test.dart` `R75` |
 | TEAM-R76 | WHILE the phone is offline THE system SHALL show the meetings of the calendar last saved (40 days back to 59 ahead of that fetch), and SHALL remove them from the phone at sign-out | Opens offline; shared phones | Must | Test: CW `R76` |
 
+### The rhythm and the report (part B)
+R = `db/tests/MeetingReportTests.cs`, RU = `domains/access/api/domain/MeetingReport.Tests.cs`, RH = `domains/access/spec/tests/admin-meetings-report.hurl`, CM = `db/tests/ConnectorMeetingTests.cs`; AW = `hosts/app/test/features/meetings/meeting_report_test.dart`; AP = `hosts/app/integration_test/personas/persona_super_admin_meetings_report_test.dart` (written, not yet run).
+
+| ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
+|---|---|---|---|---|
+| TEAM-R20 | WHEN HR sets how often a team or group should meet THE system SHALL record weekly, fortnightly, monthly, when needed or does not meet, with who and when; the same again SHALL change nothing | The measure of the report | Must | Test: R, RH, AW `R20`; AP |
+| TEAM-R29 | WHEN HR opens the meetings report THE system SHALL show for each team and group of their side the last meeting held, the next planned, how many wait to be recorded and whether it is overdue, the longest overdue first | Where to act | Must | Test: R, RU, RH, AW `R29` |
+| TEAM-R30 | The system SHALL show those marked "does not meet" or "when needed" apart, never as overdue, and SHALL NOT leave them out | Nothing goes unseen | Must | Test: R, RU, RH, AW `R30` |
+| TEAM-R31 | WHEN HR, a team's coordinator or a group's lead opens attendance THE system SHALL show each person's share of the held meetings of the last 12 months they were invited to, excused ones left out | Who comes | Must | Test: R, RU, RH, AW `R31` |
+| TEAM-R39 | The system SHALL show HR whether each meeting was held, who came to each held one (by name, with their mark, represented and uninvited) and each person's share, and SHALL NOT put minutes, agenda, place or link in any answer of the report | Minutes are the team's | Must | Test: R, RH, CM, AW `R39` |
+| TEAM-R63 | WHERE a coordinator was not present and their stand-in was THE system SHALL count them as present and say how often that was | The place was filled | Must | Test: R, RU `R63` |
+| TEAM-R64 | The system SHALL count for a person only the meetings they were invited to | Joining late is not absence | Must | Test: R, RU `R64` |
+| TEAM-R65 | IF an invited person has no mark THEN the system SHALL count them as not marked, outside the share, and not absent | Nothing is guessed | Must | Test: R, RU `R65` |
+| TEAM-R66 | The system SHALL call a rhythm overdue after more than 10 days (weekly), 17 (fortnightly) or 35 (monthly) without a held meeting, counted from the last held one or, before the first, from the day the rhythm was set | A few days to record it | Must | Test: RU `R66` |
+| TEAM-R67 | WHERE the last meeting was cancelled THE system SHALL show that and its reason beside the overdue mark | Says why | Must | Test: R `R67` |
+| TEAM-R68 | The system SHALL show a team or group with no rhythm as "not set", apart | Not overdue by default | Must | Test: R, RH, AW `R68` |
+| TEAM-R83 | WHERE a person may manage teams THE system SHALL give their connected AI app the report and the attendance they see in TSR, without minutes, agenda, place or link | The same in both places | Must | Test: CM `R83` (`connector.md`) |
+| TEAM-R84 | WHERE a super admin has allowed changes THE system SHALL let them set rhythms through their AI app, shown first and made after a yes | Set many at once | Should | Test: CM `R84` (`connector.md`) |
+
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|---|
@@ -52,7 +71,8 @@ DB = `db/tests/MeetingsTests*.cs`, unit = `domains/access/api/domain/MeetingRigh
 | MEET-Q3 | Reliability | A deletion, a closing and a recording at once end without a deadlock and leave no row about the deleted person | Data stays sound | Must | Test: DB `R40` |
 
 ## 5. Rules and permissions
-- No permission is involved: the position in the team, or the group's lead, is read in the transaction of the write (`api/domain/MeetingRights.cs`).
+- The report: `teams:manage` for its side; the attendance of one team or group also for its coordinator or lead. Anybody else gets 404 for one and 403 for the whole report. Names only, no member numbers.
+- Scheduling and recording need no permission: the position in the team, or the group's lead, is read in the transaction of the write (`api/domain/MeetingRights.cs`).
 - Limits: length 5 to 720 minutes; place 200, link 500 (http or https), agenda 4,000, reason 500, minutes 20,000 characters; a date from 2000 to a year from today.
 
 ## 6. Interfaces
@@ -62,11 +82,13 @@ DB = `db/tests/MeetingsTests*.cs`, unit = `domains/access/api/domain/MeetingRigh
   - The form: date, time, length, place, link, agenda and, for a new one, a repeat with its end. A new meeting is set in the phone's zone; a change keeps the meeting's own zone and sends only what changed. Who leads is chosen when changing. A repeat asks "This one" or "This and all after it".
   - Recording: one tap marks present, absent or excused (a second tap clears), people who came uninvited are added by number, then the minutes. What was typed stays when saving fails. The same page corrects a held meeting.
   - Calendar and Home's card of today (`features/event_calendar/`). A server without meetings (404) shows none and everything else works.
+  - Manage, People, "Teams", tab "Meetings": overdue, then on time, then the others; one opens its attendance and meetings, and a held meeting opens to its people by mark. "Should meet" with "Change" on a team's and a group's page. "Attendance" in "My teams" for a team's coordinator and a group's lead.
+- **Report API:** `GET /admin/meetings/report` and `/admin/meetings/report/{teams or groups}/{id}`; the rhythm is `rhythm` of `PATCH /admin/teams/{id}` and `PATCH /admin/team-groups/{id}`; contract tests in `spec/tests/admin-meetings-report.hurl`. Read for the connector by `MeetingReports` (`api/MeetingReports.cs`), which the routes use too.
 - **API:** the nine `/me/meetings` routes and `can_schedule` on `GET /me/teams`; shapes and refusals in `spec/api.yaml`, contract tests in `spec/tests/meetings.hurl` (run by `tools/contract-grants.sh test`).
 - **Events:** none. Nobody is notified.
 
 ## 7. Data
-`access.meetings` (one row per date; `series` joins a repeat), `access.meeting_people` and `access.meeting_changes`. They hold member numbers and user ids, no name; names are read from `membership.v_members`. A planned meeting's list is worked out at each read and stored only as the hand changes; it is written down when the meeting is recorded or cancelled. Kept without a limit; on account deletion: TEAM-R40. Every row with a member number blocks the link of an extra student's account (`v_link_blockers`).
+`access.teams` and `access.team_groups` hold `rhythm` and `rhythm_set_at`; overdue is worked out at each read and stored nowhere. `access.meetings` (one row per date; `series` joins a repeat), `access.meeting_people` and `access.meeting_changes`. They hold member numbers and user ids, no name; names are read from `membership.v_members`. A planned meeting's list is worked out at each read and stored only as the hand changes; it is written down when the meeting is recorded or cancelled. Kept without a limit; on account deletion: TEAM-R40. Every row with a member number blocks the link of an extra student's account (`v_link_blockers`).
 
 ## 8. Decisions in force
 | ID | Decision | Reason |
@@ -74,11 +96,14 @@ DB = `db/tests/MeetingsTests*.cs`, unit = `domains/access/api/domain/MeetingRigh
 | MEET-D1 | A repeat writes its dates at once | No worker has to make the next one |
 | MEET-D2 | Minutes are free text | Action points are a later release |
 | MEET-D3 | A meeting of a closed team or group is read only | Nobody holds the position that records it |
+| MEET-D4 | A repeating meeting does not set the rhythm | What is planned and what should be are two things |
 
 ## 9. Known limitations, gaps and open questions
 - Somebody recorded as having come uninvited reads that meeting, its minutes included.
 - Minutes that were corrected stay in the record of changes, with any name typed into them, after that person's account is deleted.
-- **Not built:** reminders, rhythm and report, HR's and the super admin's view.
+- **Not built:** reminders.
+- A rhythm cannot be taken back to "not set".
+- A meeting held but not recorded looks like none; the report says how many wait.
 - A repeat's rule is not kept: its end cannot be extended, only a new repeat made.
 - A planned meeting already past, of a team closed since, stays planned and is seen by nobody but a guest.
 - Who leads a meeting is chosen from the people of that meeting, so only after it is scheduled.

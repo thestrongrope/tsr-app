@@ -119,17 +119,21 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
         });
     }
 
+    private const string RhythmCheck = "rhythm in ('weekly', 'fortnightly', 'monthly', 'when_needed', 'does_not_meet')";
+
     // *_by are user ids and token a member number: another domain's table is never referenced by a foreign key.
     private static void ConfigureTeams(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Team>(team =>
         {
             team.Property(t => t.Name).HasMaxLength(100);
+            team.Property(t => t.Rhythm).HasMaxLength(20);
             team.Property(t => t.CreatedAt).HasDefaultValueSql("now()");
             team.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_teams_gender", "gender in (1, 2)");
                 t.HasCheckConstraint("ck_teams_name_filled", "name <> ''");
+                t.HasCheckConstraint("ck_teams_rhythm", RhythmCheck);
             });
         });
 
@@ -157,7 +161,7 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
             change.HasIndex(c => c.ForToken).HasDatabaseName("idx_team_changes_for_token");
             change.ToTable(t => t.HasCheckConstraint(
                 "ck_team_changes_change",
-                "change in ('created', 'renamed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed', 'stand_in_set', 'stand_in_removed')"));
+                "change in ('created', 'renamed', 'gender_changed', 'closed', 'member_added', 'position_changed', 'member_removed', 'stand_in_set', 'stand_in_removed', 'rhythm_changed')"));
         });
 
         // A coordinator has at most one stand-in in a team at a time.
@@ -237,12 +241,14 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
         modelBuilder.Entity<TeamGroup>(group =>
         {
             group.Property(g => g.Name).HasMaxLength(100);
+            group.Property(g => g.Rhythm).HasMaxLength(20);
             group.Property(g => g.CreatedAt).HasDefaultValueSql("now()");
             group.HasIndex(g => g.LeadToken).HasDatabaseName("idx_team_groups_lead");
             group.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_team_groups_gender", "gender in (1, 2)");
                 t.HasCheckConstraint("ck_team_groups_name_filled", "name <> ''");
+                t.HasCheckConstraint("ck_team_groups_rhythm", RhythmCheck);
             });
         });
 
@@ -268,7 +274,7 @@ internal sealed class AccessContext(DbContextOptions<AccessContext> options) : T
             change.HasIndex(c => c.Token).HasDatabaseName("idx_team_group_changes_token");
             change.ToTable(t => t.HasCheckConstraint(
                 "ck_team_group_changes_change",
-                "change in ('created', 'renamed', 'team_added', 'team_removed', 'lead_set', 'lead_removed', 'closed')"));
+                "change in ('created', 'renamed', 'team_added', 'team_removed', 'lead_set', 'lead_removed', 'closed', 'rhythm_changed')"));
         });
     }
 }
@@ -280,6 +286,11 @@ internal sealed class Team
     public string Name { get; set; } = string.Empty;
 
     public int Gender { get; set; }
+
+    /// <summary>How often it should meet, set by hand; null is not set.</summary>
+    public string? Rhythm { get; set; }
+
+    public DateTimeOffset? RhythmSetAt { get; set; }
 
     public int CreatedBy { get; set; }
 
@@ -358,6 +369,11 @@ internal sealed class TeamGroup
     public int Gender { get; set; }
 
     public int? LeadToken { get; set; }
+
+    /// <summary>How often it should meet, set by hand; null is not set.</summary>
+    public string? Rhythm { get; set; }
+
+    public DateTimeOffset? RhythmSetAt { get; set; }
 
     public int CreatedBy { get; set; }
 

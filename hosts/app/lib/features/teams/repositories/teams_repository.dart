@@ -24,7 +24,7 @@ class TeamsRepository {
         ),
       );
 
-  /// Changes `name` or `gender`. What [changes] leaves out is unchanged.
+  /// Changes `name`, `gender` or `rhythm`. What [changes] leaves out is unchanged.
   Future<Team> update(int id, Map<String, Object?> changes) async =>
       _team(await _patch(AppConstants.adminTeamEndpoint(id), changes));
 
@@ -109,7 +109,7 @@ class TeamsRepository {
     ),
   );
 
-  /// Changes `name` or `team_ids` (the whole new set).
+  /// Changes `name`, `lead_token`, `rhythm` or `team_ids` (the whole new set).
   Future<TeamGroup> updateGroup(int id, Map<String, Object?> changes) async =>
       _group(await _patch(AppConstants.adminTeamGroupEndpoint(id), changes));
 

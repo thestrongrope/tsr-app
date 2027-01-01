@@ -115,14 +115,20 @@ class FakeTeamsRepository implements TeamsRepository {
     return group;
   }
 
-  Team _with(Team t, {String? name, int? gender, List<TeamMember>? members}) =>
-      Team(
-        id: t.id,
-        name: name ?? t.name,
-        gender: gender ?? t.gender,
-        hasHadMembers: t.hasHadMembers,
-        members: members ?? t.members,
-      );
+  Team _with(
+    Team t, {
+    String? name,
+    int? gender,
+    List<TeamMember>? members,
+    Rhythm? rhythm,
+  }) => Team(
+    id: t.id,
+    name: name ?? t.name,
+    gender: gender ?? t.gender,
+    hasHadMembers: t.hasHadMembers,
+    members: members ?? t.members,
+    rhythm: rhythm ?? t.rhythm,
+  );
 
   @override
   Future<TeamsList> list() async =>
@@ -142,6 +148,7 @@ class FakeTeamsRepository implements TeamsRepository {
         _team(id),
         name: changes['name'] as String?,
         gender: changes['gender'] as int?,
+        rhythm: Rhythm.fromWire(changes['rhythm']),
       ),
     );
   }
@@ -276,14 +283,19 @@ class FakeTeamsRepository implements TeamsRepository {
 
   TeamGroup _groupNamed(int id) => groups.firstWhere((g) => g.id == id);
 
-  TeamGroup _answer(TeamGroup g, {String? name, List<GroupPerson>? people}) =>
-      TeamGroup(
-        id: g.id,
-        name: name ?? g.name,
-        gender: g.gender,
-        teams: g.teams,
-        people: people ?? g.people,
-      );
+  TeamGroup _answer(
+    TeamGroup g, {
+    String? name,
+    List<GroupPerson>? people,
+    Rhythm? rhythm,
+  }) => TeamGroup(
+    id: g.id,
+    name: name ?? g.name,
+    gender: g.gender,
+    teams: g.teams,
+    people: people ?? g.people,
+    rhythm: rhythm ?? g.rhythm,
+  );
 
   @override
   Future<TeamGroup> createGroup({
@@ -329,7 +341,11 @@ class FakeTeamsRepository implements TeamsRepository {
       );
     }
     return _saveGroup(
-      _answer(_groupNamed(id), name: changes['name'] as String?),
+      _answer(
+        _groupNamed(id),
+        name: changes['name'] as String?,
+        rhythm: Rhythm.fromWire(changes['rhythm']),
+      ),
     );
   }
 

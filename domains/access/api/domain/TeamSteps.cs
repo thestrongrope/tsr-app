@@ -51,6 +51,7 @@ internal static class TeamSteps
         ["remove_member"] = (["team_id", "token"], RemoveMember),
         ["set_stand_in"] = (["team_id", "token", "stand_in"], SetStandIn),
         ["remove_stand_in"] = (["team_id", "token"], RemoveStandIn),
+        ["set_rhythm"] = (["team_id", "group_id", "rhythm"], SetRhythm),
     };
 
     public static IReadOnlyList<string> Actions { get; } = [.. ByAction.Keys];
@@ -112,6 +113,28 @@ internal static class TeamSteps
         return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
             ? Outcome<int>.Ok(number)
             : Outcome<int>.Fail(422, $"{field} must be a number.");
+    }
+
+    // The one value of the team's or the group's edit that has an action of its own.
+    private static Outcome<TeamStep> SetRhythm(JsonBody body)
+    {
+        if (body.Has("team_id") == body.Has("group_id"))
+        {
+            return Invalid("Give a team_id or a group_id.");
+        }
+
+        var id = Number(body, body.Has("team_id") ? "team_id" : "group_id");
+        var rhythm = TeamInput.Rhythm(body);
+        if ((id.Refusal ?? rhythm.Refusal) is { } invalid)
+        {
+            return Outcome<TeamStep>.Fail(invalid);
+        }
+
+        var team = new TeamEdit(null, null, rhythm.Value);
+        var group = new GroupEdit(null, null, false, null, rhythm.Value);
+        return Outcome<TeamStep>.Ok(body.Has("team_id")
+            ? new TeamStep(async (tx, clock, actor, ct) => (await TeamWrites.ChangeAsync(tx, clock, actor, id.Value, team, ct), null, null)) { Teams = [id.Value] }
+            : new TeamStep(async (tx, clock, actor, ct) => (await GroupWrites.ChangeAsync(tx, clock, actor, id.Value, group, ct), null, null)) { GroupsLock = true, Group = id.Value });
     }
 
     private static Outcome<TeamStep> OpenTeam(JsonBody body)

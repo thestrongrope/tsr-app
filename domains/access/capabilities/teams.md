@@ -1,6 +1,6 @@
 # Teams (who belongs to which team)
 
-Owner domain: `access` · Status: partial (release 1 of issue 200: teams, their members and groups; their meetings are `meetings.md`; action points and rights from a team are not built)
+Owner domain: `access` · Status: partial (release 1 of issue 200: teams, their members and groups; their meetings, and how often each should meet, are `meetings.md`; action points and rights from a team are not built)
 
 ## 1. Purpose
 HR keeps TSR's teams of volunteers and their members in the app, and each member sees the teams they belong to and who else is in them.
@@ -65,7 +65,7 @@ DB = `db/tests/TeamsTests*.cs`, unit = `domains/access/api/domain/TeamRules.Test
 - **Command:** `AccessCommands.EraseTeamsAsync`, called by `identity` when a deletion is completed.
 
 ## 7. Data
-`access.teams`, `access.team_members` (a membership is a row that ends), `access.team_stand_ins` (rows end the same way) and `access.team_changes`; `access.team_groups` (with the lead), `access.team_group_teams` and `access.team_group_changes`. The people of a group are worked out at each read and stored nowhere else. They hold member numbers and user ids, no name, phone or email address; names are read from `membership.v_members`.
+`access.teams` (with `rhythm`, TEAM-R20 in `meetings.md`), `access.team_members` (a membership is a row that ends), `access.team_stand_ins` (rows end the same way) and `access.team_changes`; `access.team_groups` (with the lead), `access.team_group_teams` and `access.team_group_changes`. The people of a group are worked out at each read and stored nowhere else. They hold member numbers and user ids, no name, phone or email address; names are read from `membership.v_members`.
 Kept without a limit; on account deletion: TEAM-R40. A row in `team_members`, ended or not, and a place as a lead, present or past, block the link of an extra student's account (`v_link_blockers`).
 
 ## 8. Decisions in force

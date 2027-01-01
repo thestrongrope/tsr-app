@@ -120,7 +120,7 @@ public sealed partial class ConnectorTests
         reviewing.Remove(Super);
         changing.Add(GentsAdmin);
 
-        Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo((string[])[.. Tools, .. ChangeToolNames]));
+        Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo((string[])[.. Tools, "meeting_report", .. ChangeToolNames]));
         Assert.That(await ToolNamesAsync(GentsAdmin), Is.EquivalentTo(Tools));
         foreach (var tool in FeedbackToolNames)
         {

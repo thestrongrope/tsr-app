@@ -13,7 +13,8 @@ internal sealed record TeamView(
     string Name,
     int Gender,
     [property: JsonPropertyName("has_had_members")] bool HasHadMembers,
-    IReadOnlyList<TeamMemberView> Members);
+    IReadOnlyList<TeamMemberView> Members,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Rhythm = null);
 
 internal sealed record GroupTeam(int Id, string Name);
 
@@ -24,7 +25,9 @@ internal sealed record StandsIn([property: JsonPropertyName("team_id")] int Team
 internal sealed record GroupPerson(
     int Token, string Name, bool Lead, IReadOnlyList<int> Coordinates, [property: JsonPropertyName("stands_in")] IReadOnlyList<StandsIn> StandsIn);
 
-internal sealed record GroupView(int Id, string Name, int Gender, IReadOnlyList<GroupTeam> Teams, IReadOnlyList<GroupPerson> People);
+internal sealed record GroupView(
+    int Id, string Name, int Gender, IReadOnlyList<GroupTeam> Teams, IReadOnlyList<GroupPerson> People,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Rhythm = null);
 
 /// <summary>What every write to one group answers.</summary>
 internal sealed record GroupAnswer(GroupView Group);

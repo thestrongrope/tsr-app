@@ -49,6 +49,11 @@ internal static class TeamLines
             {
                 yield return new($"Move {TeamLabel(now.Id, now.Name, was.Gender, opened)} from {Side(was.Gender)} to {Side(now.Gender)}", Side(was.Gender), Side(now.Gender), []);
             }
+
+            if (was.Rhythm != now.Rhythm)
+            {
+                yield return Rhythm(label, was.Rhythm, now.Rhythm!);
+            }
         }
 
         var current = now ?? was!;
@@ -118,9 +123,17 @@ internal static class TeamLines
         {
             yield return new($"Close {label}", null, null, []);
         }
-        else if (was.Name != now.Name)
+        else
         {
-            yield return new($"Rename {label} to {now.Name}", was.Name, now.Name, []);
+            if (was.Name != now.Name)
+            {
+                yield return new($"Rename {label} to {now.Name}", was.Name, now.Name, []);
+            }
+
+            if (was.Rhythm != now.Rhythm)
+            {
+                yield return Rhythm(label, was.Rhythm, now.Rhythm!);
+            }
         }
 
         var (heldBefore, heldNow) = (was?.Teams ?? [], now?.Teams ?? []);
@@ -185,6 +198,11 @@ internal static class TeamLines
         }
     }
 
+    private static ChangeLine Rhythm(string label, string? was, string now) =>
+        new($"Set how often {label} should meet to {Words(now)} (was {(was is null ? "not set" : Words(was))})", was is null ? null : Words(was), Words(now), []);
+
+    private static string Words(string value) => value.Replace('_', ' ');
+
     private static string TeamLabel(int id, string name, int gender, OpenedHere opened) => Label("team", id, name, gender, opened.Teams);
 
     private static string GroupLabel(int id, string name, int gender, OpenedHere opened) => Label("group", id, name, gender, opened.Groups);
@@ -197,5 +215,5 @@ internal static class TeamLines
 
     private static string Side(int gender) => gender == AccessEngine.GenderGents ? "gents" : "ladies";
 
-    private static string Position(string position) => position.Replace('_', ' ');
+    private static string Position(string position) => Words(position);
 }

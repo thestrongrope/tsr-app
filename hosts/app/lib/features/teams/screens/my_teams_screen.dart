@@ -10,7 +10,9 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../meetings/models/meeting_report.dart';
 import '../../meetings/providers/meetings_provider.dart';
+import '../../meetings/screens/attendance_screen.dart';
 import '../../meetings/widgets/team_meetings.dart';
 import '../models/teams.dart';
 import '../providers/teams_provider.dart';
@@ -188,6 +190,12 @@ class _MyTeamCard extends StatelessWidget {
                   ],
                 ),
               ],
+              if (team.position == TeamPosition.coordinator)
+                _AttendanceButton(
+                  kind: ReportKind.team,
+                  id: team.id,
+                  name: team.name,
+                ),
               TeamMeetings(
                 teamId: team.id,
                 name: team.name,
@@ -236,6 +244,12 @@ class _MyGroupCard extends StatelessWidget {
               if (group.youLead) const Text('You lead this group'),
               if (group.teams.isNotEmpty)
                 Text('Teams: ${group.teams.join(', ')}'),
+              if (group.youLead)
+                _AttendanceButton(
+                  kind: ReportKind.group,
+                  id: group.id,
+                  name: group.name,
+                ),
               TeamMeetings(
                 groupId: group.id,
                 name: group.name,
@@ -266,4 +280,29 @@ class _MyGroupCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Who came, for the team's coordinator or the group's lead.
+class _AttendanceButton extends StatelessWidget {
+  const _AttendanceButton({
+    required this.kind,
+    required this.id,
+    required this.name,
+  });
+
+  final ReportKind kind;
+  final int id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    key: ValueKey('attendance-${kind.name}-$id'),
+    onPressed: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AttendanceScreen(kind: kind, id: id, name: name),
+      ),
+    ),
+    icon: const Icon(Icons.how_to_reg_outlined),
+    label: const Text('Attendance'),
+  );
 }

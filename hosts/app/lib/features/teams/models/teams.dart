@@ -21,6 +21,25 @@ enum TeamPosition {
       values.firstWhere((p) => p.wire == value);
 }
 
+/// How often a team or group should meet, set by HR; null is not set.
+enum Rhythm {
+  weekly('weekly', 'Weekly'),
+  fortnightly('fortnightly', 'Every two weeks'),
+  monthly('monthly', 'Monthly'),
+  whenNeeded('when_needed', 'When needed'),
+  doesNotMeet('does_not_meet', 'Does not meet');
+
+  const Rhythm(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  static Rhythm? fromWire(Object? value) =>
+      values.where((r) => r.wire == value).firstOrNull;
+
+  static String labelOf(Rhythm? rhythm) => rhythm?.label ?? 'Not set';
+}
+
 /// Gender 1 is gents, 2 is ladies.
 String sideLabel(int gender) => gender == 1 ? 'Gents' : 'Ladies';
 
@@ -65,6 +84,7 @@ class Team {
     required this.gender,
     this.hasHadMembers = false,
     this.members = const [],
+    this.rhythm,
   });
 
   factory Team.fromJson(Json json) => Team(
@@ -73,6 +93,7 @@ class Team {
     gender: json['gender'] as int,
     hasHadMembers: json['has_had_members'] as bool,
     members: _list(json['members'], TeamMember.fromJson),
+    rhythm: Rhythm.fromWire(json['rhythm']),
   );
 
   final int id;
@@ -82,6 +103,7 @@ class Team {
   /// Any membership ever, ended ones included: the side is then fixed.
   final bool hasHadMembers;
   final List<TeamMember> members;
+  final Rhythm? rhythm;
 }
 
 /// A person of a group: its lead, a present coordinator of one of its teams,
@@ -127,6 +149,7 @@ class TeamGroup {
     required this.gender,
     this.teams = const [],
     this.people = const [],
+    this.rhythm,
   });
 
   factory TeamGroup.fromJson(Json json) => TeamGroup(
@@ -138,6 +161,7 @@ class TeamGroup {
       (t) => (id: t['id'] as int, name: t['name'] as String),
     ),
     people: _list(json['people'], GroupPerson.fromJson),
+    rhythm: Rhythm.fromWire(json['rhythm']),
   );
 
   final int id;
@@ -145,6 +169,7 @@ class TeamGroup {
   final int gender;
   final List<({int id, String name})> teams;
   final List<GroupPerson> people;
+  final Rhythm? rhythm;
 
   bool holds(int teamId) => teams.any((t) => t.id == teamId);
 }

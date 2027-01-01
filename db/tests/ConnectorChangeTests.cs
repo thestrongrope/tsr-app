@@ -119,9 +119,9 @@ public sealed partial class ConnectorTests
         changing.Add(Narrow);
         await GiveAsync(Narrow, "teams:manage:all");
 
-        Assert.That(await ToolNamesAsync(Narrow), Is.EquivalentTo(Tools));
+        Assert.That(await ToolNamesAsync(Narrow), Is.EquivalentTo((string[])[.. Tools, "meeting_report"]));
         Assert.That(await RefusalAsync(Narrow, "make_change", """{"proposal":1}"""), Is.EqualTo("Unknown tool: make_change"));
-        Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo((string[])[.. Tools, .. ChangeToolNames]));
+        Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo((string[])[.. Tools, "meeting_report", .. ChangeToolNames]));
     }
 
     [Test]
@@ -131,12 +131,13 @@ public sealed partial class ConnectorTests
         changing.Remove(Super);
         changing.Add(GentsAdmin);
 
-        Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo(Tools));
+        Assert.That(await ToolNamesAsync(Super), Is.EquivalentTo((string[])[.. Tools, "meeting_report"]));
         Assert.That(await ToolNamesAsync(GentsAdmin), Is.EquivalentTo(Tools));
 
         // The role given later changes nothing: the connection was not marked.
         await TestDatabase.ExecuteAsync($"update access.user_roles set roleid = 1 where user_id in (select id from identity.users where token = {GentsAdmin})");
-        Assert.That(await ToolNamesAsync(GentsAdmin), Is.EquivalentTo(Tools));
+        // The meetings report only reads, so the role is enough for it.
+        Assert.That(await ToolNamesAsync(GentsAdmin), Is.EquivalentTo((string[])[.. Tools, "meeting_report"]));
         Assert.That(await MembershipTestKit.CountAsync("identity.app_connections", "changes_allowed_at is not null"), Is.Zero);
     }
 
