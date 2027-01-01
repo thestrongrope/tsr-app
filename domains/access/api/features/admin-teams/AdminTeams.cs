@@ -11,8 +11,6 @@ namespace Tsr.Access.Api.Features.AdminTeams;
 
 internal static class AdminTeamsSlice
 {
-    internal sealed record TeamsAnswer(IReadOnlyList<int> Genders, IReadOnlyList<TeamView> Teams, IReadOnlyList<GroupView> Groups);
-
     public static IEndpointRouteBuilder MapAdminTeams(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/admin/teams", HandleAsync).RequireMember(createsMember: true);

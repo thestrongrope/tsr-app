@@ -8,7 +8,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Identity.Api.Features.ConnectRequestGet;
 
-// Slice: GET /connected-apps/requests/{id} -> {app}: the name the Allow page shows (REP-R83). A member; 404 while the connector is off (before the sign-in),
+// Slice: GET /connected-apps/requests/{id} -> {app, changes}: the name the Allow page shows (REP-R83), and for a super admin that the app would make changes (REP-R181). A member; 404 while the connector is off (before the sign-in),
 // 404 for a request that is unknown, answered, over (10 minutes) or of an app since taken off the list; 403 for a member who may not connect.
 
 internal static class ConnectRequestGetSlice
@@ -28,8 +28,9 @@ internal static class ConnectRequestGetSlice
             return Problem.Detail(StatusCodes.Status404NotFound, "This sign-in request is not there any more");
         }
 
-        return await Connector.MayConnectAsync(settings, permissions, context.GetCaller()!, ct)
-            ? Results.Json(new ConnectorAnswers.RequestingApp(ConnectedAppTitles.Of(app)), IdentityJson.Answers.RequestingApp)
+        var caller = context.GetCaller()!;
+        return await Connector.MayConnectAsync(settings, permissions, caller, ct)
+            ? Results.Json(new ConnectorAnswers.RequestingApp(ConnectedAppTitles.Of(app), await permissions.IsSuperAdminAsync(caller, ct)), IdentityJson.Answers.RequestingApp)
             : Problem.Forbidden();
     }
 }

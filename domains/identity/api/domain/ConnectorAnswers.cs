@@ -42,7 +42,8 @@ internal static class ConnectorAnswers
 
     internal sealed record Refused([property: JsonPropertyName("error")] string Error);
 
-    internal sealed record RequestingApp(string App);
+    /// <summary><paramref name="Changes"/>: allowing the app lets it make changes, so the page says what.</summary>
+    internal sealed record RequestingApp(string App, bool Changes);
 
     internal sealed record ReturnTo(string Redirect);
 

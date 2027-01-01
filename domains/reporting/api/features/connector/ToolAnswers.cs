@@ -179,3 +179,11 @@ internal sealed record ToolMcq(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Deactivated);
 
 internal sealed record McqsAnswer(McqMatched Matched, IReadOnlyList<ToolMcq> Mcqs, int Total, int? NextOffset);
+
+/// <summary>What propose_team_changes and make_change answer. <paramref name="Made"/> and <paramref name="Why"/> are of make_change; <paramref name="Proposal"/> is the number to make.</summary>
+internal sealed record ProposalAnswer(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Made,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Why,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Proposal,
+    IReadOnlyList<string> Lines, string Notice,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Next);

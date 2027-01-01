@@ -29,6 +29,7 @@ public static class ConnectedAppTitles
 public static class ConnectionRouteExtensions
 {
     private const string AppKey = "tsr.connected-app";
+    private const string ChangesKey = "tsr.connected-app-changes";
 
     public static TBuilder RequireConnection<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder
@@ -42,4 +43,9 @@ public static class ConnectionRouteExtensions
 
     /// <summary>The short name of the AI app that calls for the member (<c>claude-code</c>), or null when the member calls.</summary>
     public static string? GetConnectedApp(this HttpContext context) => context.Items.TryGetValue(AppKey, out var value) ? value as string : null;
+
+    public static void SetConnectionAllowsChanges(this HttpContext context) => context.Items[ChangesKey] = true;
+
+    /// <summary>The person allowed this connection to make changes as them. Whether they may still is asked of access.</summary>
+    public static bool ConnectionAllowsChanges(this HttpContext context) => context.Items.ContainsKey(ChangesKey);
 }
