@@ -180,9 +180,15 @@ Widget _wrapEdit(
 Finder get _surahField => find.byKey(const ValueKey('quran-surah'));
 Finder get _verseField => find.byKey(const ValueKey('quran-verse'));
 
-/// The verse dropdown's selected value, or null when it shows nothing.
-int? _selectedVerse(WidgetTester tester) =>
-    tester.widget<DropdownButtonFormField<int>>(_verseField).initialValue;
+/// The number in the verse field, or null when it is empty.
+int? _shownVerse(WidgetTester tester) => int.tryParse(
+  tester
+      .widget<EditableText>(
+        find.descendant(of: _verseField, matching: find.byType(EditableText)),
+      )
+      .controller
+      .text,
+);
 
 /// The Surah dropdown's selected value, or null when it shows nothing.
 int? _selectedSurah(WidgetTester tester) =>
@@ -237,7 +243,7 @@ void main() {
       expect(line, findsOneWidget);
       expect(tester.widget<Text>(line).data, 'Last recited: Al-Kahf, verse 10');
       // VERSE-R6: the verse starts on the last recited one.
-      expect(_selectedVerse(tester), 10);
+      expect(_shownVerse(tester), 10);
     },
   );
 
@@ -402,7 +408,7 @@ void main() {
     expect(repo.payloads.single['quranRecitationSurah'], 99);
   });
 
-  group('the verse dropdown', () {
+  group('the verse field', () {
     testWidgets('a new form leaves the verse unselected when the surah differs '
         'from the last recited one', (tester) async {
       await tester.pumpWidget(
@@ -419,7 +425,7 @@ void main() {
       await tester.pumpAndSettle();
       await _showSurah(tester);
 
-      expect(_selectedVerse(tester), isNull);
+      expect(_shownVerse(tester), isNull);
     });
 
     testWidgets('a new form with no last recitation leaves it unselected', (
@@ -429,7 +435,7 @@ void main() {
       await tester.pumpAndSettle();
       await _showSurah(tester);
 
-      expect(_selectedVerse(tester), isNull);
+      expect(_shownVerse(tester), isNull);
     });
 
     testWidgets('a last verse beyond the surah is not preselected', (
@@ -449,20 +455,57 @@ void main() {
       await tester.pumpAndSettle();
       await _showSurah(tester);
 
-      expect(_selectedVerse(tester), isNull);
+      expect(_shownVerse(tester), isNull);
     });
 
-    testWidgets('offers 1 to the verse count of the chosen surah', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_wrapNew(_Repository(), latestSurah: 1));
+    testWidgets('a typed verse is saved', (tester) async {
+      final repo = _Repository();
+      await tester.pumpWidget(_wrapNew(repo, latestSurah: 18));
       await tester.pumpAndSettle();
       await _showSurah(tester);
 
-      await tester.tap(_verseField);
+      await tester.enterText(_verseField, '110');
+      await _tickAkhlaq(tester);
+      await _save(tester);
+
+      expect(repo.payloads.single['quranRecitationVerse'], 110);
+    });
+
+    testWidgets('a verse beyond the surah is refused, with the range', (
+      tester,
+    ) async {
+      final repo = _Repository();
+      await tester.pumpWidget(_wrapNew(repo, latestSurah: 1));
       await tester.pumpAndSettle();
-      expect(find.text('7'), findsWidgets);
-      expect(find.text('8'), findsNothing);
+      await _showSurah(tester);
+
+      for (final wrong in ['8', '0']) {
+        await tester.enterText(_verseField, wrong);
+        await tester.pumpAndSettle();
+        expect(find.text('Enter a verse from 1 to 7'), findsOneWidget);
+      }
+      await _tickAkhlaq(tester);
+      await _save(tester);
+      expect(repo.payloads, isEmpty);
+
+      await tester.ensureVisible(_verseField);
+      await tester.enterText(_verseField, '7');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a verse from 1 to 7'), findsNothing);
+      await _save(tester);
+      expect(repo.payloads.single['quranRecitationVerse'], 7);
+    });
+
+    testWidgets('an emptied verse is saved as none', (tester) async {
+      final repo = _Repository();
+      await tester.pumpWidget(_wrapEdit(repo, surah: 18, verse: 12));
+      await tester.pumpAndSettle();
+      await _showSurah(tester);
+
+      await tester.enterText(_verseField, '');
+      await _save(tester, label: 'Update Conduction');
+
+      expect(repo.payloads.single['quranRecitationVerse'], isNull);
     });
 
     testWidgets('changing the surah clears the verse and saves the pick', (
@@ -487,12 +530,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('36. Ya-Sin (ي)').last);
       await tester.pumpAndSettle();
-      expect(_selectedVerse(tester), isNull);
+      expect(_shownVerse(tester), isNull);
 
-      await tester.tap(_verseField);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('3').last);
-      await tester.pumpAndSettle();
+      await tester.enterText(_verseField, '3');
       await _tickAkhlaq(tester);
       await _save(tester);
 
@@ -553,7 +593,7 @@ void main() {
       await tester.pumpAndSettle();
       await _showSurah(tester);
 
-      expect(_selectedVerse(tester), 12);
+      expect(_shownVerse(tester), 12);
     });
 
     testWidgets('editing a stored verse beyond the surah shows it unselected', (
@@ -563,7 +603,7 @@ void main() {
       await tester.pumpAndSettle();
       await _showSurah(tester);
 
-      expect(_selectedVerse(tester), isNull);
+      expect(_shownVerse(tester), isNull);
     });
 
     testWidgets('editing a stored verse beyond the surah keeps it on save', (
@@ -616,7 +656,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('18. Al-Kahf (ك)').last);
       await tester.pumpAndSettle();
-      expect(_selectedVerse(tester), isNull);
+      expect(_shownVerse(tester), isNull);
 
       await _tickAkhlaq(tester);
       await _save(tester);
@@ -624,9 +664,7 @@ void main() {
       expect(repo.payloads.single['quranRecitationVerse'], isNull);
     });
 
-    testWidgets('a surah with no verse count falls back to the number field', (
-      tester,
-    ) async {
+    testWidgets('a surah with no verse count takes any verse', (tester) async {
       final repo = _Repository();
       await tester.pumpWidget(
         _wrapNew(
