@@ -8,12 +8,12 @@ namespace Tsr.Access.Api.Domain;
 internal sealed record NewGroup(string Name, int Gender, int[] TeamIds);
 
 /// <summary>The checked values of a change to a group; null is unchanged, and <paramref name="HasLead"/> with no <paramref name="LeadToken"/> clears the lead.</summary>
-internal sealed record GroupEdit(string? Name, int[]? TeamIds, bool HasLead, int? LeadToken);
+internal sealed record GroupEdit(string? Name, int[]? TeamIds, bool HasLead, int? LeadToken, string? Rhythm = null);
 
 /// <summary>The checks and the write of each change to a group, on the caller's transaction, as <see cref="TeamWrites"/> for teams.</summary>
 internal static class GroupWrites
 {
-    private const string NothingSent = "Send a name, team_ids or a lead_token.";
+    private const string NothingSent = "Send a name, team_ids, a lead_token or a rhythm.";
 
     public static Outcome<NewGroup> ReadNew(JsonBody body)
     {
@@ -26,7 +26,7 @@ internal static class GroupWrites
 
     public static Outcome<GroupEdit> ReadEdit(JsonBody body)
     {
-        if (!body.Has("name") && !body.Has("team_ids") && !body.Has("lead_token"))
+        if (!body.Has("name") && !body.Has("team_ids") && !body.Has("lead_token") && !body.Has("rhythm"))
         {
             return Outcome<GroupEdit>.Fail(StatusCodes.Status422UnprocessableEntity, NothingSent);
         }
@@ -35,10 +35,11 @@ internal static class GroupWrites
         var teamIds = body.Has("team_ids") ? TeamInput.TeamIds(body) : default;
         var names = body.Has("lead_token") && body.Get("lead_token").ValueKind != JsonValueKind.Null;
         var lead = names ? TeamInput.Token(body, "lead_token") : default;
-        var invalid = name.Refusal ?? teamIds.Refusal ?? lead.Refusal;
+        var rhythm = body.Has("rhythm") ? TeamInput.Rhythm(body) : default;
+        var invalid = name.Refusal ?? teamIds.Refusal ?? lead.Refusal ?? rhythm.Refusal;
         return invalid is not null
             ? Outcome<GroupEdit>.Fail(invalid)
-            : Outcome<GroupEdit>.Ok(new GroupEdit(name.Value, body.Has("team_ids") ? teamIds.Value : null, body.Has("lead_token"), names ? lead.Value : null));
+            : Outcome<GroupEdit>.Ok(new GroupEdit(name.Value, body.Has("team_ids") ? teamIds.Value : null, body.Has("lead_token"), names ? lead.Value : null, rhythm.Value));
     }
 
     /// <summary>The new group's id; 403 for a side the actor does not reach, 422 for a team that cannot be in it.</summary>
@@ -111,6 +112,12 @@ internal static class GroupWrites
         if (edit.HasLead)
         {
             await SetLeadAsync(tx, clock, group!.Id, edit.LeadToken, actor.UserId, ct);
+        }
+
+        if (edit.Rhythm is not null && edit.Rhythm != group!.Rhythm)
+        {
+            await tx.ExecuteAsync($"update access.team_groups set rhythm = {edit.Rhythm}, rhythm_set_at = {clock.GetUtcNow()} where id = {group.Id}", ct);
+            await GroupStore.RecordAsync(tx, clock, new GroupFact(group.Id, "rhythm_changed", actor.UserId), group.Rhythm, edit.Rhythm, ct);
         }
 
         return null;

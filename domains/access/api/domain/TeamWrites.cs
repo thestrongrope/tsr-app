@@ -11,7 +11,7 @@ internal sealed record TeamActor(int UserId, int[] Genders);
 internal sealed record NewTeam(string Name, int Gender);
 
 /// <summary>The checked values of a change to a team; null is unchanged.</summary>
-internal sealed record TeamEdit(string? Name, int? Gender);
+internal sealed record TeamEdit(string? Name, int? Gender, string? Rhythm = null);
 
 /// <summary>The checked values of a new membership.</summary>
 internal sealed record NewMember(int Token, string Position);
@@ -22,7 +22,7 @@ internal sealed record NewMember(int Token, string Position);
 /// </summary>
 internal static class TeamWrites
 {
-    private const string NothingSent = "Send a name or a gender.";
+    private const string NothingSent = "Send a name, a gender or a rhythm.";
     private const string SideFixed = "The side cannot change once the team has had members";
     private const string InAGroup = "The side cannot change while the team is in a group.";
     private const string AlreadyIn = "They are already in this team.";
@@ -38,17 +38,18 @@ internal static class TeamWrites
 
     public static Outcome<TeamEdit> ReadEdit(JsonBody body)
     {
-        if (!body.Has("name") && !body.Has("gender"))
+        if (!body.Has("name") && !body.Has("gender") && !body.Has("rhythm"))
         {
             return Outcome<TeamEdit>.Fail(StatusCodes.Status422UnprocessableEntity, NothingSent);
         }
 
         var name = body.Has("name") ? TeamInput.Name(body) : default;
         var gender = body.Has("gender") ? TeamInput.Gender(body) : default;
-        var invalid = name.Refusal ?? gender.Refusal;
+        var rhythm = body.Has("rhythm") ? TeamInput.Rhythm(body) : default;
+        var invalid = name.Refusal ?? gender.Refusal ?? rhythm.Refusal;
         return invalid is not null
             ? Outcome<TeamEdit>.Fail(invalid)
-            : Outcome<TeamEdit>.Ok(new TeamEdit(name.Value, body.Has("gender") ? gender.Value : null));
+            : Outcome<TeamEdit>.Ok(new TeamEdit(name.Value, body.Has("gender") ? gender.Value : null, rhythm.Value));
     }
 
     public static Outcome<NewMember> ReadMember(JsonBody body)
@@ -92,6 +93,7 @@ internal static class TeamWrites
         {
             Name = edit.Name ?? team.Name,
             Gender = edit.Gender ?? team.Gender,
+            Rhythm = edit.Rhythm ?? team.Rhythm,
         };
         if (await RefuseSideAsync(tx, team, next, actor.Genders, ct) is { } refused)
         {
@@ -297,6 +299,12 @@ internal static class TeamWrites
         {
             await tx.ExecuteAsync($"update access.teams set gender = {next.Gender} where id = {team.Id}", ct);
             await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "gender_changed", null, operatorId), Text(team.Gender), Text(next.Gender), ct);
+        }
+
+        if (next.Rhythm != team.Rhythm)
+        {
+            await tx.ExecuteAsync($"update access.teams set rhythm = {next.Rhythm}, rhythm_set_at = {clock.GetUtcNow()} where id = {team.Id}", ct);
+            await TeamStore.RecordAsync(tx, clock, new ChangedFact(team.Id, "rhythm_changed", null, operatorId), team.Rhythm, next.Rhythm, ct);
         }
     }
 

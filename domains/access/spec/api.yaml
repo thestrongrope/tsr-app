@@ -531,9 +531,9 @@ paths:
   /admin/teams/{id}:
     patch:
       operationId: updateTeam
-      summary: Rename or change the side
+      summary: Rename, change the side, or set how often it should meet
       description: |
-        An absent field is unchanged; neither is 422. A gender change needs the new side in the reach (403), a team that never had a member
+        An absent field is unchanged; none is 422. The same rhythm again changes nothing. A gender change needs the new side in the reach (403), a team that never had a member
         (409 "The side cannot change once the team has had members") and no group (422). 409 "This team is closed".
       security:
         - memberToken: []
@@ -548,6 +548,7 @@ paths:
               properties:
                 name: { type: string }
                 gender: { $ref: "#/components/schemas/Gender" }
+                rhythm: { $ref: "#/components/schemas/Rhythm" }
       responses:
         "200": { $ref: "#/components/responses/Team" }
         "401": { $ref: "#/components/responses/Problem" }
@@ -726,8 +727,8 @@ paths:
   /admin/team-groups/{id}:
     patch:
       operationId: updateTeamGroup
-      summary: Rename, choose the teams, or set the lead
-      description: 'team_ids is the whole new set ([] empties); lead_token null clears the lead; an absent field is unchanged; none is 422. 404 "Group not found" for unknown or outside the reach, and "Member not found"; 409 "This group is closed".'
+      summary: Rename, choose the teams, set the lead, or set how often it should meet
+      description: 'The same rhythm again changes nothing. team_ids is the whole new set ([] empties); lead_token null clears the lead; an absent field is unchanged; none is 422. 404 "Group not found" for unknown or outside the reach, and "Member not found"; 409 "This group is closed".'
       security:
         - memberToken: []
       parameters:
@@ -742,6 +743,7 @@ paths:
                 name: { type: string }
                 team_ids: { type: array, items: { type: integer } }
                 lead_token: { type: [integer, "null"] }
+                rhythm: { $ref: "#/components/schemas/Rhythm" }
       responses:
         "200": { $ref: "#/components/responses/TeamGroup" }
         "401": { $ref: "#/components/responses/Problem" }
@@ -1280,6 +1282,7 @@ components:
                   you: { type: boolean }
     Gender: { type: integer, enum: [1, 2], description: "1 gents, 2 ladies" }
     Position: { type: string, enum: [coordinator, data_administrator, member] }
+    Rhythm: { type: string, enum: [weekly, fortnightly, monthly, when_needed, does_not_meet], description: "How often a team or group should meet, set by hand" }
     Team:
       type: object
       required: [id, name, gender, has_had_members, members]
@@ -1288,6 +1291,7 @@ components:
         name: { type: string }
         gender: { $ref: "#/components/schemas/Gender" }
         has_had_members: { type: boolean, description: "Any membership ever: the side can then not change" }
+        rhythm: { $ref: "#/components/schemas/Rhythm", description: "Absent: not set" }
         members:
           type: array
           items:
@@ -1318,6 +1322,7 @@ components:
             properties:
               id: { type: integer }
               name: { type: string }
+        rhythm: { $ref: "#/components/schemas/Rhythm", description: "Absent: not set" }
         people:
           type: array
           description: Present coordinators of its teams, their stand-ins and the lead, each once; the lead first, then by name
