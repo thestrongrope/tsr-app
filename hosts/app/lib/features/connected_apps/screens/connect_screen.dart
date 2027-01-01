@@ -55,18 +55,23 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// What replaces the page once the answer was given or cannot be.
   String? _result;
 
-  /// [changes] is the consent to changes, sent only when the page said so.
+  /// The box for feedback, which only the person ticks.
+  bool _feedback = false;
+
+  /// [changes] and [feedback] are the consents, each sent only when the page
+  /// offered it.
   Future<void> _answer(
     String id, {
     required bool allow,
     bool changes = false,
+    bool feedback = false,
   }) async {
     if (_posting) return;
     setState(() => _posting = true);
     try {
       final repository = ref.read(connectedAppsRepositoryProvider);
       final redirect = allow
-          ? await repository.allow(id, changes: changes)
+          ? await repository.allow(id, changes: changes, feedback: feedback)
           : await repository.refuse(id);
       if (!mounted) return;
       final opened = await _goBack(redirect);
@@ -143,6 +148,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   Widget _form(String id, ConnectRequest request) {
     final user = ref.watch(currentUserProvider);
     final text = Theme.of(context).textTheme;
+    // The box below sends messages, so the page must not deny that it can.
+    final noMessages = request.feedback ? '' : ' It cannot send messages.';
     return ListView(
       padding: const EdgeInsets.all(AppTheme.spacingLG),
       children: [
@@ -162,7 +169,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     'reports, with what you searched for. What it reads goes to the company '
                     'behind that app. It can also save queries for you, which only '
                     'you see; TSR keeps what was '
-                    'asked, not the answers. It cannot send messages.',
+                    'asked, not the answers.$noMessages',
               ),
             ],
           ),
@@ -173,8 +180,24 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           Text(
             'It can also make changes as you, after showing you each one: '
             'teams, classes and students. It cannot change roles or '
-            'permissions, delete members or send messages.',
+            'permissions, ${request.feedback ? 'or delete members.' : 'delete members or send messages.'}',
             style: text.titleMedium,
+          ),
+        ],
+        if (request.feedback) ...[
+          const SizedBox(height: AppTheme.spacingLG),
+          CheckboxListTile(
+            value: _feedback,
+            onChanged: _posting
+                ? null
+                : (v) => setState(() => _feedback = v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Also let it read the feedback members sent and answer it. Your '
+              'answer goes to that member as a message.',
+            ),
+            subtitle: const Text('Without this it cannot send messages.'),
           ),
         ],
         const SizedBox(height: AppTheme.spacingLG),
@@ -202,7 +225,12 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         ElevatedButton(
           onPressed: _posting
               ? null
-              : () => _answer(id, allow: true, changes: request.changes),
+              : () => _answer(
+                  id,
+                  allow: true,
+                  changes: request.changes,
+                  feedback: request.feedback && _feedback,
+                ),
           child: const Text('Allow'),
         ),
         const SizedBox(height: AppTheme.spacingMD),
