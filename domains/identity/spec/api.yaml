@@ -242,7 +242,7 @@ paths:
       security: [{memberToken: []}]
       parameters: [{name: id, in: path, required: true, schema: {type: string}}]
       responses:
-        "200": {description: "{app, changes}: changes true for a super admin, whose page then says what the app may change"}
+        "200": {description: "{app, changes, feedback}: both true for a super admin, whose page then says what the app may change and that it reads and answers feedback"}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
@@ -256,7 +256,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: {type: object, properties: {changes: {type: boolean, description: "true lets a super admin's app make changes"}}}
+            schema: {type: object, properties: {changes: {type: boolean, description: "true lets a super admin's app make changes"}, feedback: {type: boolean, description: "true, with changes, lets it read members' feedback and answer it"}}}
       responses:
         "200": {description: "{redirect}: the app's address with code, state and iss"}
         "401": {$ref: "#/components/responses/Problem"}

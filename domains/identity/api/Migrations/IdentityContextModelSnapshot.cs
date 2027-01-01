@@ -153,6 +153,10 @@ namespace Tsr.Identity.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
+                    b.Property<DateTimeOffset?>("FeedbackAllowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("feedback_allowed_at");
+
                     b.Property<DateTimeOffset?>("LastUsedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_used_at");

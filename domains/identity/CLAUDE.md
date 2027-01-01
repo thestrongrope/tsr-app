@@ -73,7 +73,8 @@ A small OAuth 2.1 sign-in of our own (authorization code, PKCE S256, public clie
 - **Limits by address, a minute:** documents 120, register 20, authorize 30, token 60. Keys a day past their end are removed when a sign-in starts, 500 at a time.
 - **Not tied to Firebase:** disabling the Firebase account or a new password does not end a connection; a super admin disconnects it (`docs/operations.md`).
 - **Deletion:** completing an account deletion deletes the connections explicitly (the `users` row stays, so no cascade fires).
-- **Changes are allowed at Allow or not at all.** `GET /connected-apps/requests/{id}` tells the page `changes` (the caller is a super admin); only an Allow whose body says `{"changes": true}`, from a super admin, sets `app_connections.changes_allowed_at`. A connection made before, or by a page that sends nothing, only reads. The gate passes it on (`ConnectionAllowsChanges`); whether the person is still a super admin is asked of `access` at each call.
+- **Changes are allowed at Allow or not at all.** `GET /connected-apps/requests/{id}` tells the page `changes` and `feedback` (the caller is a super admin); only an Allow whose body says `{"changes": true}`, from a super admin, sets `app_connections.changes_allowed_at`. A connection made before, or by a page that sends nothing, only reads. The gate passes it on (`ConnectionAllowsChanges`); whether the person is still a super admin is asked of `access` at each call.
+- **Feedback has a consent of its own.** Only `{"changes": true, "feedback": true}` sets `feedback_allowed_at` too (`ConnectionAllowsFeedback`). `{"changes": true}` alone never does: the Allow page that sends it says the app cannot send messages.
 - **The Allow page says what the app can see**, students' names and attendance included; there is no other consent. `app_connections.students_allowed_at` is unused and waits for a later release to drop it.
 - Keys, codes and tokens are never logged.
 

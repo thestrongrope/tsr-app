@@ -148,7 +148,7 @@ public sealed partial class ConnectorTests
 
         using var response = await client.SendAsync(asked);
 
-        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo($$"""{"app":"Claude Code","changes":{{(changes ? "true" : "false")}}}"""));
+        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo($$"""{"app":"Claude Code","changes":{{(changes ? "true" : "false")}},"feedback":{{(changes ? "true" : "false")}}}"""));
     }
 
     [Test]

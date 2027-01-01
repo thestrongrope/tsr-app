@@ -49,6 +49,9 @@ public sealed partial class ConnectorTests
     private readonly Dictionary<int, (string Key, DateTimeOffset Until)> keys = [];
     // Who allows changes when they connect; the others send the Allow as a page that does not know of changes.
     private readonly HashSet<int> changing = [];
+    // Who also allows feedback, and a person's own Allow body in place of those two.
+    private readonly HashSet<int> reviewing = [];
+    private readonly Dictionary<int, string> allowing = [];
     private MembershipTestKit kit = null!;
     private WebApplicationFactory<Program> connector = null!;
 
@@ -63,6 +66,8 @@ public sealed partial class ConnectorTests
         kit = Kit(clock);
         keys.Clear();
         changing.Clear();
+        reviewing.Clear();
+        allowing.Clear();
         connector = TestApi.Create().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("TSR_CONNECTOR_URL", "https://api.example.test");
@@ -100,7 +105,7 @@ public sealed partial class ConnectorTests
         using var client = connector.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var request = await AskAsync(client);
 
-        using var allowed = await AllowAsync(client, person, request, changing.Contains(person) ? """{"changes":true}""" : null);
+        using var allowed = await AllowAsync(client, person, request, AllowBody(person));
         var body = await allowed.Content.ReadAsStringAsync();
         Assert.That(allowed.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
         var code = HttpUtility.ParseQueryString(new Uri(JsonNode.Parse(body)!["redirect"]!.GetValue<string>()).Query)["code"]!;
@@ -111,6 +116,21 @@ public sealed partial class ConnectorTests
         });
         using var exchanged = await client.PostAsync("/oauth/token", form);
         return JsonNode.Parse(await exchanged.Content.ReadAsStringAsync())!["access_token"]!.GetValue<string>();
+    }
+
+    private string? AllowBody(int person)
+    {
+        if (allowing.TryGetValue(person, out var body))
+        {
+            return body;
+        }
+
+        if (reviewing.Contains(person))
+        {
+            return """{"changes":true,"feedback":true}""";
+        }
+
+        return changing.Contains(person) ? """{"changes":true}""" : null;
     }
 
     // The AI app's own request, as the browser opens it: the id the Allow page is given.

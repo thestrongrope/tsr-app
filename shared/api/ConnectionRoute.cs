@@ -30,6 +30,7 @@ public static class ConnectionRouteExtensions
 {
     private const string AppKey = "tsr.connected-app";
     private const string ChangesKey = "tsr.connected-app-changes";
+    private const string FeedbackKey = "tsr.connected-app-feedback";
 
     public static TBuilder RequireConnection<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder
@@ -48,4 +49,9 @@ public static class ConnectionRouteExtensions
 
     /// <summary>The person allowed this connection to make changes as them. Whether they may still is asked of access.</summary>
     public static bool ConnectionAllowsChanges(this HttpContext context) => context.Items.ContainsKey(ChangesKey);
+
+    public static void SetConnectionAllowsFeedback(this HttpContext context) => context.Items[FeedbackKey] = true;
+
+    /// <summary>The person allowed this connection to read members' feedback and answer it. Whether they may still is asked of access.</summary>
+    public static bool ConnectionAllowsFeedback(this HttpContext context) => context.Items.ContainsKey(FeedbackKey);
 }
