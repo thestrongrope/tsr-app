@@ -58,6 +58,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
   /// The month on screen is the selected day's.
   DateTime? _selected;
   CalendarView _view = CalendarView.month;
+  final _page = ScrollController();
 
   @override
   void initState() {
@@ -66,6 +67,12 @@ class _CalendarState extends ConsumerState<_Calendar> {
     Future.microtask(() {
       if (mounted) ref.read(eventCalendarProvider.notifier).opened();
     });
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
   }
 
   @override
@@ -114,6 +121,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
       onRefresh: ref.read(eventCalendarProvider.notifier).refresh,
       child: SingleChildScrollView(
         key: const ValueKey('event_calendar_screen_list'),
+        controller: _page,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: withTabBarInset(
           context,
@@ -148,24 +156,38 @@ class _CalendarState extends ConsumerState<_Calendar> {
       DateTime.utc(selected.year, selected.month, -6),
       DateTime.utc(selected.year, selected.month + 1, 7),
     );
-    Widget day(DateTime date, {VoidCallback? onDayTap, bool? selected}) =>
-        DayEntries(
-          data: data,
-          day: date,
-          events: events[date] ?? const [],
-          classes: classes[date] ?? const [],
-          onEventTap: _openEvent,
-          onClassTap: _openClass,
-          onDayTap: onDayTap,
-          selected: selected,
-        );
-    final panel = KeyedSubtree(
+    Widget day(
+      DateTime date, {
+      VoidCallback? onDayTap,
+      bool? selected,
+      DateTime Function()? clock,
+    }) => DayEntries(
+      data: data,
+      day: date,
+      events: events[date] ?? const [],
+      classes: classes[date] ?? const [],
+      onEventTap: _openEvent,
+      onClassTap: _openClass,
+      onDayTap: onDayTap,
+      selected: selected,
+      clock: clock,
+    );
+    Widget panel(Widget child) => KeyedSubtree(
       key: const ValueKey('event_calendar_day_panel'),
-      child: day(selected),
+      child: child,
     );
     return switch (_view) {
-      CalendarView.agenda => [_agendaList(selected, events, classes, day)],
-      CalendarView.day => [panel],
+      CalendarView.agenda => [
+        _agendaList(
+          selected,
+          events,
+          classes,
+          (date) => day(date, onDayTap: () => _openDay(date)),
+        ),
+      ],
+      CalendarView.day => [
+        panel(day(selected, clock: ref.watch(eventCalendarClockProvider))),
+      ],
       CalendarView.week => [
         for (final date in _weekOf(selected))
           Container(
@@ -182,7 +204,7 @@ class _CalendarState extends ConsumerState<_Calendar> {
               date,
               onDayTap: date.isBefore(first) || date.isAfter(last)
                   ? null
-                  : () => _select(date),
+                  : () => _openDay(date),
               selected: date == selected,
             ),
           ),
@@ -199,12 +221,21 @@ class _CalendarState extends ConsumerState<_Calendar> {
           onSelected: _select,
         ),
         const SizedBox(height: AppTheme.spacingLG),
-        panel,
+        panel(day(selected, onDayTap: () => _openDay(selected))),
       ],
     };
   }
 
   void _select(DateTime date) => setState(() => _selected = date);
+
+  /// A day's heading opens it hour by hour, from the top of the page.
+  void _openDay(DateTime date) {
+    setState(() {
+      _selected = date;
+      _view = CalendarView.day;
+    });
+    _page.jumpTo(0);
+  }
 
   List<DateTime> _weekOf(DateTime day) {
     final start = weekStart(day);
