@@ -7,7 +7,7 @@
 # in a package or in one of our seven images. What Semgrep and zizmor find goes to the repository's Security tab, which only its maintainers see, and stops nothing.
 # Beside this, GitHub itself runs CodeQL, Dependabot alerts and secret scanning (the repository's settings).
 #
-# The weekly run (on develop, the default branch) also scans the published images, because a fault can be found in code that did not change;
+# The weekly run (on develop, the default branch) scans every image production runs, those of others too, because a fault can be found in code that did not change;
 # a failed run is the notice (GitHub mails the owner). The repository is public, so its logs are too: Gitleaks hides the values it finds.
 # Every scanner is a container named by its digest and gets no secret; every action is pinned to a commit.
 name: security
@@ -95,20 +95,22 @@ jobs:
     name: published images
     if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Every image of the production stack: our seven and those of others (PostgreSQL, Elasticsearch, Gotenberg, rclone). gosu is left out: PostgreSQL's
+      # image uses it once, at the start, to step down from root, and it never opens a connection, which is what its many old faults need.
       - name: Scan the images production runs
         run: |
           failed=""
-          mapfile -t images < <(grep -oE 'ghcr\.io/thestrongrope/tsr-app/[a-z-]+' docker-compose.yml | sort -u)
+          mapfile -t images < <(sed -nE 's/^ +image: //p' docker-compose.yml | sed 's/${TSR_IMAGE_TAG:-latest}/latest/' | sort -u)
           test "${#images[@]}" -gt 0
           for image in "${images[@]}"; do
             echo "== $image"
-            tools/security/trivy.sh "$(mktemp -d)" image --image-src remote --platform linux/amd64 "$image:latest" || failed="$failed $image"
+            tools/security/trivy.sh "$(mktemp -d)" image --image-src remote --platform linux/amd64 --skip-files usr/local/bin/gosu "$image" || failed="$failed $image"
           done
           test -z "$failed" || { echo "Faults with a fix, or a scan that failed:$failed" >&2; exit 1; }

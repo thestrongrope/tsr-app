@@ -68,6 +68,13 @@ public sealed class SecurityWorkflowTests
         });
     }
 
+    /// <summary>The weekly scan takes its list from the production stack itself, so an image of others that is added there is scanned too.</summary>
+    [Test]
+    public void The_weekly_scan_reads_every_image_of_the_production_stack()
+    {
+        Assert.That(Workflow, Does.Contain("sed -nE 's/^ +image: //p' docker-compose.yml"));
+    }
+
     /// <summary>Each image we run does so without root rights, except the two web servers: nginx starts as root and serves as its own user.</summary>
     [TestCase("hosts/api/Dockerfile")]
     [TestCase("hosts/site/Dockerfile")]

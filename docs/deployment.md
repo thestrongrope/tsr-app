@@ -129,7 +129,7 @@ The stack builds nothing. Each of the nine services that run our images names `g
 
 ### The security check
 
-`.github/workflows/security.yml` checks each release before its merge into `main` (`docs/release.md`, step 3) and, every Monday, the images already published. The scripts are in `tools/security/` and run the same way on a Mac with Docker.
+`.github/workflows/security.yml` checks each release before its merge into `main` (`docs/release.md`, step 3) and, every Monday, every image production runs. The scripts are in `tools/security/` and run the same way on a Mac with Docker.
 
 | Job | Looks at | Stops the release |
 |---|---|---|
@@ -140,7 +140,7 @@ The stack builds nothing. Each of the nine services that run our images names `g
 
 When it fails: a secret is revoked first, then removed. A fault in an image or a package is fixed by the newer version; if it does not reach us or the fix must wait, add it to `.trivyignore` with the reason and an end date. A made-up test value goes in `.gitleaksignore` by its fingerprint.
 
-Not covered: the images of others that the stack runs (PostgreSQL, Elasticsearch, Gotenberg, rclone), the server itself, and whether we follow a law or a standard. GitHub adds CodeQL, Dependabot alerts and secret scanning from the repository's settings.
+The Monday run also scans the images of others that the stack runs (PostgreSQL, Elasticsearch, Gotenberg, rclone); they stop no release. Not covered: the server itself, and whether we follow a law or a standard. GitHub adds CodeQL, Dependabot alerts and secret scanning from the repository's settings.
 
 **Set once in Dokploy and on GitHub (not done by the repository):**
 
