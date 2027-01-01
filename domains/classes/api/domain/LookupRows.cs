@@ -18,6 +18,24 @@ internal static class LookupRows
     internal sealed record Class(
         int Id, string Code, string Level, int? TeacherToken, string? Teacher, int? Gender, bool Active, string? City, string? Country, string? Address, int Students, string? ExtraStudents, bool Opens);
 
+    /// <summary>What a super admin is told of a class besides <see cref="Class"/> (whose <c>Address</c> is the class's location).</summary>
+    internal sealed record Details(int Id, string? StartedOn, int? LanguageId, string? Format, string? Address, string[] Tags);
+
+    public static async Task<Dictionary<int, Details>> DetailsAsync(NpgsqlDataSource db, int[] classIds, CancellationToken ct) =>
+        (await db.ListAsync(
+            $"""
+            select c.id as "Id", to_char(c.started_on, 'YYYY-MM-DD') as "StartedOn", c.language_id as "LanguageId", c.format::text as "Format", c.address::text as "Address",
+                   array(select t.name::text from classes.class_tags ct join classes.tags t on t.id = ct.tag_id
+                         where ct.class_id = c.id and ct.deleted_at is null and t.deleted_at is null order by t.name, t.id) as "Tags"
+            from classes.classes c
+            where c.id = any({classIds})
+            limit {MaxClasses}
+            """,
+            row => new Details(
+                row.Int("Id"), row.TextOrNull("StartedOn"), row.IntOrNull("LanguageId"), row.TextOrNull("Format"), Decoded(row.TextOrNull("Address")),
+                [.. row.TextArray("Tags").Select(t => PhpText.HtmlDecode(t))]),
+            ct)).ToDictionary(d => d.Id);
+
     /// <summary>One member number: the profile of its first account, as the cards read it. <paramref name="Gender"/> is PHP's (int) cast, which the teacher page goes by.</summary>
     internal sealed record Person(int Token, string Name, string? Email, string? Phone, string? City, string? Country, int Gender, bool Teaches);
 

@@ -63,7 +63,8 @@ internal static class ConnectorTools
         ("country", """{"type":"string","description":"Part of a country"}"""), ("address", """{"type":"string","description":"Part of the address"}"""),
         ("weekday", """{"type":"string","enum":["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]}"""),
         ("state", """{"type":"string","enum":["active","closed","all"],"description":"active when not given"}"""),
-        ("closedFrom", """{"type":"string","description":"YYYY-MM-DD; closed on or after"}"""), ("closedTo", """{"type":"string","description":"YYYY-MM-DD; closed on or before"}"""), Offset,
+        ("closedFrom", """{"type":"string","description":"YYYY-MM-DD; closed on or after"}"""), ("closedTo", """{"type":"string","description":"YYYY-MM-DD; closed on or before"}"""),
+        ("missing", """{"type":"string","enum":["start_date","language","city"],"description":"The active classes that have none; super admins only"}"""), Offset,
     ];
 
     private static readonly IReadOnlyList<(string Name, string Schema)> McqsBy =
@@ -130,7 +131,9 @@ internal static class ConnectorTools
             + "Give the member number to student_attendance." + PeopleData,
             PeopleBy, [], LookupTools.PeopleAsync),
         new(LookupTools.FindClasses, "classes", false,
-            "Finds classes this person may see, by any details together; active classes unless a state or closing date is given." + PeopleData, ClassesBy, [], LookupTools.ClassesAsync),
+            "Finds classes this person may see, by any details together; active classes unless a state or closing date is given. "
+            + "A super admin also gets details of each: its class_id, teacher's member number, start date, language, online or offline, location, address, tags, and days and times. "
+            + "A code can belong to two classes: then ask which one, by level, teacher and city; never guess." + PeopleData, ClassesBy, [], LookupTools.ClassesAsync),
         new(LookupTools.FindMcqs, "mcqs", false,
             "Finds standard MCQs this person may see, by any details together: their codes, topics, subjects, lessons, levels and languages, never a question or an answer. With a class: its MCQs, whether and when each was published there, and its own quizzes (own) where this person manages them." + PeopleData,
             McqsBy, [], LookupTools.McqsAsync),

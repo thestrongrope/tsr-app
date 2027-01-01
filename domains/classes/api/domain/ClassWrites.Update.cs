@@ -8,8 +8,12 @@ namespace Tsr.Classes.Api.Domain;
 /// <summary>Correcting a class: its details and tags, and its weekly slots.</summary>
 internal static partial class ClassWrites
 {
+    /// <summary>PHP's LANGUAGES: what a class can be taught in.</summary>
+    public static readonly (int Id, string Name)[] Languages = [(1, "English"), (2, "Urdu"), (3, "Gujarati")];
+
     private static readonly string[] TextFields = ["address", "city", "country", "location"];
 
+    public static string? LanguageName(int? id) => Languages.FirstOrDefault(l => l.Id == id).Name;
 
     internal sealed record ClassUpdated(int ClassId, int ChangedBy);
 
