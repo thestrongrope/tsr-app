@@ -29,6 +29,7 @@ internal static class LookupTools
     private static readonly string[] Roles = ["student", "teacher", "none"];
     private static readonly string[] States = ["active", "closed", "all"];
     private static readonly string[] Weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    private static readonly string[] Lacking = ["start_date", "language", "city"];
 
     public static async Task<ToolOutcome> PeopleAsync(ToolCall call)
     {
@@ -138,13 +139,15 @@ internal static class LookupTools
         var weekday = read.OneOf("weekday", Weekdays, "The argument weekday must be a day of the week, such as monday");
         var state = read.OneOf("state", States, "The argument state must be active, closed or all");
         var (from, to) = (read.Date("closedFrom"), read.Date("closedTo"));
+        var missing = read.OneOf("missing", Lacking, "The argument missing must be start_date, language or city");
         var offset = arguments.Offset();
         var closing = from is not null || to is not null;
-        var nothing = gender is null && !closing && new[] { code, level, teacher, city, country, address, weekday, state }.All(v => v is null);
+        var nothing = gender is null && !closing && new[] { code, level, teacher, city, country, address, weekday, state, missing }.All(v => v is null);
         var day = weekday is null ? (int?)null : Array.IndexOf(Weekdays, weekday) + 1;
-        var asked = new ClassAsk(code, level, teacher, gender, city, country, address, day, state ?? (closing ? "closed" : "active"), from, to);
+        var asked = new ClassAsk(code, level, teacher, gender, city, country, address, day, state ?? (closing ? "closed" : "active"), from, to, missing);
         var matched = new ClassMatched(code, level, teacher, gender, city, country, address, weekday, Day(from), Day(to), null, null);
-        return (asked, matched, offset, arguments.Refusal ?? (nothing ? SayWhich : Unfit(state, from, to)));
+        var unfit = missing is not null && (state is not (null or "active") || closing) ? "missing looks at active classes: leave state and the closing dates out" : Unfit(state, from, to);
+        return (asked, matched, offset, arguments.Refusal ?? (nothing ? SayWhich : unfit));
     }
 
     private static (McqAsk Asked, int Offset, string? Refusal) McqArguments(ToolArguments arguments)
@@ -212,7 +215,10 @@ internal static class LookupTools
 
     private static ToolClass Of(FoundClass c) => new(
         c.Code, c.Level, c.Teacher, c.City, c.Country, c.Times, c.Students, c.Closed is null ? "active" : "closed",
-        c.Closed is null ? null : new ToolClosing(c.Closed.On, c.Closed.How, c.Closed.Why));
+        c.Closed is null ? null : new ToolClosing(c.Closed.On, c.Closed.How, c.Closed.Why), c.Details is { } d ? Of(d) : null);
+
+    private static ToolClassDetails Of(ClassDetails d) =>
+        new(d.ClassId, d.TeacherNumber, d.StartDate, d.Language, d.Format, d.Location, d.Address, d.Tags, d.Times);
 
     private static ToolMcq Of(FoundMcq m) =>
         new(m.Code, m.Topic, m.Subject, m.Lesson, m.Name, m.Level, m.Language, m.Own ? true : null, m.Published, Day(m.PublishedOn), m.Deactivated);

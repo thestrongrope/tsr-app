@@ -148,8 +148,9 @@ tools/contract-edge.sh test                   # spec/tests/whatsapp-*.hurl (the 
 
 Other tests: `api/domain/FcmPushSender*.Tests.cs`, `ScheduleDue.Tests.cs` (DST, a zone that does not exist).
 
-## Published views (rule 2; migration `PublishLinkBlockers`, read-only to the API role)
+## Published views (rule 2; migrations `PublishLinkBlockers` and `PublishClassReminders`, read-only to the API role)
 
 | View | Columns | Known readers |
 |---|---|---|
 | `v_link_blockers` | token, user_id, source: one row per `user_devices.token` (by token, user_id null) and per `member_event_settings.user_id` (by id, token null). Any row counts | classes (the extra-student link, issue 169) |
+| `v_class_reminders` | id, class_id, class_schedule_id, kind, active (status `active`: what the schedule worker still sends) | classes (a change of classes through an AI app says which reminders stop) |

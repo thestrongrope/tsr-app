@@ -14,8 +14,6 @@ internal static class ManagePayload
 {
     private const int MaxRows = 20000;
 
-    private static readonly (int Id, string Name)[] Languages = [(1, "English"), (2, "Urdu"), (3, "Gujarati")];
-
     private sealed record ClassRow(
         int Id,
         string Code,
@@ -76,7 +74,7 @@ internal static class ManagePayload
             ["schedules"] = await SchedulesWireAsync(source, classId, ct),
             ["lookups"] = new Dictionary<string, object?>
             {
-                ["languages"] = Languages.Select(l => new Dictionary<string, object?> { ["id"] = l.Id, ["name"] = l.Name }).ToList(),
+                ["languages"] = ClassWrites.Languages.Select(l => new Dictionary<string, object?> { ["id"] = l.Id, ["name"] = l.Name }).ToList(),
                 ["tags"] = OptionsWire(await TagsAsync(source, null, ct)),
                 ["topics"] = OptionsWire(await TopicsAsync(source, ct)),
                 ["timezones"] = Timezones.All,

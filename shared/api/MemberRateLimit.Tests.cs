@@ -36,6 +36,17 @@ public sealed class MemberRateLimitTests
     }
 
     [Test]
+    public void One_call_for_each_of_several_keys_is_taken_for_all_or_none()
+    {
+        var limit = Limit();
+        Assert.That(limit.Allow(Geo, 900005, 1, Window), Is.True);
+
+        Assert.That(limit.AllowEach(Geo, [900004, 900005], 1, Window), Is.False, "one of them has none left");
+        Assert.That(limit.AllowEach(Geo, [900004, 900006], 1, Window), Is.True, "the refused two took nothing");
+        Assert.That(limit.Allow(Geo, 900006, 1, Window), Is.False);
+    }
+
+    [Test]
     public void The_retry_time_is_the_seconds_until_the_oldest_call_leaves_the_window_and_is_never_below_one()
     {
         var limit = Limit();

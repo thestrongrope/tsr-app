@@ -62,10 +62,11 @@ public sealed partial class ConnectorTests
     private static async Task<long> SentAsync() => await MembershipTestKit.CountAsync("notifications.notifications");
 
     // A call of the screen's route on the same host as the tools, so that both count against one limit.
-    private async Task<HttpStatusCode> ScreenOnHostAsync(string path)
+    private async Task<HttpStatusCode> ScreenOnHostAsync(string path, string? json = null)
     {
         using var client = connector.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Content = json is null ? null : new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         foreach (var (name, value) in TestApi.SignedInAs("uid-" + Super, MembershipTestKit.EmailOf(Super)))
         {
             request.Headers.Add(name, value);

@@ -15,7 +15,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-questions` | `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` | built; the reader's latest questions (issue 535) |
 | `report-history` | `GET /report-history`, `GET /report-history/{key}`, `DELETE /report-history/{key}` and `/{key}/runs/{id}` | built; the reader's own history of runs (issue 621) |
 | `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `reports:read` |
-| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups, student attendance and one student's record (issue 535); the sign-in is identity's. `capabilities/connector.md` |
+| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups, student attendance and one student's record, and changes of teams, feedback and classes by the owning domain's command (issue 535); the sign-in is identity's. `capabilities/connector.md` |
 
 Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly`, `class-sessions`, `subjects-taught`, `active-teachers` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
@@ -37,6 +37,7 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 | `ReportHistory` | platform | records each run of a person, and lists and removes them |
 | `ClassReports.AttendanceAsync` | classes | the attendance of one class or student for the connector: reach, figures and names stay in classes |
 | `ClassReports.RecordAsync`, `ClassCodesAsync` | classes | one student's record for the connector, and the class code of a kept question |
+| `ClassChanges` | classes | the connector's changes of classes: previewing and making them |
 | `ClassLookups.FindPeopleAsync`, `FindClassesAsync`, `FindMcqsAsync` | classes | the connector's lookups: what is found and which details are shown stay in classes |
 | `ClassReports.ReadAsync` | classes | every report's data, already limited to the reader (the access rule and the report rules stay in classes) |
 | `ClassReports.MessageAsync` | classes | the message to one class's teacher, with the number only when the reader may see it |

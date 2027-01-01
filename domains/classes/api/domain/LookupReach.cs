@@ -32,6 +32,8 @@ internal sealed class LookupReach
 
     public required bool Transfers { get; init; }
 
+    public required bool SuperAdmin { get; init; }
+
     public static async Task<LookupReach> ForAsync(NpgsqlDataSource db, Permissions permissions, Caller caller, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -51,6 +53,7 @@ internal sealed class LookupReach
             ByToken = await permissions.CanAsync(caller, "members:enrol-by-token", AccessTarget.None, ct),
             ClosedClasses = await permissions.CanAsync(caller, "deactivated-classes:manage", AccessTarget.None, ct),
             Transfers = await permissions.CanAsync(caller, "students:transfer", AccessTarget.None, ct),
+            SuperAdmin = await permissions.IsSuperAdminAsync(caller, ct),
         };
     }
 

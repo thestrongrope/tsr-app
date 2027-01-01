@@ -142,20 +142,19 @@ public static partial class ConnectedChanges
     }
 
     /// <summary>
-    /// Account deletion: the lines that name the member and the changes asked for about them are blanked; the rest of each record stays. A change of feedback need not name the member
-    /// (an item goes by its number), and has exactly one line, so change n goes with line n. Run inside the caller's transaction.
+    /// Account deletion: the lines that name the member and the changes asked for about them are blanked; the rest of each record stays. A change of feedback or of a class need not name the
+    /// member (an item or a class goes by its number) and has exactly one line, so where a record has as many lines as changes, change n goes with line n. Run inside the caller's transaction.
     /// </summary>
     public static async Task EraseAsync(DbTx tx, int token, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);
-        string[] feedback = [.. FeedbackChanges.Actions];
         await tx.ExecuteAsync(
             $"""
             update platform.connected_changes c set
               lines = (select coalesce(jsonb_agg(case when l.line->'members' @> to_jsonb({token}) then jsonb_build_object('text', {Deleted}::text, 'members', '[]'::jsonb) else l.line end order by l.n), '[]'::jsonb)
                        from jsonb_array_elements(c.lines) with ordinality as l(line, n)),
               changes = (select coalesce(jsonb_agg(case when to_jsonb({token}) in (a.asked->'token', a.asked->'lead_token', a.asked->'stand_in')
-                                 or (c.action::text = any({feedback}) and c.lines->((a.n - 1)::int)->'members' @> to_jsonb({token})) then jsonb_build_object() else a.asked end order by a.n), '[]'::jsonb)
+                                 or (jsonb_array_length(c.lines) = jsonb_array_length(c.changes) and c.lines->((a.n - 1)::int)->'members' @> to_jsonb({token})) then jsonb_build_object() else a.asked end order by a.n), '[]'::jsonb)
                          from jsonb_array_elements(c.changes) with ordinality as a(asked, n))
             where exists (select 1 from jsonb_array_elements(c.lines) l where l->'members' @> to_jsonb({token}))
                or exists (select 1 from jsonb_array_elements(c.changes) a where to_jsonb({token}) in (a->'token', a->'lead_token', a->'stand_in'))

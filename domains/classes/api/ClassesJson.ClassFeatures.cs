@@ -14,6 +14,8 @@ using Tsr.Classes.Api.Features.ClassStudentRemove;
 using Tsr.Classes.Api.Features.ClassStudentRestore;
 using Tsr.Classes.Api.Features.ClassUpdate;
 
+using Tsr.Classes.Api.Domain;
+
 namespace Tsr.Classes.Api;
 
 /// <summary>The types of the class-* slices in <see cref="ClassesJson"/>: their answers, their event payloads and the value types their answer maps hold.</summary>
@@ -25,14 +27,14 @@ namespace Tsr.Classes.Api;
 [JsonSerializable(typeof(List<object?>), TypeInfoPropertyName = "ObjectList")]
 [JsonSerializable(typeof(Dictionary<string, string>), TypeInfoPropertyName = "StringMap")]
 [JsonSerializable(typeof(JsonElement), TypeInfoPropertyName = "JsonElement")]
-[JsonSerializable(typeof(ClassCreateSlice.ClassCreated), TypeInfoPropertyName = "ClassCreated")]
-[JsonSerializable(typeof(ClassDeactivateSlice.ClassDeactivated), TypeInfoPropertyName = "ClassDeactivated")]
+[JsonSerializable(typeof(ClassWrites.ClassCreated), TypeInfoPropertyName = "ClassCreated")]
+[JsonSerializable(typeof(ClassWrites.ClassDeactivated), TypeInfoPropertyName = "ClassDeactivated")]
 [JsonSerializable(typeof(ClassExtraStudentsMigrateSlice.ExtraStudentsMigrated), TypeInfoPropertyName = "ExtraStudentsMigrated")]
 [JsonSerializable(typeof(ClassJoinSlice.StudentRejoined), TypeInfoPropertyName = "StudentRejoined")]
-[JsonSerializable(typeof(ClassScheduleUpdateSlice.ScheduleReplaced), TypeInfoPropertyName = "ScheduleReplaced")]
+[JsonSerializable(typeof(ClassWrites.ScheduleReplaced), TypeInfoPropertyName = "ScheduleReplaced")]
 [JsonSerializable(typeof(ClassStudentAdminSlice.StudentClassAdminChanged), TypeInfoPropertyName = "StudentClassAdminChanged")]
 [JsonSerializable(typeof(ClassStudentEditSlice.StudentEdited), TypeInfoPropertyName = "StudentEdited")]
 [JsonSerializable(typeof(ClassStudentRemoveSlice.StudentRemoved), TypeInfoPropertyName = "StudentRemoved")]
 [JsonSerializable(typeof(ClassStudentRestoreSlice.StudentRestored), TypeInfoPropertyName = "StudentRestored")]
-[JsonSerializable(typeof(ClassUpdateSlice.ClassUpdated), TypeInfoPropertyName = "ClassUpdated")]
+[JsonSerializable(typeof(ClassWrites.ClassUpdated), TypeInfoPropertyName = "ClassUpdated")]
 internal sealed partial class ClassesJson;
