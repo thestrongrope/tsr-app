@@ -1,219 +1,265 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/layout/reading_width.dart';
-import '../../../core/network/api_client.dart';
+import '../../../core/layout/width_class.dart';
+import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/tab_bar_inset.dart';
+import '../../reports/widgets/report_search.dart';
 import '../models/standard_mcqs.dart';
 import '../providers/standard_mcqs_provider.dart';
-import '../widgets/sheet_link.dart';
-import '../../../core/widgets/tab_bar_inset.dart';
+import '../repositories/standard_mcqs_repository.dart';
+import '../widgets/mcq_lesson_view.dart';
+import '../widgets/mcq_words.dart';
+import 'mcq_editor_screen.dart';
+import 'mcq_paste_screen.dart';
 
-/// Replaces the Standard MCQs from the source sheet (#669), the mobile
-/// counterpart of the web's Update MCQs page: tick the languages and levels,
-/// then update. Each language and level is replaced as a whole.
-///
-/// The server decides what happens and says so per pair (`updated` with a quiz
-/// count, or `failed` with a reason); a 403, 409 or 422 arrives as the server's
-/// own words and is shown as they are.
+/// The Standard MCQs page (issue 648): the lessons with the state of each
+/// language, and the chosen one beside the list on a wide window, on a page of
+/// its own on a narrow one.
 class StandardMcqsScreen extends ConsumerStatefulWidget {
-  const StandardMcqsScreen({super.key, this.launch = openInBrowser});
-
-  /// Opens the source sheet outside the app.
-  final OpenUrl launch;
+  const StandardMcqsScreen({super.key});
 
   @override
   ConsumerState<StandardMcqsScreen> createState() => _StandardMcqsScreenState();
 }
 
 class _StandardMcqsScreenState extends ConsumerState<StandardMcqsScreen> {
-  final Set<int> _languages = {};
-  final Set<int> _levels = {};
+  /// How long typing rests before the server is asked.
+  static const _searchDelay = Duration(milliseconds: 400);
 
-  /// True while the update is in flight, so a second tap is not a second run.
-  bool _running = false;
-  List<StandardMcqResult>? _results;
-  String? _error;
+  McqFilter _filter = (level: null, topic: '', subject: '', search: '');
+  Timer? _typing;
 
-  bool get _canUpdate =>
-      !_running && _languages.isNotEmpty && _levels.isNotEmpty;
+  /// The lesson shown beside the list on a wide window.
+  int? _open;
 
-  Future<void> _update() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Replace the Standard MCQs?'),
-        content: const Text(
-          'Every question for the chosen languages and levels is replaced '
-          'with what the source sheet holds now.',
+  /// The last answer, so the filters keep their choices while the next loads.
+  McqPage? _last;
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    super.dispose();
+  }
+
+  void _search(String text) {
+    _typing?.cancel();
+    _typing = Timer(_searchDelay, () {
+      setState(() => _filter = _with(search: text.trim()));
+    });
+  }
+
+  McqFilter _with({String? search}) => (
+    level: _filter.level,
+    topic: _filter.topic,
+    subject: _filter.subject,
+    search: search ?? _filter.search,
+  );
+
+  void _openLesson(McqItem item, bool wide) {
+    if (wide) {
+      setState(() => _open = item.id);
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(item.code)),
+          body: McqLessonView(id: item.id),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      ),
+    );
+  }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) ref.invalidate(mcqPageProvider);
+  }
+
+  Widget _choice<T>(
+    String key,
+    String label,
+    T? value,
+    Map<T, String> choices,
+    ValueChanged<T?> onChanged,
+  ) => DropdownButtonFormField<T?>(
+    key: Key(key),
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label, isDense: true),
+    items: [
+      DropdownMenuItem<T?>(value: null, child: const Text('All')),
+      for (final entry in choices.entries)
+        DropdownMenuItem<T?>(value: entry.key, child: Text(entry.value)),
+    ],
+    onChanged: onChanged,
+  );
+
+  Widget _filters(McqPage? page) {
+    final books = page?.books ?? const <McqBook>[];
+    final topics = {for (final b in books) b.topic: b.topic};
+    final subjects = {
+      for (final b in books)
+        if (_filter.topic.isEmpty || b.topic == _filter.topic)
+          b.subject: b.subject,
+    }..remove('');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        spacing: 8,
+        children: [
+          ReportSearchField(
+            key: const Key('mcq-search'),
+            hint: 'Search by code, name or words',
+            onChanged: _search,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Update'),
+          _choice<int>(
+            'mcq-filter-level',
+            'Level',
+            _filter.level,
+            {for (final l in page?.levels ?? const []) l.id: l.name},
+            (level) => setState(
+              () => _filter = (
+                level: level,
+                topic: _filter.topic,
+                subject: _filter.subject,
+                search: _filter.search,
+              ),
+            ),
+          ),
+          _choice<String>(
+            'mcq-filter-topic',
+            'Topic',
+            _filter.topic.isEmpty ? null : _filter.topic,
+            topics,
+            (topic) => setState(
+              () => _filter = (
+                level: _filter.level,
+                topic: topic ?? '',
+                subject: '',
+                search: _filter.search,
+              ),
+            ),
+          ),
+          KeyedSubtree(
+            key: ValueKey('subjects of ${_filter.topic}'),
+            child: _choice<String>(
+              'mcq-filter-subject',
+              'Subject',
+              _filter.subject.isEmpty ? null : _filter.subject,
+              subjects,
+              (subject) => setState(
+                () => _filter = (
+                  level: _filter.level,
+                  topic: _filter.topic,
+                  subject: subject ?? '',
+                  search: _filter.search,
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
-    if (sure != true || !mounted) return;
-
-    setState(() {
-      _running = true;
-      _results = null;
-      _error = null;
-    });
-    try {
-      final results = await ref
-          .read(standardMcqsRepositoryProvider)
-          .update(languages: _languages.toList(), levels: _levels.toList());
-      if (mounted) setState(() => _results = results);
-    } catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = e is ApiException
-              ? e.message
-              : 'That did not work. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _running = false);
-    }
   }
 
-  Widget _group(
-    String title,
-    List<McqChoice> choices,
-    Set<int> chosen,
-    String keyPrefix,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
-        for (final choice in choices)
-          CheckboxListTile(
-            key: Key('$keyPrefix-${choice.id}'),
-            title: Text(choice.name),
-            value: chosen.contains(choice.id),
-            onChanged: _running
-                ? null
-                : (on) => setState(
-                    () => on == true
-                        ? chosen.add(choice.id)
-                        : chosen.remove(choice.id),
+  Widget _row(McqItem item, McqPage page, bool wide) {
+    final levels = [
+      for (final level in page.levels)
+        if (item.levels.contains(level.id)) level.name,
+    ].join(', ');
+    return Card(
+      child: ListTile(
+        key: Key('mcq-set-${item.id}'),
+        selected: wide && _open == item.id,
+        onTap: () => _openLesson(item, wide),
+        title: McqWords('${item.code} · ${item.name}'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            McqWords('${item.subject} · ${item.lesson}'),
+            Text('$levels · ${item.questionCount} questions'),
+            Wrap(
+              spacing: 12,
+              children: [
+                for (final language in McqLanguage.values)
+                  Text(
+                    '${language.label}: '
+                    '${mcqStateLabel(item.states[language])}',
                   ),
-          ),
-      ],
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _result(StandardMcqResult r) {
-    final text = r.updated
-        ? 'Updated, ${r.quizzes ?? 0} quizzes'
-        : 'Failed: ${r.reason ?? 'unknown reason'}';
-    return ListTile(
-      leading: Icon(
-        r.updated ? Icons.check_circle_outline : Icons.error_outline,
-        color: r.updated ? Colors.green : Theme.of(context).colorScheme.error,
+  Widget _list(AsyncValue<McqPage> page, bool wide) => Column(
+    children: [
+      _filters(page.value ?? _last),
+      Expanded(
+        child: page.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => AppErrorView(
+            error: e,
+            onRetry: () => ref.invalidate(mcqPageProvider),
+          ),
+          data: (data) => data.sets.isEmpty
+              ? const Center(child: Text('No lesson matches.'))
+              : ListView.builder(
+                  padding: withTabBarInset(context, const EdgeInsets.all(16)),
+                  itemCount: data.sets.length,
+                  itemBuilder: (_, i) => _row(data.sets[i], data, wide),
+                ),
+        ),
       ),
-      title: Text('${r.language}, ${r.level}'),
-      subtitle: Text(text),
-    );
-  }
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
-    final sources = ref.watch(standardMcqSourcesProvider);
+    final wide = isWideLayout(context, ref);
+    final page = ref.watch(mcqPageProvider(_filter));
+    _last = page.value ?? _last;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Update MCQs')),
-      body: ReadingWidth(
-        child: sources.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    e is ApiException
-                        ? e.message
-                        : 'The languages and levels could not be loaded.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () => ref.invalidate(standardMcqSourcesProvider),
-                    child: const Text('Try again'),
-                  ),
-                ],
-              ),
-            ),
+      appBar: AppBar(
+        title: const Text('Standard MCQs'),
+        actions: [
+          IconButton(
+            key: const Key('mcq-paste'),
+            tooltip: 'Paste rows',
+            icon: const Icon(Icons.content_paste),
+            onPressed: () => _push(const McqPasteScreen()),
           ),
-          data: (data) => ListView(
-            padding: withTabBarInset(context, const EdgeInsets.all(16)),
-            children: [
-              const Text(
-                'Replace the Standard MCQs from the source sheet, for every '
-                'chosen language and level.',
-              ),
-              if (data.sheetId case final id?)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SheetLink(
-                    key: const Key('standard-mcqs-sheet'),
-                    label: 'Google Sheets',
-                    sheetId: id,
-                    open: widget.launch,
-                  ),
-                ),
-              _group('Languages', data.languages, _languages, 'language'),
-              _group('Levels', data.levels, _levels, 'level'),
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('update-standard-mcqs'),
-                onPressed: _canUpdate ? _update : null,
-                child: _running
-                    ? const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          SizedBox(width: 12),
-                          Text('Updating, this can take a minute'),
-                        ],
-                      )
-                    : const Text('Update'),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              if (_results != null) ...[
-                const SizedBox(height: 16),
-                Text('Result', style: Theme.of(context).textTheme.titleMedium),
-                for (final r in _results!) _result(r),
-              ],
-            ],
+          IconButton(
+            key: const Key('mcq-new'),
+            tooltip: 'New lesson',
+            icon: const Icon(Icons.add),
+            onPressed: () =>
+                _push(const McqEditorScreen(language: McqLanguage.english)),
           ),
-        ),
+        ],
       ),
+      body: !wide
+          ? _list(page, wide)
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: 340, child: _list(page, wide)),
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: _open == null
+                      ? const Center(child: Text('Choose a lesson.'))
+                      : McqLessonView(key: ValueKey(_open), id: _open!),
+                ),
+              ],
+            ),
     );
   }
 }

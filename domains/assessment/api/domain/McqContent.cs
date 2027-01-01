@@ -41,10 +41,13 @@ internal sealed record McqQuestion(
     public McqQuestion Cleaned() => new(
         Question ?? string.Empty, Answer ?? string.Empty, Blank(Option1), Blank(Option2), Blank(Option3), Blank(Reason1), Blank(Reason2), Blank(Reason3));
 
+    /// <summary>What a question must have before classes get it. A draft may still lack it.</summary>
+    public string? Missing() => McqField.Filled("question", Question) ?? McqField.Filled("right answer", Answer);
+
     /// <summary>Why the question cannot be saved; null when it can.</summary>
     public string? Fault() =>
-        McqField.Required("question", Question, McqField.Long)
-        ?? McqField.Required("right answer", Answer, McqField.Long)
+        McqField.Optional("question", Question, McqField.Long)
+        ?? McqField.Optional("right answer", Answer, McqField.Long)
         ?? McqField.Optional("first other answer", Option1, McqField.Long)
         ?? McqField.Optional("second other answer", Option2, McqField.Long)
         ?? McqField.Optional("third other answer", Option3, McqField.Long)
@@ -73,9 +76,13 @@ internal sealed record McqContent(string? Topic, string? Subject, string? Lesson
         ?? McqField.Optional("name", Name, McqField.Name);
 
     /// <summary>Why the text cannot be saved; null when it can. Only on a cleaned text.</summary>
-    public string? Fault() =>
-        HeadingFault()
-        ?? Questions!.Select((question, index) => question.Fault() is { } fault ? $"Question {index + 1}: {fault}" : null).FirstOrDefault(f => f is not null);
+    public string? Fault() => HeadingFault() ?? FirstOfQuestions(question => question.Fault());
+
+    /// <summary>What is still to be written before the text can be put in use; null when nothing is. Only on a cleaned text.</summary>
+    public string? Missing() => FirstOfQuestions(question => question.Missing());
+
+    private string? FirstOfQuestions(Func<McqQuestion, string?> check) =>
+        Questions!.Select((question, index) => check(question) is { } fault ? $"Question {index + 1}: {fault}" : null).FirstOrDefault(f => f is not null);
 
     /// <summary>The same words in the same places. Only on two cleaned texts.</summary>
     public bool SameAs(McqContent other) =>
@@ -89,8 +96,9 @@ internal static class McqField
     public const int Name = 100;
     public const int Code = 200;
 
-    public static string? Required(string field, string? value, int limit) =>
-        string.IsNullOrWhiteSpace(value) ? $"The {field} is empty" : Optional(field, value, limit);
+    public static string? Filled(string field, string? value) => string.IsNullOrWhiteSpace(value) ? $"The {field} is empty" : null;
+
+    public static string? Required(string field, string? value, int limit) => Filled(field, value) ?? Optional(field, value, limit);
 
     public static string? Optional(string field, string? value, int limit)
     {

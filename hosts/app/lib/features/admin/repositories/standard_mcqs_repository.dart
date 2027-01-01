@@ -2,34 +2,88 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/standard_mcqs.dart';
 
-/// API calls behind the Standard MCQs update (#669). The server checks
-/// `standard-mcqs:update`; hiding the screen is a courtesy. A refusal arrives
-/// as an `ApiException` carrying the server's own words: 403 without the
-/// permission, 422 for an empty choice, 409 while another update is running.
+/// What the list of the MCQ page is narrowed to.
+typedef McqFilter = ({int? level, String topic, String subject, String search});
+
+/// API calls behind the MCQ page. The server checks `standard-mcqs:update`;
+/// hiding the screen is a courtesy. A refusal arrives as an `ApiException`
+/// carrying the server's own words.
 class StandardMcqsRepository {
   final ApiClient _apiClient;
 
   StandardMcqsRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient();
 
-  /// The languages and levels that can be updated.
-  Future<StandardMcqSources> getSources() async {
+  static const _sets = AppConstants.standardMcqSetsEndpoint;
+
+  static String _textPath(int id, McqLanguage language) =>
+      '$_sets/$id/texts/${language.id}';
+
+  Future<McqPage> list(McqFilter filter) async {
     final body = await _apiClient.get<dynamic>(
-      AppConstants.standardMcqSourcesEndpoint,
+      _sets,
+      queryParameters: {
+        'level': ?filter.level,
+        if (filter.topic.isNotEmpty) 'topic': filter.topic,
+        if (filter.subject.isNotEmpty) 'subject': filter.subject,
+        if (filter.search.isNotEmpty) 'q': filter.search,
+      },
     );
-    return StandardMcqSources.fromJson(body);
+    return McqPage.fromJson(body);
   }
 
-  /// Replaces the Standard MCQs for each chosen language and level from the
-  /// source sheet. Slow: it reads the sheet for every pair.
-  Future<List<StandardMcqResult>> update({
-    required List<int> languages,
-    required List<int> levels,
+  Future<McqSet> get(int id) async =>
+      McqSet.fromJson(await _apiClient.get<dynamic>('$_sets/$id'));
+
+  /// A new lesson with its English text; the id of the lesson.
+  Future<int> create(String code, List<int> levels, McqContent content) async {
+    final body = await _apiClient.post<dynamic>(
+      _sets,
+      data: {'code': code, 'levels': levels, ...content.toJson()},
+    );
+    if (body case {'id': final int id}) return id;
+    throw const FormatException('A new lesson came back without an id');
+  }
+
+  /// Saves a draft. [version] is the one the text was read with, 0 for a
+  /// language not written yet.
+  Future<void> save(
+    int id,
+    McqLanguage language,
+    int version,
+    McqContent content,
+  ) => _apiClient.put<dynamic>(
+    _textPath(id, language),
+    data: {'version': version, ...content.toJson()},
+  );
+
+  Future<void> approve(int id, McqLanguage language, int version) =>
+      _apiClient.post<dynamic>(
+        '${_textPath(id, language)}/approve',
+        data: {'version': version},
+      );
+
+  Future<List<McqHistoryEntry>> history(int id, McqLanguage language) async =>
+      McqHistoryEntry.listFromJson(
+        await _apiClient.get<dynamic>('${_textPath(id, language)}/history'),
+      );
+
+  /// Rows copied from a spreadsheet. A [preview] saves nothing.
+  Future<McqPaste> pasteRows(
+    McqLanguage language,
+    int level,
+    String text, {
+    required bool preview,
   }) async {
     final body = await _apiClient.post<dynamic>(
-      AppConstants.standardMcqUpdateEndpoint,
-      data: {'languages': languages, 'levels': levels},
+      AppConstants.standardMcqPasteEndpoint,
+      data: {
+        'language': language.id,
+        'level': level,
+        'text': text,
+        'preview': preview,
+      },
     );
-    return StandardMcqResult.listFromJson(body);
+    return McqPaste.fromJson(body);
   }
 }

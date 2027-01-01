@@ -41,6 +41,15 @@ public sealed class McqContentTests
     }
 
     [Test]
+    public void A_question_without_its_answer_may_be_saved_but_is_missing_something()
+    {
+        var half = Content(new McqQuestion("Q", "", null, null, null, null, null, null));
+
+        Assert.That(half.Fault(), Is.Null);
+        Assert.That(half.Missing(), Is.EqualTo("Question 1: The right answer is empty"));
+    }
+
+    [Test]
     public void An_empty_option_and_no_option_are_the_same_text()
     {
         var blank = Content(new McqQuestion("Q", "A", "b", "", "", "", null, null)).Cleaned();

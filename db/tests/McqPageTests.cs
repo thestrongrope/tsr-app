@@ -287,6 +287,20 @@ public sealed class McqPageTests
     }
 
     [Test]
+    public async Task A_half_written_text_is_kept_but_not_put_in_use()
+    {
+        var id = await CreateAsync();
+        var half = Question.Replace("\"answer\":\"A1\"", "\"answer\":\"\"", StringComparison.Ordinal);
+
+        var saved = await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", Text(1, "One", half));
+        var reply = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/approve", """{"version":2}""");
+
+        Assert.That(saved.Status, Is.EqualTo(HttpStatusCode.OK), saved.Body);
+        Refused(reply, HttpStatusCode.UnprocessableEntity, "Question 1: The right answer is empty");
+        Assert.That(await CountAsync("assessment.standard_mcqs"), Is.Zero);
+    }
+
+    [Test]
     public async Task The_list_filters_and_searches_and_says_the_state_in_each_language()
     {
         var id = await CreateAsync();

@@ -4,7 +4,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api;
 
 /// <summary>
-/// assessment's tables, schema "assessment": spot quizzes with their questions, submissions and responses, the standard MCQ bank
+/// assessment's tables, schema "assessment": spot quizzes with their questions, submissions and responses, the standard MCQ bank and the MCQ page's own tables
 /// and the quiz campaigns. Names, keys and indexes follow PHP's, so the data move is a copy. A class, level, language, topic or member
 /// is a plain integer (another domain's row): no foreign key leaves the schema, and PHP declared none inside it. PHP's spot quiz
 /// trigger (a random unique <c>code</c> on insert) is not ported: the slice that creates a quiz will do it.

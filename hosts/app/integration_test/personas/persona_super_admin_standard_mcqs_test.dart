@@ -1,51 +1,110 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../harness/patrol_app.dart';
 import '../harness/persona_session.dart';
 import '../screens/admin_surface_screen.dart';
 
-/// Persona journey: the super admin on the Update MCQs screen (#669).
+/// Persona journey (648): the super admin on the Standard MCQs page.
 ///
-/// Opens the screen from the Manage tab and checks the controls: the choices
-/// are listed and Update is disabled until a language and a level are ticked.
-/// Never presses Update: it replaces the Standard MCQs from the live source
-/// sheet, which a journey must not write.
+/// TC-MCQT-R10-01: a lesson in its three languages, the right answer marked,
+/// side by side on a wide window and one at a time under the English on a
+/// narrow one. TC-MCQT-R9-01: a lesson is added, put in use, changed, put in
+/// use again, and then offered to a class of its level.
+/// Data: db/synthetic/patrol-standard-mcqs.sql.
 void main() {
-  patrolAppTest('super admin opens the Update MCQs screen', ($) async {
+  patrolAppTest('super admin writes a standard MCQ and a class is offered it', (
+    $,
+  ) async {
     await signInAs($, Persona.superAdmin);
     final admin = AdminSurfaceScreenObject($);
+    const settle = Duration(seconds: 30);
     await refreshHome($);
 
     await admin.manageTab.waitUntilVisible();
     await admin.manageTab.tap();
-    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await $.pumpAndSettle(timeout: settle);
     // A long, lazily built list: scroll to the card before tapping.
-    await admin.updateMcqsCard.scrollTo();
-    await admin.updateMcqsCard.tap();
-    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+    await admin.standardMcqsCard.scrollTo();
+    await admin.standardMcqsCard.tap();
+    await $.pumpAndSettle(timeout: settle);
+    await admin.standardMcqsTitle.waitUntilVisible();
 
-    await admin.updateMcqsTitle.waitUntilVisible();
-    await $('English').waitUntilVisible();
-    await $('Abuzar').waitUntilVisible();
+    // The three languages of the seeded lesson.
+    await _search($, 'ZZ-PAGE-01');
+    await $(const Key('mcq-set-9740001')).tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $('Patrol English question?').waitUntilVisible();
+    await $('Patrol Urdu sawal?').waitUntilVisible();
+    await $('Right answer').first.waitUntilVisible();
+    final narrow = find
+        .byKey(const Key('mcq-language-gu'))
+        .evaluate()
+        .isNotEmpty;
+    if (narrow) {
+      await $(const Key('mcq-language-gu')).tap();
+      await $.pumpAndSettle(timeout: settle);
+    } else {
+      expect(
+        $.tester.getTopLeft(find.text('Patrol Urdu sawal?')).dy,
+        $.tester.getTopLeft(find.text('Patrol English question?')).dy,
+        reason: 'the languages stand side by side',
+      );
+    }
+    await $('Patrol Gujarati prashn?').waitUntilVisible();
+    if (narrow) await _back($);
 
-    final update = find.byKey(const Key('update-standard-mcqs'));
-    expect(
-      $.tester.widget<FilledButton>(update).enabled,
-      isFalse,
-      reason: 'nothing is chosen yet',
-    );
+    // A new lesson.
+    await $(const Key('mcq-new')).tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-code')).enterText('ZZ-PAGE-NEW');
+    await $(const Key('mcq-level-4')).tap();
+    await $(const Key('mcq-topic')).scrollTo().enterText('Aqaed');
+    await $(const Key('mcq-subject')).scrollTo().enterText('Patrol page book');
+    await $(
+      const Key('mcq-lesson'),
+    ).scrollTo().enterText('Patrol added lesson');
+    await $(const Key('mcq-name')).scrollTo().enterText('Added');
+    await $(const Key('mcq-add-question')).scrollTo().tap();
+    await $(
+      const Key('mcq-q0-question'),
+    ).scrollTo().enterText('Patrol added question?');
+    await $(const Key('mcq-q0-answer')).scrollTo().enterText('Yes');
+    await $(const Key('mcq-q0-option1')).scrollTo().enterText('No');
+    await $(const Key('mcq-save')).tap();
+    await $.pumpAndSettle(timeout: settle);
 
-    await $('English').tap();
-    await $('Abuzar').tap();
-    expect(
-      $.tester.widget<FilledButton>(update).enabled,
-      isTrue,
-      reason: 'a language and a level are chosen',
-    );
+    // Put in use, changed, put in use again.
+    await _search($, 'ZZ-PAGE-NEW');
+    await $('ZZ-PAGE-NEW · Added').tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-approve-en')).scrollTo().tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $('English · In use').waitUntilVisible();
+    await $(const Key('mcq-edit-en')).scrollTo().tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-name')).scrollTo().enterText('Changed');
+    await $(const Key('mcq-save')).tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-approve-en')).scrollTo().tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $('English · In use').waitUntilVisible();
 
-    await $(BackButton).tap();
-    await $.pumpAndSettle(timeout: const Duration(seconds: 30));
-    await admin.title.waitUntilVisible();
+    // A class of the level is offered it.
+    await pushRoute($, '/classes/9740001/mcq/manage/standard');
+    await $('Patrol added lesson - Changed').scrollTo();
   });
+}
+
+/// Types into the page's search box and waits for the server's answer.
+Future<void> _search(PatrolIntegrationTester $, String text) async {
+  await $(const Key('mcq-search')).enterText(text);
+  await $.pump(const Duration(seconds: 1));
+  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
+}
+
+Future<void> _back(PatrolIntegrationTester $) async {
+  await $(BackButton).tap();
+  await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 }

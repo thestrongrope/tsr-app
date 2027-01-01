@@ -137,7 +137,7 @@ internal static class PastedRows
         var topic = At(row, 1) == "0" ? string.Empty : At(row, 1);
         var heading = new McqContent(topic, At(row, 2), At(row, 3), At(row, 4), []);
         var question = new McqQuestion(At(row, 5), At(row, 6), At(row, 7), At(row, 8), At(row, 9), At(row, 10), At(row, 11), At(row, 12));
-        var fault = McqField.Required("code", McqLanguage.TailOf(code), McqField.Code - 3) ?? heading.HeadingFault() ?? question.Fault();
+        var fault = McqField.Required("code", McqLanguage.TailOf(code), McqField.Code - 3) ?? heading.HeadingFault() ?? question.Missing() ?? question.Fault();
         if (fault is not null)
         {
             return fault;

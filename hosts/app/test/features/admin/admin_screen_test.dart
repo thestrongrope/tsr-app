@@ -333,12 +333,12 @@ void main() {
       _FixedPermissions(['standard-mcqs:update:all']),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Update MCQs'), findsOneWidget);
+    expect(find.text('Standard MCQs'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await _pump(tester, const AdminScreen(), _FixedPermissions(superAdmin));
     await tester.pumpAndSettle();
-    expect(find.text('Update MCQs'), findsNothing);
+    expect(find.text('Standard MCQs'), findsNothing);
   });
 
   testWidgets('only whoever may copy MCQs sees the Copy MCQ card', (

@@ -11,7 +11,7 @@ namespace Tsr.Assessment.Api.Features.StandardMcqTextApprove;
 
 // Slice: POST /standard-mcqs/sets/{id}/texts/{language}/approve {version} -> {version, state: "in_use"}: puts the text in use, that is, copies it into the tables every class and report reads. Contract: spec/api.yaml.
 // Order: standard-mcqs:update (401, 403), body (413, 422), the lesson and the language (404), the lock 5001 (409 "An update is already running. Try again in a minute."),
-// the text (404), the version the person read (409). One transaction: the rows of that code and language become one row for each level of the lesson (a row that is there keeps its id,
+// the text (404), the version the person read (409), every question with its right answer (422 "Question n: ..."). One transaction: the rows of that code and language become one row for each level of the lesson (a row that is there keeps its id,
 // so a list an app holds open still finds it), its questions are replaced, and the history and the event are written. A class's copy is its own rows and is not touched (MCQT-R6).
 // Event assessment.standard_mcqs_updated {languageId, levelId, quizzes: 1}, one per level.
 
@@ -66,6 +66,11 @@ internal static class StandardMcqTextApproveSlice
         if (input!.Version != text.Version)
         {
             return McqStore.Stale();
+        }
+
+        if (text.Content.Missing() is { } missing)
+        {
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, missing);
         }
 
         var at = clock.GetUtcNow();

@@ -317,7 +317,7 @@ paths:
       operationId: standardMcqTextApprove
       summary: Put a text in use
       description: |
-        Permission standard-mcqs:update (401, 403). Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
+        Permission standard-mcqs:update (401, 403). Every question needs its right answer (422 "Question n: ..."; a draft may still lack one). Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
       security:
         - memberToken: []
       parameters:
