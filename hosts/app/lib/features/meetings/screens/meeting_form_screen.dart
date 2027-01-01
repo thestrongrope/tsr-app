@@ -306,6 +306,10 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen>
       decoration: const InputDecoration(labelText: 'Who leads'),
       items: [
         const DropdownMenuItem(value: null, child: Text('Nobody')),
+        // Who leads can have left the list since; the field must hold them.
+        if (old.ledByNumber case final number?
+            when !old.people.any((p) => p.number == number))
+          DropdownMenuItem(value: number, child: Text(old.ledBy ?? '')),
         for (final person in old.people)
           if (person.number case final number?)
             DropdownMenuItem(value: number, child: Text(person.name)),

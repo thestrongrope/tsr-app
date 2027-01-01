@@ -76,6 +76,29 @@ void main() {
     ]);
   });
 
+  testWidgets('a leader who is no longer among the people is still shown, and '
+      'stays when something else changes', (tester) async {
+    final json = {
+      ...meetingJson(
+        canChange: true,
+        people: [personJson('Demo Twin', number: 900002)],
+      ),
+      'led_by': 'Demo Gone',
+      'led_by_number': 900003,
+    };
+    final repository = FakeMeetingsRepository([json]);
+    await pumpMeetings(
+      tester,
+      MeetingFormScreen.change(meeting: Meeting.fromJson(json)),
+      repository,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Demo Gone'), findsOneWidget);
+    await tester.enterText(key('form-place'), 'Room 5');
+    await tap(tester, key('form-save'));
+    expect(repository.sent, ['change 1 {place: Room 5, scope: one}']);
+  });
+
   for (final width in [360.0, 1200.0]) {
     testWidgets('the form holds at $width wide and text size 2.0', (
       tester,
