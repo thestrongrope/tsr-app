@@ -164,8 +164,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 text:
                     ' wants to connect to TSR as you. It can read the reports '
                     'you may open, and look up people and classes you may see: '
-                    'names, contact details, attendance, MCQ results and '
-                    'recitation, children too. It can also read your own history of '
+                    'names, contact details, attendance, MCQ results, '
+                    'recitation and who came to team meetings, children too. '
+                    'It can also read your own history of '
                     'reports, with what you searched for. What it reads goes to the company '
                     'behind that app. It can also save queries for you, which only '
                     'you see; TSR keeps what was '
