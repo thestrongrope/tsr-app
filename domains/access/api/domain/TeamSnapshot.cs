@@ -89,7 +89,8 @@ internal sealed record TeamSnapshot(Dictionary<int, TeamView> Teams, Dictionary<
     public async Task<TeamSnapshot> AfterAsync(
         DbTx tx, TimeProvider clock, int[] genders, TeamStep step, int? newTeam, int? newGroup, CancellationToken ct)
     {
-        HashSet<int> teamIds = [.. step.Teams];
+        // A change of a group alters no team: its team_ids say who it holds, so no team is read again for it.
+        HashSet<int> teamIds = step.Group is null && newGroup is null ? [.. step.Teams] : [];
         if (newTeam is int openedTeam)
         {
             teamIds.Add(openedTeam);
