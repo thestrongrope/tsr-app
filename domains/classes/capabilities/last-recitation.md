@@ -33,5 +33,5 @@ Tests: **DB** = `db/tests/LastRecitationTests.cs`; **Hurl** = `domains/classes/s
 ## 8. Decisions in force
 | ID | Decision | Reason |
 |---|---|---|
-| VERSE-D1 | The last verse on a new class form is preselected in the verse dropdown (VERSE-R6), replacing the earlier rule that it was only shown for reference | The old website form did this and members asked for it back; the teacher can change it before saving |
+| VERSE-D1 | The last verse on a new class form is filled in in the verse field (VERSE-R6), replacing the earlier rule that it was only shown for reference | The old website form did this and members asked for it back; the teacher can change it before saving |
 | VERSE-D2 | It is shown to the class's teachers and to whoever may already open the class form, and on no student-facing screen | Owner's decision, 21 Dec 2026 |
