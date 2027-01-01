@@ -4,7 +4,7 @@
 #   A lane has no embedding container unless it was started with TSR_LANE_EMBEDDINGS=1 (tools/test-stack.sh); the default test stack runs it. Never the dev stack.
 # The container has no published port and no curl: the request is made by the container's own Python, through `docker exec`, to 127.0.0.1:8000.
 # Checks: the container becomes healthy (up to 120 s); /embed gives 384 numbers for each text, in query and in passage mode, for English, Hindi and Arabic text;
-# the vectors have unit length (the model's output is normalised); the image has no curl; the service names the model BAAI/bge-small-en-v1.5.
+# the vectors have unit length (the model's output is normalised); a failure inside does not tell the caller its reason; the image has no curl; the service names the model BAAI/bge-small-en-v1.5.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,6 +28,8 @@ for mode in query passage; do
     || { echo "FAIL: /embed in $mode mode did not give 3 unit vectors of 384 numbers" >&2; exit 1; }
   echo "ok: /embed ($mode): 3 vectors of 384 numbers, unit length"
 done
+
+docker exec -i "$EMBEDDINGS_CONTAINER" python - < tools/embeddings-errors-check.py
 
 if docker exec "$EMBEDDINGS_CONTAINER" sh -c 'command -v curl' > /dev/null 2>&1; then
   echo "FAIL: the image has curl; the health check was written for an image without it" >&2

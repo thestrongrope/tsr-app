@@ -68,6 +68,22 @@ public sealed class SecurityWorkflowTests
         });
     }
 
+    /// <summary>The weekly scan takes its list from the production stack itself, so an image of others that is added there is scanned too.</summary>
+    [Test]
+    public void The_weekly_scan_reads_every_image_of_the_production_stack()
+    {
+        Assert.That(Workflow, Does.Contain("sed -nE 's/^ +image: //p' docker-compose.yml"));
+    }
+
+    /// <summary>A fault we accept in an image of others is reported again after its day, so it is never forgotten.</summary>
+    [Test]
+    public void Every_accepted_fault_of_an_outside_image_has_an_end_date()
+    {
+        var accepted = File.ReadAllLines(Path.Combine(Root, "tools/security/outside.trivyignore")).Where(line => line.Length > 0 && line[0] != '#');
+
+        Assert.That(accepted, Is.Not.Empty.And.All.Match(@"^CVE-\d{4}-\d+ exp:\d{4}-\d{2}-\d{2}$"));
+    }
+
     /// <summary>Each image we run does so without root rights, except the two web servers: nginx starts as root and serves as its own user.</summary>
     [TestCase("hosts/api/Dockerfile")]
     [TestCase("hosts/site/Dockerfile")]

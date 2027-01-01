@@ -7,6 +7,7 @@ can differ in pooling or normalization, which would put document vectors and
 query vectors in different spaces and make cosine similarity meaningless.
 """
 
+import logging
 import os
 from typing import List
 
@@ -20,6 +21,7 @@ MAX_TEXTS = int(os.environ.get("MAX_TEXTS_PER_REQUEST", "256"))
 app = FastAPI(title="tsr-embeddings", version="1.0.0")
 
 _model = None
+log = logging.getLogger("uvicorn.error")
 
 
 def get_model():
@@ -52,8 +54,10 @@ def health():
     try:
         get_model()
         return {"status": "ok", "model": MODEL_NAME}
-    except Exception as exc:  # pragma: no cover - surfaced via container health
-        return {"status": "error", "model": MODEL_NAME, "error": str(exc)}
+    except Exception:
+        # The reason goes to the log only: an answer with it would show paths and settings to the caller.
+        log.exception("The model did not load")
+        return {"status": "error", "model": MODEL_NAME}
 
 
 @app.post("/embed")
@@ -97,6 +101,7 @@ def tokens(req: TokenCountRequest):
             "max_tokens": max_tokens,
             "exact": True,
         }
-    except Exception as exc:
+    except Exception:
+        log.exception("The tokens could not be counted")
         counts = [max(1, int(len(t.split()) * 1.3)) for t in req.texts]
-        return {"counts": counts, "max_tokens": None, "exact": False, "error": str(exc)}
+        return {"counts": counts, "max_tokens": None, "exact": False}

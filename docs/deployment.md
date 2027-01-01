@@ -16,7 +16,7 @@ seven images are built on GitHub and pulled at each deploy ("Images built on Git
 | `api` | the API, the native image (`hosts/api/Dockerfile` target `native`: one binary on a chiseled base: no .NET runtime, no shell and no package manager, so `docker exec ... sh` does not work; it opens one database connection before it listens); port 8080 | always |
 | `workers` | the native API image with `--workers`: runs the workers named in `TSR_WORKERS` | always |
 | `gotenberg` | PDF rendering for report downloads | always |
-| `elasticsearch` | the search index; data in the volume `es-data` | always |
+| `elasticsearch` | the search index; data in the volume `es-data`. A newer version changes that data and the older one then refuses to start on it: to go back, remove the volume too; the workers fill the indexes again, but the record of what was searched (`tsr-analytics`, the search report) lives only there and is lost | always |
 | `embeddings` | the embedding service of lecture search (`hosts/embeddings`, model `BAAI/bge-small-en-v1.5`, in the image, so it starts offline): reached by `api` and `workers` only, no port; memory limit 1 GB, about 260 MB at rest. Down: lecture search answers from keywords only | always |
 | `notifier` | the WhatsApp gateway (`hosts/notifier`: Node and Baileys): holds the linked WhatsApp session and sends one message; no database, no port, no authentication of its own, so only `api` and `workers` reach it (`TSR_NOTIFIER_URL`, fixed at `http://notifier:3000`). Session files are in the volume `notifier-auth`. Down: the link routes answer 502 and no message is sent | always |
 | `site-build` | the static site generator (`hosts/site`): reads the API, writes the pages into the volume `site-data` with the publication files (`content/downloads/`, about 187 MB, copied into the site-build image and from it into the volume at `/site/downloads/`) | once per start, after `content-load` has succeeded and `api` has started; retried up to five times |
@@ -129,7 +129,7 @@ The stack builds nothing. Each of the nine services that run our images names `g
 
 ### The security check
 
-`.github/workflows/security.yml` checks each release before its merge into `main` (`docs/release.md`, step 3) and, every Monday, the images already published. The scripts are in `tools/security/` and run the same way on a Mac with Docker.
+`.github/workflows/security.yml` checks each release before its merge into `main` (`docs/release.md`, step 3) and, every Monday, every image production runs. The scripts are in `tools/security/` and run the same way on a Mac with Docker.
 
 | Job | Looks at | Stops the release |
 |---|---|---|
@@ -138,9 +138,9 @@ The stack builds nothing. Each of the nine services that run our images names `g
 | images | our seven images, built from the release, with Trivy | on a high or critical fault that has a fix |
 | code | the code with Semgrep, the workflows with zizmor | never: the findings go to the repository's Security tab |
 
-When it fails: a secret is revoked first, then removed. A fault in an image or a package is fixed by the newer version; if it does not reach us or the fix must wait, add it to `.trivyignore` with the reason and an end date. A made-up test value goes in `.gitleaksignore` by its fingerprint.
+When it fails: a secret is revoked first, then removed. A fault in an image or a package is fixed by the newer version; if it does not reach us or the fix must wait, add it to `.trivyignore` (an image of others: `tools/security/outside.trivyignore`) with the reason and an end date. A made-up test value goes in `.gitleaksignore` by its fingerprint.
 
-Not covered: the images of others that the stack runs (PostgreSQL, Elasticsearch, Gotenberg, rclone), the server itself, and whether we follow a law or a standard. GitHub adds CodeQL, Dependabot alerts and secret scanning from the repository's settings.
+The Monday run also scans the images of others that the stack runs (PostgreSQL, Elasticsearch, Gotenberg, rclone); they stop no release. Not covered: the server itself, and whether we follow a law or a standard. GitHub adds CodeQL, Dependabot alerts and secret scanning from the repository's settings.
 
 **Set once in Dokploy and on GitHub (not done by the repository):**
 
