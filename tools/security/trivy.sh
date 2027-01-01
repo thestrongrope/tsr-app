@@ -5,7 +5,7 @@
 #   A published image needs no folder of ours:    tools/security/trivy.sh "$(mktemp -d)" image --image-src remote --platform linux/amd64 <image>
 # The scanner is a container named by its digest, with nothing but that folder: Trivy's own releases were taken over once (March 2026), and a moved tag
 # must not change what runs here. To move to a newer version, change the digest and the version beside it together.
-# A fault we accept for now goes in .trivyignore at the repository's root.
+# A fault we accept for now goes in .trivyignore at the repository's root; one in an image of others in outside.trivyignore, beside this file.
 set -euo pipefail
 TRIVY=aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # 0.77.0
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

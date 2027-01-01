@@ -150,14 +150,13 @@ services:
 
   # HTML to PDF for the report downloads. Only the api reaches it. The image ships curl (verified with docker run for the dev stack).
   gotenberg:
-    image: gotenberg/gotenberg:8
+    image: gotenberg/gotenberg:9-chromium
     restart: unless-stopped
     # One render may take as long as the API waits for it (60 s); the image's own default is 30 s.
     command: ["gotenberg", "--api-timeout=60s"]
     environment:
       # The report HTML references nothing outside itself: Chromium may fetch no address at all.
-      CHROMIUM_DENY_PRIVATE_IPS: "true"
-      CHROMIUM_DENY_PUBLIC_IPS: "true"
+      CHROMIUM_OUTBOUND_DENY: all
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:3000/health"]
       interval: 10s
@@ -166,7 +165,7 @@ services:
       start_period: 10s
 
   elasticsearch:
-    image: elastic/elasticsearch:9.2.3
+    image: elastic/elasticsearch:9.5.9
     restart: unless-stopped
     environment:
       discovery.type: single-node

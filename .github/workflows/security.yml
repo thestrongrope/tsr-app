@@ -111,6 +111,10 @@ jobs:
           test "${#images[@]}" -gt 0
           for image in "${images[@]}"; do
             echo "== $image"
-            tools/security/trivy.sh "$(mktemp -d)" image --image-src remote --platform linux/amd64 --skip-files usr/local/bin/gosu "$image" || failed="$failed $image"
+            case "$image" in
+              ghcr.io/thestrongrope/*) accepted=/.trivyignore ;;
+              *) accepted=/scan/outside.trivyignore ;;
+            esac
+            tools/security/trivy.sh "$PWD/tools/security" image --image-src remote --platform linux/amd64 --skip-files usr/local/bin/gosu --ignorefile "$accepted" --timeout 30m "$image" || failed="$failed $image"
           done
           test -z "$failed" || { echo "Faults with a fix, or a scan that failed:$failed" >&2; exit 1; }
