@@ -1,6 +1,7 @@
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/connected_app.dart';
+import '../models/connected_change.dart';
 
 /// API calls for connected AI apps (535). The routes are fixed in
 /// docs/specs/connector/contract.md.
@@ -20,13 +21,22 @@ class ConnectedAppsRepository {
     throw FormatException('connected apps: no $field');
   }
 
-  /// The name of the app that asks to connect.
-  Future<String> requestingApp(String id) async =>
-      _text(await _apiClient.get<dynamic>(_request(id)), 'app');
+  /// The app that asks to connect.
+  Future<ConnectRequest> requestingApp(String id) async {
+    final body = await _apiClient.get<dynamic>(_request(id));
+    return (
+      app: _text(body, 'app'),
+      changes: body is Map<String, dynamic> && body['changes'] == true,
+    );
+  }
 
-  /// Allows the request. Answers the address to send the person back to.
-  Future<String> allow(String id) async => _text(
-    await _apiClient.post<dynamic>('${_request(id)}/allow'),
+  /// Allows the request, and with [changes] consents to changes too. Answers
+  /// the address to send the person back to.
+  Future<String> allow(String id, {bool changes = false}) async => _text(
+    await _apiClient.post<dynamic>(
+      '${_request(id)}/allow',
+      data: changes ? {'changes': true} : null,
+    ),
     'redirect',
   );
 
@@ -44,6 +54,15 @@ class ConnectedAppsRepository {
   Future<List<ConnectedApp>> everyone() async => ConnectedApp.listFromJson(
     await _apiClient.get<dynamic>(AppConstants.adminConnectedAppsEndpoint),
   );
+
+  /// The changes AI apps have made; the server answers a super admin only.
+  Future<ConnectedChangesPage> changes({int page = 1}) async =>
+      ConnectedChangesPage.fromJson(
+        await _apiClient.get<dynamic>(
+          AppConstants.adminConnectedChangesEndpoint,
+          queryParameters: {'page': page},
+        ),
+      );
 
   Future<void> disconnect(int id) =>
       _apiClient.delete<dynamic>('${AppConstants.connectedAppsEndpoint}/$id');

@@ -151,6 +151,7 @@ abstract class AppRoutes {
   static String connectPath(String request) =>
       Uri(path: connect, queryParameters: {'request': request}).toString();
   static const connectedApps = '/me/connected-apps';
+  static const connectedChanges = '/me/connected-apps/changes';
   static const myTeams = '/me/teams';
 
   // === ADMIN ROUTES (Admin permission required) ===
@@ -567,6 +568,7 @@ abstract class AppRoutes {
         path == connectedApps) {
       return me;
     }
+    if (path == connectedChanges) return connectedApps;
 
     return null;
   }
@@ -720,5 +722,6 @@ abstract class RouteNames {
   static const myParents = 'myParents';
   static const connect = 'connect';
   static const connectedApps = 'connectedApps';
+  static const connectedChanges = 'connectedChanges';
   static const myTeams = 'myTeams';
 }

@@ -16,8 +16,16 @@ class _Api implements ApiClient {
   dynamic noSuchMethod(Invocation invocation) {
     final path = invocation.positionalArguments.first as String;
     return switch (invocation.memberName) {
-      #get => _answer<dynamic>('GET $path'),
-      #post => _answer<dynamic>('POST $path'),
+      #get => _answer<dynamic>(
+        invocation.namedArguments[#queryParameters] == null
+            ? 'GET $path'
+            : 'GET $path ${invocation.namedArguments[#queryParameters]}',
+      ),
+      #post => _answer<dynamic>(
+        invocation.namedArguments[#data] == null
+            ? 'POST $path'
+            : 'POST $path ${invocation.namedArguments[#data]}',
+      ),
       #put => _answer<dynamic>('PUT $path'),
       #delete => _answer<dynamic>('DELETE $path'),
       _ => super.noSuchMethod(invocation),
@@ -38,7 +46,10 @@ void main() {
 
   test('TC-REP-R83-01 the request, Allow and Cancel', () async {
     api.answer = <String, dynamic>{'app': 'Claude Code'};
-    expect(await repository.requestingApp('r1'), 'Claude Code');
+    expect(await repository.requestingApp('r1'), (
+      app: 'Claude Code',
+      changes: false,
+    ));
     api.answer = <String, dynamic>{'redirect': 'https://x.invalid/cb'};
     expect(await repository.allow('r1'), 'https://x.invalid/cb');
     expect(await repository.refuse('r1'), 'https://x.invalid/cb');
@@ -54,6 +65,74 @@ void main() {
     api.answer = <String, dynamic>{};
     await expectLater(repository.requestingApp('r1'), throwsFormatException);
     await expectLater(repository.allow('r1'), throwsFormatException);
+  });
+
+  test('TC-REP-R181-02 changes are offered only when the server says so, and '
+      'only then sent with Allow', () async {
+    for (final answer in [
+      <String, dynamic>{'app': 'ChatGPT'},
+      <String, dynamic>{'app': 'ChatGPT', 'changes': false},
+    ]) {
+      api.answer = answer;
+      expect((await repository.requestingApp('r1')).changes, isFalse);
+    }
+    api.answer = <String, dynamic>{'app': 'ChatGPT', 'changes': true};
+    expect((await repository.requestingApp('r1')).changes, isTrue);
+
+    api
+      ..calls.clear()
+      ..answer = <String, dynamic>{'redirect': 'https://x.invalid/cb'};
+    await repository.allow('r1', changes: true);
+
+    expect(api.calls, [
+      'POST /connected-apps/requests/r1/allow {changes: true}',
+    ]);
+  });
+
+  test('TC-REP-R180 reads a page of the changes made', () async {
+    api.answer = <String, dynamic>{
+      'changes': [
+        {
+          'id': 12,
+          'by': 'Member 1',
+          'app': 'ChatGPT',
+          'madeAt': '2027-01-02T10:00:00Z',
+          'lines': ['Add Member 2 (900002) to Team One as member'],
+        },
+      ],
+      'page': 2,
+      'pages': 3,
+    };
+
+    final page = await repository.changes(page: 2);
+
+    expect(page.page, 2);
+    expect(page.pages, 3);
+    expect(page.hasMore, isTrue);
+    final change = page.changes.single;
+    expect(change.id, 12);
+    expect(change.by, 'Member 1');
+    expect(change.app, 'ChatGPT');
+    expect(change.madeAt, DateTime.utc(2027, 1, 2, 10));
+    expect(change.lines, ['Add Member 2 (900002) to Team One as member']);
+    expect(api.calls, ['GET /admin/connected-changes {page: 2}']);
+  });
+
+  test('TC-REP-R180 a malformed answer is an error', () async {
+    for (final answer in <Map<String, dynamic>>[
+      {},
+      {'changes': <dynamic>[], 'page': 1},
+      {
+        'changes': [
+          {'id': 1},
+        ],
+        'page': 1,
+        'pages': 1,
+      },
+    ]) {
+      api.answer = answer;
+      await expectLater(repository.changes(), throwsFormatException);
+    }
   });
 
   test('TC-REP-R85-01 lists and ends, mine and everyone\'s', () async {
@@ -104,6 +183,7 @@ void main() {
       '/connected-apps',
       '/connected-apps/requests/r1/allow',
       '/admin/connected-apps',
+      '/admin/connected-changes',
     ]) {
       expect(hasPrivateBody(path), isTrue, reason: path);
     }

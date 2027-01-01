@@ -42,6 +42,18 @@ void main() {
     ),
   );
 
+  test('TC-REP-R180 the list of changes needs sign-in and Back leads to '
+      'Connected apps', () {
+    expect(AppRoutes.connectedChanges, '/me/connected-apps/changes');
+    expect(AppRoutes.isPublicRoute(AppRoutes.connectedChanges), isFalse);
+    expect(AppRoutes.buildNavigationStack(AppRoutes.connectedChanges), [
+      AppRoutes.home,
+      AppRoutes.me,
+      AppRoutes.connectedApps,
+      AppRoutes.connectedChanges,
+    ]);
+  });
+
   test('TC-REP-R83-01 the Allow page is a kept link and not public', () {
     expect(AppRoutes.isConnectLink(link), isTrue);
     expect(AppRoutes.isConnectLink('/connect'), isTrue);

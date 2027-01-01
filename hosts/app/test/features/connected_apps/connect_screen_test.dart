@@ -63,6 +63,58 @@ void main() {
       'Only allow this if you were just adding TSR to that app yourself. Never '
       'send anyone the address of the page that opens next.';
 
+  const changesWords =
+      'It can also make changes as you, after showing you each one: teams, '
+      'classes and students. It cannot change roles or permissions, delete '
+      'members or send messages.';
+
+  /// A narrow phone, tall enough that the buttons under the longer words are
+  /// built.
+  Future<void> onAPhone(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  }
+
+  testWidgets('TC-REP-R181-02 says that it can make changes, and Allow '
+      'consents to them', (tester) async {
+    repository.offersChanges = true;
+    await onAPhone(tester);
+    await pump(tester);
+
+    expect(find.text(binding, findRichText: true), findsOneWidget);
+    expect(find.text(changesWords), findsOneWidget);
+    expect(repository.posted, isEmpty);
+
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['allow req1 with changes']);
+  });
+
+  testWidgets('TC-REP-R181-02 where changes are not offered the page says '
+      'nothing of them and Allow consents to none', (tester) async {
+    await pump(tester);
+
+    expect(find.text(changesWords), findsNothing);
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['allow req1']);
+  });
+
+  testWidgets('TC-REP-R181-02 Cancel refuses, changes offered or not', (
+    tester,
+  ) async {
+    repository.offersChanges = true;
+    await onAPhone(tester);
+    await pump(tester);
+
+    await tester.tap(button('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['refuse req1']);
+  });
+
   testWidgets('TC-REP-R83-01 TC-REP-R131-01 shows the binding words and who '
       'is signed in, and allows nothing by itself', (tester) async {
     await pump(tester);

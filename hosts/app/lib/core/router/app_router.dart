@@ -109,6 +109,7 @@ import '../../features/account_deletion/screens/account_deleted_screen.dart';
 import '../../features/claim/screens/claim_screen.dart';
 import '../../features/connected_apps/screens/connect_screen.dart';
 import '../../features/connected_apps/screens/connected_apps_screen.dart';
+import '../../features/connected_apps/screens/connected_changes_screen.dart';
 import '../../features/parent/models/models.dart';
 import '../../features/parent/screens/screens.dart';
 import '../../features/teams/screens/my_teams_screen.dart';
@@ -1627,7 +1628,9 @@ List<RouteBase> buildRoutes(
                     level: state.uri.queryParameters['level'],
                     country: state.uri.queryParameters['country'],
                     city: state.uri.queryParameters['city'],
-                    search: state.extra is String ? state.extra! as String : null,
+                    search: state.extra is String
+                        ? state.extra! as String
+                        : null,
                     from: state.uri.queryParameters['from'],
                     to: state.uri.queryParameters['to'],
                   ),
@@ -1802,6 +1805,11 @@ List<RouteBase> buildRoutes(
               path: AppRoutes.connectedApps,
               name: RouteNames.connectedApps,
               builder: (context, state) => const ConnectedAppsScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.connectedChanges,
+              name: RouteNames.connectedChanges,
+              builder: (context, state) => const ConnectedChangesScreen(),
             ),
           ],
         ),

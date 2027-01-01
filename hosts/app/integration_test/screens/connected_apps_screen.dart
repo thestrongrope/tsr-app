@@ -16,6 +16,9 @@ class ConnectedAppsScreenObject {
   Finder get confirmDisconnect =>
       find.widgetWithText(FilledButton, 'Disconnect');
   Finder get nothingConnected => find.text('No apps are connected.');
+  Finder get changesEntry => find.text('Changes made by AI apps');
+  Finder get noChanges =>
+      find.text('No changes have been made by an AI app yet.');
   Future<void> disconnectFirst() async {
     await $(disconnectButtons.first).scrollTo().tap();
     await $(confirmDisconnect).tap();

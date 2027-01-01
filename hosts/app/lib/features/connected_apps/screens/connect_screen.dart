@@ -11,6 +11,7 @@ import '../../../core/utils/user_message.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../models/connected_app.dart';
 import '../providers/connected_apps_provider.dart';
 
 const _gone =
@@ -54,13 +55,18 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// What replaces the page once the answer was given or cannot be.
   String? _result;
 
-  Future<void> _answer(String id, {required bool allow}) async {
+  /// [changes] is the consent to changes, sent only when the page said so.
+  Future<void> _answer(
+    String id, {
+    required bool allow,
+    bool changes = false,
+  }) async {
     if (_posting) return;
     setState(() => _posting = true);
     try {
       final repository = ref.read(connectedAppsRepositoryProvider);
       final redirect = allow
-          ? await repository.allow(id)
+          ? await repository.allow(id, changes: changes)
           : await repository.refuse(id);
       if (!mounted) return;
       final opened = await _goBack(redirect);
@@ -130,11 +136,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               onRetry: () => ref.invalidate(connectRequestProvider(id)),
             );
           },
-          data: (app) => _form(id, app),
+          data: (request) => _form(id, request),
         );
   }
 
-  Widget _form(String id, String app) {
+  Widget _form(String id, ConnectRequest request) {
     final user = ref.watch(currentUserProvider);
     final text = Theme.of(context).textTheme;
     return ListView(
@@ -144,7 +150,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           TextSpan(
             children: [
               TextSpan(
-                text: app,
+                text: request.app,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               TextSpan(
@@ -162,6 +168,15 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           ),
           style: text.titleMedium,
         ),
+        if (request.changes) ...[
+          const SizedBox(height: AppTheme.spacingLG),
+          Text(
+            'It can also make changes as you, after showing you each one: '
+            'teams, classes and students. It cannot change roles or '
+            'permissions, delete members or send messages.',
+            style: text.titleMedium,
+          ),
+        ],
         const SizedBox(height: AppTheme.spacingLG),
         // Someone else's request looks the same, and the next page's address
         // holds the code that lets its sender in.
@@ -185,7 +200,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         ),
         const SizedBox(height: AppTheme.spacingLG),
         ElevatedButton(
-          onPressed: _posting ? null : () => _answer(id, allow: true),
+          onPressed: _posting
+              ? null
+              : () => _answer(id, allow: true, changes: request.changes),
           child: const Text('Allow'),
         ),
         const SizedBox(height: AppTheme.spacingMD),
