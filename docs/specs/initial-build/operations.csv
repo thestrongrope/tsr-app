@@ -205,6 +205,15 @@ POST,/admin/teams/{id}/members/{token}/stand-in,access,create,built
 POST,/admin/teams/{id}/members/{token}/stand-in/remove,access,create,built
 POST,/me/teams/{id}/stand-in,access,create,built
 POST,/me/teams/{id}/stand-in/remove,access,create,built
+GET,/me/meetings,access,create,built
+POST,/me/meetings,access,create,built
+GET,/me/meetings/{id},access,create,built
+PATCH,/me/meetings/{id},access,create,built
+POST,/me/meetings/{id}/cancel,access,create,built
+POST,/me/meetings/{id}/record,access,create,built
+POST,/me/meetings/{id}/people,access,create,built
+DELETE,/me/meetings/{id}/people/{number},access,create,built
+GET,/me/meetings/{id}/person,access,create,built
 GET,/admin/members/{token},classes,create,built
 POST,/admin/members/{token}/enrolments,classes,create,built
 GET,/admin/extra-students/{token}/link/{member_token},classes,create,built

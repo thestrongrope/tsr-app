@@ -141,6 +141,256 @@ namespace Tsr.Access.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Access.Api.Meeting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Agenda")
+                        .HasMaxLength(4000)
+                        .HasColumnType("citext")
+                        .HasColumnName("agenda");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("citext")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("GroupId")
+                        .HasColumnType("integer")
+                        .HasColumnName("group_id");
+
+                    b.Property<int?>("LedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("led_by");
+
+                    b.Property<int>("LengthMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("length_minutes");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(500)
+                        .HasColumnType("citext")
+                        .HasColumnName("link");
+
+                    b.Property<string>("Minutes")
+                        .HasMaxLength(20000)
+                        .HasColumnType("citext")
+                        .HasColumnName("minutes");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(200)
+                        .HasColumnType("citext")
+                        .HasColumnName("place");
+
+                    b.Property<DateTimeOffset?>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<int?>("RecordedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<Guid?>("Series")
+                        .HasColumnType("uuid")
+                        .HasColumnName("series");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("status");
+
+                    b.Property<int?>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.Property<string>("Timezone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("citext")
+                        .HasColumnName("timezone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("idx_meetings_group");
+
+                    b.HasIndex("LedBy")
+                        .HasDatabaseName("idx_meetings_led_by");
+
+                    b.HasIndex("Series")
+                        .HasDatabaseName("idx_meetings_series");
+
+                    b.HasIndex("StartsAt")
+                        .HasDatabaseName("idx_meetings_starts_at");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("idx_meetings_team");
+
+                    b.HasIndex("GroupId", "StartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("uq_meetings_group_start")
+                        .HasFilter("group_id is not null and status <> 'cancelled'");
+
+                    b.HasIndex("TeamId", "StartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("uq_meetings_team_start")
+                        .HasFilter("team_id is not null and status <> 'cancelled'");
+
+                    b.ToTable("meetings", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_meetings_agenda_length", "char_length(\"agenda\") <= 4000");
+
+                            t.HasCheckConstraint("ck_meetings_cancel_reason_length", "char_length(\"cancel_reason\") <= 500");
+
+                            t.HasCheckConstraint("ck_meetings_length", "length_minutes between 5 and 720");
+
+                            t.HasCheckConstraint("ck_meetings_link_length", "char_length(\"link\") <= 500");
+
+                            t.HasCheckConstraint("ck_meetings_minutes_length", "char_length(\"minutes\") <= 20000");
+
+                            t.HasCheckConstraint("ck_meetings_one_owner", "num_nonnulls(team_id, group_id) = 1");
+
+                            t.HasCheckConstraint("ck_meetings_place_length", "char_length(\"place\") <= 200");
+
+                            t.HasCheckConstraint("ck_meetings_status", "status in ('planned', 'held', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_meetings_status_length", "char_length(\"status\") <= 10");
+
+                            t.HasCheckConstraint("ck_meetings_timezone_length", "char_length(\"timezone\") <= 64");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.MeetingChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Change")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("citext")
+                        .HasColumnName("change");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<int>("MeetingId")
+                        .HasColumnType("integer")
+                        .HasColumnName("meeting_id");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("citext")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("citext")
+                        .HasColumnName("old_value");
+
+                    b.Property<int?>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeetingId")
+                        .HasDatabaseName("idx_meeting_changes_meeting");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_meeting_changes_token");
+
+                    b.ToTable("meeting_changes", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_changes_change_length", "char_length(\"change\") <= 20");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.MeetingPerson", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Invited")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("invited");
+
+                    b.Property<string>("Mark")
+                        .HasMaxLength(10)
+                        .HasColumnType("citext")
+                        .HasColumnName("mark");
+
+                    b.Property<int>("MeetingId")
+                        .HasColumnType("integer")
+                        .HasColumnName("meeting_id");
+
+                    b.PrimitiveCollection<int[]>("StandsInFor")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("stands_in_for")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_meeting_people_token");
+
+                    b.HasIndex("MeetingId", "Token")
+                        .IsUnique()
+                        .HasDatabaseName("uq_meeting_people_person");
+
+                    b.ToTable("meeting_people", "access", t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_people_invited", "invited in ('by_team', 'by_hand', 'uninvited', 'taken_off')");
+
+                            t.HasCheckConstraint("ck_meeting_people_invited_length", "char_length(\"invited\") <= 10");
+
+                            t.HasCheckConstraint("ck_meeting_people_mark", "mark in ('present', 'absent', 'excused')");
+
+                            t.HasCheckConstraint("ck_meeting_people_mark_length", "char_length(\"mark\") <= 10");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Access.Api.PermissionEntry", b =>
                 {
                     b.Property<string>("Name")
@@ -708,6 +958,37 @@ namespace Tsr.Access.Api.Migrations
                     b.HasOne("Tsr.Access.Api.ClassAccessRule", null)
                         .WithMany()
                         .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.Meeting", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.TeamGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Tsr.Access.Api.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.MeetingChange", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.Meeting", null)
+                        .WithMany()
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Access.Api.MeetingPerson", b =>
+                {
+                    b.HasOne("Tsr.Access.Api.Meeting", null)
+                        .WithMany()
+                        .HasForeignKey("MeetingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

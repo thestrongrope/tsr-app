@@ -1,13 +1,13 @@
 using System.Text.RegularExpressions;
 
-namespace Tsr.Notifications.Api.Domain;
+namespace Tsr.Shared.Api;
 
 /// <summary>
 /// Wall-clock time in a named IANA zone, as PHP's <c>DateTimeImmutable($wall, $zone)</c> reads it: a wall time a daylight saving jump skips lands on the same offset forward
 /// (02:30 when clocks go 02:00 to 03:00 is 03:30), and a wall time that happens twice is the first one. The zone name must look like an IANA name and exist on this host
 /// (the API image is Debian-based and ships tzdata; PHP's list refuses a few legacy aliases that .NET accepts).
 /// </summary>
-internal static partial class WallClock
+public static partial class WallClock
 {
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}\z")]
     private static partial Regex ZoneName();

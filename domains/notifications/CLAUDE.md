@@ -99,7 +99,7 @@ class summary of `ClassScheduleSend.cs`. Unverified against real FCM. Rules to k
 5. **Who sees what** (`GET /me/calendar`): only a current STUDENT (enrolment `A`, not removed) of a live class sees its live events and live timetable slots. Teaching or administering a class puts nothing in one's own calendar.
 6. **Settings sync** (`member_event_settings`, one row per member (identity's user id) and item key): the rules are in the header of `api/features/calendar-settings-sync/CalendarSettingsSync.cs` and in `domain/CalendarSettings.cs`.
 7. **An event is not sent anywhere**: it is a calendar entry the app turns into local alerts; no worker reads the calendar tables. An event's zone is the creator's, and an edit never changes it.
-8. **Calendar differences from PHP not stated in a slice header**: a `client_updated_at` in year 0000 is "Invalid client_updated_at"; `changes` as a non-empty JSON object with keys "0", "1", ... is refused (PHP reads it as a list); one outbox event per change (PHP has none). The others are in the slice headers, `domain/CalendarEventInput.cs` and `domain/WallClock.cs`.
+8. **Calendar differences from PHP not stated in a slice header**: a `client_updated_at` in year 0000 is "Invalid client_updated_at"; `changes` as a non-empty JSON object with keys "0", "1", ... is refused (PHP reads it as a list); one outbox event per change (PHP has none). The others are in the slice headers, `domain/CalendarEventInput.cs` and `shared/api/WallClock.cs`.
 
 ## Events
 
@@ -130,7 +130,7 @@ Outbox, in the transaction of the change; no consumer yet; never a device token,
 | Audiences, the synchronous push batch | `api/domain/Audience.cs`, `PushBatch.cs` |
 | A scheduled notification's input, next run, due decision | `api/domain/ScheduleInput.cs`, `ScheduleNextRun.cs`, `ScheduleDue.cs` |
 | Calendar: guard, who may edit, wire forms; an event's fields; the sync rules | `api/domain/ClassEvents.cs`, `CalendarEventInput.cs`, `CalendarSettings.cs` |
-| The link rule, the zone check | `ClassMessage.Link`, `WallClock.Zone` (`api/domain/`) |
+| The link rule, the zone check | `ClassMessage.Link` (`api/domain/`), `WallClock.Zone` (`shared/api/`) |
 | The gateway boundary (WhatsApp) | `api/domain/INotifier.cs`, `Notifier.cs` |
 | The admin routes' SQL, edit rules and wire shapes | `api/workers/WhatsAppAdminLedger.cs`, `api/domain/ReminderFields.cs`, `NotifierRows.cs` |
 | The reminder worker, runs and ledger | `api/workers/WhatsApp*.cs`, `api/domain/Reminder*.cs`, `IConductionReport.cs` |

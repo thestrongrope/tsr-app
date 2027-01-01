@@ -29,6 +29,15 @@ using Tsr.Access.Api.Features.ClassAccessOptions;
 using Tsr.Access.Api.Features.ClassAccessPreview;
 using Tsr.Access.Api.Features.ClassAccessRevoke;
 using Tsr.Access.Api.Features.MePermission;
+using Tsr.Access.Api.Features.MeMeeting;
+using Tsr.Access.Api.Features.MeMeetingCancel;
+using Tsr.Access.Api.Features.MeMeetingChange;
+using Tsr.Access.Api.Features.MeMeetingPerson;
+using Tsr.Access.Api.Features.MeMeetingPersonAdd;
+using Tsr.Access.Api.Features.MeMeetingPersonRemove;
+using Tsr.Access.Api.Features.MeMeetingRecord;
+using Tsr.Access.Api.Features.MeMeetingSchedule;
+using Tsr.Access.Api.Features.MeMeetings;
 using Tsr.Access.Api.Features.MePermissions;
 using Tsr.Access.Api.Features.MeTeamStandInRemove;
 using Tsr.Access.Api.Features.MeTeamStandInSet;
@@ -55,6 +64,7 @@ public static class AccessModule
     public static IServiceCollection AddAccess(this IServiceCollection services)
     {
         services.AddTsrDataSource();
+        services.TryAddSingleton<MemberRateLimit>();
         services.TryAddScoped<IClassScopes, NoClasses>();
         services.AddScoped(provider => new Permissions(
             provider.GetRequiredService<NpgsqlDataSource>(),
@@ -116,6 +126,15 @@ public static class AccessModule
         routes.MapMeTeams();
         routes.MapMeTeamStandInRemove();
         routes.MapMeTeamStandInSet();
+        routes.MapMeMeetings();
+        routes.MapMeMeeting();
+        routes.MapMeMeetingSchedule();
+        routes.MapMeMeetingChange();
+        routes.MapMeMeetingCancel();
+        routes.MapMeMeetingRecord();
+        routes.MapMeMeetingPersonAdd();
+        routes.MapMeMeetingPersonRemove();
+        routes.MapMeMeetingPerson();
         return routes;
     }
 }

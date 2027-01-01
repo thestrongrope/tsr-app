@@ -72,6 +72,7 @@ public sealed class AccessPublicApiTests
         "TYPE ClassMemberships",
         "TYPE IClassScopes",
         "TYPE LinkAndDesktopAppPermissions",
+        "TYPE Meetings",
         "TYPE Permissions",
         "TYPE PublishLinkBlockers",
         "TYPE QuizSuperAdminRoleGrant",
