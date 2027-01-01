@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../meetings/providers/meetings_provider.dart';
 import '../models/teams.dart';
 import '../repositories/teams_repository.dart';
 
@@ -26,6 +27,8 @@ class AdminTeamsNotifier extends AsyncNotifier<TeamsList> {
     if (!ref.mounted) return;
     final list = state.value;
     if (list != null) state = AsyncData(change(list));
+    // A rhythm, a name or a closing changes the report too.
+    ref.invalidate(meetingReportProvider);
   }
 }
 

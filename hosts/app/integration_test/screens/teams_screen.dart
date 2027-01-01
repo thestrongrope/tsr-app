@@ -33,6 +33,9 @@ class TeamsScreenObject {
 
   PatrolFinder get teamsTab => $(Tab).$('Teams');
   PatrolFinder get groupsTab => $(Tab).$('Groups');
+  PatrolFinder get meetingsTab => $(Tab).$('Meetings');
+  PatrolFinder get chooseRhythm => $(const ValueKey<String>('choose-rhythm'));
+  PatrolFinder rhythm(String label) => $(SimpleDialogOption).$(label);
   PatrolFinder get back => $(BackButton);
   PatrolFinder get newGroup => $(const ValueKey<String>('new-group'));
   PatrolFinder get saveGroup => $(const ValueKey<String>('group-form-save'));

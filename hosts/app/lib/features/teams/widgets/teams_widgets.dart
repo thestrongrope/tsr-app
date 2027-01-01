@@ -106,3 +106,45 @@ Future<T?> chooseStandIn<T>(BuildContext context, List<(T, String)> members) =>
         ],
       ),
     );
+
+/// How often it should meet, and HR's button to set it.
+class RhythmLine extends StatelessWidget {
+  const RhythmLine({super.key, required this.rhythm, required this.onChosen});
+
+  final Rhythm? rhythm;
+
+  /// Null while a change is being sent.
+  final ValueChanged<Rhythm>? onChosen;
+
+  Future<void> _choose(BuildContext context) async {
+    final chosen = await showDialog<Rhythm>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('How often should it meet?'),
+        children: [
+          for (final value in Rhythm.values)
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              onPressed: () => Navigator.pop(context, value),
+              child: Text(value.label),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null && chosen != rhythm) onChosen?.call(chosen);
+  }
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text('Should meet: ${Rhythm.labelOf(rhythm)}'),
+      TextButton(
+        key: const ValueKey('choose-rhythm'),
+        onPressed: onChosen == null ? null : () => _choose(context),
+        child: const Text('Change'),
+      ),
+    ],
+  );
+}

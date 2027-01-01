@@ -222,9 +222,9 @@ load_patrol_syllabus_copies() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_SYLLABUS_COPIES" > /dev/null
 }
 
-# Two invented teams and a group of them, for the My teams and meetings journeys only (issue 200): the persona member is in them, and stands in for one coordinator.
+# Two invented teams and a group of them, for the My teams, meetings and meetings report journeys only (issue 200): the persona member is in them, and stands in for one coordinator.
 load_patrol_teams() {
-  case "${TSR_PATROL_JOURNEY:-}" in persona_member_my_teams_test.dart | persona_coordinator_meetings_test.dart) ;; *) return 0 ;; esac
+  case "${TSR_PATROL_JOURNEY:-}" in persona_member_my_teams_test.dart | persona_coordinator_meetings_test.dart | persona_super_admin_meetings_report_test.dart) ;; *) return 0 ;; esac
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEAMS" > /dev/null
 }
 
