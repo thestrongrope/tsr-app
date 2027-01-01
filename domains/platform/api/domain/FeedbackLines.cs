@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api.Domain;
@@ -10,8 +11,6 @@ namespace Tsr.Platform.Api.Domain;
 /// </summary>
 internal static class FeedbackLines
 {
-    private const int LongestWords = 200;
-
     public static ChangeLine Marked(FeedbackStep step, string before, FeedbackWrites.Marked marked)
     {
         var item = marked.Item!;
@@ -51,31 +50,18 @@ internal static class FeedbackLines
 
     private static string Released(FeedbackReviewItem item) => item.ReleasedVersion is null ? string.Empty : $", released in version {item.ReleasedVersion}";
 
-    // A member's name or the words cannot break the line, so none of them can pass for a change of its own.
+    // The words are whole. Neither they nor a member's name can break the line, pass for a change of its own, or hold a character that hides or turns round what is read.
     private static string Confirm(string what, FeedbackReviewItem item, bool message = false, string label = "", string? words = null)
     {
-        var said = words is null ? string.Empty : $" {label}: \"{Cut(words)}\"";
+        var said = words is null ? string.Empty : $" {label}: \"{words}\"";
         var line = message ? $"{what}: message to {Who(item)}.{said}" : $"{what}: no message.";
-        return string.Concat(line.Select(c => char.IsControl(c) || c is '\u2028' or '\u2029' ? ' ' : c));
+        return string.Concat(line.EnumerateRunes().Select(r => Hides(r) ? " " : r.ToString()));
     }
 
-    // Counted in code points, as the limits of feedback are.
-    private static string Cut(string words)
-    {
-        var kept = 0;
-        var points = 0;
-        foreach (var rune in words.EnumerateRunes())
-        {
-            if (++points > LongestWords)
-            {
-                return words[..kept] + "\u2026";
-            }
-
-            kept += rune.Utf16SequenceLength;
-        }
-
-        return words;
-    }
+    // Joiners stay: Urdu and Persian words are written with them.
+    private static bool Hides(Rune rune) =>
+        Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+        && rune.Value is not (0x200C or 0x200D);
 
     private static string WhyNot(FeedbackWrites.Marked marked) => marked.TellResult switch
     {

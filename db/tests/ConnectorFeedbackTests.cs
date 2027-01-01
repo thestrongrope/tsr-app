@@ -524,13 +524,13 @@ public sealed partial class ConnectorTests
         var closing = await ProposedFeedbackAsync(
             "close_feedback", Note(noted, "\"note\":\"It is on the\\nHome screen.\",\"releasedVersion\":\"2.1.0\""), Note(quiet, "\"tellSender\":false,\"note\":\"Kept by nobody\""));
         var starting = await ProposedFeedbackAsync("start_feedback", Id(noted));
-        var recording = await ProposedFeedbackAsync("record_feedback", Recording(Ann, new string('x', 250), ",\"operational\":true"));
+        var recording = await ProposedFeedbackAsync("record_feedback", Recording(Ann, new string('x', 250) + "\u202Eab\u200Cc\u2066\U000E0041.", ",\"operational\":true"));
 
         Assert.That(
             (string)closing["confirm"]!,
             Is.EqualTo($"Close feedback {noted} of {Ann101}, released in version 2.1.0: {told} Note: \"It is on the Home screen.\"\nClose feedback {quiet} of Tc Bea (900102): no message."));
         Assert.That((string)starting["confirm"]!, Is.EqualTo($"Mark feedback {noted} of {Ann101} In progress: no message."));
-        Assert.That((string)recording["confirm"]!, Is.EqualTo($"Record a request of {Ann101}, operational: {told} Text: \"{new string('x', 200)}\u2026\""));
+        Assert.That((string)recording["confirm"]!, Is.EqualTo($"Record a request of {Ann101}, operational: {told} Text: \"{new string('x', 250)} ab\u200Cc  .\""), "whole, and nothing in it hides or turns round the text");
         Assert.That((string)starting["next"]!, Does.Contain("make_feedback_change"));
         Assert.That(
             await TestDatabase.ScalarAsync<string>("select string_agg(lines::text, '') from platform.connected_changes", TestDatabase.OwnerConnection),
