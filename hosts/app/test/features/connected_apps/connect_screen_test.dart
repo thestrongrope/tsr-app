@@ -68,10 +68,17 @@ void main() {
       'classes and students. It cannot change roles or permissions, delete '
       'members or send messages.';
 
+  const feedbackLabel =
+      'Also let it read the feedback members sent, answer it, and record a '
+      "member's request. That member gets a message each time.";
+  const withoutIt = 'Without this it cannot send messages.';
+
+  Finder words(String text) => find.text(text, findRichText: true);
+
   /// A narrow phone, tall enough that the buttons under the longer words are
   /// built.
   Future<void> onAPhone(WidgetTester tester) async {
-    await tester.binding.setSurfaceSize(const Size(360, 1400));
+    await tester.binding.setSurfaceSize(const Size(360, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
   }
 
@@ -113,6 +120,69 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.posted, ['refuse req1']);
+  });
+
+  testWidgets('TC-REP-R203-02 offers feedback unticked, and Allow alone '
+      'consents to none of it', (tester) async {
+    repository
+      ..offersChanges = true
+      ..offersFeedback = true;
+    await onAPhone(tester);
+    await pump(tester);
+
+    expect(
+      words(binding.replaceFirst(' It cannot send messages.', '')),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        changesWords.replaceFirst(
+          ', delete members or send messages.',
+          ', or delete members.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(withoutIt), findsOneWidget);
+    final box = tester.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, feedbackLabel),
+    );
+    expect(box.value, isFalse);
+
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['allow req1 with changes']);
+  });
+
+  for (final offersChanges in [true, false]) {
+    final sent = offersChanges ? 'changes and feedback' : 'feedback';
+    testWidgets('TC-REP-R203-02 a ticked box sends the consent to $sent, and '
+        'only on Allow', (tester) async {
+      repository
+        ..offersChanges = offersChanges
+        ..offersFeedback = true;
+      await onAPhone(tester);
+      await pump(tester);
+
+      await tester.tap(find.text(feedbackLabel));
+      await tester.pump();
+      expect(repository.posted, isEmpty);
+      await tester.tap(button('Allow'));
+      await tester.pumpAndSettle();
+
+      expect(repository.posted, ['allow req1 with $sent']);
+    });
+  }
+
+  testWidgets('TC-REP-R203-02 where feedback is not offered there is no box', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text(withoutIt), findsNothing);
+    expect(words(binding), findsOneWidget);
   });
 
   testWidgets('TC-REP-R83-01 TC-REP-R131-01 shows the binding words and who '

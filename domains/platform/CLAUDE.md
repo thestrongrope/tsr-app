@@ -66,6 +66,8 @@ Static methods of `PlatformCommands`; the doc comment of each states its SQL and
 - `QueueMessagesAsync` (queues `outbound_messages` rows, sends nothing; used by `notifications`), `EraseFeedbackAsync` (takes the lock on the user's feedback, advisory class 7400003, that a recording holds; also empties the pushes that quote the feedback) and `RedactRecipientsAsync` (account deletion; used by `identity`): same file.
 - `ClaimMessagesAsync`, `MarkSentAsync`, `MarkFailedAsync`, `ReleaseMessageAsync`, `MarkDeadAsync` (`api/PlatformCommands.Queue.cs`): the delivery queue, below. Used by `notifications` (the push drain); proved by `db/tests/TestPushDrainTests.cs`.
 
+- `FeedbackChanges` (`api/FeedbackChanges.cs`): listing, previewing and making changes of feedback on the caller's `DbTx`, for a connected AI app (`reporting`). The writes are those of the routes (`api/domain/FeedbackWrites.cs`), the values read by their readers (`FeedbackSteps.cs`), the lines `FeedbackLines.cs`. Proved by `db/tests/ConnectorFeedbackTests.cs`.
+
 **The port platform declares:** `IFeedbackNotice` with `FeedbackNotice` (`api/IFeedbackNotice.cs`): tells a member that their feedback is handled, or that their WhatsApp request was recorded (`Recorded`), on the caller's `DbTx`. Notifications supplies it (it already references platform, so platform
 cannot call it). The default throws, so an item is never marked told, or recorded, when nothing was sent.
 

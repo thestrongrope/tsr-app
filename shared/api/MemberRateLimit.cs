@@ -26,12 +26,13 @@ public sealed class MemberRateLimit(TimeProvider clock)
         }
     }
 
-    /// <summary>True when the member's call is allowed (and recorded); false when it would exceed <paramref name="maxCalls"/> in the window.</summary>
-    public bool Allow(string bucket, int token, int maxCalls, int windowSeconds)
+    /// <summary>True when the member's call is allowed (and recorded); false when it would exceed <paramref name="maxCalls"/> in the window. Several <paramref name="count"/> calls are recorded together or not at all.</summary>
+    public bool Allow(string bucket, int token, int maxCalls, int windowSeconds, int count = 1)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bucket);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxCalls, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(windowSeconds, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
 
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         lock (gate)
@@ -45,12 +46,16 @@ public sealed class MemberRateLimit(TimeProvider clock)
             }
 
             recent.Forget(now);
-            if (recent.Times.Count >= maxCalls)
+            if (recent.Times.Count + count > maxCalls)
             {
                 return false;
             }
 
-            recent.Times.Enqueue(now);
+            for (var i = 0; i < count; i++)
+            {
+                recent.Times.Enqueue(now);
+            }
+
             return true;
         }
     }

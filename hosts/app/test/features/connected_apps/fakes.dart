@@ -73,6 +73,9 @@ class FakeRepository implements ConnectedAppsRepository {
   /// Whether the Allow page is told that the app may also make changes.
   bool offersChanges = false;
 
+  /// Whether the Allow page is told that the app may be let read feedback.
+  bool offersFeedback = false;
+
   /// The pages of the list of changes, the first first.
   List<List<ConnectedChange>> changePages = [[]];
 
@@ -80,7 +83,11 @@ class FakeRepository implements ConnectedAppsRepository {
   Future<ConnectRequest> requestingApp(String id) async {
     asked.add('request $id');
     if (readError != null) throw readError!;
-    return (app: 'Claude Code', changes: offersChanges);
+    return (
+      app: 'Claude Code',
+      changes: offersChanges,
+      feedback: offersFeedback,
+    );
   }
 
   Future<String> _post(String what) async {
@@ -91,8 +98,18 @@ class FakeRepository implements ConnectedAppsRepository {
   }
 
   @override
-  Future<String> allow(String id, {bool changes = false}) =>
-      _post(changes ? 'allow $id with changes' : 'allow $id');
+  Future<String> allow(
+    String id, {
+    bool changes = false,
+    bool feedback = false,
+  }) {
+    final consents = [if (changes) 'changes', if (feedback) 'feedback'];
+    return _post(
+      consents.isEmpty
+          ? 'allow $id'
+          : 'allow $id with ${consents.join(' and ')}',
+    );
+  }
 
   @override
   Future<String> refuse(String id) => _post('refuse $id');

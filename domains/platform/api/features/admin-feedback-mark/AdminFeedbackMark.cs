@@ -21,9 +21,6 @@ namespace Tsr.Platform.Api.Features.AdminFeedbackMark;
 
 internal static partial class AdminFeedbackMarkSlice
 {
-    /// <summary>What the transaction found: the item as it stands (null: no such item) and, when this call changed it, the values it replaced.</summary>
-    private sealed record Marked(FeedbackReviewItem? Item, bool Changed, int? PreviousHandler, DateTimeOffset? PreviousHandledAt, string? TellResult);
-
     [LoggerMessage(Level = LogLevel.Information, Message = "feedback.handled {FeedbackId} {Operator}")]
     private static partial void LogHandled(ILogger logger, long feedbackId, int @operator);
 
@@ -91,7 +88,7 @@ internal static partial class AdminFeedbackMarkSlice
             ask = read.Value;
         }
 
-        Marked marked;
+        FeedbackWrites.Marked marked;
         try
         {
             marked = await SetAsync(source, notices, clock, id.Value, caller.UserId, ask, ct);
@@ -112,72 +109,20 @@ internal static partial class AdminFeedbackMarkSlice
     }
 
     /// <param name="ask">What the reviewer asked for; null marks the item unhandled.</param>
-    private static async Task<Marked> SetAsync(NpgsqlDataSource source, IFeedbackNotice notices, TimeProvider clock, long id, int reviewer, FeedbackAsk? ask, CancellationToken ct)
+    private static async Task<FeedbackWrites.Marked> SetAsync(NpgsqlDataSource source, IFeedbackNotice notices, TimeProvider clock, long id, int reviewer, FeedbackAsk? ask, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
-        var locked = await tx.ListAsync(
-            $"select handled_at, handled_by from platform.feedback where id = {id} for update",
-            row => (At: row.InstantOrNull("handled_at"), By: row.IntOrNull("handled_by")),
-            ct);
-        if (locked.Count == 0)
+        var marked = await FeedbackWrites.MarkAsync(tx, notices, clock, id, reviewer, ask, ct);
+        if (marked.Item is not null)
         {
-            return new Marked(null, false, null, null, null);
+            await tx.CommitAsync(ct);
         }
 
-        var (previousAt, previousBy) = locked[0];
-        var changed = (previousAt is not null) != (ask is not null);
-        var tellResult = ask is null ? null : await TellAsync(tx, notices, clock, id, ask, changed, ct);
-        if (changed)
-        {
-            await WriteAsync(tx, clock, id, reviewer, ask, ct);
-        }
-
-        var item = await FeedbackReview.ItemAsync(tx, id, ct);
-        await tx.CommitAsync(ct);
-        return new Marked(item, changed, previousBy, previousAt, tellResult);
-    }
-
-    private static async Task<string> TellAsync(DbTx tx, IFeedbackNotice notices, TimeProvider clock, long id, FeedbackAsk ask, bool changed, CancellationToken ct)
-    {
-        if (!ask.TellSender)
-        {
-            return TellResult.NotAsked;
-        }
-
-        if (!changed)
-        {
-            return TellResult.AlreadyHandled;
-        }
-
-        var item = (await FeedbackReview.ItemAsync(tx, id, ct))!;
-        if (item.ToldAt is not null)
-        {
-            return TellResult.AlreadyTold;
-        }
-
-        if (item.AccountToken is not int token)
-        {
-            return TellResult.NoAccount;
-        }
-
-        await notices.SendAsync(tx, FeedbackReply.NoticeOf(item.Id, token, item.Text, ask.Note, ask.ReleasedVersion), ct);
-        await tx.ExecuteAsync($"update platform.feedback set told_at = {clock.GetUtcNow()}, told_note = {ask.Note} where id = {id}", ct);
-        return TellResult.Told;
-    }
-
-    private static async Task WriteAsync(DbTx tx, TimeProvider clock, long id, int reviewer, FeedbackAsk? ask, CancellationToken ct)
-    {
-        if (ask is not null)
-        {
-            await tx.ExecuteAsync($"update platform.feedback set handled_at = {clock.GetUtcNow()}, handled_by = {reviewer}, released_version = {ask.ReleasedVersion} where id = {id}", ct);
-            return;
-        }
-
-        await tx.ExecuteAsync($"update platform.feedback set handled_at = null, handled_by = null, started_at = null, released_version = null where id = {id}", ct);
+        return marked;
     }
 
     // The events carry ids and times only, never the message text. The previous handler is a users.id, as PHP logs it; the previous time is ISO 8601 in UTC.
-    private static void LogChange(ILogger<FeedbackReviewLog> log, bool handled, Marked marked, long id, int reviewer)
+    private static void LogChange(ILogger<FeedbackReviewLog> log, bool handled, FeedbackWrites.Marked marked, long id, int reviewer)
     {
         if (!marked.Changed)
         {

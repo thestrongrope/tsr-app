@@ -46,6 +46,11 @@ internal sealed class ConnectionGate(
             context.SetConnectionAllowsChanges();
         }
 
+        if (connection.Feedback)
+        {
+            context.SetConnectionAllowsFeedback();
+        }
+
         return null;
     }
 

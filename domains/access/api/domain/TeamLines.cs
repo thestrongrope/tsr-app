@@ -1,4 +1,5 @@
 using System.Globalization;
+using Tsr.Shared.Api;
 
 namespace Tsr.Access.Api.Domain;
 
@@ -11,14 +12,14 @@ internal sealed record OpenedHere(HashSet<int> Teams, HashSet<int> Groups);
 /// </summary>
 internal static class TeamLines
 {
-    public static IEnumerable<TeamChangeLine> Between(TeamSnapshot before, TeamSnapshot after, OpenedHere opened) =>
+    public static IEnumerable<ChangeLine> Between(TeamSnapshot before, TeamSnapshot after, OpenedHere opened) =>
     [
         .. before.Teams.Keys.Union(after.Teams.Keys).Order().SelectMany(id => Team(before.Teams.GetValueOrDefault(id), after.Teams.GetValueOrDefault(id), opened)),
         .. before.Groups.Keys.Union(after.Groups.Keys).Order().SelectMany(id => Group(before.Groups.GetValueOrDefault(id), after.Groups.GetValueOrDefault(id), opened)),
         .. Cancelled(before, after, opened),
     ];
 
-    private static IEnumerable<TeamChangeLine> Team(TeamView? was, TeamView? now, OpenedHere opened)
+    private static IEnumerable<ChangeLine> Team(TeamView? was, TeamView? now, OpenedHere opened)
     {
         var name = now?.Name ?? was!.Name;
         if (was is null)
@@ -57,7 +58,7 @@ internal static class TeamLines
         }
     }
 
-    private static IEnumerable<TeamChangeLine> Members(string team, IReadOnlyList<TeamMemberView> was, IReadOnlyList<TeamMemberView> now)
+    private static IEnumerable<ChangeLine> Members(string team, IReadOnlyList<TeamMemberView> was, IReadOnlyList<TeamMemberView> now)
     {
         var before = was.ToDictionary(m => m.Token);
         var after = now.ToDictionary(m => m.Token);
@@ -97,7 +98,7 @@ internal static class TeamLines
         }
     }
 
-    private static IEnumerable<TeamChangeLine> Group(GroupView? was, GroupView? now, OpenedHere opened)
+    private static IEnumerable<ChangeLine> Group(GroupView? was, GroupView? now, OpenedHere opened)
     {
         var name = now?.Name ?? was!.Name;
         if (was is null)
@@ -140,7 +141,7 @@ internal static class TeamLines
     }
 
     // A change of lead is said as one; anybody else who comes to be in the group or no longer is, as joining or leaving it.
-    private static IEnumerable<TeamChangeLine> People(string group, IReadOnlyList<GroupPerson> was, IReadOnlyList<GroupPerson> now)
+    private static IEnumerable<ChangeLine> People(string group, IReadOnlyList<GroupPerson> was, IReadOnlyList<GroupPerson> now)
     {
         var (oldLead, newLead) = (was.FirstOrDefault(p => p.Lead), now.FirstOrDefault(p => p.Lead));
         int[] leads = [];
@@ -171,7 +172,7 @@ internal static class TeamLines
         }
     }
 
-    private static IEnumerable<TeamChangeLine> Cancelled(TeamSnapshot before, TeamSnapshot after, OpenedHere opened)
+    private static IEnumerable<ChangeLine> Cancelled(TeamSnapshot before, TeamSnapshot after, OpenedHere opened)
     {
         var still = after.Meetings.Select(m => m.Id).ToHashSet();
         foreach (var meeting in before.Meetings.Where(m => !still.Contains(m.Id)))

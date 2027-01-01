@@ -38,7 +38,7 @@ namespace Tsr.Reporting.Api.Domain;
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(PhpFloat))]
 [JsonSerializable(typeof(ProposalAnswer))]
-[JsonSerializable(typeof(IReadOnlyList<TeamChangeLine>))]
+[JsonSerializable(typeof(IReadOnlyList<ChangeLine>))]
 internal sealed partial class ReportingJson : JsonSerializerContext
 {
     /// <summary>For the answer: the host's own options (web defaults and the relaxed encoder, so '+' and non-ASCII text stay as written).</summary>

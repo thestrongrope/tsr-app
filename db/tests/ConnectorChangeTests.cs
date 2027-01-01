@@ -73,7 +73,13 @@ public sealed partial class ConnectorTests
 
     private Task<JsonNode> ProposedAsync(string action, params string[] changes) => AnswerAsync(Super, "propose_team_changes", ChangesOf(action, changes));
 
-    private Task<JsonNode> MadeAsync(JsonNode proposal) => AnswerAsync(Super, "make_change", $$"""{"proposal":{{proposal["proposal"]}}}""");
+    // A proposal of feedback answers a confirm text, and has a tool of its own.
+    private Task<JsonNode> MadeAsync(JsonNode proposal, int person = Super) => proposal["confirm"] is null
+        ? AnswerAsync(person, "make_change", $$"""{"proposal":{{proposal["proposal"]}}}""")
+        : AnswerAsync(person, "make_feedback_change", Confirmed(proposal));
+
+    private static string Confirmed(JsonNode proposal) =>
+        new JsonObject { ["proposal"] = (int)proposal["proposal"]!, ["confirm"] = (string)proposal["confirm"]! }.ToJsonString();
 
     private static List<string> Lines(JsonNode answer) => [.. answer["lines"]!.AsArray().Select(l => l!.GetValue<string>())];
 
@@ -148,7 +154,7 @@ public sealed partial class ConnectorTests
 
         using var response = await client.SendAsync(asked);
 
-        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo($$"""{"app":"Claude Code","changes":{{(changes ? "true" : "false")}}}"""));
+        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo($$"""{"app":"Claude Code","changes":{{(changes ? "true" : "false")}},"feedback":{{(changes ? "true" : "false")}}}"""));
     }
 
     [Test]

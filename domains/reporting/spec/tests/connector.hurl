@@ -460,6 +460,8 @@ HTTP 200
 [Asserts]
 body contains "propose_team_changes"
 body contains "make_change"
+body not contains "find_feedback"
+body not contains "make_feedback_change"
 body contains "\"destructiveHint\":true"
 
 POST {{base_url}}/mcp
@@ -510,6 +512,128 @@ jsonpath "$.page" == 1
 GET {{base_url}}/admin/connected-changes
 Authorization: {{auth_r2_gadmin}}
 HTTP 403
+
+GET {{base_url}}/connected-apps
+Authorization: {{auth_r2_super}}
+HTTP 200
+[Captures]
+connection: jsonpath "$.apps[0].id"
+
+DELETE {{base_url}}/connected-apps/{{connection}}
+Authorization: {{auth_r2_super}}
+HTTP 204
+
+# Feedback (REP-R195 to R203): a consent of its own, here without that of changes. Only refusals and a listing, which change nothing.
+GET {{base_url}}/oauth/authorize
+[QueryStringParams]
+response_type: code
+client_id: https://claude.ai/oauth/claude-code-client-metadata
+redirect_uri: http://localhost:53101/callback
+code_challenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+code_challenge_method: S256
+HTTP 302
+[Captures]
+request: header "Location" regex "request=([A-Za-z0-9_-]{43})$"
+
+GET {{base_url}}/connected-apps/requests/{{request}}
+Authorization: {{auth_r2_gadmin}}
+HTTP 200
+[Asserts]
+jsonpath "$.feedback" == false
+
+GET {{base_url}}/connected-apps/requests/{{request}}
+Authorization: {{auth_r2_super}}
+HTTP 200
+[Asserts]
+jsonpath "$.feedback" == true
+
+POST {{base_url}}/connected-apps/requests/{{request}}/allow
+Authorization: {{auth_r2_super}}
+Content-Type: application/json
+{"feedback": true}
+HTTP 200
+[Captures]
+code: jsonpath "$.redirect" regex "[?&]code=([A-Za-z0-9_-]{43})" redact
+
+POST {{base_url}}/oauth/token
+[FormParams]
+grant_type: authorization_code
+client_id: https://claude.ai/oauth/claude-code-client-metadata
+code: {{code}}
+code_verifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+redirect_uri: http://localhost:53101/callback
+HTTP 200
+[Captures]
+key_feedback: jsonpath "$.access_token" redact
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+HTTP 200
+[Asserts]
+body contains "find_feedback"
+body contains "propose_feedback_changes"
+body contains "make_feedback_change"
+body not contains "make_change"
+body not contains "propose_team_changes"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_feedback", "arguments": {"state": "all"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "total"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_feedback_changes", "arguments": {"action": "close_feedback", "changes": [{"id": 2000000000}]}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "Feedback item not found"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_feedback_changes", "arguments": {"action": "record_feedback", "changes": [{"memberToken": 999999999, "text": "Contract proposal"}]}}}
+HTTP 200
+[Asserts]
+body contains "There is no member with this number."
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_feedback_change", "arguments": {"proposal": 2000000000, "confirm": "none"}}}
+HTTP 200
+[Asserts]
+body contains "There is no such proposal"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_change", "arguments": {"proposal": 2000000000}}}
+HTTP 200
+[Asserts]
+body contains "Unknown tool: make_change"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_feedback_changes", "arguments": {"action": "record_feedback", "changes": [{"memberToken": 900001, "text": "a\u0000b"}]}}}
+HTTP 200
+[Asserts]
+body contains "A value must not hold a NUL character"
 
 GET {{base_url}}/connected-apps
 Authorization: {{auth_r2_super}}
