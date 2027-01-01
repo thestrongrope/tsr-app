@@ -353,4 +353,24 @@ public sealed partial class MeetingsTests
 
     private static Task<int> UserIdAsync(int token) =>
         TestDatabase.ScalarAsync<int>($"select id from identity.users where token = {token}", TestDatabase.OwnerConnection);
+
+    [Test]
+    public async Task TC_R57_04_who_leads_this_and_all_after_it_must_be_invited_to_each()
+    {
+        var body = GroupBody(Next);
+        body["repeat"] = new JsonObject { ["every"] = "weekly", ["until"] = "2027-03-22" };
+        var first = await ScheduledAsync(Lead, body);
+        await OkAsync(Lead, HttpMethod.Post, $"{Meetings}/{first}/people", $$"""{"number":{{Guest}}}""");
+        var before = await WrittenAsync();
+
+        Refused(await kit.SendAsync(Lead, HttpMethod.Patch, $"{Meetings}/{first}", $$"""{"led_by_number":{{Guest}},"scope":"following"}"""),
+            HttpStatusCode.UnprocessableEntity, "Choose somebody invited to each of these meetings to lead them.");
+        Assert.That(await WrittenAsync(), Is.EqualTo(before));
+        Assert.That(await CountAsync("access.meetings", "led_by is not null"), Is.Zero);
+
+        await OkAsync(Lead, HttpMethod.Patch, $"{Meetings}/{first}", $$"""{"led_by_number":{{Guest}},"scope":"one"}""");
+        Assert.That(await CountAsync("access.meetings", $"led_by = {Guest}"), Is.EqualTo(1));
+        await OkAsync(Lead, HttpMethod.Patch, $"{Meetings}/{first}", $$"""{"led_by_number":{{Coord}},"scope":"following"}""");
+        Assert.That(await CountAsync("access.meetings", $"led_by = {Coord}"), Is.EqualTo(3));
+    }
 }

@@ -15,6 +15,7 @@ namespace Tsr.Access.Api.Features.MeMeetingChange;
 internal static class MeMeetingChangeSlice
 {
     private const string Nothing = "Nothing to change.";
+    private const string NotOnEach = "Choose somebody invited to each of these meetings to lead them.";
     private const string Fixed = "The team, the group and the repeat cannot be changed.";
 
     public static IEndpointRouteBuilder MapMeMeetingChange(this IEndpointRouteBuilder routes)
@@ -57,7 +58,7 @@ internal static class MeMeetingChangeSlice
 
         var ids = request!.Following ? await MeetingStore.FollowingAsync(tx, seen!.Row, ct) : [seen!.Row.Id];
         await LockLeadersAsync(tx, ids, request.Fields.LedBy.Value, ct);
-        if (await RefuseLeaderAsync(tx, seen.Row, request.Fields.LedBy.Value, ct) is { } stranger)
+        if (await RefuseLeaderAsync(tx, seen.Row, ids, request.Fields.LedBy.Value, ct) is { } stranger)
         {
             return stranger.ToResult();
         }
@@ -96,7 +97,8 @@ internal static class MeMeetingChangeSlice
         return fields.Value!.Nothing ? MeetingInput.Invalid<Request>(Nothing) : Outcome<Request>.Ok(new Request(fields.Value, following.Value));
     }
 
-    private static async Task<Refusal?> RefuseLeaderAsync(DbTx tx, MeetingRow meeting, int? leader, CancellationToken ct)
+    // Invited to each date they are to lead: somebody added by hand is on one date only.
+    private static async Task<Refusal?> RefuseLeaderAsync(DbTx tx, MeetingRow meeting, int[] ids, int? leader, CancellationToken ct)
     {
         if (leader is not int token)
         {
@@ -104,8 +106,16 @@ internal static class MeMeetingChangeSlice
         }
 
         var expected = await MeetingPeople.ComputedAsync(tx, meeting.TeamId, meeting.GroupId, ct);
-        var invited = MeetingPeople.Invited(meeting.Status, expected, await MeetingPeople.RowsAsync(tx, meeting.Id, ct));
-        return invited.Any(p => p.Token == token) ? null : new Refusal(StatusCodes.Status422UnprocessableEntity, MeetingInput.BadLeader);
+        foreach (var id in ids)
+        {
+            var invited = MeetingPeople.Invited(meeting.Status, expected, await MeetingPeople.RowsAsync(tx, id, ct));
+            if (!invited.Any(p => p.Token == token))
+            {
+                return new Refusal(StatusCodes.Status422UnprocessableEntity, ids.Length == 1 ? MeetingInput.BadLeader : NotOnEach);
+            }
+        }
+
+        return null;
     }
 
     // The new leader and those named now, whose numbers may go into the record of changes: locked together, before the dates are read for writing.

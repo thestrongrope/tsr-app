@@ -946,7 +946,8 @@ paths:
         A team: its coordinators and data administrators. A group: its lead. An absent field is unchanged; null or "" clears place, link, agenda and led_by_number.
         With scope following a new date moves every later date by the same number of days; each keeps its own time unless time is sent.
         404 "Meeting not found"; 403 as for scheduling; 409 "This meeting has been recorded.", "This meeting is cancelled." or "There is already a meeting at that time.";
-        422 as for scheduling, and "Nothing to change.", "The team, the group and the repeat cannot be changed.", "scope must be one or following."
+        422 as for scheduling, and "Nothing to change.", "The team, the group and the repeat cannot be changed.", "scope must be one or following.",
+        and with scope following "Choose somebody invited to each of these meetings to lead them."
       security:
         - memberToken: []
       parameters:
