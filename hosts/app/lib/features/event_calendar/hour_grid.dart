@@ -266,7 +266,7 @@ class _HourGridState extends State<HourGrid> {
                     ),
                     TextSpan(
                       text: ' ${entry.title}',
-                      style: textTheme.titleSmall,
+                      style: titleStyle(entry.look, textTheme.titleSmall),
                     ),
                     TextSpan(
                       text: '\n${entry.look.label}',

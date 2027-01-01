@@ -30,7 +30,7 @@ public static class AccessCommands
     }
 
     /// <summary>
-    /// The erasure of a deleted account (issue 200): the member's memberships, standing in (by or for them), a group's lead and the changes recorded about them are deleted, under the member's lock, so that an add cannot overlap it.
+    /// The erasure of a deleted account (issue 200): the member's memberships, standing in (by or for them), a group's lead, their places in meetings and the changes recorded about them are deleted, under the member's lock, so that an add cannot overlap it.
     /// The teams and groups themselves and the changes to them stay. Run inside the caller's transaction.
     /// </summary>
     public static async Task EraseTeamsAsync(DbTx tx, int token, CancellationToken ct)
@@ -42,5 +42,10 @@ public static class AccessCommands
         await tx.ExecuteAsync($"delete from access.team_changes where token = {token} or for_token = {token}", ct);
         await tx.ExecuteAsync($"update access.team_groups set lead_token = null where lead_token = {token}", ct);
         await tx.ExecuteAsync($"delete from access.team_group_changes where token = {token}", ct);
+        // Meetings: the person leaves every list and the lead of one; each row is written once, so that no foreign key is looked at again. The meetings stand.
+        await tx.ExecuteAsync($"update access.meetings set led_by = null where led_by = {token}", ct);
+        await tx.ExecuteAsync($"delete from access.meeting_people where token = {token}", ct);
+        await tx.ExecuteAsync($"update access.meeting_people set stands_in_for = array_remove(stands_in_for, {token}) where stands_in_for @> array[{token}]", ct);
+        await tx.ExecuteAsync($"delete from access.meeting_changes where token = {token}", ct);
     }
 }

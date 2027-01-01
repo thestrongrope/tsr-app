@@ -10,6 +10,8 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_surface_card.dart';
 import '../../../core/widgets/content_width_cap.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
+import '../../meetings/providers/meetings_provider.dart';
+import '../../meetings/widgets/team_meetings.dart';
 import '../models/teams.dart';
 import '../providers/teams_provider.dart';
 import '../repositories/teams_repository.dart';
@@ -79,6 +81,7 @@ class _MyTeamsScreenState extends ConsumerState<MyTeamsScreen> {
   @override
   Widget build(BuildContext context) {
     final teams = ref.watch(myTeamsProvider);
+    final meetings = ref.watch(myMeetingsProvider);
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(title: const Text('My teams')),
@@ -98,6 +101,12 @@ class _MyTeamsScreenState extends ConsumerState<MyTeamsScreen> {
               ),
             ],
             data: (mine) => [
+              if (meetings.hasError)
+                AppErrorView(
+                  error: meetings.error!,
+                  compact: true,
+                  onRetry: () => ref.invalidate(myMeetingsProvider),
+                ),
               if (mine.isEmpty)
                 const AppEmptySection(
                   icon: Icons.diversity_3_outlined,
@@ -179,6 +188,11 @@ class _MyTeamCard extends StatelessWidget {
                   ],
                 ),
               ],
+              TeamMeetings(
+                teamId: team.id,
+                name: team.name,
+                canSchedule: team.canSchedule,
+              ),
               const Divider(),
               if (team.others.isEmpty)
                 const Text('No one else is in this team yet.'),
@@ -222,6 +236,11 @@ class _MyGroupCard extends StatelessWidget {
               if (group.youLead) const Text('You lead this group'),
               if (group.teams.isNotEmpty)
                 Text('Teams: ${group.teams.join(', ')}'),
+              TeamMeetings(
+                groupId: group.id,
+                name: group.name,
+                canSchedule: group.canSchedule,
+              ),
               const Divider(),
               if (group.others.isEmpty)
                 const Text('No one else is in this group yet.'),

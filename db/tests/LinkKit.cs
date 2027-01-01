@@ -32,7 +32,7 @@ internal static class LinkKit
         """
         truncate identity.users, identity.account_deletion_requests, identity.token_aliases, access.user_roles, membership.member_profiles,
           membership.class_registrations, membership.class_registrations_languages, membership.student_interests, membership.user_guardians,
-          membership.students, access.class_access_rule_conditions, access.class_access_rules, access.user_permissions, access.teams, access.team_members, access.team_groups, access.team_group_teams,
+          membership.students, access.class_access_rule_conditions, access.class_access_rules, access.user_permissions, access.meeting_changes, access.meeting_people, access.meetings, access.teams, access.team_members, access.team_groups, access.team_group_teams,
           notifications.user_devices, notifications.member_event_settings, platform.feedback, platform.admin_access_log, platform.outbox,
           assessment.quiz_registrations, assessment.quiz_responses, assessment.spot_quiz_responses, assessment.spot_quiz_submissions,
           assessment.spot_quiz_questions, assessment.spot_quizzes,

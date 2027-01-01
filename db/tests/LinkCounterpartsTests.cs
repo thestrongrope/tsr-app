@@ -113,6 +113,15 @@ public sealed class LinkCounterpartsTests
         // TC-LINK-01. So does the record of someone who led a group and was never in a team.
         new("access.v_link_blockers", "team_group_changes.token",
             $"with g as (insert into access.team_groups (name, gender, created_by) values ('link test', 1, 1) returning id) insert into access.team_group_changes (group_id, token, change, changed_by, changed_at) select id, {Member}, 'lead_removed', 1, now() from g"),
+        // TC-R40-01. So do a person's rows in a team's meetings.
+        new("access.v_link_blockers", "meeting_people.token",
+            $"with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id), m as (insert into access.meetings (team_id, starts_at, timezone, length_minutes, status, created_by) select id, now(), 'UTC', 60, 'planned', 1 from t returning id) insert into access.meeting_people (meeting_id, token, invited) select id, {Member}, 'by_hand' from m"),
+        new("access.v_link_blockers", "meeting_people.stands_in_for",
+            $"with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id), m as (insert into access.meetings (team_id, starts_at, timezone, length_minutes, status, created_by) select id, now(), 'UTC', 60, 'planned', 1 from t returning id) insert into access.meeting_people (meeting_id, token, invited, stands_in_for) select id, {OtherMember}, 'by_team', array[{Member}] from m"),
+        new("access.v_link_blockers", "meetings.led_by",
+            $"with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id) insert into access.meetings (team_id, starts_at, timezone, length_minutes, status, led_by, created_by) select id, now(), 'UTC', 60, 'planned', {Member}, 1 from t"),
+        new("access.v_link_blockers", "meeting_changes.token",
+            $"with t as (insert into access.teams (name, gender, created_by) values ('link test', 1, 1) returning id), m as (insert into access.meetings (team_id, starts_at, timezone, length_minutes, status, created_by) select id, now(), 'UTC', 60, 'planned', 1 from t returning id) insert into access.meeting_changes (meeting_id, token, change, changed_by) select id, {Member}, 'person_added', 1 from m"),
         new("notifications.v_link_blockers", "user_devices.token",
             $"insert into notifications.user_devices (token, device_id, last_accessed_at, registered_at) values ({Member}, 'link-test-device', now(), now())"),
         new("notifications.v_link_blockers", "member_event_settings.user_id",
@@ -141,6 +150,9 @@ public sealed class LinkCounterpartsTests
         delete from membership.students where token_no = {Member};
         delete from access.class_access_rules where token = {Member};
         delete from access.user_permissions where user_id = {MemberUserId};
+        delete from access.meeting_changes;
+        delete from access.meeting_people;
+        delete from access.meetings;
         delete from access.team_members where token = {Member};
         delete from access.teams where name = 'link test';
         delete from access.team_group_changes where token = {Member};

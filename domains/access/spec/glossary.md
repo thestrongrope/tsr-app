@@ -17,4 +17,7 @@
 | **Lead** | The one person HR names to lead a group (none is allowed). No right over its teams. | `access.team_groups.lead_token` |
 | **Stand-in** | A present member of a team, not a coordinator, whom a coordinator (or HR) chooses for that coordinator. At most one per coordinator and team. It gives no right. | `access.team_stand_ins` |
 | **Membership** | One person in one team. It ends (when, by whom); it is deleted only with the account. | `access.team_members` |
+| **Meeting** | One date of a team's or a group's meeting: `planned`, `held` or `cancelled`. A repeat writes its dates at once, under one series. | `access.meetings` |
+| **Invited** | Of a planned meeting: who the team or group has today (`by_team`), with those added (`by_hand`) and taken off by hand. Written down when recorded or cancelled; `uninvited` came without being invited. A guest of a meeting is one added by hand. | `access.meeting_people` |
+| **Represented** | A coordinator not present whose stand-in is. Worked out, never stored. | `MeetingViews` |
 | **Guest** | A user with token 0: holds nothing. | `Caller.Token == 0` |

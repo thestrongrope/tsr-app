@@ -241,8 +241,8 @@ public sealed partial class TeamsTests
         var coordinator = await GetAsync("/me/teams", Ann);
         var standIn = await GetAsync("/me/teams", Cal);
 
-        Assert.That(coordinator.Json!["groups"]!.ToJsonString(), Is.EqualTo($$"""[{"id":{{group}},"name":"Mine","gender":1,"teams":[{"name":"One"}],"people":[{"name":"Tm Bea","lead":true,"for":[]},{"name":"Tm Cal","lead":false,"for":["Tm Ann"]}],"you_lead":false}]"""));
-        Assert.That(standIn.Json!["groups"]!.ToJsonString(), Is.EqualTo($$"""[{"id":{{group}},"name":"Mine","gender":1,"teams":[{"name":"One"}],"people":[{"name":"Tm Bea","lead":true,"for":[]},{"name":"Tm Ann","lead":false,"for":[]}],"you_lead":false}]"""));
+        Assert.That(coordinator.Json!["groups"]!.ToJsonString(), Is.EqualTo($$"""[{"id":{{group}},"name":"Mine","gender":1,"teams":[{"name":"One"}],"people":[{"name":"Tm Bea","lead":true,"for":[]},{"name":"Tm Cal","lead":false,"for":["Tm Ann"]}],"you_lead":false,"can_schedule":false}]"""));
+        Assert.That(standIn.Json!["groups"]!.ToJsonString(), Is.EqualTo($$"""[{"id":{{group}},"name":"Mine","gender":1,"teams":[{"name":"One"}],"people":[{"name":"Tm Bea","lead":true,"for":[]},{"name":"Tm Ann","lead":false,"for":[]}],"you_lead":false,"can_schedule":false}]"""));
         Assert.That((await GetAsync("/me/teams", Dee)).Json!["groups"]!.AsArray(), Is.Empty);
         foreach (var body in new[] { coordinator.Body, standIn.Body })
         {

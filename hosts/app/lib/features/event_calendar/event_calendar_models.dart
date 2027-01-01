@@ -1,4 +1,5 @@
 import '../classes/models/class_schedule.dart';
+import '../meetings/models/meeting.dart';
 
 /// What `GET /calendar` answers (`domains/content/spec/api.yaml`). Unknown
 /// fields are ignored; a missing or mistyped one throws.
@@ -191,6 +192,13 @@ class ShownClass {
   };
 }
 
+/// The days of meetings saved with a calendar fetched at [fetchedAt]: what any
+/// day of the present month's grid needs, within the server's 100 days a call.
+(DateTime, DateTime) meetingDays(DateTime fetchedAt) => (
+  DateTime.utc(fetchedAt.year, fetchedAt.month, fetchedAt.day - 40),
+  DateTime.utc(fetchedAt.year, fetchedAt.month, fetchedAt.day + 59),
+);
+
 /// The calendar as last fetched: what the screen shows, online or offline.
 class EventCalendar {
   const EventCalendar({
@@ -198,6 +206,7 @@ class EventCalendar {
     required this.calendars,
     required this.events,
     required this.classes,
+    this.meetings = const [],
   });
 
   /// [answer] is the body of `GET /calendar`.
@@ -205,11 +214,13 @@ class EventCalendar {
     Map<String, Object?> answer, {
     required DateTime fetchedAt,
     required List<ShownClass> classes,
+    List<MeetingSummary> meetings = const [],
   }) => EventCalendar(
     fetchedAt: fetchedAt,
     calendars: _list(answer['calendars'], OfferedCalendar.fromJson),
     events: _list(answer['events'], ListedEvent.fromJson),
     classes: classes,
+    meetings: meetings,
   );
 
   /// The saved copy: the server's answer as sent, with when it was fetched and
@@ -219,10 +230,16 @@ class EventCalendar {
         Map<String, Object?>.from(json['answer'] as Map),
         fetchedAt: DateTime.parse(json['fetchedAt'] as String),
         classes: _list(json['classes'], ShownClass.fromJson),
+        // A copy saved by an earlier build has none.
+        meetings: _list(json['meetings'] ?? const [], MeetingSummary.fromJson),
       );
 
   final DateTime fetchedAt;
   final List<OfferedCalendar> calendars;
   final List<ListedEvent> events;
   final List<ShownClass> classes;
+
+  /// The meetings the member is invited to, of [meetingDays] around
+  /// [fetchedAt].
+  final List<MeetingSummary> meetings;
 }

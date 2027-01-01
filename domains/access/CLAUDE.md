@@ -2,7 +2,7 @@
 
 AuthZ: what a caller may do, and in which scope. Parity first: PHP's `PermissionsModel` is copied as it behaves,
 quirks included (facts: `docs/specs/initial-build/phase-2-permissions-recon.md`, `permission-map.csv`; notes and gaps:
-`phase-2a-notes.md`). Capabilities: `capabilities/permissions.md` (requirements PERM-R1 to R25, each with its test) and `capabilities/teams.md` (who belongs to which team).
+`phase-2a-notes.md`). Capabilities: `capabilities/permissions.md` (requirements PERM-R1 to R25, each with its test) `capabilities/teams.md` (who belongs to which team) and `capabilities/meetings.md` (their meetings).
 
 ## Status
 
@@ -18,13 +18,14 @@ Every operation is built (no `api/Planned.cs`). Each slice's header comment name
 | Read routes `GET /me/permissions` (PHP's version 5), `GET /me/permissions/{permission}`, `GET /user/permissions` | built (slices `me-permissions`, `me-permission`, `user-permissions`) |
 | Grant routes (`permissions:manage`): member search, member view, grant, revoke; class access routes (`class-access:manage`): member search, member view, options, preview, grant a rule, revoke a rule | built (slices `admin-permission-*`, `class-access-*`); notes `docs/specs/initial-build/lane-access-notes.md`, `test-grants-notes.md` |
 | Teams and groups, release 1 (issue 200): HR defines teams, their members and groups of teams, members read their own, and a coordinator chooses a stand-in (eleven `/admin/teams` and three `/admin/team-groups` routes, `teams:manage`; `GET /me/teams` and two own stand-in routes, no permission). Nothing here gives anybody any right | built (slices `admin-team*`, `me-team*`; rules `TeamRules`, `TeamStore`, `StandInStore`, `GroupStore`, `TeamPeople`, `MyTeams`); tests `db/tests/TeamsTests*.cs`, `spec/tests/teams.hurl` |
+| Team meetings, release 3 part A (issue 200): nine `/me/meetings` routes, no permission; who may do what is `MeetingRights` (the position or the group's lead, read in the write's transaction) | built (slices `me-meeting*`; rules `MeetingRights`, `Repeats`, `MeetingStore`, `MeetingPeople`, `MeetingViews`, `MeetingInput`); tests `db/tests/MeetingsTests*.cs`, `spec/tests/meetings.hurl` |
 | Header `X-Permissions-Revision` on signed-in responses | built, database tested, Hurl cases not yet run |
 | Data access | converted (issue 99): plain SQL through the data source (`Sql`, `DbTx`, `DbRow`, `shared/api`), no Entity Framework call at run time; `AccessContext` and `Migrations/` stay for the migrate job (`AccessModule.AddAccessMigrations`, called by the host in migrate mode only) |
 
 ## Owns
 
 - Schema `access`: `roles`, `permissions`, `role_permissions`, `user_permissions` (named grants), `user_roles` (one row per
-  user whose role is not 0; `user_id` is a plain id, no foreign key to identity), `class_access_rules` and `class_access_rule_conditions`; `teams`, `team_members` (a row ends, never deleted but with the account) and `team_changes` (one row per changed fact); `team_stand_ins`, `team_groups` (with `lead_token`), `team_group_teams` (rows end as memberships do) and `team_group_changes`.
+  user whose role is not 0; `user_id` is a plain id, no foreign key to identity), `class_access_rules` and `class_access_rule_conditions`; `teams`, `team_members` (a row ends, never deleted but with the account) and `team_changes` (one row per changed fact); `team_stand_ins`, `team_groups` (with `lead_token`), `team_group_teams` (rows end as memberships do) and `team_group_changes`; `meetings`, `meeting_people` (`stands_in_for` is an array of member numbers) and `meeting_changes`.
 - The three constant sets (`api/domain/PermissionSets.cs`: member 21, own 8, taught 4: `class-students:update:taught`, `parents:add-direct:taught`, and this side's own `student-matrix:read:taught` (migration `StudentMatrixTaughtPermission`; it opens the Student Matrix and no other report) and `syllabus-copies:request:taught`). `class-students:enrol:taught` is in the catalog and in no set: teachers adding and removing students is switched off (`domains/classes/capabilities/teacher-enrol.md`).
 
 ## Dependencies
@@ -91,7 +92,7 @@ also treats `Zürich` and `Zurich` as equal. Not built; settle it when `classes`
 
 `RemoveRoleAsync(tx, userId, ct)` deletes a user's `user_roles` row on the caller's `DbTx`. Used by `classes` (the extra-student link: PHP's `users` delete took the role with it); proved by `db/tests/LinkCommandsTests.cs`. `Permissions` is scoped per request and the person removed is never the caller, so nothing is cleared from it.
 
-`EraseTeamsAsync(tx, token, ct)` takes the member's lock, deletes their team memberships, the standing in by or for them and the change rows about them (`token` or `for_token`), and clears `lead_token` where it is theirs; the teams and groups stay. Used by `identity` (the completion of an account deletion); proved by `db/tests/TeamsTests.Records.cs`.
+`EraseTeamsAsync(tx, token, ct)` takes the member's lock, deletes their team memberships, the standing in by or for them and the change rows about them (`token` or `for_token`), and clears `lead_token` where it is theirs; in meetings it deletes their list and change rows, clears `led_by` and takes them out of `stands_in_for`, one write for each row. The teams, groups and meetings stay. Used by `identity` (the completion of an account deletion); proved by `db/tests/TeamsTests.Records.cs`.
 
 `LockMemberAsync(tx, token, ct)` takes class 6001 for the member on the caller's `DbTx` (below), so the caller runs after any write to that member's grants, role or class access rules that has begun, and before the next. Used by `classes` (the extra-student link: its blocker check must not be overtaken by a grant); proved by `db/tests/LinkRaceTests.cs`. Lock several members lowest number first.
 
@@ -127,7 +128,7 @@ dotnet test domains/access/api/tests       # rules, no database
 dotnet test db/tests                       # catalog, stored roles and grants, the routes (Docker)
 tools/access-contract.sh test              # Hurl contract on the test stack (never dev: it may hold real data)
 tools/access-contract.sh parity            # the same files on PHP (parity stack up, tools/parity-php/README.md)
-tools/contract-grants.sh test              # the grant, class access and team routes (spec/tests/admin-permission-*.hurl, class-access-*.hurl, teams.hurl); also parity, without teams
+tools/contract-grants.sh test              # the grant, class access, team and meeting routes (spec/tests/admin-permission-*.hurl, class-access-*.hurl, teams.hurl, meetings.hurl); also parity, without teams and meetings
 ```
 
 ## Advisory locks
@@ -136,6 +137,10 @@ tools/contract-grants.sh test              # the grant, class access and team ro
 |---|---|
 | class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules, the add of a member to a team and the choice of a stand-in (taken after the team's row), naming a group's lead, and the erasure of their memberships, standing in and lead; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001; another domain takes it only through `AccessCommands.LockMemberAsync`. |
 | class 6002 (`pg_advisory_xact_lock(6002, 0)`, `GroupStore.LockAsync`), the groups' lock | every group write, closing a team and a change of a team's gender, so that no closed or other-side team can end up in a group. Taken before any row. |
+
+## Meetings (issue 200)
+
+A write takes the team's row or, for a group, the groups' lock; reads the caller's part (`MeetingStore.OpenAsync`, 404 for a meeting they have none in); then takes the locks of every member whose number it may write, lowest first, and looks again (`MeetingPeople.LockedAsync`); then writes. Closing a team or a group calls `MeetingStore.CancelComingAsync` before it ends anything.
 
 ## Events
 
@@ -150,8 +155,8 @@ tools/contract-grants.sh test              # the grant, class access and team ro
 
 Consumed: none. A write drops the member's cached answers (`Permissions.Forget`) before it answers with their refreshed view; the class access version is not stored (the member's role id and a fingerprint of their live rule ids).
 
-## Published views (rule 2; migration `PublishLinkBlockers`, and `Teams`, read-only to the API role)
+## Published views (rule 2; migration `PublishLinkBlockers`, then `Teams` and `Meetings`, read-only to the API role)
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token`, `team_members.token`, `team_groups.lead_token` and `team_group_changes.token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule, an ended membership and a closed group's lead count: PHP refuses the link on any row | classes (the extra-student link, issue 169) |
+| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token`, `team_members.token`, `team_groups.lead_token`, `team_group_changes.token`, `meeting_people.token` and `.stands_in_for`, `meetings.led_by` and `meeting_changes.token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule, an ended membership and a closed group's lead count: PHP refuses the link on any row | classes (the extra-student link, issue 169) |

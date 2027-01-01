@@ -346,6 +346,7 @@ class MyTeam {
     this.others = const [],
     this.myStandIn,
     this.youStandInFor = const [],
+    this.canSchedule = false,
   });
 
   factory MyTeam.fromJson(Json json) => MyTeam(
@@ -365,6 +366,8 @@ class MyTeam {
     youStandInFor: List<String>.from(
       json['you_stand_in_for'] as List? ?? const [],
     ),
+    // An older server sends none.
+    canSchedule: json['can_schedule'] == true,
   );
 
   final int id;
@@ -381,6 +384,9 @@ class MyTeam {
 
   /// The coordinators the caller stands in for.
   final List<String> youStandInFor;
+
+  /// The caller may schedule this team's meetings.
+  final bool canSchedule;
 }
 
 /// One of the groups the signed-in member is among the people of.
@@ -392,6 +398,7 @@ class MyGroup {
     this.teams = const [],
     this.others = const [],
     this.youLead = false,
+    this.canSchedule = false,
   });
 
   factory MyGroup.fromJson(Json json) => MyGroup(
@@ -408,6 +415,7 @@ class MyGroup {
       ),
     ),
     youLead: json['you_lead'] == true,
+    canSchedule: json['can_schedule'] == true,
   );
 
   final int id;
@@ -416,6 +424,9 @@ class MyGroup {
   final List<String> teams;
   final List<({String name, bool lead, List<String> standsInFor})> others;
   final bool youLead;
+
+  /// The caller may schedule this group's meetings.
+  final bool canSchedule;
 }
 
 /// `/me/teams`: the member's teams and groups.

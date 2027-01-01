@@ -212,7 +212,10 @@ void main() {
     );
     await _showQuranSection(tester);
     final verse = find.byKey(const ValueKey('quran-verse'));
-    expect(tester.widget<DropdownButtonFormField<int>>(verse).initialValue, 5);
+    expect(
+      find.descendant(of: verse, matching: find.text('5')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('1. Al-Fatihah (الفاتحة)'));
     await tester.pumpAndSettle();

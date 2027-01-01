@@ -15,8 +15,10 @@ import 'package:the_strong_rope/features/event_calendar/event_calendar_provider.
 import 'package:the_strong_rope/features/event_calendar/event_calendar_repository.dart';
 import 'package:the_strong_rope/features/event_calendar/event_calendar_screen.dart';
 import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
+import 'package:the_strong_rope/features/meetings/providers/meetings_provider.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
+import '../meetings/fake_meetings_repository.dart';
 import 'sample.dart';
 
 /// Tuesday.
@@ -99,6 +101,7 @@ Future<void> pumpCalendar(
   WidgetTester tester, {
   FakeChoices? choices,
   FakeRepository? repository,
+  FakeMeetingsRepository? meetings,
   Size window = const Size(400, 2400),
   double textScale = 1,
   bool signedIn = true,
@@ -148,6 +151,9 @@ Future<void> pumpCalendar(
           ),
         ),
         recentActionsMemberProvider.overrideWithValue(signedIn ? 1 : null),
+        meetingsRepositoryProvider.overrideWithValue(
+          meetings ?? FakeMeetingsRepository(),
+        ),
         isOfflineProvider.overrideWith(_Online.new),
         eventCalendarClockProvider.overrideWithValue(() => today),
         eventCalendarRepositoryFactoryProvider.overrideWithValue(

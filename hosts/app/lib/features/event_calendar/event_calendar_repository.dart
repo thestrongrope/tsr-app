@@ -8,6 +8,8 @@ import '../../core/network/api_client.dart';
 import '../../core/services/saved_copy.dart';
 import '../classes/models/class_model.dart';
 import '../classes/repositories/classes_repository.dart';
+import '../meetings/models/meeting.dart';
+import '../meetings/repositories/meetings_repository.dart';
 import 'class_times.dart';
 import 'event_calendar_models.dart';
 
@@ -19,6 +21,7 @@ class EventCalendarRepository {
     Box<dynamic>? box,
     Future<Map<String, Object?>> Function()? fetch,
     Future<List<ClassModel>> Function()? fetchClasses,
+    Future<List<Json>> Function(DateTime from, DateTime to)? fetchMeetings,
     DateTime Function()? clock,
     bool Function()? isCurrentOwner,
   }) : _box = box ?? Hive.box<dynamic>(AppConstants.cacheBoxKey),
@@ -27,6 +30,9 @@ class EventCalendarRepository {
        _fetchClasses =
            fetchClasses ??
            (() => ClassesRepository().getEnrolledClasses(allowSaved: false)),
+       _fetchMeetings =
+           fetchMeetings ??
+           ((from, to) => MeetingsRepository().between(from, to)),
        _clock = clock ?? DateTime.now,
        _isCurrentOwner = isCurrentOwner ?? (() => signedInToken() == owner);
 
@@ -40,6 +46,7 @@ class EventCalendarRepository {
   final Box<dynamic> _box;
   final Future<Map<String, Object?>> Function() _fetch;
   final Future<List<ClassModel>> Function() _fetchClasses;
+  final Future<List<Json>> Function(DateTime, DateTime) _fetchMeetings;
   final DateTime Function() _clock;
   final bool Function() _isCurrentOwner;
 
@@ -73,10 +80,12 @@ class EventCalendarRepository {
     final answer = await _fetch();
     final classes = await _classes();
     final fetchedAt = _clock().toUtc();
+    final meetings = await _meetings(fetchedAt);
     final fresh = EventCalendar.fromAnswer(
       answer,
       fetchedAt: fetchedAt,
       classes: classes,
+      meetings: [for (final json in meetings) MeetingSummary.fromJson(json)],
     );
     if (wipes != _wipes || !_isCurrentOwner()) {
       throw StateError('Calendar member changed');
@@ -87,6 +96,7 @@ class EventCalendarRepository {
         'fetchedAt': fetchedAt.toIso8601String(),
         'answer': answer,
         'classes': [for (final cls in classes) cls.toJson()],
+        'meetings': meetings,
       }),
     );
     return fresh;
@@ -100,6 +110,32 @@ class EventCalendarRepository {
       if (e.statusCode == 403) return const [];
       rethrow;
     }
+  }
+
+  /// The meetings the member is invited to, as sent. A failure of this call
+  /// alone leaves the calendar working, with the meetings saved last.
+  Future<List<Json>> _meetings(DateTime fetchedAt) async {
+    final (from, to) = meetingDays(fetchedAt);
+    try {
+      return [
+        for (final meeting in await _fetchMeetings(from, to))
+          if (MeetingSummary.fromJson(meeting).invited) meeting,
+      ];
+    } on ApiException catch (e) {
+      // An older server has no meetings, and some accounts may have none.
+      if (e.statusCode == 404 || e.statusCode == 403) return const [];
+      debugPrint('🟡 Failed to fetch the meetings: $e');
+    } catch (e) {
+      debugPrint('🟡 Failed to fetch the meetings: $e');
+    }
+    return _savedMeetings();
+  }
+
+  List<Json> _savedMeetings() {
+    final saved = _copies.read(_key);
+    if (saved is! String) return const [];
+    final meetings = (jsonDecode(saved) as Map)['meetings'] as List?;
+    return [for (final meeting in meetings ?? const []) meeting as Json];
   }
 
   /// Removes every member's saved copy.

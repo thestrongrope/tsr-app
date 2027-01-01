@@ -10,6 +10,9 @@ mixin BusyWrites<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Every button that changes something waits while this is true.
   bool busy = false;
 
+  /// Someone else may have changed it: show it as the server has it now.
+  void onRefused() => ref.invalidate(adminTeamsProvider);
+
   Future<void> write(Future<void> Function() change) async {
     if (busy) return;
     setState(() => busy = true);
@@ -18,8 +21,7 @@ mixin BusyWrites<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } catch (e) {
       if (mounted) {
         AppSnackBar.showError(context, message: userMessage(e));
-        // Someone else may have changed it: show it as the server has it now.
-        ref.invalidate(adminTeamsProvider);
+        onRefused();
       }
     } finally {
       if (mounted) setState(() => busy = false);

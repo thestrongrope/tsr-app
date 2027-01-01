@@ -436,7 +436,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, gender, teams, people, you_lead]
+                      required: [id, name, gender, teams, people, you_lead, can_schedule]
                       properties:
                         id: { type: integer }
                         name: { type: string }
@@ -459,11 +459,12 @@ paths:
                               lead: { type: boolean }
                               for: { type: array, items: { type: string }, description: The coordinators they stand in for }
                         you_lead: { type: boolean }
+                        can_schedule: { type: boolean, description: "The caller may schedule this group's meetings: its lead" }
                   teams:
                     type: array
                     items:
                       type: object
-                      required: [id, name, gender, position, members, my_stand_in, you_stand_in_for]
+                      required: [id, name, gender, position, members, my_stand_in, you_stand_in_for, can_schedule]
                       properties:
                         id: { type: integer }
                         name: { type: string }
@@ -481,6 +482,7 @@ paths:
                               member_id: { type: [integer, "null"], description: "The membership's id (not a member number), in teams the caller coordinates" }
                         my_stand_in: { type: [string, "null"] }
                         you_stand_in_for: { type: array, items: { type: string } }
+                        can_schedule: { type: boolean, description: "The caller may schedule, record and cancel this team's meetings: a coordinator or data administrator" }
         "401": { $ref: "#/components/responses/Problem" }
   /admin/teams:
     get:
@@ -850,6 +852,271 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /me/meetings:
+    get:
+      operationId: listMyMeetings
+      summary: The caller's meetings between two days
+      description: |
+        The meetings the caller is invited to, and those they may change or record (a coordinator taken off one date still sees it, with invited false).
+        from and to are UTC days, both inclusive, at most 100 days; ask a day wider than the local window. By start, at most 1000.
+        422 "Choose from and to dates at most 100 days apart."
+      security:
+        - memberToken: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: The meetings, earliest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meetings]
+                properties:
+                  meetings: { type: array, items: { $ref: "#/components/schemas/MeetingSummary" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: scheduleMeeting
+      summary: Schedule a meeting of a team or a group, once or repeated
+      description: |
+        Exactly one of team_id and group_id. A team: its present coordinators and data administrators. A group: its lead.
+        404 "Team not found" or "Group not found" (unknown, or the caller is not in it); 403 "Only a coordinator or data administrator of the team can do that."
+        or "Only the group's lead can do that."; 409 "HR must name a lead for this group before it can meet." and "There is already a meeting at that time."
+        A past date is allowed, for a meeting recorded afterwards. Nothing is written when any date is refused.
+        repeat: weekly, fortnightly or monthly (the same weekday of the month, "the second Tuesday"; where a month has no fifth one, its last) from date to until inclusive.
+        until is not before date, and at most a year after it and a year from today. The local time is kept across a change of the clocks.
+        The answer is the first date; repeat_until is the last one.
+        422: "Choose a team or a group.", "date must be a date, YYYY-MM-DD, from 2000 to a year from today.", "time must be a time, HH:mm.", "Choose a time zone.",
+        "The length must be 5 to 720 minutes.", "The place must be at most 200 characters.", "The link must be a web address of at most 500 characters.",
+        "The agenda must be at most 4000 characters.", "The repeat must be weekly, fortnightly or monthly.",
+        "A repeat ends on a date from its first date to a year after it.", "Choose somebody invited to this meeting to lead it."
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, time, timezone, length_minutes]
+              properties:
+                team_id: { type: integer }
+                group_id: { type: integer }
+                date: { type: string, format: date, description: "The meeting's own date in timezone, YYYY-MM-DD; 2000-01-01 to a year from today" }
+                time: { type: string, description: "HH:mm on the wall clock of timezone" }
+                timezone: { type: string, description: "An IANA zone name, e.g. Asia/Kolkata" }
+                length_minutes: { type: integer, minimum: 5, maximum: 720 }
+                place: { type: [string, "null"], maxLength: 200 }
+                link: { type: [string, "null"], maxLength: 500, description: "An absolute http or https address" }
+                agenda: { type: [string, "null"], maxLength: 4000 }
+                led_by_number: { type: [integer, "null"], description: "The member number of somebody invited to this meeting; who leads it" }
+                repeat:
+                  type: [object, "null"]
+                  required: [every, until]
+                  properties:
+                    every: { type: string, enum: [weekly, fortnightly, monthly] }
+                    until: { type: string, format: date }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /me/meetings/{id}:
+    get:
+      operationId: getMyMeeting
+      summary: One meeting
+      description: |
+        Seen by the present members of its team (a group: its present people), those invited to it, and those who may record it. Anybody else: 404 "Meeting not found".
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: changeMeeting
+      summary: Change a planned meeting
+      description: |
+        A team: its coordinators and data administrators. A group: its lead. An absent field is unchanged; null or "" clears place, link, agenda and led_by_number.
+        With scope following a new date moves every later date by the same number of days; each keeps its own time unless time is sent.
+        404 "Meeting not found"; 403 as for scheduling; 409 "This meeting has been recorded.", "This meeting is cancelled." or "There is already a meeting at that time.";
+        422 as for scheduling, and "Nothing to change.", "The team, the group and the repeat cannot be changed.", "scope must be one or following.",
+        and with scope following "Choose somebody invited to each of these meetings to lead them."
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date, description: "The meeting's own date in timezone, YYYY-MM-DD; 2000-01-01 to a year from today" }
+                time: { type: string, description: "HH:mm on the wall clock of timezone" }
+                timezone: { type: string, description: "An IANA zone name, e.g. Asia/Kolkata" }
+                length_minutes: { type: integer, minimum: 5, maximum: 720 }
+                place: { type: [string, "null"], maxLength: 200 }
+                link: { type: [string, "null"], maxLength: 500, description: "An absolute http or https address" }
+                agenda: { type: [string, "null"], maxLength: 4000 }
+                led_by_number: { type: [integer, "null"], description: "The member number of somebody invited to this meeting; who leads it" }
+                scope: { type: string, enum: [one, following], default: one, description: "following: this date and all after it that are still planned; dates recorded or cancelled are not touched. On a single meeting the same as one" }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /me/meetings/{id}/cancel:
+    post:
+      operationId: cancelMeeting
+      summary: Cancel a planned meeting, keeping it
+      description: |
+        A team: its coordinators and data administrators. A group: its lead and the person named to lead this meeting (with following, only the lead).
+        Who was invited is written down and no longer changes. 404, 403 ("Only the group's lead or the person leading this meeting can do that.");
+        409 "This meeting has been recorded." or "This meeting is cancelled."; 422 "Give a reason of 1 to 500 characters." or "scope must be one or following."
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                scope: { type: string, enum: [one, following], default: one, description: "following: this date and all after it that are still planned; dates recorded or cancelled are not touched. On a single meeting the same as one" }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /me/meetings/{id}/record:
+    post:
+      operationId: recordMeeting
+      summary: Record a meeting as held, or correct what was recorded
+      description: |
+        A team: its coordinators and data administrators. A group: its lead and the person named to lead this meeting. From the meeting's start on.
+        The body is the whole record: somebody invited and not listed, or listed with mark null, is "not marked"; a person who came uninvited is listed with mark present
+        (and is removed by a correction that leaves them out); absent or empty minutes are no minutes. The first record writes down who was invited.
+        404 "Meeting not found" or "Member not found"; 403; 409 "This meeting is cancelled." or "This meeting has not started yet.";
+        422 "marks must list each person once, with present, absent, excused or null.", "Somebody who was not invited can only be marked present.",
+        "The minutes must be at most 20000 characters."; 429 (each person who was not invited counts as one number lookup).
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [marks]
+              properties:
+                marks:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    required: [number, mark]
+                    properties:
+                      number: { type: integer }
+                      mark: { type: [string, "null"], enum: [present, absent, excused, null] }
+                minutes: { type: [string, "null"], maxLength: 20000 }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /me/meetings/{id}/people:
+    post:
+      operationId: addMeetingPerson
+      summary: Invite one person to one planned meeting by their whole member number
+      description: |
+        Those who may change the meeting. Either side (gents, ladies). 404 "Meeting not found" or "Member not found" (unknown, deleted, or number 0); 403;
+        409 "They are already invited.", "This meeting has been recorded." or "This meeting is cancelled."; 429 "Too many lookups. Please wait a minute and try again." or "Too many lookups today. Please try again tomorrow."
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [number]
+              properties:
+                number: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /me/meetings/{id}/people/{number}:
+    delete:
+      operationId: removeMeetingPerson
+      summary: Take one person off one planned meeting
+      description: |
+        Those who may change the meeting. The team or group itself is unchanged; adding them again puts them back.
+        404 "Meeting not found" or "They are not invited to this meeting."; 403; 409 "This meeting has been recorded." or "This meeting is cancelled."
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: number, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Meeting" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/meetings/{id}/person:
+    get:
+      operationId: lookUpMeetingPerson
+      summary: The name behind one whole member number, before adding them
+      description: |
+        Those who may record the meeting. 404 "Meeting not found" or "Member not found" (not a whole number, unknown, deleted, or 0); 403;
+        429 "Too many lookups. Please wait a minute and try again." (20) or "Too many lookups today. Please try again tomorrow." (100), for each member, shared with adding a person.
+      security:
+        - memberToken: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: number, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The name and nothing else
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name]
+                properties:
+                  name: { type: string }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
 components:
   headers:
     PermissionsRevision:
@@ -863,6 +1130,15 @@ components:
       scheme: bearer
       description: A Firebase ID token (identity verifies it)
   responses:
+    Meeting:
+      description: The meeting as the caller sees it
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [meeting]
+            properties:
+              meeting: { $ref: "#/components/schemas/Meeting" }
     Team:
       description: The team as the list shows it
       content:
@@ -948,6 +1224,60 @@ components:
                   saved: { type: boolean }
               - { $ref: "#/components/schemas/ClassAccessView" }
   schemas:
+    MeetingOf:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    MeetingSummary:
+      type: object
+      required: [id, team, group, starts_at, date, time, timezone, length_minutes, place, link, status, cancel_reason, repeats, invited, can_change, can_cancel, can_record, waiting]
+      properties:
+        id: { type: integer }
+        team: { oneOf: [{ $ref: "#/components/schemas/MeetingOf" }, { type: "null" }] }
+        group: { oneOf: [{ $ref: "#/components/schemas/MeetingOf" }, { type: "null" }] }
+        starts_at: { type: string, description: "UTC, yyyy-MM-ddTHH:mm:ssZ; show it in the member's own zone" }
+        date: { type: string, description: "The date in timezone, for the form" }
+        time: { type: string, description: "HH:mm in timezone, for the form" }
+        timezone: { type: string }
+        length_minutes: { type: integer }
+        place: { type: [string, "null"] }
+        link: { type: [string, "null"] }
+        status: { type: string, enum: [planned, held, cancelled] }
+        cancel_reason: { type: [string, "null"] }
+        repeats: { type: boolean, description: "One date of a repeat: ask this one, or this and all after it" }
+        invited: { type: boolean, description: "The caller is invited: show it in their calendar" }
+        can_change: { type: boolean, description: "May change it and add or take off people" }
+        can_cancel: { type: boolean }
+        can_record: { type: boolean, description: "May record or correct it now" }
+        waiting: { type: boolean, description: "Past its end, neither recorded nor cancelled, and the caller may record it" }
+    Meeting:
+      description: A MeetingSummary and the rest
+      allOf:
+        - $ref: "#/components/schemas/MeetingSummary"
+        - type: object
+          required: [agenda, led_by, led_by_number, repeat_until, minutes, people]
+          properties:
+            agenda: { type: [string, "null"] }
+            led_by: { type: [string, "null"], description: "Their name" }
+            led_by_number: { type: [integer, "null"], description: "Only for those who may record the meeting" }
+            repeat_until: { type: [string, "null"], description: "The date of the repeat's last meeting that is not cancelled" }
+            minutes: { type: [string, "null"] }
+            people:
+              type: array
+              description: Those invited, by name; somebody taken off is not listed
+              items:
+                type: object
+                required: [number, name, invited, mark, stands_in_for, represented, you]
+                properties:
+                  number: { type: [integer, "null"], description: "The member number, only for those who may record the meeting" }
+                  name: { type: string }
+                  invited: { type: string, enum: [by_team, by_hand, uninvited] }
+                  mark: { type: [string, "null"], enum: [present, absent, excused, null], description: "null: not marked" }
+                  stands_in_for: { type: array, items: { type: string }, description: Names of the coordinators }
+                  represented: { type: boolean, description: "Not present themselves, and their stand-in is" }
+                  you: { type: boolean }
     Gender: { type: integer, enum: [1, 2], description: "1 gents, 2 ladies" }
     Position: { type: string, enum: [coordinator, data_administrator, member] }
     Team:

@@ -13,10 +13,14 @@ import 'package:the_strong_rope/features/event_calendar/event_calendar_provider.
 import 'package:the_strong_rope/features/event_calendar/event_calendar_screen.dart';
 import 'package:the_strong_rope/features/home/presentation/widgets/today_card.dart';
 import 'package:the_strong_rope/features/home/providers/recent_actions_provider.dart';
+import 'package:the_strong_rope/features/meetings/models/meeting.dart';
+import 'package:the_strong_rope/features/meetings/providers/meetings_provider.dart';
+import 'package:the_strong_rope/features/meetings/screens/meeting_screen.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../event_calendar/sample.dart';
 import '../event_calendar/screen_harness.dart';
+import '../meetings/fake_meetings_repository.dart';
 
 class _Online extends OfflineNotifier {
   @override
@@ -59,6 +63,9 @@ Future<void> _pump(
       overrides: [
         authStateProvider.overrideWith((ref) => _Auth()),
         recentActionsMemberProvider.overrideWithValue(1),
+        meetingsRepositoryProvider.overrideWithValue(
+          FakeMeetingsRepository([meetingJson()]),
+        ),
         isOfflineProvider.overrideWith(_Online.new),
         eventCalendarClockProvider.overrideWithValue(() => _now),
         eventCalendarRepositoryFactoryProvider.overrideWithValue(
@@ -136,6 +143,40 @@ void main() {
     expect(find.text('Nothing today'), findsNothing);
     expect(find.textContaining('Next:'), findsNothing);
     expect(find.textContaining('Last updated'), findsNothing);
+  });
+
+  testWidgets('TC-R70-01 today\'s meeting has its icon and word, is struck '
+      'when cancelled, and a tap opens it', (tester) async {
+    final calendar = EventCalendar.fromAnswer(
+      sampleAnswer(),
+      fetchedAt: today,
+      classes: const [],
+      meetings: [
+        MeetingSummary.fromJson(meetingJson(startsAt: '2027-06-15T11:00:00Z')),
+        MeetingSummary.fromJson(
+          meetingJson(
+            id: 2,
+            name: 'Delta Circle',
+            group: true,
+            status: 'cancelled',
+            startsAt: '2027-06-15T11:30:00Z',
+          ),
+        ),
+      ],
+    );
+    await _pump(tester, repository: FakeRepository(calendar));
+
+    expect(find.text('Meeting'), findsOneWidget);
+    expect(find.text('Meeting, cancelled'), findsOneWidget);
+    expect(
+      markIcon(Icons.groups_outlined, AppTheme.mediumText),
+      findsNWidgets(2),
+    );
+    expect(find.textContaining('Alpha Desk, '), findsOneWidget);
+    expect(find.text('Nothing today'), findsNothing);
+    await tester.tap(find.textContaining('Alpha Desk, '));
+    await tester.pumpAndSettle();
+    expect(find.byType(MeetingScreen), findsOneWidget);
   });
 
   testWidgets('TC-CAL-R56-02 the calendars followed and the month moved are '
