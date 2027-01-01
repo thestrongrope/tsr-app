@@ -4,10 +4,10 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Domain;
 
-/// <summary>A lesson: its code without the language letters and the levels it is offered to.</summary>
 /// <summary>The payload of assessment.standard_mcqs_updated.</summary>
 internal sealed record McqUpdated(int LanguageId, int LevelId, int Quizzes);
 
+/// <summary>A lesson: its code without the language letters and the levels it is offered to.</summary>
 internal sealed record McqSet(int Id, string Code, int[] Levels, int SortOrder);
 
 /// <summary>A lesson's text in one language, as stored.</summary>
