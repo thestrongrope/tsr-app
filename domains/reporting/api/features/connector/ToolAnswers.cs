@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Tsr.Classes.Api;
 using Tsr.Reporting.Api.Domain;
 
 namespace Tsr.Reporting.Api.Features.Connector;
@@ -147,7 +148,20 @@ internal sealed record ToolClass(
     IReadOnlyList<string> Times,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Students,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ToolClosing? Closed);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ToolClosing? Closed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ToolClassDetails? Details);
+
+/// <summary>What a super admin is told of a class, with the names a change of classes takes.</summary>
+internal sealed record ToolClassDetails(
+    [property: JsonPropertyName("class_id")] int ClassId,
+    [property: JsonPropertyName("teacher_number"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TeacherNumber,
+    [property: JsonPropertyName("start_date"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StartDate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Language,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Format,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Location,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<ClassTime> Times);
 
 /// <summary><paramref name="State"/> is what was looked in: active unless asked otherwise.</summary>
 internal sealed record ClassesAnswer(ClassMatched Matched, string State, IReadOnlyList<ToolClass> Classes, int Total, int? NextOffset);

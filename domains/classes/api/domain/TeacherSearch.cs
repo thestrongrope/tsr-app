@@ -28,8 +28,8 @@ internal static class TeacherSearch
         return Results.Json(new Dictionary<string, object?> { ["teachers"] = wire }, ClassesJson.Answers.Answer);
     }
 
-    public static Task<bool> IsCandidateAsync(NpgsqlDataSource source, int token, bool gentsClass, CancellationToken ct) =>
-        source.AnyAsync(
+    public static Task<bool> IsCandidateAsync(DbTx tx, int token, bool gentsClass, CancellationToken ct) =>
+        tx.AnyAsync(
             $"""
             select 1 as "Value" from membership.v_members m
             where m.token = {token}

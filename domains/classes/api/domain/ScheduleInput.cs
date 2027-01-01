@@ -9,6 +9,7 @@ namespace Tsr.Classes.Api.Domain;
 /// </summary>
 internal static class ScheduleInput
 {
+    public const string UnknownZone = "timezone is not one of the supported timezones";
     private const int MaxSlots = 21;
 
     internal sealed record Topic(JsonElement Id, int TopicId);
@@ -49,7 +50,7 @@ internal static class ScheduleInput
         var timezone = zone.Replace("Calcutta", "Kolkata", StringComparison.Ordinal);
         if (!Timezones.All.Any(t => (string?)t["timezone"] == timezone))
         {
-            return Result.Fail<Slot>("timezone is not one of the supported timezones");
+            return Result.Fail<Slot>(UnknownZone);
         }
 
         var topics = new List<Topic>();

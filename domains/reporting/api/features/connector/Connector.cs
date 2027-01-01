@@ -41,7 +41,7 @@ internal static partial class ConnectorSlice
 {
     private const string Failed = "Something went wrong. Please try again.";
 
-    private static readonly string[] RecordedFirst = [StudentTools.Name, StudentTools.Record, LookupTools.FindPeople, LookupTools.FindClasses, LookupTools.FindMcqs, ChangeTools.FindTeams, ChangeTools.Propose, ChangeTools.FindFeedback, ChangeTools.ProposeFeedback];
+    private static readonly string[] RecordedFirst = [StudentTools.Name, StudentTools.Record, LookupTools.FindPeople, LookupTools.FindClasses, LookupTools.FindMcqs, ChangeTools.FindTeams, ChangeTools.Propose, ChangeTools.FindFeedback, ChangeTools.ProposeFeedback, ChangeTools.ProposeClasses];
 
     private static readonly (string Bucket, int Calls, int Seconds)[] Limits = [("connector-minute", 30, 60), ("connector-day", 500, 86_400)];
 
@@ -78,21 +78,22 @@ internal static partial class ConnectorSlice
     }
 
     /// <summary>
-    /// What the caller may do through this connection now: change teams, and read and answer feedback. Each needs its own consent and its own right, and the right is asked each time,
+    /// What the caller may do through this connection now: change teams, read and answer feedback, and change classes. Each needs its own consent and its own right, and the right is asked each time,
     /// so that it stops at once when it is taken away (REP-R182).
     /// </summary>
-    private static async Task<(bool Teams, bool Feedback)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
+    private static async Task<(bool Teams, bool Feedback, bool Classes)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
         var permissions = context.RequestServices.GetRequiredService<Permissions>();
         var teams = context.ConnectionAllowsChanges() && await permissions.IsSuperAdminAsync(caller, ct);
         var feedback = context.ConnectionAllowsFeedback() && await FeedbackChanges.MayAsync(permissions, caller, ct);
-        return (teams, feedback);
+        var classes = context.ConnectionAllowsChanges() && await ClassChanges.MayAsync(permissions, caller, ct);
+        return (teams, feedback, classes);
     }
 
     private static async Task<IEnumerable<ConnectorTool>> OfferedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
-        var (teams, feedback) = await AllowedAsync(context, caller, ct);
-        return ConnectorTools.For(teams, feedback, context.RequestServices.GetServices<ConnectorTool>());
+        var (teams, feedback, classes) = await AllowedAsync(context, caller, ct);
+        return ConnectorTools.For(teams, feedback, classes, context.RequestServices.GetServices<ConnectorTool>());
     }
 
     private static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken ct)

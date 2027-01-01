@@ -460,6 +460,8 @@ HTTP 200
 [Asserts]
 body contains "propose_team_changes"
 body contains "make_change"
+body contains "propose_class_changes"
+body contains "make_class_change"
 body not contains "find_feedback"
 body not contains "make_feedback_change"
 body contains "\"destructiveHint\":true"
@@ -472,6 +474,7 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 body not contains "make_change"
+body not contains "class_change"
 
 POST {{base_url}}/mcp
 Authorization: Bearer {{key_changes}}
@@ -499,6 +502,78 @@ Authorization: Bearer {{key_changes}}
 Accept: application/json, text/event-stream
 Content-Type: application/json
 {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_change", "arguments": {"proposal": 2000000000}}}
+HTTP 200
+[Asserts]
+body contains "There is no such proposal"
+
+# Changes to classes (REP-R184 to R194): the same consent. Only proposals and refusals, which change nothing.
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {"code": "R2-G-101"}}}
+HTTP 200
+[Captures]
+class_id: body regex /class_id.{1,7}?:([0-9]+)/
+[Asserts]
+body contains "\"isError\":false"
+body contains "teacher_number"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {"missing": "start_date"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_gadmin}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {"missing": "start_date"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "You do not have permission to do that"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_class_changes", "arguments": {"action": "change_class", "changes": [{"class_id": {{class_id}}, "city": "Contract city"}]}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "Change class R2-G-101"
+body contains "No notice is sent."
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find_classes", "arguments": {"code": "R2-G-101"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body not contains "Contract city"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_class_changes", "arguments": {"action": "close_class", "changes": [{"class_id": 2000000000, "type": "completed", "date": "2026-01-01", "reason": "Contract"}]}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":true"
+body contains "Class #2000000000 not found"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_class_change", "arguments": {"proposal": 2000000000, "confirm": "none"}}}
 HTTP 200
 [Asserts]
 body contains "There is no such proposal"
@@ -578,6 +653,7 @@ body contains "propose_feedback_changes"
 body contains "make_feedback_change"
 body not contains "make_change"
 body not contains "propose_team_changes"
+body not contains "class_change"
 
 POST {{base_url}}/mcp
 Authorization: Bearer {{key_feedback}}

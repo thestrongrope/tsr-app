@@ -94,8 +94,7 @@ public static class TeamChanges
     // Read on the caller's transaction, so that no second connection is held. A super admin reaches both sides.
     private static async Task<TeamActor?> ActorAsync(DbTx tx, Caller caller, CancellationToken ct)
     {
-        var role = await tx.ScalarAsync<int>($"select roleid from access.user_roles where user_id = {caller.UserId} limit 1", ct);
-        return caller.Token != 0 && role == ClassAccessRules.RoleSuperAdmin
+        return await Permissions.IsStillSuperAdminAsync(tx, caller, ct)
             ? new TeamActor(caller.UserId, [AccessEngine.GenderGents, AccessEngine.GenderLadies])
             : null;
     }

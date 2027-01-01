@@ -24,7 +24,7 @@ public sealed partial class ConnectorTests
     private const int OtherSuper = 900105;
     private const string NoNotice = "No notice is sent.";
 
-    private static readonly string[] ChangeToolNames = ["find_teams", "propose_team_changes", "make_change"];
+    private static readonly string[] ChangeToolNames = ["find_teams", "propose_team_changes", "make_change", "propose_class_changes", "make_class_change"];
 
     private async Task TeamWorldAsync()
     {

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Tsr.Shared.Api;
 
 namespace Tsr.Platform.Api.Domain;
@@ -55,13 +54,8 @@ internal static class FeedbackLines
     {
         var said = words is null ? string.Empty : $" {label}: \"{words}\"";
         var line = message ? $"{what}: message to {Who(item)}.{said}" : $"{what}: no message.";
-        return string.Concat(line.EnumerateRunes().Select(r => Hides(r) ? " " : r.ToString()));
+        return ChangeLine.Plain(line);
     }
-
-    // Joiners stay: Urdu and Persian words are written with them.
-    private static bool Hides(Rune rune) =>
-        Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
-        && rune.Value is not (0x200C or 0x200D);
 
     private static string WhyNot(FeedbackWrites.Marked marked) => marked.TellResult switch
     {
