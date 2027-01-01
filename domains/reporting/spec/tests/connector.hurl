@@ -462,6 +462,7 @@ body contains "propose_team_changes"
 body contains "make_change"
 body contains "propose_class_changes"
 body contains "make_class_change"
+body contains "meeting_report"
 body not contains "find_feedback"
 body not contains "make_feedback_change"
 body contains "\"destructiveHint\":true"
@@ -475,6 +476,7 @@ HTTP 200
 [Asserts]
 body not contains "make_change"
 body not contains "class_change"
+body not contains "meeting_report"
 
 POST {{base_url}}/mcp
 Authorization: Bearer {{key_changes}}
@@ -505,6 +507,27 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 body contains "There is no such proposal"
+
+# The meetings report (TEAM R83): what the routes answer, without minutes, agenda, place or link.
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "meeting_report", "arguments": {"state": "not_set"}}}
+HTTP 200
+[Asserts]
+body contains "\"isError\":false"
+body contains "entries"
+body not contains "agenda"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_changes}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_team_changes", "arguments": {"action": "set_rhythm", "changes": [{"team_id": 2000000000, "rhythm": "weekly"}]}}}
+HTTP 200
+[Asserts]
+body contains "Team not found"
 
 # Changes to classes (REP-R184 to R194): the same consent. Only proposals and refusals, which change nothing.
 POST {{base_url}}/mcp
