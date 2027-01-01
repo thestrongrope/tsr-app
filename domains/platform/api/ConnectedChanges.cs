@@ -28,6 +28,27 @@ public static partial class ConnectedChanges
     private const string Deleted = "About a member whose account was deleted";
     private const int MostOld = 10_000;
 
+    // Advisory lock class 7400004: a proposal being written or made holds it shared, an account deletion alone.
+    private const int ErasureLock = 7_400_004;
+
+    /// <summary>
+    /// First thing in a transaction that proposes or makes a change, before any other lock: no account deletion runs beside it until it ends,
+    /// so that the two never wait for each other and no name is stored after the member was deleted. Held to the end, so taken before any savepoint.
+    /// </summary>
+    public static async Task HoldAsync(DbTx tx, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
+        await tx.ExecuteAsync($"select pg_advisory_xact_lock_shared({ErasureLock}, 0)", ct);
+    }
+
+    /// <summary>The other side of <see cref="HoldAsync"/>: an account deletion takes it before any lock on the member.</summary>
+    public static async Task HoldForErasureAsync(DbTx tx, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        await tx.ExecuteAsync($"select pg_advisory_xact_lock({ErasureLock}, 0)", ct);
+    }
+
     public static async Task<int> AddAsync(DbTx tx, ProposedChange proposal, DateTimeOffset now, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tx);

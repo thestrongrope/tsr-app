@@ -8,19 +8,6 @@ internal sealed class TeamScope(HashSet<int> teams, HashSet<int> groups)
     public HashSet<int> Teams { get; } = teams;
 
     public HashSet<int> Groups { get; } = groups;
-
-    public void Add(int? team, int? group)
-    {
-        if (team is int newTeam)
-        {
-            Teams.Add(newTeam);
-        }
-
-        if (group is int newGroup)
-        {
-            Groups.Add(newGroup);
-        }
-    }
 }
 
 /// <summary>A coming meeting, and whose it is.</summary>
@@ -29,8 +16,6 @@ internal sealed record ComingMeeting(int Id, int? TeamId, int? GroupId, DateTime
 /// <summary>The teams, groups and coming meetings in reach, at one moment inside the transaction.</summary>
 internal sealed record TeamSnapshot(Dictionary<int, TeamView> Teams, Dictionary<int, GroupView> Groups, List<ComingMeeting> Meetings)
 {
-    private const int MaxMeetings = 1000;
-
     /// <summary>
     /// Every lock of the changes, before any write and in the order the screens use: the groups' lock when one of them needs it, then the teams' rows by id, then the members by number.
     /// The members reached by closing a team or a group, and by a change of lead, are among them.
@@ -86,22 +71,78 @@ internal sealed record TeamSnapshot(Dictionary<int, TeamView> Teams, Dictionary<
         return [.. members];
     }
 
-    public static async Task<TeamSnapshot> ReadAsync(DbTx tx, TimeProvider clock, int[] genders, TeamScope scope, CancellationToken ct)
+    /// <summary>The teams and groups in reach, and the coming meetings of those the steps close: nothing else cancels a meeting.</summary>
+    public static async Task<TeamSnapshot> ReadAsync(
+        DbTx tx, TimeProvider clock, int[] genders, TeamScope scope, IReadOnlyList<TeamStep> steps, CancellationToken ct)
     {
         var teams = (await TeamStore.ViewsAsync(tx, genders, null, ct)).Where(t => scope.Teams.Contains(t.Id)).ToDictionary(t => t.Id);
         var groups = (await GroupStore.ViewsAsync(tx, genders, null, null, ct)).Where(g => scope.Groups.Contains(g.Id)).ToDictionary(g => g.Id);
-        int[] teamIds = [.. scope.Teams];
-        int[] groupIds = [.. scope.Groups];
-        var meetings = await tx.ListAsync(
+        int[] closedTeams = [.. steps.Select(s => s.ClosedTeam).OfType<int>()];
+        int[] closedGroups = [.. steps.Where(s => s.ClosesGroup).Select(s => s.Group).OfType<int>()];
+        return new TeamSnapshot(teams, groups, await MeetingsAsync(tx, clock, closedTeams, closedGroups, ct));
+    }
+
+    /// <summary>
+    /// This snapshot after one step, reading again only what the step can have changed: its teams, its group and the groups that held one of those teams.
+    /// So a list of changes reads everything once, however long it is.
+    /// </summary>
+    public async Task<TeamSnapshot> AfterAsync(
+        DbTx tx, TimeProvider clock, int[] genders, TeamStep step, int? newTeam, int? newGroup, CancellationToken ct)
+    {
+        HashSet<int> teamIds = [.. step.Teams];
+        if (newTeam is int openedTeam)
+        {
+            teamIds.Add(openedTeam);
+        }
+
+        HashSet<int> groupIds = [.. Groups.Values.Where(g => g.Teams.Any(t => teamIds.Contains(t.Id))).Select(g => g.Id)];
+        foreach (var named in new[] { step.Group, newGroup }.OfType<int>())
+        {
+            groupIds.Add(named);
+        }
+
+        var teams = new Dictionary<int, TeamView>(Teams);
+        foreach (var id in teamIds)
+        {
+            teams.Remove(id);
+            foreach (var team in await TeamStore.ViewsAsync(tx, genders, id, ct))
+            {
+                teams.Add(id, team);
+            }
+        }
+
+        var groups = new Dictionary<int, GroupView>(Groups);
+        foreach (var id in groupIds)
+        {
+            groups.Remove(id);
+            foreach (var group in await GroupStore.ViewsAsync(tx, genders, id, null, ct))
+            {
+                groups.Add(id, group);
+            }
+        }
+
+        var meetings = Meetings;
+        int? closedGroup = step.ClosesGroup ? step.Group : null;
+        if (step.ClosedTeam is not null || closedGroup is not null)
+        {
+            int[] closedTeams = step.ClosedTeam is int team ? [team] : [];
+            int[] closedGroups = closedGroup is int group ? [group] : [];
+            var left = await MeetingsAsync(tx, clock, closedTeams, closedGroups, ct);
+            meetings = [.. Meetings.Where(m => m.TeamId != (step.ClosedTeam ?? -1) && m.GroupId != (closedGroup ?? -1)), .. left];
+        }
+
+        return new TeamSnapshot(teams, groups, meetings);
+    }
+
+    // No limit: every meeting that would be cancelled is said. A series runs a year at most, so there are not many for a team.
+    private static Task<List<ComingMeeting>> MeetingsAsync(DbTx tx, TimeProvider clock, int[] teamIds, int[] groupIds, CancellationToken ct) =>
+        tx.ListAsync(
             $"""
             select id as "Id", team_id as "TeamId", group_id as "GroupId", starts_at as "StartsAt", timezone::text as "Timezone"
             from access.meetings
             where (team_id = any({teamIds}) or group_id = any({groupIds})) and status = 'planned' and starts_at > {clock.GetUtcNow()}
             order by starts_at, id
-            limit {MaxMeetings}
             """,
             row => new ComingMeeting(row.Int("Id"), row.IntOrNull("TeamId"), row.IntOrNull("GroupId"), row.Instant("StartsAt"), row.Text("Timezone")),
             ct);
-        return new TeamSnapshot(teams, groups, meetings);
-    }
 }

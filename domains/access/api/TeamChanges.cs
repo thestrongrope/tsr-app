@@ -56,8 +56,9 @@ public static class TeamChanges
         }
 
         var scope = await TeamSnapshot.LockAsync(tx, steps, ct);
-        var before = await TeamSnapshot.ReadAsync(tx, clock, actor.Genders, scope, ct);
+        var before = await TeamSnapshot.ReadAsync(tx, clock, actor.Genders, scope, steps, ct);
         var lines = new List<TeamChangeLine>();
+        var opened = new OpenedHere([], []);
         for (var i = 0; i < steps.Count; i++)
         {
             var (refused, team, group) = await steps[i].Apply(tx, clock, actor, ct);
@@ -66,9 +67,8 @@ public static class TeamChanges
                 return Refused(refused.Detail, i + 1);
             }
 
-            scope.Add(team, group);
-            var after = await TeamSnapshot.ReadAsync(tx, clock, actor.Genders, scope, ct);
-            lines.AddRange(TeamLines.Between(before, after));
+            var after = await before.AfterAsync(tx, clock, actor.Genders, steps[i], team, group, ct);
+            lines.AddRange(TeamLines.Between(before, after, opened));
             before = after;
         }
 

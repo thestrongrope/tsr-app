@@ -67,6 +67,7 @@ internal static class ChangeTools
         }
 
         await using var tx = await Db(call).BeginAsync(call.Ct);
+        await ConnectedChanges.HoldAsync(tx, call.Ct);
         var changes = sent.GetRawText();
         var result = await TriedAsync(tx, call, action, sent);
         if (result.Refusal is { } refusal)
@@ -97,6 +98,7 @@ internal static class ChangeTools
         }
 
         await using var tx = await Db(call).BeginAsync(call.Ct);
+        await ConnectedChanges.HoldAsync(tx, call.Ct);
         var proposal = await ConnectedChanges.LockAsync(tx, id, call.Caller.UserId, call.Context.GetConnectedApp()!, call.Ct);
         if (proposal is null || proposal.Made || proposal.Replaced)
         {

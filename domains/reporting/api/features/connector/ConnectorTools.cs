@@ -163,7 +163,7 @@ internal static class ConnectorTools
             + "open_group name, gender, team_ids. change_group group_id, and any of name, team_ids (all of them), lead_token (null for no lead). close_group group_id. "
             + "add_member team_id, token, position (coordinator, data_administrator or member). move_member team_id, to_team_id, token, position. "
             + "change_position team_id, token, position. remove_member team_id, token. set_stand_in team_id, token (the coordinator), stand_in. remove_stand_in team_id, token (the coordinator). "
-            + "All of them are made or none.",
+            + "All of them are made or none." + PeopleData,
             [
                 ("action", """{"type":"string","enum":["open_team","change_team","close_team","open_group","change_group","close_group","add_member","move_member","change_position","remove_member","set_stand_in","remove_stand_in"]}"""),
                 ("changes", """{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object"},"description":"The values of each change, as the action takes them"}"""),
@@ -171,7 +171,7 @@ internal static class ConnectorTools
             ["action", "changes"], ChangeTools.ProposeAsync)
         { Changes = true },
         new(ChangeTools.Make, "change", true,
-            "Makes a proposed change, exactly as its lines said. Call it only after the person has seen the lines and said yes. When the teams have changed since, or after ten minutes, nothing is made and a fresh proposal is answered.",
+            "Makes a proposed change, exactly as its lines said. Call it only after the person has seen the lines and said yes. When the teams have changed since, or after ten minutes, nothing is made and a fresh proposal is answered." + PeopleData,
             [("proposal", """{"type":"integer","description":"The number propose_team_changes gave"}""")], ["proposal"], ChangeTools.MakeAsync)
         { Changes = true },
     ];

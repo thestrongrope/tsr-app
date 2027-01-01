@@ -479,7 +479,7 @@ Content-Type: application/json
 HTTP 200
 [Asserts]
 body contains "\"isError\":false"
-body contains "Open the gents team Contract proposal"
+body contains "Open the team Contract proposal (gents)"
 body contains "No notice is sent."
 
 POST {{base_url}}/mcp
