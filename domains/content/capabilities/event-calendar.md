@@ -22,6 +22,7 @@ mourning are told apart at a glance, and Home says what today is.
 "A TSR event" is any event of an offered calendar, occasions included. Test files: `EC` = `db/tests/EventCalendarImportTests.cs`,
 `HU` = `domains/content/spec/tests/calendar.hurl`; in `hosts/app/test/`: `F/` = `features/event_calendar/`;
 `HO/` = `features/home/`;
+`DV` = `F/day_view_test.dart`; `HG` = `F/hour_grid_test.dart`;
 `PJ` = `hosts/app/integration_test/personas/persona_member_event_calendar_test.dart`.
 
 | ID | Requirement (EARS, one behaviour) | Rationale | Priority | Verification: method, location |
@@ -52,7 +53,7 @@ mourning are told apart at a glance, and Home says what today is.
 | CAL-R42 | IF a followed printed calendar gives no date in the month shown, or the main calendar gives no Hijri date for the chosen day, THEN the system SHALL say so and name the calendar. WHERE the member's own shift is why the day has no Hijri date, it SHALL say that they moved the month. | An empty month must not read as "no occasions", nor the member's move as the calendar's gap | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R42-01, 02, "a followed printed calendar with no date at all is named", "a day that lost its Hijri date to the member's shift says they moved the month" |
 | CAL-R46 | The system SHALL offer the calendar as Month, Week, Day and Agenda views. | The owner's request | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R46-01; `PJ` |
 | CAL-R47 | WHILE the Week view is shown, the system SHALL show the seven days of the selected day's week, each with its English date, Hijri date, events and class times. | A week at a glance | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R47-01 to 04; `PJ` |
-| CAL-R48 | WHILE the Day view is shown, the system SHALL show the selected day's English date, Hijri date, events and class times. | One day in full | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R48-01; `PJ` |
+| CAL-R48 | WHILE the Day view is shown, the system SHALL show the selected day's English date, Hijri date, events and class times. | One day in full | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R48-01; `DV` TC-R72-01; `PJ` |
 | CAL-R49 | WHEN a member moves forward or back, THEN the system SHALL move by one month in Month and Agenda, one week in Week and one day in Day, and SHALL offer a way back to today. | The step matches the view | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R49-01 to 03; `PJ` |
 | CAL-R50 | WHEN a member changes the view, THEN the system SHALL keep the selected day. | They do not lose their place | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R50-01 |
 | CAL-R51 | The system SHALL mark an occasion of celebration (wiladat, Eid and the like) in green and an occasion of mourning (shahadat, wafat and the like) in black, in every view and on Home. | The owner's request | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R51-01, 02; `HO/today_card_test.dart` TC-CAL-R56-01 |
@@ -69,12 +70,15 @@ mourning are told apart at a glance, and Home says what today is.
 | CAL-R62 | WHEN a member taps a class time in any view, THEN the system SHALL open that class's page. | The class is what they came for | Must | Test: `F/event_calendar_screen_test.dart` TC-CAL-R62-01; `PJ` |
 | CAL-R63 | The app's search SHALL find the calendar for a signed-in member, and going back SHALL return to the search. | A page search cannot find looks missing | Must | Test: `hosts/app/test/features/search/destinations_test.dart` "a member finds the Calendar"; `hosts/app/test/core/router/push_shell_route_from_root_test.dart` "the calendar opens over search"; `PJ` |
 | CAL-R64 | WHILE a phone's own bar covers the foot of the screen, the system SHALL end every calendar page's last item above it. | The last item was cut off | Must | Test: `F/event_calendar_screen_test.dart` "ends above the phone's own bar"; `PJ` |
+| CAL-R65 | The Day view SHALL show the day hour by hour, each class at its time and as long as it lasts, those that overlap side by side, and what lasts all day above the hours. The hours run from 6:00 to midnight, further where an entry or the present time lies outside; a line marks the present time on today; they open at the first entry, or at now on a today with none. A screen reader reads the entries in order of time, without the empty hours. | A day's shape at a glance | Must | Test: `HG` TC-R72-01; `DV` TC-R72-01 |
+| CAL-R66 | WHEN a member taps a day's heading in the month, week or agenda view, THEN the system SHALL open that day in the Day view. | One way into a day | Must | Test: `DV` TC-R73-01 |
+| CAL-R67 | WHERE an entry has no known end, as a class, the system SHALL show it as one hour long. | A class publishes only its start | Must | Test: `DV` TC-R74-01 |
 
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|---|
 | CAL-Q1 | Reliability | One call to the source takes at most 10 seconds and 1 MB and follows no redirect. | A slow or hostile source cannot hold the workers | Must | Test: `EC` `The_client_has_a_10_second_timeout_a_1_MB_cap_and_names_itself` |
-| CAL-Q2 | Usability | Every view, the detail and Home's card hold at text size 2.0. | Large text | Must | Test: `F/event_calendar_screen_test.dart` "every view and the detail hold at text size 2.0", "a grid row grows with the text size"; `HO/today_card_test.dart` "the card holds at text size 2.0" |
+| CAL-Q2 | Usability | Every view, the detail and Home's card hold at text size 2.0. | Large text | Must | Test: `F/event_calendar_screen_test.dart` "every view and the detail hold at text size 2.0", `DV` and `HG` at text size 2.0, "a grid row grows with the text size"; `HO/today_card_test.dart` "the card holds at text size 2.0" |
 
 ## 5. Rules and permissions
 `GET /calendar` needs a sign-in and no permission; the answer is the same for every member and holds no member data.
@@ -112,6 +116,7 @@ are `api/domain/EventCalendarRules.cs`; one fault refuses the whole list:
 | CAL-D3 | A shift is kept per calendar, year and month. | Two calendars can start one month a day apart |
 | CAL-D4 | The defaults are in the published list, not in the app. | They change without a release |
 | CAL-D5 | Whether an occasion is of celebration or mourning is an optional field of the published list, confirmed by a person at TSR. | The app never judges a title; a correction needs no release |
+| CAL-D6 | The Day view's hours scroll by themselves, in at most 0.6 of the screen's height. | The heading and what lasts all day stay in sight while the hours open at the first entry |
 
 ## 9. Known limitations, gaps and open questions
 - The published list gives no mark yet, so every occasion shows as neutral until TSR confirms them.
@@ -119,6 +124,7 @@ are `api/domain/EventCalendarRules.cs`; one fault refuses the whole list:
   still has no Hijri date until the member changes it in "My calendars".
 - Home reads `GET /classes` twice: for its own list and for the calendar's saved copy.
 - Choices exist only on the device: a reinstall or a new phone loses them.
+- A class that runs past midnight is drawn whole on the day it starts, not on the next.
 - After a shift, a neighbouring month can show 28 days until it is shifted too.
 - A failed import is a log warning and a table row; nothing alerts anyone (`docs/operations.md`).
 - A class not yet begun still shows its weekly times in earlier weeks.

@@ -58,10 +58,16 @@ void main() {
     await _tap($, 'event_calendar_next_month');
     final later = today.add(const Duration(days: 7));
     await _seeKey($, 'event_calendar_week_${_iso(later)}');
-    await _tap($, 'event_calendar_view_day');
+    await $.tester.ensureVisible(find.text(_heading(later)));
+    await $.pumpAndSettle(timeout: _wait);
+    await $.tester.tap(find.text(_heading(later)));
+    await $.pumpAndSettle(timeout: _wait);
     await _seeIn($, 'event_calendar_day_panel', _heading(later));
+    await _seeKey($, 'event_calendar_hours');
+    await _expectClassAtItsHour($);
     await _tap($, 'event_calendar_today');
     await _seeIn($, 'event_calendar_day_panel', 'Occasion, mourning');
+    await _seeKey($, 'event_calendar_now');
     await _tap($, 'event_calendar_view_month');
 
     // Month view, the occasion's day and its detail.
@@ -207,6 +213,16 @@ Future<void> _tap(PatrolIntegrationTester $, String key) async {
   }
   await $.tester.tap(finder);
   await $.pumpAndSettle(timeout: _wait);
+}
+
+/// Day by day to the next class, which the hours open at, on screen.
+Future<void> _expectClassAtItsHour(PatrolIntegrationTester $) async {
+  for (var day = 0; day < 7 && _classEntries().evaluate().isEmpty; day++) {
+    await _tap($, 'event_calendar_next_month');
+  }
+  await $.tester.ensureVisible(_key('event_calendar_hours'));
+  await $.pumpAndSettle(timeout: _wait);
+  expect(_classEntries().hitTestable(), findsWidgets);
 }
 
 /// Pulled to its end and let go, the list rests with its last item above the
