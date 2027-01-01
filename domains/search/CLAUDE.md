@@ -5,7 +5,7 @@ official client `Elastic.Clients.Elasticsearch` 9.5.3).
 
 ## Status
 
-Built. `GET /search` and the feed are proven end to end against a real Elasticsearch 9.2.3 (the image production uses) on the
+Built. `GET /search` and the feed are proven end to end against a real Elasticsearch 9.5.9 (the image production uses) on the
 default test stack. Production is not wired: until a worker container runs the feed there, PHP's `drain_search` and
 `reindex_search` still feed the index; PHP's outbox rows for search are no longer needed by this worker.
 

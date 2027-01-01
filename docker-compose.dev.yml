@@ -55,14 +55,13 @@ services:
   # HTML to PDF with Chromium for the report downloads (platform ReportExport). No published port: only the api reaches it, on the compose
   # network. Verified with docker run: the image ships curl (not wget), so the check uses curl; /health answers {"status":"up",...}.
   gotenberg:
-    image: gotenberg/gotenberg:8
+    image: gotenberg/gotenberg:9-chromium
     # One render may take as long as the API waits for it (60 s, platform's PlatformModule); the image's own default is 30 s, which answered 503
     # first when several PDFs queued (load test, 14 Nov 2026). The gateway waits 70 s on downloads. Flag checked with `gotenberg --help`.
     command: ["gotenberg", "--api-timeout=60s"]
     environment:
       # The report HTML references nothing outside itself: Chromium may fetch no address at all (defence in depth).
-      CHROMIUM_DENY_PRIVATE_IPS: "true"
-      CHROMIUM_DENY_PUBLIC_IPS: "true"
+      CHROMIUM_OUTBOUND_DENY: all
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:3000/health"]
       interval: 10s
@@ -150,7 +149,7 @@ services:
   # profile on for the synthetic test stack only, with TSR_WORKERS=search-feed (docker-compose.test.yml).
   elasticsearch:
     # The image and settings production runs for the PHP system (tsr-account docker-compose.yml).
-    image: elastic/elasticsearch:9.2.3
+    image: elastic/elasticsearch:9.5.9
     profiles: ["workers"]
     environment:
       discovery.type: single-node

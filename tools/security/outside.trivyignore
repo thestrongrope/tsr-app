@@ -1,0 +1,16 @@
+# Faults with a fix in the images of others (PostgreSQL, Elasticsearch, Gotenberg, rclone) that we accept until their makers publish an image with it.
+# Read by the Monday scan only (.github/workflows/security.yml); our own images use .trivyignore. One id a line with the day it is reported again.
+
+# rclone 1.76.1, its newest: BusyBox's wget resuming an FTP download. Ours sends one https ping.
+CVE-2026-124747 exp:2027-02-28
+# rclone 1.76.1: endless work on a hostile host name. It calls only our own storage address.
+CVE-2026-97044 exp:2027-02-28
+# Elasticsearch 9.5.9, its newest: a user with a login on the machine. Nobody logs in to the container.
+CVE-2026-150246 exp:2027-02-28
+# Elasticsearch: SQLite of the base image. Elasticsearch does not use it.
+CVE-2026-154739 exp:2027-02-28
+CVE-2026-154740 exp:2027-02-28
+# Elasticsearch: a library of its Iceberg reader, which we do not use.
+CVE-2026-102554 exp:2027-02-28
+# Elasticsearch: the HTML cleaner of its e-mail alerts, which we do not use.
+CVE-2025-66021 exp:2027-02-28
