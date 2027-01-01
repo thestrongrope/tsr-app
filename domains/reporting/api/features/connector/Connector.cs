@@ -20,7 +20,7 @@ namespace Tsr.Reporting.Api.Features.Connector;
 
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
 // identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change teams are listed and found only when the connection allows changes and the caller is a super admin now; those of feedback only when it allows feedback and
-// the caller may review it now (feedback:review); make_change when either holds.
+// the caller may review it now (feedback:review).
 // Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
@@ -81,7 +81,7 @@ internal static partial class ConnectorSlice
     /// What the caller may do through this connection now: change teams, and read and answer feedback. Each needs its own consent and its own right, and the right is asked each time,
     /// so that it stops at once when it is taken away (REP-R182).
     /// </summary>
-    public static async Task<(bool Teams, bool Feedback)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
+    private static async Task<(bool Teams, bool Feedback)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
         var permissions = context.RequestServices.GetRequiredService<Permissions>();
         var teams = context.ConnectionAllowsChanges() && await permissions.IsSuperAdminAsync(caller, ct);

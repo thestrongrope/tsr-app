@@ -194,8 +194,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
             title: const Text(
-              'Also let it read the feedback members sent and answer it. Your '
-              'answer goes to that member as a message.',
+              'Also let it read the feedback members sent, answer it, and record '
+              "a member's request. That member gets a message each time.",
             ),
             subtitle: const Text('Without this it cannot send messages.'),
           ),

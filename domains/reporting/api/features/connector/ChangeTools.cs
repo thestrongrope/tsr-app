@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Tsr.Access.Api;
@@ -14,23 +15,27 @@ namespace Tsr.Reporting.Api.Features.Connector;
 /// or platform for feedback) and undone; making it makes it again and commits only when it says the same lines, within ten minutes. The record of a made change is the proposal's own
 /// row (platform), in the same transaction.
 /// </summary>
-internal static class ChangeTools
+internal static partial class ChangeTools
 {
     public const string FindTeams = "find_teams";
     public const string Propose = "propose_team_changes";
     public const string Make = "make_change";
     public const string FindFeedback = "find_feedback";
     public const string ProposeFeedback = "propose_feedback_changes";
+    public const string MakeFeedback = "make_feedback_change";
 
     private const string NoNotice = "No notice is sent.";
-    private const string Next = "Show these lines to the person and call make_change only after their yes.";
+    private const string NextTeams = "Show these lines to the person and call make_change only after their yes.";
+    private const string NextFeedback = "Show these lines to the person and call make_feedback_change, with the proposal number and confirm, only after their yes.";
+    private const string NotConfirmed = "The argument confirm must be exactly the text propose_feedback_changes answered: nothing was made.";
+    private const string Nul = "A value must not hold a NUL character";
     private const string FreshTeams = "The teams have changed or the proposal is older than ten minutes: nothing was made.";
     private const string FreshFeedback = "The feedback has changed or the proposal is older than ten minutes: nothing was made.";
     private const string Nothing = "Nothing would change.";
     private const string NoSuch = "There is no such proposal";
     private const string AlreadyMade = "This change has already been made";
     private const string Over = "This proposal is over: propose the change again";
-    private const string BadNumber = "The argument proposal must be the number propose_team_changes gave";
+    private const string BadNumber = "The argument proposal must be the number of a proposal";
     private const string Savepoint = "proposal";
 
     private static readonly TimeSpan Life = TimeSpan.FromMinutes(10);
@@ -93,6 +98,12 @@ internal static class ChangeTools
             return ToolOutcome.Refused("The argument changes must be a list of changes");
         }
 
+        // The database holds no NUL, and what it says of one quotes the value.
+        if (EscapedNul().IsMatch(sent.GetRawText()))
+        {
+            return ToolOutcome.Refused(Nul);
+        }
+
         await using var tx = await Db(call).BeginAsync(call.Ct);
         await ConnectedChanges.HoldAsync(tx, call.Ct);
         var changes = sent.GetRawText();
@@ -108,29 +119,33 @@ internal static class ChangeTools
         await tx.ExecuteAsync($"rollback to savepoint proposal", call.Ct);
         if (result.Lines.Count == 0)
         {
-            return Answered(new ProposalAnswer(null, null, null, [], Nothing, null), 0);
+            return Answered(new ProposalAnswer(null, null, null, [], Nothing, null, null), 0);
         }
 
         var number = await AddAsync(tx, call, action, changes, result.Lines);
         await tx.CommitAsync(call.Ct);
-        return Answered(new ProposalAnswer(null, null, number, Texts(result.Lines), Notice(result), Next), result.Lines.Count);
+        return Answered(
+            new ProposalAnswer(null, null, number, Texts(result.Lines), Notice(result), Confirm(result.Lines), FeedbackChanges.Actions.Contains(action) ? NextFeedback : NextTeams),
+            result.Lines.Count);
     }
 
-    public static async Task<ToolOutcome> MakeAsync(ToolCall call)
+    public static Task<ToolOutcome> MakeAsync(ToolCall call) => MakeAsync(call, feedback: false, confirm: null);
+
+    public static Task<ToolOutcome> MakeFeedbackAsync(ToolCall call) => MakeAsync(call, feedback: true, call.Arguments.Required("confirm"));
+
+    // Each tool is offered only to who may make what it makes (ConnectorSlice), and makes no proposal of the other kind.
+    private static async Task<ToolOutcome> MakeAsync(ToolCall call, bool feedback, string? confirm)
     {
         var number = call.Arguments.Whole("proposal", BadNumber, 1);
         if (call.Arguments.Refusal is not null || number is not { } id)
         {
-            return ToolOutcome.Refused(BadNumber);
+            return ToolOutcome.Refused(call.Arguments.Refusal ?? BadNumber);
         }
 
-        // Asked before the transaction, so that one connection is held at a time.
-        var allowed = await ConnectorSlice.AllowedAsync(call.Context, call.Caller, call.Ct);
         await using var tx = await Db(call).BeginAsync(call.Ct);
         await ConnectedChanges.HoldAsync(tx, call.Ct);
         var proposal = await ConnectedChanges.LockAsync(tx, id, call.Caller.UserId, call.Context.GetConnectedApp()!, call.Ct);
-        // A proposal belongs to a person and an app: this connection, and the person now, must be allowed what it changes.
-        if (proposal is not null && !(FeedbackChanges.Actions.Contains(proposal.Action) ? allowed.Feedback : allowed.Teams))
+        if (proposal is not null && FeedbackChanges.Actions.Contains(proposal.Action) != feedback)
         {
             proposal = null;
         }
@@ -140,11 +155,11 @@ internal static class ChangeTools
             return ToolOutcome.Refused(proposal is null ? NoSuch : proposal.Made ? AlreadyMade : Over);
         }
 
-        return await MadeAsync(tx, call, id, proposal);
+        return await MadeAsync(tx, call, id, proposal, confirm);
     }
 
-    // The proposal is locked. What was run is undone unless it is exactly what was shown.
-    private static async Task<ToolOutcome> MadeAsync(DbTx tx, ToolCall call, int id, StoredChange proposal)
+    // The proposal is locked. What was run is undone unless it is exactly what was shown, and confirmed in its words; a wrong confirm leaves the proposal standing.
+    private static async Task<ToolOutcome> MadeAsync(DbTx tx, ToolCall call, int id, StoredChange proposal, string? confirm)
     {
         var clock = Clock(call);
         var now = clock.GetUtcNow();
@@ -159,8 +174,13 @@ internal static class ChangeTools
         if (result.Refusal is null && now - proposal.ProposedAt <= Life
             && await ConnectedChanges.TryMakeAsync(tx, id, Json(result.Lines), now, call.Ct))
         {
+            if (confirm != Confirm(result.Lines))
+            {
+                return ToolOutcome.Refused(NotConfirmed);
+            }
+
             await tx.CommitAsync(call.Ct);
-            return Answered(new ProposalAnswer(true, null, null, Texts(result.Lines), Notice(result), null), result.Lines.Count);
+            return Answered(new ProposalAnswer(true, null, null, Texts(result.Lines), Notice(result), null, null), result.Lines.Count);
         }
 
         await tx.ExecuteAsync($"rollback to savepoint proposal", call.Ct);
@@ -170,7 +190,10 @@ internal static class ChangeTools
         return result.Refusal is { } refusal
             ? ToolOutcome.Refused(refusal)
             : Answered(
-                new ProposalAnswer(false, feedback ? FreshFeedback : FreshTeams, fresh, Texts(result.Lines), fresh is null ? Nothing : Notice(result), fresh is null ? null : Next), result.Lines.Count);
+                new ProposalAnswer(
+                    false, feedback ? FreshFeedback : FreshTeams, fresh, Texts(result.Lines), fresh is null ? Nothing : Notice(result),
+                    fresh is null ? null : Confirm(result.Lines), fresh is null ? null : feedback ? NextFeedback : NextTeams),
+                result.Lines.Count);
     }
 
     private static async Task<ChangeResult> TriedAsync(DbTx tx, ToolCall call, string action, JsonElement changes)
@@ -199,6 +222,14 @@ internal static class ChangeTools
             tx, new ProposedChange(call.Caller.UserId, call.Context.GetConnectedApp()!, action, changes, Json(lines)), Clock(call).GetUtcNow(), call.Ct);
 
     private static string Json(IReadOnlyList<ChangeLine> lines) => JsonSerializer.Serialize(lines, ReportingJson.Answers.IReadOnlyListChangeLine);
+
+    // What make_feedback_change must be given: a line for each change that has one, which those of teams do not.
+    private static string? Confirm(IReadOnlyList<ChangeLine> lines) =>
+        lines.Any(l => l.Confirm is not null) ? string.Join('\n', lines.Select(l => l.Confirm)) : null;
+
+    // The escape of a NUL, in a name or a value: a backslash that is not itself escaped, then u0000.
+    [GeneratedRegex(@"(?<!\\)(?:\\\\)*\\u0000")]
+    private static partial Regex EscapedNul();
 
     private static string[] Texts(IReadOnlyList<ChangeLine> lines) => [.. lines.Select(l => l.Text)];
 

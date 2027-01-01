@@ -256,7 +256,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: {type: object, properties: {changes: {type: boolean, description: "true lets a super admin's app make changes"}, feedback: {type: boolean, description: "true lets the app of a caller who may review feedback read it and answer it"}}}
+            schema: {type: object, properties: {changes: {type: boolean, description: "true lets a super admin's app make changes"}, feedback: {type: boolean, description: "true lets the app of a caller who may review feedback read it, answer it and record requests, with messages to members"}}}
       responses:
         "200": {description: "{redirect}: the app's address with code, state and iss"}
         "401": {$ref: "#/components/responses/Problem"}

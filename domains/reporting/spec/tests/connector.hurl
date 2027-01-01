@@ -461,6 +461,7 @@ HTTP 200
 body contains "propose_team_changes"
 body contains "make_change"
 body not contains "find_feedback"
+body not contains "make_feedback_change"
 body contains "\"destructiveHint\":true"
 
 POST {{base_url}}/mcp
@@ -574,7 +575,8 @@ HTTP 200
 [Asserts]
 body contains "find_feedback"
 body contains "propose_feedback_changes"
-body contains "make_change"
+body contains "make_feedback_change"
+body not contains "make_change"
 body not contains "propose_team_changes"
 
 POST {{base_url}}/mcp
@@ -610,10 +612,28 @@ POST {{base_url}}/mcp
 Authorization: Bearer {{key_feedback}}
 Accept: application/json, text/event-stream
 Content-Type: application/json
-{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_change", "arguments": {"proposal": 2000000000}}}
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_feedback_change", "arguments": {"proposal": 2000000000, "confirm": "none"}}}
 HTTP 200
 [Asserts]
 body contains "There is no such proposal"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "make_change", "arguments": {"proposal": 2000000000}}}
+HTTP 200
+[Asserts]
+body contains "Unknown tool: make_change"
+
+POST {{base_url}}/mcp
+Authorization: Bearer {{key_feedback}}
+Accept: application/json, text/event-stream
+Content-Type: application/json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "propose_feedback_changes", "arguments": {"action": "record_feedback", "changes": [{"memberToken": 900001, "text": "a\u0000b"}]}}}
+HTTP 200
+[Asserts]
+body contains "A value must not hold a NUL character"
 
 GET {{base_url}}/connected-apps
 Authorization: {{auth_r2_super}}
