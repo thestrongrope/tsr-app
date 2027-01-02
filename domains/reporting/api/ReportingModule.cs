@@ -21,8 +21,8 @@ namespace Tsr.Reporting.Api;
 /// </summary>
 public static class ReportingModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). classes (the data), platform (the downloads, the run log and the made reports), access (who may share a report; classes asks it for the rest).</summary>
-    public static readonly IReadOnlyList<string> Dependencies = ["access", "classes", "platform"];
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). assessment (the connector's drafts of MCQ translations), classes (the data), platform (the downloads, the run log and the made reports), access (who may share a report; classes asks it for the rest).</summary>
+    public static readonly IReadOnlyList<string> Dependencies = ["access", "assessment", "classes", "platform"];
 
     public static IServiceCollection AddReporting(this IServiceCollection services)
     {

@@ -242,7 +242,7 @@ paths:
       security: [{memberToken: []}]
       parameters: [{name: id, in: path, required: true, schema: {type: string}}]
       responses:
-        "200": {description: "{app, changes, feedback}: changes true for a super admin, whose page then says what the app may change; feedback true for a caller who may review feedback, whose page then offers that as a box of its own"}
+        "200": {description: "{app, changes, feedback, mcqs}: mcqs true for a caller who holds either MCQ permission, whose page then offers to let the app save draft translations; changes true for a super admin, whose page then says what the app may change; feedback true for a caller who may review feedback, whose page then offers that as a box of its own"}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
@@ -256,7 +256,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: {type: object, properties: {changes: {type: boolean, description: "true lets a super admin's app make changes"}, feedback: {type: boolean, description: "true lets the app of a caller who may review feedback read it, answer it and record requests, with messages to members"}}}
+            schema: {type: object, properties: {changes: {type: boolean, description: "true lets a super admin's app make changes"}, feedback: {type: boolean, description: "true lets the app of a caller who may review feedback read it, answer it and record requests, with messages to members"}, mcqs: {type: boolean, description: "true lets the app of a caller who holds an MCQ permission read MCQs and save draft translations; a person approves each"}}}
       responses:
         "200": {description: "{redirect}: the app's address with code, state and iss"}
         "401": {$ref: "#/components/responses/Problem"}

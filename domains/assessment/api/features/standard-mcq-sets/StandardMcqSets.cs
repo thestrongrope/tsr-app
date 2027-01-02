@@ -19,7 +19,7 @@ internal static class StandardMcqSetsSlice
 
     internal sealed record McqListItem(
         int Id, string Code, int[] Levels, string Topic, string Subject, string Lesson, string Name, int QuestionCount, string? En, string? Ur, string? Gu,
-        McqReviewer? UrAssignee, McqReviewer? GuAssignee);
+        McqReviewer? UrAssignee, McqReviewer? GuAssignee, bool UrByAi, bool GuByAi);
 
     /// <summary>What the list is narrowed to; an empty text or 0 narrows nothing.</summary>
     private sealed record Filter(int Level, string Topic, string Subject, string Search, string Language, string State, int Assignee);
@@ -72,7 +72,8 @@ internal static class StandardMcqSetsSlice
         select s.id as "Id", s.code_tail::text as "Code", s.levels as "Levels", h.topic::text as "Topic", h.subject::text as "Subject", h.lesson::text as "Lesson", h.name::text as "Name",
                jsonb_array_length(h.questions) as "QuestionCount", en.state::text as "En", ur.state::text as "Ur", gu.state::text as "Gu",
                ua.token as "UrToken", coalesce(nullif(um.name::text, ''), 'Member ' || ua.token) as "UrName",
-               ga.token as "GuToken", coalesce(nullif(gm.name::text, ''), 'Member ' || ga.token) as "GuName"
+               ga.token as "GuToken", coalesce(nullif(gm.name::text, ''), 'Member ' || ga.token) as "GuName",
+               coalesce(ur.by_ai, false) as "UrByAi", coalesce(gu.by_ai, false) as "GuByAi"
         from assessment.mcq_sets s
         join lateral (select * from assessment.mcq_texts t where t.set_id = s.id order by array_position(array['en', 'ur', 'gu'], t.language::text) limit 1) h on true
         left join assessment.mcq_texts en on en.set_id = s.id and en.language = 'en'
@@ -99,7 +100,7 @@ internal static class StandardMcqSetsSlice
         """,
         row => new McqListItem(
             row.Int("Id"), row.Text("Code"), row.IntArray("Levels"), row.Text("Topic"), row.Text("Subject"), row.Text("Lesson"), row.Text("Name"), row.Int("QuestionCount"),
-            row.TextOrNull("En"), row.TextOrNull("Ur"), row.TextOrNull("Gu"), AssigneeOf(row, "UrToken", "UrName"), AssigneeOf(row, "GuToken", "GuName")),
+            row.TextOrNull("En"), row.TextOrNull("Ur"), row.TextOrNull("Gu"), AssigneeOf(row, "UrToken", "UrName"), AssigneeOf(row, "GuToken", "GuName"), row.Bool("UrByAi"), row.Bool("GuByAi")),
         ct);
 
     // Both columns are read on every row: DbRow checks the row's shape on the first.

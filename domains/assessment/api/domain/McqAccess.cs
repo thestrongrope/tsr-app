@@ -42,12 +42,19 @@ internal static class McqAccess
             return (null, Problem.Unauthenticated());
         }
 
+        var rights = await RightsAsync(permissions, caller, ct);
+        return rights is null ? (null, Refusals.NotPermitted()) : (rights, null);
+    }
+
+    /// <summary>What the member is on the MCQ page now; null when neither an editor nor a reviewer.</summary>
+    public static async Task<McqRights?> RightsAsync(Permissions permissions, Caller caller, CancellationToken ct)
+    {
         if (await permissions.CanAsync(caller, Update, AccessTarget.None, ct))
         {
-            return (new McqRights(caller, true), null);
+            return new McqRights(caller, true);
         }
 
-        return await IsReviewerAsync(permissions, caller, ct) ? (new McqRights(caller, false), null) : (null, Refusals.NotPermitted());
+        return await IsReviewerAsync(permissions, caller, ct) ? new McqRights(caller, false) : null;
     }
 
     public static Task<bool> IsReviewerAsync(Permissions permissions, Caller caller, CancellationToken ct) =>

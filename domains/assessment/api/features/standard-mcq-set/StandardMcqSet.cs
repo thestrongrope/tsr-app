@@ -16,7 +16,7 @@ namespace Tsr.Assessment.Api.Features.StandardMcqSet;
 internal static class StandardMcqSetSlice
 {
     internal sealed record Text(
-        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version, bool InUse, IReadOnlyList<string> Faults);
+        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version, bool InUse, IReadOnlyList<string> Faults, bool ByAi);
 
     internal sealed record Body(int Id, string Code, int[] Levels, IReadOnlyList<Text> Texts);
 
@@ -57,7 +57,7 @@ internal static class StandardMcqSetSlice
             var inUse = await McqStore.IsInUseAsync(tx, t.Code, language, ct);
             var faults = language.Id == McqLanguage.English ? [] : McqCheck.Faults(english, t.Content, await McqTerms.LoadAsync(tx, language, ct));
             var words = t.Content;
-            texts.Add(new Text(t.Language, t.Code, words.Topic!, words.Subject!, words.Lesson!, words.Name!, words.Questions!, t.State, t.Version, inUse, faults));
+            texts.Add(new Text(t.Language, t.Code, words.Topic!, words.Subject!, words.Lesson!, words.Name!, words.Questions!, t.State, t.Version, inUse, faults, t.ByAi));
         }
 
         return Results.Json(new Body(set.Id, set.Code, set.Levels, texts), AssessmentJson.Answers.StandardMcqSet);

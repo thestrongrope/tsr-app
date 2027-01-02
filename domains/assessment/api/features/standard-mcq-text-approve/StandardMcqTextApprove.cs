@@ -104,7 +104,7 @@ internal static class StandardMcqTextApproveSlice
         var token = rights!.Caller.Token;
         await PutInUseAsync(tx, set, of, text, token, at, ct);
         await tx.ExecuteAsync(
-            $"update assessment.mcq_texts set state = {McqStore.InUse}, topic = {text.Content.Topic}, subject = {text.Content.Subject}, approved_by = {token}, approved_at = {at} where set_id = {set.Id} and language = {of.Id}::citext",
+            $"update assessment.mcq_texts set state = {McqStore.InUse}, by_ai = false, topic = {text.Content.Topic}, subject = {text.Content.Subject}, approved_by = {token}, approved_at = {at} where set_id = {set.Id} and language = {of.Id}::citext",
             ct);
         await McqStore.HistoryAsync(tx, set.Id, of.Id, "approved", text, token, at, ct);
         await McqStore.AnnounceAsync(tx, of, set.Levels, clock, ct);
