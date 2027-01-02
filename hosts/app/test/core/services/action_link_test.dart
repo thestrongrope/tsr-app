@@ -16,6 +16,8 @@ void main() {
       '/quizzes/7',
       '/articles/12',
       '/videos/some-video_1',
+      '/quiz/5',
+      '/quiz/5/winners',
     ]) {
       expect(isAllowedActionLink(link), isTrue, reason: link);
     }
@@ -38,6 +40,10 @@ void main() {
       'classes/42',
       '/classes/42/',
       '/classes/42\n',
+      '/quiz',
+      '/quizx',
+      '/quizx/5',
+      '/quiz/5?x=1',
     ]) {
       expect(isAllowedActionLink(link), isFalse, reason: link);
     }
@@ -45,6 +51,7 @@ void main() {
 
   test('only a quiz opens over the tabs; the rest open in their tab', () {
     expect(opensOverTabs('/quizzes/7'), isTrue);
+    expect(opensOverTabs('/quiz/5'), isTrue);
     for (final link in [
       '/home',
       '/notifications',

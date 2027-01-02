@@ -38,6 +38,8 @@ internal sealed record AnnounceCriteria(string Type, IReadOnlyList<string> Value
 [JsonSerializable(typeof(EntriesInput))]
 [JsonSerializable(typeof(PublishInput))]
 [JsonSerializable(typeof(LeftOutInput))]
+[JsonSerializable(typeof(InvitedInput))]
+[JsonSerializable(typeof(InviteMembers))]
 [JsonSerializable(typeof(EpisodeView))]
 [JsonSerializable(typeof(OverviewView))]
 [JsonSerializable(typeof(RulesBody))]

@@ -55,6 +55,8 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<CompetitionLeftOutRow> CompetitionLeftOut => Set<CompetitionLeftOutRow>();
 
+    public DbSet<CompetitionInvitedRow> CompetitionInvited => Set<CompetitionInvitedRow>();
+
     public DbSet<CompetitionPictureRow> CompetitionPictures => Set<CompetitionPictureRow>();
 
     public DbSet<CompetitionThemeRow> CompetitionThemes => Set<CompetitionThemeRow>();
@@ -139,6 +141,13 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
         modelBuilder.Entity<CompetitionLeftOutRow>(member =>
         {
             member.ToTable("competition_left_out");
+            member.HasKey(m => new { m.CompetitionId, m.Token });
+            member.HasOne<CompetitionRow>().WithMany().HasForeignKey(m => m.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompetitionInvitedRow>(member =>
+        {
+            member.ToTable("competition_invited");
             member.HasKey(m => new { m.CompetitionId, m.Token });
             member.HasOne<CompetitionRow>().WithMany().HasForeignKey(m => m.CompetitionId).OnDelete(DeleteBehavior.Cascade);
         });

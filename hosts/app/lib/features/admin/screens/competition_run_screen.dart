@@ -41,6 +41,11 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
   String? _failure;
   bool _running = false;
   final _number = TextEditingController();
+  final _invitee = TextEditingController();
+
+  /// What the last search for a member to invite found; null before one.
+  List<CompetitionMember>? _found;
+  String? _searchFailure;
 
   CompetitionRepository get _repository =>
       ref.read(competitionRepositoryProvider);
@@ -56,6 +61,7 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
   @override
   void dispose() {
     _number.dispose();
+    _invitee.dispose();
     super.dispose();
   }
 
@@ -259,6 +265,89 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
       ],
     ),
   ];
+
+  Future<void> _findInvitee() async {
+    final term = _invitee.text.trim();
+    // The server searches no single letter; "nobody found" would be wrong.
+    final tooShort = term.length < 2 && int.tryParse(term) == null;
+    setState(() {
+      _found = null;
+      _searchFailure = tooShort
+          ? 'Type at least two letters of the name, or the whole number.'
+          : null;
+    });
+    if (tooShort) return;
+    try {
+      final found = await _repository.searchMembers(term);
+      if (mounted) setState(() => _found = found);
+    } catch (e) {
+      if (mounted) setState(() => _searchFailure = userMessage(e));
+    }
+  }
+
+  /// Who may try the quiz while it is in testing.
+  List<Widget> _invited(CompetitionRun run) {
+    final invited = {for (final member in run.invited) member.token};
+    return [
+      _heading('Invited to try it'),
+      if (run.invited.isEmpty) const Text('Nobody.'),
+      for (final member in run.invited)
+        _member(
+          member,
+          'run-uninvite-${member.token}',
+          'Take off',
+          invited: false,
+        ),
+      TextField(
+        key: const Key('run-invite-search'),
+        controller: _invitee,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _findInvitee(),
+        decoration: InputDecoration(
+          labelText: 'Name or member number',
+          suffixIcon: IconButton(
+            key: const Key('run-invite-find'),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search',
+            onPressed: _findInvitee,
+          ),
+        ),
+      ),
+      if (_searchFailure case final failure?) Text(failure),
+      if (_found?.isEmpty ?? false)
+        const Text('No member with an account was found.'),
+      for (final member in _found ?? const <CompetitionMember>[])
+        if (!invited.contains(member.token))
+          _member(
+            member,
+            'run-invite-${member.token}',
+            'Invite',
+            invited: true,
+          ),
+      const Text(
+        'Each person invited gets one alert. Nobody else sees this quiz.',
+      ),
+    ];
+  }
+
+  Widget _member(
+    CompetitionMember member,
+    String key,
+    String action, {
+    required bool invited,
+  }) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text('${member.name} (${member.token})'),
+    trailing: TextButton(
+      key: Key(key),
+      onPressed: _running
+          ? null
+          : () => _do(
+              () => _repository.invite(_id, member.token, invited: invited),
+            ),
+      child: Text(action),
+    ),
+  );
 
   static String _entered(CompetitionRun run) => run.entries == 1
       ? '1 entry has been made.'
@@ -546,6 +635,7 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ..._state(run),
+            if (run.state == testingState) ..._invited(run),
             ..._leftOut(run),
             if (widget.quiz.isMega) ...[
               ..._episodes(run),

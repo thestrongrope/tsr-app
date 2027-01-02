@@ -14,6 +14,11 @@ internal sealed record PublishInput(int? LatestWinner);
 
 internal sealed record LeftOutInput(bool? LeftOut);
 
+internal sealed record InvitedInput(bool? Invited);
+
+/// <summary>The answer of the search for members to invite.</summary>
+internal sealed record InviteMembers(IReadOnlyList<InviteMember> Members);
+
 /// <summary>A question as a member sees it before entering: no correct option.</summary>
 internal sealed record QuestionView(int Id, string Text, IReadOnlyList<string> Options);
 
@@ -87,6 +92,7 @@ internal sealed record RunBody(
     string? Message,
     IReadOnlyList<RunPrize> Prizes,
     IReadOnlyList<RunLeftOut> LeftOut,
+    IReadOnlyList<InviteMember> Invited,
     bool EntriesClosed,
     IReadOnlyList<string> Warnings,
     IReadOnlyList<RunEpisode> Episodes,

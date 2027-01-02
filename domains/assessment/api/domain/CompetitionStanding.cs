@@ -5,8 +5,11 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Domain;
 
+/// <summary>Who asks for a quiz: the member's number (null signed out) and whether they hold quiz:admin.</summary>
+internal readonly record struct Viewer(int? Token, bool QuizAdmin);
+
 /// <summary>
-/// Who sees a quiz of our own and who can win it, read by the member routes, GET /quiz/info, the run report and the draw. A Grand quiz that is live is seen by every member; one in testing by quiz admins only.
+/// Who sees a quiz of our own and who can win it, read by the member routes, GET /quiz/info, the run report and the draw. A quiz that is live is seen by every member; one in testing by quiz admins and the members invited to it, its title marked as a test.
 /// Left out of the draw: winners of the recent episodes held before the quiz starts (our live quizzes and the Google quiz as quiz_state holds it; a quiz in testing is never a source), changed by hand by a quiz admin,
 /// whose choice wins. Worked out when asked, never stored.
 /// </summary>
@@ -17,12 +20,24 @@ internal static class CompetitionStanding
 
     private const int MaxTokensPerEpisode = 10_000;
 
+    private const string TestMark = "TEST, prizes are not real: ";
+
     /// <summary>The quiz as this caller may see it, or null: the same answer as for one that does not exist.</summary>
-    public static async Task<StoredCompetition?> VisibleAsync(DbTx tx, int id, bool quizAdmin, CancellationToken ct)
+    public static async Task<StoredCompetition?> VisibleAsync(DbTx tx, int id, Viewer viewer, CancellationToken ct)
     {
         var stored = await CompetitionStore.FindAsync(tx, id, ct);
-        return stored is not null && (stored.State == Competition.Live || quizAdmin) ? stored : null;
+        if (stored is null || stored.State == Competition.Live)
+        {
+            return stored;
+        }
+
+        var sees = viewer.QuizAdmin || (viewer.Token is { } token && await CompetitionInvitedStore.IsInvitedAsync(tx, id, token, ct));
+        return sees ? Marked(stored) : null;
     }
+
+    /// <summary>The quiz as a member reads it: a quiz in testing says so in its title. The stored title stays, and the admin pages show that one.</summary>
+    public static StoredCompetition Marked(StoredCompetition quiz) =>
+        quiz.State == Competition.Testing ? quiz with { Settings = quiz.Settings with { Title = TestMark + quiz.Settings.Title } } : quiz;
 
     public static async Task<bool> IsQuizAdminAsync(Permissions permissions, Caller? caller, CancellationToken ct) =>
         caller is not null && await permissions.CanAsync(caller, "quiz:admin", AccessTarget.None, ct);

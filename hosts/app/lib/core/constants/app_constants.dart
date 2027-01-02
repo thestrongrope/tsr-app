@@ -104,6 +104,10 @@ class AppConstants {
       '/admin/competitions/$id/draw';
   static String competitionLeftOutEndpoint(int id, int token) =>
       '/admin/competitions/$id/left-out/$token';
+  static const String competitionMembersEndpoint =
+      '/admin/competitions/members';
+  static String competitionInvitedEndpoint(int id, int token) =>
+      '/admin/competitions/$id/invited/$token';
   static String quizOverviewEndpoint(int id) => '/competitions/$id';
   static String quizEpisodeEndpoint(int id, int episode) =>
       '/competitions/$id/episodes/$episode';

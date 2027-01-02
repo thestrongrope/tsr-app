@@ -205,4 +205,25 @@ class CompetitionRepository {
       data: {'left_out': out},
     ),
   );
+
+  /// Members with an account, by part of their name or by number.
+  Future<List<CompetitionMember>> searchMembers(String term) async {
+    final answer = await _apiClient.get<dynamic>(
+      AppConstants.competitionMembersEndpoint,
+      queryParameters: {'q': term},
+    );
+    return CompetitionMember.list((answer as Map<String, dynamic>)['members']);
+  }
+
+  /// Invites a member to try a quiz in testing, or takes them off.
+  Future<CompetitionRun> invite(
+    int id,
+    int token, {
+    required bool invited,
+  }) async => CompetitionRun.fromJson(
+    await _apiClient.put<dynamic>(
+      AppConstants.competitionInvitedEndpoint(id, token),
+      data: {'invited': invited},
+    ),
+  );
 }

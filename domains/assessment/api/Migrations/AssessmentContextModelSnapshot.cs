@@ -101,6 +101,29 @@ namespace Tsr.Assessment.Api.Migrations
                     b.ToTable("competition_episodes", "assessment");
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionInvitedRow", b =>
+                {
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competition_id");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.Property<DateTimeOffset>("InvitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invited_at");
+
+                    b.Property<int>("InvitedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("invited_by");
+
+                    b.HasKey("CompetitionId", "Token");
+
+                    b.ToTable("competition_invited", "assessment");
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionLeftOutRow", b =>
                 {
                     b.Property<int>("CompetitionId")
@@ -1327,6 +1350,15 @@ namespace Tsr.Assessment.Api.Migrations
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.CompetitionEpisodeRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
+                        .WithMany()
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.CompetitionInvitedRow", b =>
                 {
                     b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
                         .WithMany()

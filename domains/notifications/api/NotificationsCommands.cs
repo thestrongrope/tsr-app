@@ -42,6 +42,9 @@ public static class NotificationsCommands
 {
     private const string DemoEmails = "%@demo.invalid";
 
+    /// <summary>The criteria of an invitation to try a quiz in testing. The history of sent alerts leaves these out: whoever may read it need not be told of the quiz.</summary>
+    public const string QuizInviteCriteria = """{"type":"QUIZ_INVITE"}""";
+
     /// <summary>
     /// The newest notification of the class coordinators' reminder (criteria type <c>CC_NUDGE</c>) to this teacher sent within the last <paramref name="windowHours"/> hours, or null. PHP PendingNudgeModel::lastReminded.
     /// Read on the caller's transaction, so it sees what that transaction wrote. The stored text is matched, as ReportPendingNudge writes it: a <c>jsonb</c> cast fails on some JSON the column accepts (<c>\u0000</c>),

@@ -264,6 +264,28 @@ class _FakeRepository implements CompetitionRepository {
     calls.add('left out $token $out');
     return running;
   }
+
+  var found = <CompetitionMember>[];
+
+  @override
+  Future<List<CompetitionMember>> searchMembers(String term) async {
+    calls.add('search $term');
+    return found;
+  }
+
+  @override
+  Future<CompetitionRun> invite(
+    int id,
+    int token, {
+    required bool invited,
+  }) async {
+    calls.add('invite $token $invited');
+    return running = _run(
+      invited: [
+        if (invited) {'token': token, 'name': 'Member Three'},
+      ],
+    );
+  }
 }
 
 CompetitionRun _run({
@@ -276,7 +298,9 @@ CompetitionRun _run({
   List<Map<String, dynamic>> episodes = const [],
   bool overall = false,
   List<String> warnings = const [],
+  List<Map<String, dynamic>> invited = const [],
 }) => CompetitionRun.fromJson({
+  'invited': invited,
   'entries_closed': closed,
   'unpublished': unpublished,
   'latest_winner': winners ? 31 : 0,
@@ -717,6 +741,55 @@ void main() {
 
     await _tap(tester, 'run-show');
     expect(find.byType(QuizWinnersRevealScreen), findsOneWidget);
+  });
+
+  testWidgets(
+    'a quiz in testing: a member is searched, invited and taken off',
+    (tester) async {
+      final repo = _FakeRepository()
+        ..found = const [
+          CompetitionMember(token: 900003, name: 'Member Three'),
+        ];
+      await _open(tester, repo, runScreen());
+      expect(find.text('Invited to try it'), findsOneWidget);
+      expect(
+        find.text(
+          'Each person invited gets one alert. Nobody else sees this quiz.',
+        ),
+        findsOneWidget,
+      );
+
+      await _type(tester, 'run-invite-search', 'z');
+      await _tap(tester, 'run-invite-find');
+      expect(
+        find.text(
+          'Type at least two letters of the name, or the whole number.',
+        ),
+        findsOneWidget,
+      );
+      await _type(tester, 'run-invite-search', 'three');
+      await _tap(tester, 'run-invite-find');
+      expect(find.text('Member Three (900003)'), findsOneWidget);
+      await _tap(tester, 'run-invite-900003');
+      expect(_key('run-uninvite-900003'), findsOneWidget);
+      expect(_key('run-invite-900003'), findsNothing);
+
+      await _tap(tester, 'run-uninvite-900003');
+      expect(_key('run-uninvite-900003'), findsNothing);
+      expect(repo.calls, [
+        'search three',
+        'invite 900003 true',
+        'invite 900003 false',
+      ]);
+    },
+  );
+
+  testWidgets('a live quiz has no invitations', (tester) async {
+    final repo = _FakeRepository()..running = _run(state: 'live');
+    await _open(tester, repo, runScreen());
+
+    expect(find.text('Invited to try it'), findsNothing);
+    expect(_key('run-invite-search'), findsNothing);
   });
 
   testWidgets('closing asks with the number of entries, and opens again', (
