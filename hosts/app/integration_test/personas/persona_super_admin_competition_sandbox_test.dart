@@ -53,7 +53,8 @@ Future<void> _openRun(PatrolIntegrationTester $) async {
 Future<void> _inviteNamed(PatrolIntegrationTester $, String name) async {
   await typeInto($, 'run-invite-search', name);
   await tapKey($, 'run-invite-find');
-  await show($, find.textContaining('$name ('));
+  // A recent winner is also named in the list of those left out.
+  await show($, find.textContaining('$name (').first);
   await $('Invite').tap();
   await settle($);
   await show($, find.text('Take off').first);
@@ -63,7 +64,7 @@ Future<void> _invite(PatrolIntegrationTester $) async {
   await _openRun($);
   await _inviteNamed($, 'Persona Member');
   await _inviteNamed($, 'Persona Coordinator');
-  await still($, find.textContaining('Persona Coordinator ('));
+  await still($, find.textContaining('Persona Coordinator (').first);
   await goBack($);
   await goBack($);
 }

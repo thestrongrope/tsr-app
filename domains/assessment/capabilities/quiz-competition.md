@@ -109,6 +109,7 @@ A quiz admin prepares and runs a quiz in our own app, without Google. A quiz is 
 ## 9. Known limitations, gaps and open questions
 - A published quiz's page is reached from Home only while the quiz is on Home; after that by its address.
 - The recent winners of the Google quiz are only those of its current cycle, as `quiz_state` holds it.
+- Invited members see the correct answers once they have entered, and nothing bars them from winning if that same quiz goes live; "Make live" reminds the admin to change the questions while somebody is invited.
 - A live quiz can be saved incomplete.
 - No quiz can be deleted.
 - The installed app 2.1.0 does not follow an alert's `/quiz/...` link: a tapped push opens Home, where the quiz card is (the real quiz's while one is on Home), and the alert list shows the text with the address. The web, and the next app version, open the quiz.

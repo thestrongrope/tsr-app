@@ -774,8 +774,18 @@ void main() {
       expect(_key('run-uninvite-900003'), findsOneWidget);
       expect(_key('run-invite-900003'), findsNothing);
 
+      // They have seen the answers of a quiz they tried.
+      await _tap(tester, 'run-make-live');
+      expect(find.textContaining('may have seen the answers'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
       await _tap(tester, 'run-uninvite-900003');
       expect(_key('run-uninvite-900003'), findsNothing);
+      await _tap(tester, 'run-make-live');
+      expect(find.textContaining('may have seen the answers'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       expect(repo.calls, [
         'search three',
         'invite 900003 true',

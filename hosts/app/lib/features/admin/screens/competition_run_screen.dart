@@ -148,7 +148,8 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
             () => _ask(
               'Make this quiz live?',
               'Members will see it, and the first time it goes live all '
-                  'members get a notification.',
+                  'members get a notification.'
+                  '${run.invited.isEmpty ? '' : _answersKnown}',
               () => _repository.setState(_id, liveState, run.version),
             ),
           ),
@@ -348,6 +349,10 @@ class _CompetitionRunScreenState extends ConsumerState<CompetitionRunScreen> {
       child: Text(action),
     ),
   );
+
+  static const _answersKnown =
+      ' The invited members may have seen the answers: change the questions '
+      'first.';
 
   static String _entered(CompetitionRun run) => run.entries == 1
       ? '1 entry has been made.'
