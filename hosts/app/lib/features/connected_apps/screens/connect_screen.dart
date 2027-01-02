@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/providers/permissions_provider.dart';
 import '../../../core/router/deep_link_provider.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
@@ -159,6 +160,20 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final text = Theme.of(context).textTheme;
     // The box below sends messages, so the page must not deny that it can.
     final noMessages = request.feedback ? '' : ' It cannot send messages.';
+    // Until the permissions are loaded, the longer words stand.
+    final held = ref.watch(permissionsProvider);
+    final translatesOnly = held.isMemberAnswer && !held.payload!.canReadReports;
+    final reads = translatesOnly
+        ? ' It can read the standard MCQs you may translate. What it reads '
+              'goes to the company behind that app. TSR keeps what was asked, '
+              'not the answers.'
+        : ' It can read the reports you may open, and look up people and '
+              'classes you may see: names, contact details, attendance, MCQ '
+              'results, recitation and who came to team meetings, children '
+              'too. It can also read your own history of reports, with what '
+              'you searched for. What it reads goes to the company behind that '
+              'app. It can also save queries for you, which only you see; TSR '
+              'keeps what was asked, not the answers.';
     return ListView(
       padding: const EdgeInsets.all(AppTheme.spacingLG),
       children: [
@@ -170,16 +185,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               TextSpan(
-                text:
-                    ' wants to connect to TSR as you. It can read the reports '
-                    'you may open, and look up people and classes you may see: '
-                    'names, contact details, attendance, MCQ results, '
-                    'recitation and who came to team meetings, children too. '
-                    'It can also read your own history of '
-                    'reports, with what you searched for. What it reads goes to the company '
-                    'behind that app. It can also save queries for you, which only '
-                    'you see; TSR keeps what was '
-                    'asked, not the answers.$noMessages',
+                text: ' wants to connect to TSR as you.$reads$noMessages',
               ),
             ],
           ),

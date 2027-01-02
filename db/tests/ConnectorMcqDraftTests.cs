@@ -96,9 +96,31 @@ public sealed partial class ConnectorTests
         Assert.That(await MembershipTestKit.CountAsync("assessment.v_standard_mcqs", "language_id = 3"), Is.Zero);
         Assert.That(
             (await ScreenedAsync(HttpMethod.Get, "/standard-mcqs/sets"))["sets"]!.AsArray().Select(s => (bool)s!["guByAi"]!), Is.EqualTo((bool[])[true, false, true]));
-        // An untouched draft of an app is offered again, with its version.
+        // An untouched draft of an app is offered again, with its version, after those with no draft yet.
         var again = await AnswerAsync(Super, FindMcqsTool, """{"language":"gu"}""");
-        Assert.That(again["mcqs"]!.AsArray().Select(m => (int)m!["version"]!), Is.EqualTo((int[])[1, 0, 1]));
+        Assert.That(again["mcqs"]!.AsArray().Select(m => (int)m!["version"]!), Is.EqualTo((int[])[0, 1, 1]));
+    }
+
+    [Test]
+    public async Task TC_REP_R205_03_after_a_save_the_next_MCQs_without_a_draft_are_offered_without_an_offset()
+    {
+        await McqDraftWorldAsync();
+        var ids = new List<int>();
+        for (var i = 10; i < 21; i++)
+        {
+            ids.Add(await LessonAsync($"T-{i}"));
+        }
+
+        var reached = new List<int>();
+        for (var round = 0; round < 2; round++)
+        {
+            var found = await FoundAsync(Super);
+            await AnswerAsync(Super, SaveDraftsTool, Drafts([.. found.Select(id => Draft(id))]));
+            reached.AddRange(found);
+        }
+
+        Assert.That(reached, Is.EqualTo(ids.Take(10)));
+        Assert.That((await FoundAsync(Super))[0], Is.EqualTo(ids[10]));
     }
 
     [Test]

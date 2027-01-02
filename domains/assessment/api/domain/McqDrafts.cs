@@ -151,7 +151,8 @@ internal static class McqDrafts
         return before.ByAi ? null : "A person has edited this draft.";
     }
 
-    // Lessons whose English is in use and whose translation is missing or an app's own draft.
+    // Lessons whose English is in use and whose translation is missing or an app's own draft. Those with no text yet come before the drafts, so that the next call after a save
+    // brings new ones.
     private static Task<List<Found>> OfferedAsync(DbTx tx, McqRights rights, McqLanguage language, string subject, int offset, CancellationToken ct) => tx.ListAsync(
         $"""
         select s.id as "SetId", count(*) over ()::int as "Total"
@@ -162,7 +163,7 @@ internal static class McqDrafts
         where (t.set_id is null or (t.by_ai and t.state = {McqStore.Draft}::citext))
           and ({rights.Editor} or a.token is not null)
           and ({subject} = '' or strpos(lower(en.subject::text), lower({subject})) > 0)
-        order by (a.token is null), rtrim(s.code_tail::text) collate "geo_ci_ai", s.sort_order
+        order by (a.token is null), (t.set_id is not null), rtrim(s.code_tail::text) collate "geo_ci_ai", s.sort_order
         limit {MostAtOnce} offset {offset}
         """,
         row => new Found(row.Int("SetId"), row.Int("Total")),

@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod/legacy.dart';
+import 'package:the_strong_rope/core/models/permissions_payload.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/core/providers/permissions_provider.dart';
 import 'package:the_strong_rope/features/auth/providers/auth_provider.dart';
 import 'package:the_strong_rope/features/connected_apps/providers/connected_apps_provider.dart';
 import 'package:the_strong_rope/features/connected_apps/screens/connect_screen.dart';
@@ -20,12 +23,16 @@ void main() {
   var opens = true;
   PlatformException? openError;
 
+  /// The permissions the app holds; none loaded unless a test says so.
+  var permissions = const PermissionsState();
+
   setUp(() {
     auth = FakeAuth();
     repository = FakeRepository();
     opened = [];
     opens = true;
     openError = null;
+    permissions = const PermissionsState();
   });
 
   Future<void> pump(WidgetTester tester, {String? request = 'req1'}) async {
@@ -33,6 +40,7 @@ void main() {
       ProviderScope(
         overrides: [
           authStateProvider.overrideWith((ref) => auth),
+          permissionsProvider.overrideWith((ref) => _Permissions(permissions)),
           connectedAppsRepositoryProvider.overrideWithValue(repository),
           openRedirectProvider.overrideWithValue((uri) async {
             opened.add(uri);
@@ -196,6 +204,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.posted, ['allow req1 with mcqs']);
+  });
+
+  PermissionsState holding(List<String> held) => PermissionsState(
+    payload: PermissionsPayload.fromJson({
+      'permissions': held,
+      'scopes': <String, dynamic>{},
+      'navigation': <String, dynamic>{},
+    }),
+  );
+
+  const forTranslator =
+      'Claude Code wants to connect to TSR as you. It can read the standard '
+      'MCQs you may translate. What it reads goes to the company behind that '
+      'app. TSR keeps what was asked, not the answers. It cannot send '
+      'messages.';
+
+  testWidgets(
+    'TC-REP-R207-02 a person who may not open reports is told the app '
+    'reads the MCQs they may translate',
+    (tester) async {
+      permissions = holding(['standard-mcqs:review:all']);
+      repository.offersMcqs = true;
+      await onAPhone(tester);
+      await pump(tester);
+
+      expect(words(forTranslator), findsOneWidget);
+      expect(words(binding), findsNothing);
+    },
+  );
+
+  testWidgets('TC-REP-R207-02 a person who may open reports is told the same '
+      'as before', (tester) async {
+    permissions = holding(['reports:read:gender', 'standard-mcqs:review:all']);
+    await onAPhone(tester);
+    await pump(tester);
+
+    expect(words(binding), findsOneWidget);
+    expect(words(forTranslator), findsNothing);
   });
 
   testWidgets('TC-REP-R203-02 where feedback is not offered there is no box', (
@@ -366,4 +412,12 @@ void main() {
     expect(auth.signOuts, 1);
     expect(repository.posted, isEmpty);
   });
+}
+
+class _Permissions extends StateNotifier<PermissionsState>
+    implements PermissionsNotifier {
+  _Permissions(super.state);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

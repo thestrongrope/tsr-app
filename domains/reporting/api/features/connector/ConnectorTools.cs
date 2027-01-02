@@ -271,7 +271,7 @@ internal static class ConnectorTools
             ["proposal", "confirm"], ChangeTools.MakeClassAsync)
         { Classes = true },
         new(McqTools.Find, "mcq_find", false,
-            "Standard MCQs this person may translate, at most 5: each has its id, code, English text and englishVersion, the version of the draft there is (0 for none) and MCQs of the same subject already in use in the language, "
+            "Standard MCQs this person may translate, at most 5: each has its id, code, English text and englishVersion, the version of the draft there is (0 means no draft yet, and these come first; after saving, ask again without offset) and MCQs of the same subject already in use in the language, "
             + "for the wording; with them the agreed names and words (terms), which to keep to. Keep the order of questions and answers, fill the same other answers and reasons, and copy every Arabic passage letter for letter and mark for mark." + McqData,
             [
                 ("language", """{"type":"string","enum":["ur","gu"],"description":"ur Roman Urdu, gu Gujarati"}"""), ("subject", """{"type":"string","description":"Part of an English subject"}"""),
