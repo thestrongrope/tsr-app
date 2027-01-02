@@ -12,9 +12,11 @@ import 'package:url_launcher/url_launcher.dart';
 /// cannot do what the server would have refused.
 ///
 /// Content screens only, no query string, no `.`: `/classes/../login` and
-/// `//host` do not match.
+/// `//host` do not match. A quiz of our own is `/quiz/...`: the server decides
+/// who sees it.
 final _allowedActionLink = RegExp(
-  r'^/(classes|quizzes|home|articles|videos|notifications)(/[A-Za-z0-9_-]+)*$',
+  r'^/((classes|quizzes|home|articles|videos|notifications)(/[A-Za-z0-9_-]+)*'
+  r'|quiz(/[A-Za-z0-9_-]+)+)$',
 );
 
 bool isAllowedActionLink(String link) => _allowedActionLink.hasMatch(link);
@@ -24,7 +26,8 @@ bool isAllowedActionLink(String link) => _allowedActionLink.hasMatch(link);
 /// Taking a quiz sits outside the tabs, so it is pushed on top. Everything else
 /// lives in a tab and is opened with `go`, which shows its tab (#561); a push
 /// would open it under whichever tab happened to be selected.
-bool opensOverTabs(String location) => location.startsWith('/quizzes/');
+bool opensOverTabs(String location) =>
+    location.startsWith('/quizzes/') || location.startsWith('/quiz/');
 
 final _videoLink = RegExp(r'^/videos/([A-Za-z0-9_-]+)$');
 

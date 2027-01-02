@@ -30,6 +30,7 @@ public sealed class AssessmentContextTests
         "competition_entries",
         "competition_winners",
         "competition_left_out",
+        "competition_invited",
         "competition_pictures",
         "competition_themes",
         "competition_theme_pictures",

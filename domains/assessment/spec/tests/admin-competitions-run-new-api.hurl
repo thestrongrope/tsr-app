@@ -74,7 +74,7 @@ GET {{base_url}}/competitions/{{quiz}}/rules
 Authorization: {{auth_sheets_quiz}}
 HTTP 200
 [Asserts]
-jsonpath "$.title" == "Rules of Synthetic run"
+jsonpath "$.title" == "Rules of TEST, prizes are not real: Synthetic run"
 jsonpath "$.added_text" == "Synthetic words."
 
 # 4. No correct option before entering; an entry is scored; a second send answers with the first

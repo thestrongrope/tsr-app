@@ -59,6 +59,7 @@ internal static class CompetitionRun
             null,
             [],
             [.. leftOut],
+            await CompetitionInvitedStore.ListAsync(tx, quiz.Id, ct),
             quiz.EntriesClosed,
             warnings.GetValueOrDefault(quiz.Id) ?? [],
             [],

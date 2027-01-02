@@ -15,7 +15,7 @@ namespace Tsr.Assessment.Api.Features.QuizInfo;
 
 // Slice: GET /quiz/info -> the Grand/Mega quiz status the app's home banner reads, as the whole body. Public: callable signed out (the banner shows before sign-in); a valid Firebase bearer makes the caller the member, who then also gets the
 // participation forms, is_superuser (quiz:admin) and can_take_part; an invalid or expired bearer, or one that names no member, is 401 "Authentication failed" (identity's optional sign-in, MemberRoute.Optional: it never creates a member).
-// A quiz of our own (domain/CompetitionHome.cs) comes first when it is live and on Home, without a sheet read; else the Google quiz when it is not offline and not UAT; else, for a quiz admin, ours in testing; else the Google answer.
+// A quiz of our own (domain/CompetitionHome.cs) comes first when it is live and on Home, without a sheet read; else the Google quiz when it is not offline and not UAT; else, for a quiz admin or a member invited to it, ours in testing; else the Google answer.
 // Contract: spec/api.yaml. PHP: api/quiz_info.php (not in PHP's mobile router; the app called the file directly). Order: 60 calls a minute per client address (429, before any sign-in check, as PHP); sign-in; the settings (domain/QuizSettingsRefresh.cs:
 // a saved copy under 60 seconds old, else one read from the sheet; a busy lock, a failing or slow sheet serves the saved copy and no request tries the sheet again for 60 seconds: domain/SheetReadBackoff.cs); the body (domain/QuizInfoBody.cs). Always Cache-Control: no-store.
 // Deviations: PHP's ?token= parameter is not read (a signed-in member is PHP's firebase+token); the 5-minute caches are gone; the 429 body is {"detail"} (PHP: {success, error}); the errors are {"detail"} too and the success body has no {success, data} wrapper;
@@ -53,7 +53,7 @@ internal static class QuizInfoSlice
         var settings = await QuizSettingsRefresh.CurrentAsync(source, sheets, options.Value.QuizSettingsSheetId, clock, log, backoff, ct);
         var google = QuizInfoBody.Build(settings, clock, caller is null ? null : caller with { CanTakePart = QuizEligibility.CanTakePart(settings, caller.Token, caller.Country) });
         var shown = google["status"]!.GetValue<string>() != "offline" && settings.Str("mode") != "UAT";
-        if (!shown && caller is { IsSuperuser: true })
+        if (!shown && caller is not null)
         {
             google = await OursAsync(source, Competition.Testing, appBase, clock, caller, ct) ?? google;
         }
@@ -64,7 +64,8 @@ internal static class QuizInfoSlice
     private static async Task<JsonObject?> OursAsync(NpgsqlDataSource source, string state, string appBase, TimeProvider clock, InfoCaller? caller, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
-        if (await CompetitionHome.CurrentAsync(tx, state, clock.GetUtcNow(), ct) is not { } quiz)
+        var viewer = new Viewer(caller?.Token, caller?.IsSuperuser ?? false);
+        if (await CompetitionHome.CurrentAsync(tx, state, viewer, clock.GetUtcNow(), ct) is not { } quiz)
         {
             return null;
         }

@@ -398,6 +398,18 @@ internal sealed class CompetitionLeftOutRow
     public int ChangedBy { get; set; }
 }
 
+/// <summary>A member a quiz admin invited to try a quiz in testing.</summary>
+internal sealed class CompetitionInvitedRow
+{
+    public int CompetitionId { get; set; }
+
+    public int Token { get; set; }
+
+    public DateTimeOffset InvitedAt { get; set; }
+
+    public int InvitedBy { get; set; }
+}
+
 /// <summary>A picture of a quiz of our own (<c>Slot</c> is <c>banner</c> or <c>frame</c>), apart from the quiz so that no read of it loads the bytes.</summary>
 internal sealed class CompetitionPictureRow
 {
