@@ -1,61 +1,55 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/features/admin/models/standard_mcqs.dart';
+import 'package:the_strong_rope/features/admin/widgets/mcq_words.dart';
 
 void main() {
-  test('the sources parse into languages and levels', () {
-    final sources = StandardMcqSources.fromJson({
-      'languages': [
-        {'id': 1, 'name': 'English'},
-        {'id': 2, 'name': 'Urdu'},
-      ],
-      'levels': [
-        {'id': 1, 'name': 'Abuzar'},
-      ],
-    });
-
-    expect(sources.languages.map((l) => l.name), ['English', 'Urdu']);
-    expect(sources.languages.map((l) => l.id), [1, 2]);
-    expect(sources.levels.single.name, 'Abuzar');
-  });
-
-  test('a body that is not the sources throws', () {
-    expect(() => StandardMcqSources.fromJson([]), throwsFormatException);
-  });
-
-  test('an updated pair carries its quiz count, a failed one its reason', () {
-    final results = StandardMcqResult.listFromJson({
-      'results': [
+  test('a lesson reads its texts by language, and says its state', () {
+    final set = McqSet.fromJson({
+      'id': 1,
+      'code': 'T-1',
+      'levels': [3, 4],
+      'texts': [
         {
-          'language_id': 1,
-          'level_id': 1,
-          'language': 'English',
-          'level': 'Abuzar',
-          'status': 'updated',
-          'quizzes': 12,
-        },
-        {
-          'language_id': 2,
-          'level_id': 1,
-          'language': 'Urdu',
-          'level': 'Abuzar',
-          'status': 'failed',
-          'reason': 'Not updated: another sheet could not be read',
+          'language': 'en',
+          'code': 'EN-T-1',
+          'topic': 'Aqaed',
+          'questions': [
+            {'question': 'Q', 'answer': 'A', 'option1': 'b'},
+          ],
+          'state': 'in_use',
+          'version': 2,
         },
       ],
     });
 
-    expect(results[0].updated, isTrue);
-    expect(results[0].quizzes, 12);
-    expect(results[0].reason, isNull);
-    expect(results[1].updated, isFalse);
-    expect(results[1].quizzes, isNull);
-    expect(results[1].reason, contains('could not be read'));
+    expect(set.textOf(McqLanguage.english)!.questions.single.answer, 'A');
+    expect(set.textOf(McqLanguage.gujarati), isNull);
+    expect(mcqStateLabel('in_use'), 'In use');
+    expect(mcqStateLabel(null), 'Not written');
   });
 
-  test('a body without results throws', () {
+  test('a body that is not the answer throws', () {
+    expect(() => McqPage.fromJson([]), throwsFormatException);
+    expect(() => McqSet.fromJson({'detail': 'x'}), throwsFormatException);
+  });
+
+  test('the reading direction follows each text', () {
+    expect(directionOf('What does this verse say?'), TextDirection.ltr);
     expect(
-      () => StandardMcqResult.listFromJson({'detail': 'x'}),
-      throwsFormatException,
+      directionOf('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'),
+      TextDirection.rtl,
     );
+    expect(directionOf('પ્રશ્ન'), TextDirection.ltr);
+  });
+
+  test('a sentence around a verse keeps the direction of its own words', () {
+    for (final text in [
+      'What does قُلْ هُوَ اللَّهُ أَحَدٌ teach us?',
+      'قُلْ هُوَ اللَّهُ أَحَدٌ hamein kya sikhata hai?',
+      'قُلْ هُوَ اللَّهُ أَحَدٌ આપણને શું શીખવે છે?',
+    ]) {
+      expect(directionOf(text), TextDirection.ltr, reason: text);
+    }
   });
 }

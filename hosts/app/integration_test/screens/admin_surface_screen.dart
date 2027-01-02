@@ -39,7 +39,7 @@ class AdminSurfaceScreenObject {
   PatrolFinder get teachersCard => $('Teachers');
   PatrolFinder get donorsCard => $('Donors');
   PatrolFinder get deletionRequestsCard => $('Deletion requests');
-  PatrolFinder get updateMcqsCard => $('Update MCQs');
+  PatrolFinder get standardMcqsCard => $('Standard MCQs');
   PatrolFinder get quizAdminCard => $('Quiz admin');
 
   /// The quiz admin screen's title, scoped to the AppBar.
@@ -113,8 +113,8 @@ class AdminSurfaceScreenObject {
   PatrolFinder get whatsappRelinkButton => $('Re-link WhatsApp');
   PatrolFinder get whatsappLogoutButton => $('Log out of WhatsApp');
 
-  /// The Update MCQs screen's title, scoped to the AppBar.
-  PatrolFinder get updateMcqsTitle => $(AppBar).$('Update MCQs');
+  /// The Standard MCQs page's title, scoped to the AppBar.
+  PatrolFinder get standardMcqsTitle => $(AppBar).$('Standard MCQs');
 
   /// The registrations screen's title, scoped to the AppBar.
   PatrolFinder get registrationsTitle => $(AppBar).$('Registrations');

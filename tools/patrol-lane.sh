@@ -23,7 +23,8 @@
 #   patrol-matrix-sessions.sql (sessions behind a Student Matrix figure) and patrol-report-rows.sql (a class whose Class summary
 #   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history),
 #   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class),
-#   and patrol-mcq-after-form.sql (two standard MCQs for the offer after the class form).
+#   patrol-mcq-after-form.sql (two standard MCQs for the offer after the class form) and, for its journey only,
+#   patrol-standard-mcqs.sql (a lesson of the MCQ page in three languages).
 #
 # The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -79,6 +80,7 @@ PATROL_REPORT_ROWS="db/synthetic/patrol-report-rows.sql"
 PATROL_NOTIFICATION_HISTORY="db/synthetic/patrol-notification-history.sql"
 PATROL_TEACH_COORDINATOR="db/synthetic/patrol-teach-coordinator.sql"
 PATROL_MCQ_AFTER_FORM="db/synthetic/patrol-mcq-after-form.sql"
+PATROL_STANDARD_MCQS="db/synthetic/patrol-standard-mcqs.sql"
 PATROL_TEAMS="db/synthetic/patrol-teams.sql"
 FEED_WAIT_SECONDS=90
 
@@ -260,6 +262,12 @@ load_patrol_mcq_after_form() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_AFTER_FORM" > /dev/null
 }
 
+# A lesson in three languages and a class to offer it to, for the MCQ page journey only (issue 648).
+load_patrol_standard_mcqs() {
+  [ "${TSR_PATROL_JOURNEY:-}" = persona_super_admin_standard_mcqs_test.dart ] || return 0
+  docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_STANDARD_MCQS" > /dev/null
+}
+
 # The persona coordinator who also teaches, with one taught and one assigned class (issue 542).
 load_patrol_teach_coordinator() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_TEACH_COORDINATOR" > /dev/null
@@ -339,6 +347,7 @@ YML
     load_patrol_notification_history
     load_patrol_teach_coordinator
     load_patrol_mcq_after_form
+    load_patrol_standard_mcqs
     load_patrol_teacher_class
     load_patrol_event_calendar
     load_patrol_matrix_sessions

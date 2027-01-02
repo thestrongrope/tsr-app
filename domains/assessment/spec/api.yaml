@@ -195,24 +195,50 @@ paths:
   /standard-mcqs/sources:
     get:
       operationId: standardMcqSources
-      summary: The languages and levels the standard MCQs can be updated for
+      summary: Gone: the MCQ sheet stopped
       description: |
-        Permission standard-mcqs:update (403). Static lists; an id is the position plus one. Slice: features/standard-mcq-sources/StandardMcqSources.cs.
+        Gone. Any signed-in member gets 410 "Standard MCQs are now kept in TSR, on the Standard MCQs page." Kept for phones with an older app. Slice: features/standard-mcq-sheet-gone/StandardMcqSheetGone.cs.
       security:
         - memberToken: []
       responses:
-        "200":
-          description: "{languages: [{id, name}], levels: [{id, name}], sheet_id (the source sheet, for the Google Sheets link)}"
+        "410":
+          description: Never
         "401": {$ref: "#/components/responses/Problem"}
-        "403": {$ref: "#/components/responses/Problem"}
   /standard-mcqs/update:
     post:
       operationId: standardMcqUpdate
-      summary: Replace the standard MCQs of the chosen languages and levels from the source sheet
+      summary: Gone: the MCQ sheet stopped
       description: |
-        Permission standard-mcqs:update (403). Body {languages: [id], levels: [id]}: each a non-empty list of whole numbers from 1 (422 "Choose at least one in languages", "languages must be a list of ids"; at most 20 ids, 422 "Too many ids in languages").
-        409 "An update is already running. Try again in a minute." while another update runs. Answers {results: [{language_id, level_id, language, level, status: updated|failed, quizzes?, reason?}]}, one per pair;
-        a sheet that cannot be read changes nothing for any pair. Slice: features/standard-mcq-update/StandardMcqUpdate.cs.
+        Gone. Any signed-in member gets 410 "Standard MCQs are now kept in TSR, on the Standard MCQs page." Kept for phones with an older app. Slice: features/standard-mcq-sheet-gone/StandardMcqSheetGone.cs.
+      security:
+        - memberToken: []
+      responses:
+        "410":
+          description: Never
+        "401": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets:
+    get:
+      operationId: standardMcqSets
+      summary: The lessons of the MCQ page, with the state of each language
+      description: |
+        Permission standard-mcqs:update (401, 403). q matches the code, headings, names and question texts of any language. Headings are those of the English text, else Roman Urdu, else Gujarati. Slice: features/standard-mcq-sets/StandardMcqSets.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: level, in: query, required: false, schema: {type: string}}
+        - {name: topic, in: query, required: false, schema: {type: string}}
+        - {name: subject, in: query, required: false, schema: {type: string}}
+        - {name: q, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: "{levels: [{id, name}], books: [{topic, subject}], sets: [{id, code, levels: [id], topic, subject, lesson, name, questionCount, en, ur, gu}]} (en, ur, gu: draft, in_use, look_again or null)"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: standardMcqSetCreate
+      summary: A new lesson with its English text, a draft
+      description: |
+        Permission standard-mcqs:update (401, 403). The code's language letters are the server's (EN-). levels: 2 Abuzar, 3 Miqdad, 4 Ammar. Slice: features/standard-mcq-set-create/StandardMcqSetCreate.cs.
       security:
         - memberToken: []
       requestBody:
@@ -221,16 +247,175 @@ paths:
           application/json:
             schema:
               type: object
-              required: [languages, levels]
+              required: [code, levels, topic]
               properties:
-                languages: {type: array, items: {type: integer, minimum: 1}}
-                levels: {type: array, items: {type: integer, minimum: 1}}
+                code: {type: string}
+                levels: {type: array, items: {type: integer}}
+                topic: {type: string}
+                subject: {type: string}
+                lesson: {type: string}
+                name: {type: string}
+                questions: {type: array, items: {type: object, properties: {question: {type: string}, answer: {type: string}, option1: {type: string}, option2: {type: string}, option3: {type: string}, reason1: {type: string}, reason2: {type: string}, reason3: {type: string}}}}
       responses:
-        "200":
-          description: The result of each pair
+        "201":
+          description: "{id}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets/{id}:
+    get:
+      operationId: standardMcqSet
+      summary: One lesson with its texts
+      description: |
+        Permission standard-mcqs:update (401, 403). Slice: features/standard-mcq-set/StandardMcqSet.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: "{id, code, levels, texts: [{language: en|ur|gu, code, topic, subject, lesson, name, questions, state, version, inUse: classes are offered it, maybe in an older wording}]}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets/{id}/texts/{language}:
+    put:
+      operationId: standardMcqTextSave
+      summary: Save a draft of one language
+      description: |
+        Permission standard-mcqs:update (401, 403). version is the one the text was read with, 0 for a language not written yet; another one is 409. Changes nothing a class sees. Slice: features/standard-mcq-text-save/StandardMcqTextSave.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: language, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, topic]
+              properties:
+                version: {type: integer}
+                topic: {type: string}
+                subject: {type: string}
+                lesson: {type: string}
+                name: {type: string}
+                questions: {type: array, items: {type: object, properties: {question: {type: string}, answer: {type: string}, option1: {type: string}, option2: {type: string}, option3: {type: string}, reason1: {type: string}, reason2: {type: string}, reason3: {type: string}}}}
+      responses:
+        "200":
+          description: "{version, state: draft}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets/{id}/texts/{language}/withdraw:
+    post:
+      operationId: standardMcqTextWithdraw
+      summary: Take a text out of use
+      description: |
+        Permission standard-mcqs:update (401, 403). The MCQ leaves the standard MCQs of that language, at every level, and the text becomes a draft; a draft edited after it was put in use can be taken out too. A text that is not in use is 409 "This MCQ is not in use.". Class copies, the other languages and the archive are not touched. Under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-withdraw/StandardMcqTextWithdraw.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: language, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: {type: integer}
+      responses:
+        "200":
+          description: "{version, state: draft}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets/{id}/texts/{language}/approve:
+    post:
+      operationId: standardMcqTextApprove
+      summary: Put a text in use
+      description: |
+        Permission standard-mcqs:update (401, 403). A text needs at least one question and every question its right answer (422; a draft may still lack them). A code an old Gujarati MCQ in the archive still has, while that one is not archived, is 409 "An older Gujarati MCQ has this code. It can be put in use when the older ones are archived." Deleted rows of the tables in use are left as they are. Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: language, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: {type: integer}
+      responses:
+        "200":
+          description: "{version, state: in_use}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/sets/{id}/texts/{language}/history:
+    get:
+      operationId: standardMcqTextHistory
+      summary: Who saved and approved a text, with the text before
+      description: |
+        Permission standard-mcqs:update (401, 403). Newest first, at most 100. Slice: features/standard-mcq-text-history/StandardMcqTextHistory.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: language, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: "{history: [{at, by, action: "saved|approved|withdrawn|level:<name>", before: {topic, subject, lesson, name, questions, state, version} or null}]}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/paste:
+    post:
+      operationId: standardMcqPaste
+      summary: Read rows pasted from a spreadsheet; preview or save them as drafts
+      description: |
+        Permission standard-mcqs:update (401, 403). text is the clipboard of columns A to M (code, topic, subject, lesson, name, question, right answer, three other answers, their reasons). A preview saves and locks nothing; a save with a faulty row saves nothing and answers 422 "Row n: ...". At most 500 lessons (422). versions is {code: version} as the preview answered them: a save after someone else saved one of the lessons is 409 "Someone else saved this MCQ since you opened it. Open it again." and saves nothing. A level the save adds to a lesson is written in that language's history. Slice: features/standard-mcq-paste/StandardMcqPaste.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language, level, text, preview]
+              properties:
+                language: {type: string, enum: [en, ur, gu]}
+                level: {type: integer}
+                text: {type: string}
+                preview: {type: boolean}
+                versions:
+                  type: object
+                  additionalProperties: {type: integer}
+      responses:
+        "200":
+          description: "{saved, lessons: [{code, topic, subject, name, lesson, questions, change: new|changed|same, version, questionsNow or null, addsLevel: a level name or null}], faults: [{row, fault}]}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
   /quiz/info:
     get:

@@ -1,0 +1,60 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Npgsql;
+using Tsr.Access.Api;
+using Tsr.Assessment.Api.Domain;
+using Tsr.Shared.Api;
+
+namespace Tsr.Assessment.Api.Features.StandardMcqSet;
+
+// Slice: GET /standard-mcqs/sets/{id} -> one lesson with its texts (English, Roman Urdu, Gujarati; only those written). Contract: spec/api.yaml.
+// inUse: classes are offered the text, which may be an older wording than the draft shown.
+// Order: standard-mcqs:update (401, 403), the lesson (404 "Standard MCQ not found"). Reads only.
+
+internal static class StandardMcqSetSlice
+{
+    internal sealed record Text(
+        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version, bool InUse);
+
+    internal sealed record Body(int Id, string Code, int[] Levels, IReadOnlyList<Text> Texts);
+
+    public static IEndpointRouteBuilder MapStandardMcqSet(this IEndpointRouteBuilder routes)
+    {
+        routes.MapGet("/standard-mcqs/sets/{id}", HandleAsync).RequireMember(createsMember: true);
+        return routes;
+    }
+
+    private static async Task<IResult> HandleAsync(string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, CancellationToken ct)
+    {
+        var (_, refusal) = await McqAccess.GuardAsync(context, permissions, ct);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        if (!int.TryParse(id, CultureInfo.InvariantCulture, out var setId))
+        {
+            return McqStore.NotFound();
+        }
+
+        // One transaction, so a save in between cannot mix two states of the lesson.
+        await using var tx = await source.BeginAsync(ct);
+        var set = await McqStore.LockSetAsync(tx, setId, ct);
+        if (set is null)
+        {
+            return McqStore.NotFound();
+        }
+
+        var texts = new List<Text>();
+        foreach (var t in await McqStore.TextsAsync(tx, setId, ct))
+        {
+            var inUse = await McqStore.IsInUseAsync(tx, t.Code, McqLanguage.Of(t.Language)!, ct);
+            var words = t.Content;
+            texts.Add(new Text(t.Language, t.Code, words.Topic!, words.Subject!, words.Lesson!, words.Name!, words.Questions!, t.State, t.Version, inUse));
+        }
+
+        return Results.Json(new Body(set.Id, set.Code, set.Levels, texts), AssessmentJson.Answers.StandardMcqSet);
+    }
+}

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Run the lane-sheets Hurl contract files (the standard MCQ update and the quiz competition admin: standard-mcq-*.hurl, admin-quiz*.hurl and admin-competitions*.hurl in domains/assessment/spec/tests) against one side.
+# Run the lane-sheets Hurl contract files (the MCQ page and the quiz competition admin: standard-mcq-*.hurl, admin-quiz*.hurl and admin-competitions*.hurl in domains/assessment/spec/tests) against one side.
 # Usage: tools/contract-sheets.sh test|parity [--prepare] [extra hurl args]
 #   test    the new API on the synthetic TEST stack (TSR_STACK=n picks lane n; tools/test-stack.sh up); never the dev stack (real data)
 #   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; the quiz_reset migration is read from the tsr-account checkout, TSR_ACCOUNT_DIR)
 #   --prepare  load the fixtures, mint the tokens and stop
 # Loads ONLY this lane's members (tokens 923001 to 923008: db/synthetic/sheets-fixtures.sql, tools/parity-php/sheets-fixtures.sql) and writes <vars folder>/sheets.vars (auth_sheets_<alias>=Bearer ...).
 # Neither side has Google credentials and no request goes to Google: PHP answers "not configured" from its own code and the new API likewise.
-# Hurl runs files in parallel and the advisory locks are global: every case that reaches a lock sits in ONE file per lock (standard-mcq-update.hurl: 5001; admin-quiz-locked.hurl: 5002);
+# Hurl runs files in parallel and the advisory locks are global: every case that reaches a lock sits in ONE file per lock (standard-mcq-sets-new-api.hurl: 5001; admin-quiz-locked.hurl: 5002);
 # the other files only test refusals that happen before any lock.
 # quiz-info-new-api.hurl (GET /quiz/info, public) runs on its own after the batch (a request tries lock 5002).
 # Files named *-new-api.hurl hold what only the new API answers; they run on the new API only. Needs docker, curl, jq, hurl. Prints no secret.

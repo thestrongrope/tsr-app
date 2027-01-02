@@ -75,8 +75,8 @@ class AppConstants {
   // Staff parent links (GRD-R20, GRD-R21)
   static const String adminParentLinksEndpoint = '/admin/parent-links';
   static String adminParentLinkEndpoint(int id) => '/admin/parent-links/$id';
-  static const String standardMcqSourcesEndpoint = '/standard-mcqs/sources';
-  static const String standardMcqUpdateEndpoint = '/standard-mcqs/update';
+  static const String standardMcqSetsEndpoint = '/standard-mcqs/sets';
+  static const String standardMcqPasteEndpoint = '/standard-mcqs/paste';
   // Quiz admin (#673): Grand and Mega.
   static const String quizAdminEndpoint = '/admin/quiz';
   static const String quizAdminRefreshEndpoint = '/admin/quiz/settings/refresh';

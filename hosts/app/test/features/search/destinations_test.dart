@@ -414,11 +414,11 @@ void quizAdminIsFoundOnlyByAQuizAdmin() {
     expect(mayNot, isEmpty);
   });
 
-  test('Update MCQs is found by "mcq updates", only with its permission', () {
+  test('Standard MCQs is found by "mcq updates", only with its permission', () {
     final may = _find('mcq updates', _holds(['standard-mcqs:update:all']));
     final mayNot = _find('mcq updates', _holds(['reports:read:all']));
 
-    expect(_titles(may), ['Update MCQs']);
+    expect(_titles(may), ['Standard MCQs']);
     expect(mayNot, isEmpty);
   });
 }
