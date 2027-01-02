@@ -15,7 +15,7 @@ Runs saved reports: a report is described once, as data, and answers the same qu
 | `report-questions` | `GET /report-questions`, `POST /report-questions/{key}/save`, `DELETE /report-questions/{key}` | built; the reader's latest questions (issue 535) |
 | `report-history` | `GET /report-history`, `GET /report-history/{key}`, `DELETE /report-history/{key}` and `/{key}/runs/{id}` | built; the reader's own history of runs (issue 621) |
 | `report-preview` | `POST /saved-reports/preview`, `/preview/rows/{id}` | built; a report being made (columns, conditions, grouping, order), not saved; permission `reports:read` |
-| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups, student attendance and one student's record, and changes of teams, feedback and classes by the owning domain's command (issue 535); the sign-in is identity's. `capabilities/connector.md` |
+| `connector` | `POST /mcp` | built; the tools of a member's connected AI app: reading, asking, saved questions, people, class and MCQ lookups, student attendance and one student's record, changes of teams, feedback and classes by the owning domain's command (issue 535), and drafts of MCQ translations (issue 648); the sign-in is identity's. `capabilities/connector.md` |
 
 Thirteen reports, all version 1: `class-summary`, `conduction`, `mcq-adherence`, `weekly`, `class-sessions`, `subjects-taught`, `active-teachers` and the weekly check's `forms-not-filled`, `forms-late`, `classes-not-held`, `subjects-not-taught`, `low-attendance`, `pending-work`. The app screen is `hosts/app/lib/features/saved_reports/`. What it does: `capabilities/saved-reports.md`.
 
@@ -26,10 +26,11 @@ The run log `platform.report_runs` is platform's: identity's account deletion mu
 
 ## Dependencies
 
-`access`, `classes`, `platform` (`ReportingModule.Dependencies`).
+`access`, `assessment`, `classes`, `platform` (`ReportingModule.Dependencies`).
 
 | Published interface or command used | Owner | For |
 |---|---|---|
+| `AssessmentCommands.MayTranslateAsync`, `FindMcqsToTranslateAsync`, `SaveMcqDraftsAsync` | assessment | the connector's drafts of MCQ translations |
 | `ClassReports.MayReadAsync` | classes | whether the reader gets the list |
 | `ClassCounts` | classes | a group's counts added up, and the figures of counts |
 | `Permissions.CanAsync`, `RoleIdAsync` | access | who may share a report; the super admin, who may remove a shared one |
