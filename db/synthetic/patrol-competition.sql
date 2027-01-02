@@ -83,7 +83,8 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
        :'journey' = 'persona_member_competition_mega_catch_up_test.dart' AS catchup,
        :'journey' = 'persona_super_admin_competition_close_entries_test.dart' AS closing,
        :'journey' = 'persona_super_admin_competition_themes_test.dart' AS themes,
-       :'journey' = 'persona_super_admin_competition_publish_test.dart' AS publishing
+       :'journey' = 'persona_super_admin_competition_publish_test.dart' AS publishing,
+       :'journey' = 'persona_super_admin_competition_sandbox_test.dart' AS sandbox
 \gset
 
 \if :whole
@@ -179,4 +180,17 @@ SELECT :'journey' = 'persona_super_admin_competition_whole_quiz_test.dart' AS wh
   SELECT pg_temp.entry(9040, token, 3) FROM others WHERE n <= 6;
   SELECT pg_temp.mega(9041, 'Patrol publish Mega quiz', 'live', ARRAY['-3 days', '-2 days', '-1 day']::interval[], 3, 2);
   SELECT pg_temp.passed(9041, episode, token) FROM others, generate_series(1, 3) AS episode WHERE n <= 8;
+\endif
+
+\if :sandbox
+  -- A Mega quiz in testing, all three episodes started, nobody invited yet: the journey invites the member and the coordinator.
+  -- Five invented students have passed every episode. The coordinator won an earlier quiz, which has left Home, so cannot win.
+  SELECT pg_temp.mega(9050, 'Patrol sandbox quiz', 'testing', ARRAY['-2 days', '-1 day', '-1 hour']::interval[], 3, 2);
+  UPDATE assessment.competitions SET recent_winner_episodes = 2 WHERE id = 9050;
+  SELECT pg_temp.passed(9050, episode, token) FROM others, generate_series(1, 3) AS episode WHERE n <= 5;
+  SELECT pg_temp.quiz(9051, 'Patrol earlier quiz', 'live', '-9 days', '-8 days', '[{"label":"First","winners":1}]', '{}', 0);
+  UPDATE assessment.competitions SET leaves_home_at = now() - interval '7 days' WHERE id = 9051;
+  INSERT INTO assessment.competition_winners (competition_id, episode_id, prize, place, token, name, city, drawn_at, drawn_by)
+  SELECT 9051, p.id, 1, 1, u.token, 'Persona Coordinator', 'Pune, India', now() - interval '8 days', 900000
+  FROM assessment.competition_episodes p, identity.users u WHERE p.competition_id = 9051 AND u.email = 'persona.coord@demo.invalid';
 \endif

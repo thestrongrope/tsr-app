@@ -7,6 +7,9 @@ namespace Tsr.Assessment.Api.Domain;
 /// <summary>Who is asking: a signed-in member (token, name, whether they hold quiz:admin, whether the draw's rules let them take part), and the contact details that only prefill their own form. Signed out is null.</summary>
 internal sealed record InfoCaller(int Token, string? Name, bool IsSuperuser, bool CanTakePart)
 {
+    /// <summary>Whether a quiz in testing is shown to them although they are no quiz admin: they are invited to it.</summary>
+    public bool SeesTests { get; init; }
+
     public string? Email { get; init; }
 
     public string? City { get; init; }
@@ -53,8 +56,7 @@ internal static class QuizInfoBody
             return Offline(NoneActive);
         }
 
-        var isSuperuser = caller?.IsSuperuser ?? false;
-        if (mode == "UAT" && !isSuperuser)
+        if (mode == "UAT" && caller is not ({ IsSuperuser: true } or { SeesTests: true }))
         {
             return Offline("Quiz is in testing mode");
         }

@@ -11,7 +11,7 @@ namespace Tsr.Assessment.Api.Features.CompetitionEpisodes;
 
 // Slice: GET /competitions/{id} -> the quiz's episodes as the signed-in member sees them; GET /competitions/{id}/episodes/{number} -> the episode as they see it (state upcoming|not_ready|open|entered|closed|excluded, whether they can win, the questions only while open, their result once entered);
 // POST .../entry {answers:[{question_id, option}]} -> their one entry, scored, with the same view. Contract: spec/api.yaml.
-// A correct option is sent only to a member who has entered (domain/CompetitionPlay.cs). A quiz in testing is seen by quiz admins only; anyone else gets the 404 of an unknown quiz.
+// A correct option is sent only to a member who has entered (domain/CompetitionPlay.cs). A quiz in testing is seen by quiz admins and the members invited to it (domain/CompetitionStanding.cs); anyone else gets the 404 of an unknown quiz.
 // Order of an entry: sign-in, body (413, 422), the quiz (404), an entry already made (answered with it, also after the end), excluded country or a profile without a name or country (403), not opened, without questions or closed (by its end or by a quiz admin, 409), the answers (422), answers of which none is of this episode (the episodes were renumbered, 409). The quiz row is shared-locked, so no admin save
 // falls between the checks and the insert. Event assessment.competition_entered {competitionId, episode, token}, never an answer or a score.
 
@@ -46,9 +46,9 @@ internal static class CompetitionEpisodeSlice
         string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
     {
         var caller = context.GetCaller()!;
-        var admin = await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct);
+        var viewer = new Viewer(caller.Token, await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct));
         await using var tx = await source.BeginAsync(ct);
-        var quiz = int.TryParse(id, CultureInfo.InvariantCulture, out var number) ? await CompetitionStanding.VisibleAsync(tx, number, admin, ct) : null;
+        var quiz = int.TryParse(id, CultureInfo.InvariantCulture, out var number) ? await CompetitionStanding.VisibleAsync(tx, number, viewer, ct) : null;
         if (quiz is null || quiz.Episodes.Count == 0)
         {
             return Refusals.QuizNotFound();
@@ -92,9 +92,9 @@ internal static class CompetitionEpisodeSlice
         string id, string number, HttpContext context, NpgsqlDataSource source, Permissions permissions, TimeProvider clock, CancellationToken ct)
     {
         var caller = context.GetCaller()!;
-        var admin = await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct);
+        var viewer = new Viewer(caller.Token, await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct));
         await using var tx = await source.BeginAsync(ct);
-        var request = await FindAsync(tx, (id, number), caller.Token, admin, ct);
+        var request = await FindAsync(tx, (id, number), caller.Token, viewer, ct);
         return request is null ? Refusals.QuizNotFound() : await ViewAsync(tx, request, clock, ct);
     }
 
@@ -108,10 +108,10 @@ internal static class CompetitionEpisodeSlice
             return bodyRefusal;
         }
 
-        var admin = await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct);
+        var viewer = new Viewer(caller.Token, await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct));
         await using var tx = await source.BeginAsync(ct);
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var quizId) || await CompetitionStore.ShareAsync(tx, quizId, ct) is null
-            || await FindAsync(tx, (id, number), caller.Token, admin, ct) is not { } request)
+            || await FindAsync(tx, (id, number), caller.Token, viewer, ct) is not { } request)
         {
             return Refusals.QuizNotFound();
         }
@@ -166,14 +166,14 @@ internal static class CompetitionEpisodeSlice
         return null;
     }
 
-    private static async Task<Request?> FindAsync(DbTx tx, (string Id, string Number) at, int token, bool admin, CancellationToken ct)
+    private static async Task<Request?> FindAsync(DbTx tx, (string Id, string Number) at, int token, Viewer viewer, CancellationToken ct)
     {
         if (!int.TryParse(at.Id, CultureInfo.InvariantCulture, out var id) || !int.TryParse(at.Number, CultureInfo.InvariantCulture, out var number))
         {
             return null;
         }
 
-        var quiz = await CompetitionStanding.VisibleAsync(tx, id, admin, ct);
+        var quiz = await CompetitionStanding.VisibleAsync(tx, id, viewer, ct);
         var episode = quiz?.Episodes.FirstOrDefault(e => e.Number == number);
         if (episode is null)
         {

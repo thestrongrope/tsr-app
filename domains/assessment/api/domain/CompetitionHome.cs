@@ -11,18 +11,22 @@ namespace Tsr.Assessment.Api.Domain;
 /// </summary>
 internal static class CompetitionHome
 {
-    /// <summary>The quiz in <paramref name="state"/> that is on Home now (from the day registration opens until it leaves Home, else until it ends) and whose first episode has a start, the one ending first; null when none is.</summary>
-    public static async Task<StoredCompetition?> CurrentAsync(DbTx tx, string state, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// The quiz in <paramref name="state"/> that is on Home now (from the day registration opens until it leaves Home, else until it ends) and whose first episode has a start, the one ending first; null when none is.
+    /// A quiz in testing counts only for a quiz admin or a member invited to it, and comes back marked as a test.
+    /// </summary>
+    public static async Task<StoredCompetition?> CurrentAsync(DbTx tx, string state, Viewer viewer, DateTimeOffset now, CancellationToken ct)
     {
         var id = await tx.ScalarAsync<int>(
             $"""
             select c.id from assessment.competitions c
             where c.state = {state}::citext and c.registration_at <= {now} and {now} < coalesce(c.leaves_home_at, c.ends_at) and c.ends_at is not null
               and exists (select 1 from assessment.competition_episodes p where p.competition_id = c.id and p.number = 1 and p.starts_at is not null)
+              and (c.state = 'live' or {viewer.QuizAdmin} or exists (select 1 from assessment.competition_invited i where i.competition_id = c.id and i.token = {viewer.Token}))
             order by c.ends_at, c.id limit 1
             """,
             ct);
-        return id is { } found ? await CompetitionStore.FindAsync(tx, found, ct) : null;
+        return id is { } found ? CompetitionStanding.Marked((await CompetitionStore.FindAsync(tx, found, ct))!) : null;
     }
 
     /// <summary>
@@ -50,7 +54,8 @@ internal static class CompetitionHome
             values["total_quizzes"] = quiz.Episodes.Count(e => e.StartsAt is not null).ToString(CultureInfo.InvariantCulture);
         }
 
-        var answer = QuizInfoBody.Build(new QuizSettings(values), clock, caller);
+        // The quiz was found for this caller, so they see it also in testing.
+        var answer = QuizInfoBody.Build(new QuizSettings(values), clock, caller is null ? null : caller with { SeesTests = true });
         if (answer["type"] is null)
         {
             return answer;

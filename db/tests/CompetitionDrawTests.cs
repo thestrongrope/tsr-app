@@ -134,6 +134,10 @@ public sealed class CompetitionDrawTests
         await world.Draw(id);
         await world.LeaveOut(id, 923010, false);
         await world.LeaveOut(id, 923011, true);
+        var third = await world.CreateAsync();
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.competition_invited (competition_id, token, invited_at, invited_by) values "
+            + $"({id}, 923010, now(), {Admin}), ({id}, 923011, now(), {Admin}), ({third}, 923010, now(), {Admin})");
 
         await using (var source = Npgsql.NpgsqlDataSource.Create(TestDatabase.AppConnection))
         {
@@ -148,5 +152,7 @@ public sealed class CompetitionDrawTests
         Assert.That(await MembershipTestKit.CountAsync("assessment.competition_winners", "token = 923011"), Is.EqualTo(1));
         Assert.That(await MembershipTestKit.CountAsync("assessment.competition_left_out", "token = 923011 and left_out"), Is.EqualTo(1));
         Assert.That(await MembershipTestKit.CountAsync("assessment.competition_left_out", "token = 923010"), Is.Zero);
+        Assert.That(await MembershipTestKit.CountAsync("assessment.competition_invited", "token = 923011"), Is.EqualTo(2), "invitations follow the kept number");
+        Assert.That(await MembershipTestKit.CountAsync("assessment.competition_invited", "token = 923010"), Is.Zero);
     }
 }

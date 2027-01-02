@@ -79,6 +79,22 @@ class CompetitionLeftOut {
   final String reason;
 }
 
+/// A member who is invited to try a quiz in testing, or can be.
+class CompetitionMember {
+  const CompetitionMember({required this.token, required this.name});
+
+  final int token;
+  final String name;
+
+  static List<CompetitionMember> list(Object? json) => [
+    for (final member in _list(json).map(_map))
+      CompetitionMember(
+        token: member['token'] as int,
+        name: member['name'] as String,
+      ),
+  ];
+}
+
 class CompetitionRun {
   const CompetitionRun({
     required this.state,
@@ -91,6 +107,7 @@ class CompetitionRun {
     required this.noLongerPass,
     required this.prizes,
     required this.leftOut,
+    required this.invited,
     this.message,
     this.entriesClosed = false,
     this.warnings = const [],
@@ -120,6 +137,7 @@ class CompetitionRun {
   final int noLongerPass;
   final List<CompetitionRunPrize> prizes;
   final List<CompetitionLeftOut> leftOut;
+  final List<CompetitionMember> invited;
   final String? message;
 
   final bool entriesClosed;
@@ -177,6 +195,7 @@ class CompetitionRun {
       shortage: map['shortage'] as String?,
       againEpisode: map['again_episode'] as int?,
       overallOffered: map['overall_offered'] as bool,
+      invited: CompetitionMember.list(map['invited']),
       unpublished: map['unpublished'] as int? ?? 0,
       latestWinner: map['latest_winner'] as int? ?? 0,
       prizes: [

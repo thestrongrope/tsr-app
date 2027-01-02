@@ -9,7 +9,7 @@ using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api.Features.CompetitionRulesPage;
 
-// Slice: GET /competitions/{id}/rules -> the rules of one quiz with its values filled in (domain/CompetitionRules.cs). Public: signed out too. A quiz in testing is shown to quiz admins only; anyone else gets the 404 of an unknown quiz.
+// Slice: GET /competitions/{id}/rules -> the rules of one quiz with its values filled in (domain/CompetitionRules.cs). Public: signed out too. A quiz in testing is shown to quiz admins and the members invited to it; anyone else gets the 404 of an unknown quiz.
 // Contract: spec/api.yaml.
 
 internal static class CompetitionRulesSlice
@@ -22,9 +22,10 @@ internal static class CompetitionRulesSlice
 
     private static async Task<IResult> ReadAsync(string id, HttpContext context, NpgsqlDataSource source, Permissions permissions, CancellationToken ct)
     {
-        var admin = await CompetitionStanding.IsQuizAdminAsync(permissions, context.GetCaller(), ct);
+        var caller = context.GetCaller();
+        var viewer = new Viewer(caller?.Token, await CompetitionStanding.IsQuizAdminAsync(permissions, caller, ct));
         await using var tx = await source.BeginAsync(ct);
-        var quiz = int.TryParse(id, CultureInfo.InvariantCulture, out var number) ? await CompetitionStanding.VisibleAsync(tx, number, admin, ct) : null;
+        var quiz = int.TryParse(id, CultureInfo.InvariantCulture, out var number) ? await CompetitionStanding.VisibleAsync(tx, number, viewer, ct) : null;
         if (quiz is null)
         {
             return Refusals.QuizNotFound();

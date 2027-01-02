@@ -271,3 +271,91 @@ Authorization: {{auth_sheets_quiz}}
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Quiz not found"
+
+# 8. Invited members: quiz:admin only; the invited member sees the quiz in testing, marked as a test, until taken off
+GET {{base_url}}/admin/competitions/members?q=923001
+HTTP 401
+
+GET {{base_url}}/admin/competitions/members?q=923001
+Authorization: {{auth_sheets_plain}}
+HTTP 403
+
+PUT {{base_url}}/admin/competitions/999999999/invited/923001
+{"invited": true}
+HTTP 401
+
+PUT {{base_url}}/admin/competitions/999999999/invited/923001
+Authorization: {{auth_sheets_plain}}
+{"invited": true}
+HTTP 403
+
+GET {{base_url}}/admin/competitions/members?q=923001
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.members" count == 1
+jsonpath "$.members[0].token" == 923001
+jsonpath "$.members[0].name" == "Sh Member 923001"
+jsonpath "$.members[0].email" not exists
+jsonpath "$.members[0].mobile" not exists
+
+GET {{base_url}}/admin/competitions/members?q=S
+Authorization: {{auth_sheets_quiz}}
+HTTP 200
+[Asserts]
+jsonpath "$.members" count == 0
+
+GET {{base_url}}/competitions/{{grand}}/rules
+Authorization: {{auth_sheets_plain}}
+HTTP 404
+[Asserts]
+jsonpath "$.detail" == "Quiz not found"
+
+PUT {{base_url}}/admin/competitions/999999999/invited/923001
+Authorization: {{auth_sheets_quiz}}
+{"invited": true}
+HTTP 404
+
+PUT {{base_url}}/admin/competitions/{{grand}}/invited/923001
+Authorization: {{auth_sheets_quiz}}
+{}
+HTTP 422
+[Asserts]
+jsonpath "$.detail" == "invited: true or false"
+
+PUT {{base_url}}/admin/competitions/{{grand}}/invited/999999999
+Authorization: {{auth_sheets_quiz}}
+{"invited": true}
+HTTP 404
+[Asserts]
+jsonpath "$.detail" == "No member has this number."
+
+PUT {{base_url}}/admin/competitions/{{grand}}/invited/923001
+Authorization: {{auth_sheets_quiz}}
+{"invited": true}
+HTTP 200
+[Asserts]
+jsonpath "$.invited" count == 1
+jsonpath "$.invited[0].token" == 923001
+jsonpath "$.invited[0].name" == "Sh Member 923001"
+
+GET {{base_url}}/competitions/{{grand}}/rules
+Authorization: {{auth_sheets_plain}}
+HTTP 200
+[Asserts]
+jsonpath "$.title" == "Rules of TEST, prizes are not real: Synthetic Grand"
+
+GET {{base_url}}/admin/competitions/{{grand}}/run
+Authorization: {{auth_sheets_plain}}
+HTTP 403
+
+PUT {{base_url}}/admin/competitions/{{grand}}/invited/923001
+Authorization: {{auth_sheets_quiz}}
+{"invited": false}
+HTTP 200
+[Asserts]
+jsonpath "$.invited" count == 0
+
+GET {{base_url}}/competitions/{{grand}}/rules
+Authorization: {{auth_sheets_plain}}
+HTTP 404

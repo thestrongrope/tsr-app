@@ -9,6 +9,7 @@ using Tsr.Assessment.Api.Features.AdminCompetitionThemePick;
 using Tsr.Assessment.Api.Features.AdminCompetitionThemePictures;
 using Tsr.Assessment.Api.Features.AdminCompetitionThemes;
 using Tsr.Assessment.Api.Features.AdminCompetitionCopy;
+using Tsr.Assessment.Api.Features.AdminCompetitionInvited;
 using Tsr.Assessment.Api.Features.AdminCompetitionQuestions;
 using Tsr.Assessment.Api.Features.AdminCompetitions;
 using Tsr.Assessment.Api.Features.AdminQuiz;
@@ -158,6 +159,7 @@ public static class AssessmentModule
         routes.MapAdminCompetitionQuestions();
         routes.MapAdminCompetitionState();
         routes.MapAdminCompetitionRun();
+        routes.MapAdminCompetitionInvited();
         routes.MapAdminCompetitionDraw();
         routes.MapCompetitionEpisode();
         routes.MapCompetitionRules();
