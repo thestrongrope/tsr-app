@@ -185,6 +185,7 @@ class PermissionsPayload {
       canEnrolByToken ||
       canManageGuides ||
       canUpdateStandardMcqs ||
+      canReviewStandardMcqs ||
       canAdminQuiz ||
       canCopyMcqs ||
       canReadAuditLog ||
@@ -294,6 +295,11 @@ class PermissionsPayload {
   /// scope `all`): may replace the Standard MCQs from the source sheet.
   bool get canUpdateStandardMcqs =>
       _heldScopes('standard-mcqs:update').isNotEmpty;
+
+  /// Holds `standard-mcqs:review` (members given it, at scope `all`): may
+  /// check the MCQ translations assigned to them.
+  bool get canReviewStandardMcqs =>
+      _heldScopes('standard-mcqs:review').isNotEmpty;
 
   /// Holds `quiz:admin` (members granted it, at scope `all`): may run the Grand
   /// and Mega quizzes, from the download to the public sheet (#673).

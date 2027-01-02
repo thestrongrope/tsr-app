@@ -23,6 +23,19 @@ void main() {
     }
   });
 
+  test('TC-MCQT-R21-02 this version follows the alert to the MCQs to check, '
+      'and app 2.1.0 does not, so it shows the list of alerts', () {
+    // The pattern of app 2.1.0, copied from its lib/core/services/action_link.dart.
+    final app210 = RegExp(
+      r'^/((classes|quizzes|home|articles|videos|notifications)(/[A-Za-z0-9_-]+)*'
+      r'|quiz(/[A-Za-z0-9_-]+)+)$',
+    );
+
+    expect(isAllowedActionLink('/standard-mcqs/reviews'), isTrue);
+    expect(app210.hasMatch('/standard-mcqs/reviews'), isFalse);
+    expect(isAllowedActionLink('/standard-mcqs'), isFalse);
+  });
+
   test('anything else is refused', () {
     for (final link in [
       '',

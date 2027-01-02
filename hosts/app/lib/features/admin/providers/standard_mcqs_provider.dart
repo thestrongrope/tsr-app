@@ -17,3 +17,20 @@ final mcqSetProvider = FutureProvider.autoDispose.family<McqSet, int>(
   (ref, id) => ref.watch(standardMcqsRepositoryProvider).get(id),
   retry: (retryCount, error) => null,
 );
+
+final mcqReviewersProvider = FutureProvider.autoDispose<List<McqPerson>>(
+  (ref) => ref.watch(standardMcqsRepositoryProvider).reviewers(),
+  retry: (retryCount, error) => null,
+);
+
+final myMcqReviewsProvider = FutureProvider.autoDispose<McqReviews>(
+  (ref) => ref.watch(standardMcqsRepositoryProvider).myReviews(),
+  retry: (retryCount, error) => null,
+);
+
+final mcqTermsProvider = FutureProvider.autoDispose
+    .family<List<McqTerm>, McqLanguage>(
+      (ref, language) =>
+          ref.watch(standardMcqsRepositoryProvider).terms(language),
+      retry: (retryCount, error) => null,
+    );

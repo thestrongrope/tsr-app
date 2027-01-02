@@ -223,6 +223,7 @@ void main() {
       AppRoutes.adminFeedback,
       AppRoutes.adminSearchReport,
       AppRoutes.adminStandardMcqs,
+      AppRoutes.mcqReviews,
       AppRoutes.adminMcqCopy,
       AppRoutes.adminQuiz,
       AppRoutes.adminClassAccess,

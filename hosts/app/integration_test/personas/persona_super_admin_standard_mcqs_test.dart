@@ -14,7 +14,8 @@ import '../screens/admin_surface_screen.dart';
 /// use again, and then offered to a class of its level. TC-MCQT-R24-01: a
 /// paste preview names the new level and the number of questions now and after.
 /// TC-MCQT-R22-01: the new lesson is taken out of use and the class is no longer
-/// offered it.
+/// offered it. TC-MCQT-R17-01: the lesson is chosen and its Roman Urdu
+/// assigned to a reviewer, who is then named in the list.
 /// Data: db/synthetic/patrol-standard-mcqs.sql.
 void main() {
   patrolAppTest('super admin writes a standard MCQ and a class is offered it', (
@@ -57,6 +58,21 @@ void main() {
     }
     await $('Patrol Gujarati prashn?').scrollTo();
     if (narrow) await _back($);
+
+    // Assigned to a reviewer to check.
+    await $(const Key('mcq-select')).tap();
+    await $(const Key('mcq-set-9740001')).tap();
+    await $(const Key('mcq-assign')).tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-assign-language')).tap();
+    await $('Roman Urdu').last.tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-assign-reviewer')).tap();
+    await $('Persona Finance').last.tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(const Key('mcq-assign-confirm')).tap();
+    await $.pumpAndSettle(timeout: settle);
+    await $(find.textContaining('with Persona Finance')).first.scrollTo();
 
     // A new lesson.
     await $(const Key('mcq-new')).tap();

@@ -264,6 +264,14 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.warningOrange,
             route: AppRoutes.adminStandardMcqs,
           ),
+        if (capabilities.canReviewStandardMcqs)
+          const _AdminTool(
+            title: 'MCQs to check',
+            description: 'Check the MCQ translations assigned to you',
+            icon: Icons.fact_check_outlined,
+            color: AppTheme.warningOrange,
+            route: AppRoutes.mcqReviews,
+          ),
         if (capabilities.canCopyMcqs)
           const _AdminTool(
             title: 'Copy MCQ',

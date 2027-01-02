@@ -57,6 +57,17 @@ class McqBook {
   final String subject;
 }
 
+/// Who has a language of a lesson to check.
+class McqPerson {
+  const McqPerson(this.token, this.name);
+
+  final int token;
+  final String name;
+
+  static McqPerson fromJson(Map<String, dynamic> json) =>
+      McqPerson(_int(json['token']), _text(json['name']));
+}
+
 /// A lesson in the list, with the state of each language that is written.
 class McqItem {
   const McqItem({
@@ -69,6 +80,8 @@ class McqItem {
     required this.name,
     required this.questionCount,
     required this.states,
+    this.assignees = const {},
+    this.byAi = const {},
   });
 
   final int id;
@@ -80,6 +93,12 @@ class McqItem {
   final String name;
   final int questionCount;
   final Map<McqLanguage, String> states;
+
+  /// The translations somebody has to check.
+  final Map<McqLanguage, McqPerson> assignees;
+
+  /// The translations an AI app drafted that no person has saved since.
+  final Set<McqLanguage> byAi;
 
   static McqItem fromJson(Map<String, dynamic> json) => McqItem(
     id: _int(json['id']),
@@ -93,6 +112,16 @@ class McqItem {
     states: {
       for (final language in McqLanguage.values)
         if (json[language.id] case final String state) language: state,
+    },
+    assignees: {
+      for (final language in McqLanguage.values)
+        if (json['${language.id}Assignee']
+            case final Map<String, dynamic> person)
+          language: McqPerson.fromJson(person),
+    },
+    byAi: {
+      for (final language in McqLanguage.values)
+        if (json['${language.id}ByAi'] == true) language,
     },
   );
 }
@@ -210,6 +239,8 @@ class McqText extends McqContent {
     required this.state,
     required this.version,
     this.inUse = false,
+    this.byAi = false,
+    this.faults = const [],
     super.topic,
     super.subject,
     super.lesson,
@@ -224,6 +255,12 @@ class McqText extends McqContent {
 
   /// Classes are offered this text, maybe in an older wording than this draft.
   final bool inUse;
+
+  /// An AI app drafted it and no person has saved it since.
+  final bool byAi;
+
+  /// Why this translation cannot be put in use, in the server's words.
+  final List<String> faults;
 
   McqContent get content => McqContent(
     topic: topic,
@@ -272,6 +309,12 @@ class McqSet {
       state: _text(json['state']),
       version: _int(json['version']),
       inUse: json['inUse'] == true,
+      byAi: json['byAi'] == true,
+      faults: [
+        if (json['faults'] case final List<dynamic> faults)
+          for (final fault in faults)
+            if (fault is String) fault,
+      ],
       topic: content.topic,
       subject: content.subject,
       lesson: content.lesson,
@@ -384,4 +427,77 @@ class McqPaste {
       ),
     );
   }
+}
+
+/// An MCQ assigned to the member that still wants them.
+class McqReviewItem {
+  const McqReviewItem({
+    required this.setId,
+    required this.language,
+    required this.code,
+    required this.subject,
+    required this.lesson,
+    required this.name,
+    required this.state,
+  });
+
+  final int setId;
+  final McqLanguage language;
+  final String code;
+  final String subject;
+  final String lesson;
+  final String name;
+
+  /// `draft`, `look_again` or `missing`.
+  final String state;
+}
+
+class McqReviews {
+  const McqReviews({
+    required this.toCheck,
+    required this.toDraft,
+    required this.items,
+  });
+
+  final int toCheck;
+
+  /// Assigned, with no text to check yet.
+  final int toDraft;
+  final List<McqReviewItem> items;
+
+  static McqReviews fromJson(Object? json) {
+    final map = _envelope(json, 'items');
+    return McqReviews(
+      toCheck: _int(map['toCheck']),
+      toDraft: _int(map['toDraft']),
+      items: [
+        for (final item in _list(map['items'], (i) => i))
+          for (final language in McqLanguage.values)
+            if (item['language'] == language.id)
+              McqReviewItem(
+                setId: _int(item['setId']),
+                language: language,
+                code: _text(item['code']),
+                subject: _text(item['subject']),
+                lesson: _text(item['lesson']),
+                name: _text(item['name']),
+                state: _text(item['state']),
+              ),
+      ],
+    );
+  }
+}
+
+/// An agreed name in one language; [kind] is `topic`, `subject` or `word`.
+class McqTerm {
+  const McqTerm(this.kind, this.english, this.text);
+
+  final String kind;
+  final String english;
+  final String text;
+
+  static List<McqTerm> listFromJson(Object? json) => _list(
+    _envelope(json, 'terms')['terms'],
+    (t) => McqTerm(_text(t['kind']), _text(t['english']), _text(t['text'])),
+  );
 }

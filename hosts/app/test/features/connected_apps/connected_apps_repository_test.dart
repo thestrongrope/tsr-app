@@ -50,6 +50,7 @@ void main() {
       app: 'Claude Code',
       changes: false,
       feedback: false,
+      mcqs: false,
     ));
     api.answer = <String, dynamic>{'redirect': 'https://x.invalid/cb'};
     expect(await repository.allow('r1'), 'https://x.invalid/cb');
@@ -88,6 +89,19 @@ void main() {
     expect(api.calls, [
       'POST /connected-apps/requests/r1/allow {changes: true}',
     ]);
+  });
+
+  test('TC-REP-R204-02 the MCQ consent is offered only when the server says '
+      'so, and sent with Allow only when asked for', () async {
+    api.answer = <String, dynamic>{'app': 'ChatGPT', 'mcqs': true};
+    expect((await repository.requestingApp('r1')).mcqs, isTrue);
+
+    api
+      ..calls.clear()
+      ..answer = <String, dynamic>{'redirect': 'https://x.invalid/cb'};
+    await repository.allow('r1', mcqs: true);
+
+    expect(api.calls, ['POST /connected-apps/requests/r1/allow {mcqs: true}']);
   });
 
   test('TC-REP-R203-02 feedback is offered only when the server says so, and '

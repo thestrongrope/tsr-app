@@ -58,20 +58,29 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// The box for feedback, which only the person ticks.
   bool _feedback = false;
 
-  /// [changes] and [feedback] are the consents, each sent only when the page
+  /// The box for MCQ drafts, which only the person ticks.
+  bool _mcqs = false;
+
+  /// [changes], [feedback] and [mcqs] are the consents, each sent only when the page
   /// offered it.
   Future<void> _answer(
     String id, {
     required bool allow,
     bool changes = false,
     bool feedback = false,
+    bool mcqs = false,
   }) async {
     if (_posting) return;
     setState(() => _posting = true);
     try {
       final repository = ref.read(connectedAppsRepositoryProvider);
       final redirect = allow
-          ? await repository.allow(id, changes: changes, feedback: feedback)
+          ? await repository.allow(
+              id,
+              changes: changes,
+              feedback: feedback,
+              mcqs: mcqs,
+            )
           : await repository.refuse(id);
       if (!mounted) return;
       final opened = await _goBack(redirect);
@@ -201,6 +210,21 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             subtitle: const Text('Without this it cannot send messages.'),
           ),
         ],
+        if (request.mcqs) ...[
+          const SizedBox(height: AppTheme.spacingLG),
+          CheckboxListTile(
+            value: _mcqs,
+            onChanged: _posting
+                ? null
+                : (v) => setState(() => _mcqs = v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Also let it save draft translations of MCQs. A person approves '
+              'each one in TSR before a class gets it.',
+            ),
+          ),
+        ],
         const SizedBox(height: AppTheme.spacingLG),
         // Someone else's request looks the same, and the next page's address
         // holds the code that lets its sender in.
@@ -231,6 +255,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   allow: true,
                   changes: request.changes,
                   feedback: request.feedback && _feedback,
+                  mcqs: request.mcqs && _mcqs,
                 ),
           child: const Text('Allow'),
         ),

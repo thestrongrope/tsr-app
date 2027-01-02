@@ -1,8 +1,10 @@
 /*
  * The MCQ page's Patrol journey persona_super_admin_standard_mcqs_test.dart (issue 648): one lesson of level 4 in three languages
  * (code tail ZZ-PAGE-01; English and Roman Urdu in use, Gujarati a draft) and a gents class of that level (code PMS1, id 9740001) to
- * offer a standard MCQ to. The journey itself writes the lesson ZZ-PAGE-NEW. Loaded by tools/patrol-lane.sh reset-personas into a
- * Patrol lane's PostgreSQL, for that journey only; re-runnable: it replaces only the lessons with these codes and that class.
+ * offer a standard MCQ to. The journey itself writes the lesson ZZ-PAGE-NEW. Also for persona_reviewer_mcqs_test.dart: the persona
+ * Finance may review, has the Gujarati draft above assigned to it, and its subject has its Gujarati name. Loaded by
+ * tools/patrol-lane.sh reset-personas into a Patrol lane's PostgreSQL, for those two journeys only; re-runnable: it replaces only the
+ * lessons with these codes, that class, that name, and the persona's grant and assignments.
  */
 DELETE FROM assessment.standard_mcq_questions WHERE mcq_code LIKE '%-ZZ-PAGE-%';
 DELETE FROM assessment.standard_mcqs WHERE code LIKE '%-ZZ-PAGE-%';
@@ -31,3 +33,15 @@ INSERT INTO assessment.standard_mcqs (code, language_id, level_id, topic, subjec
 INSERT INTO assessment.standard_mcq_questions (mcq_code, question, answer, option1, sort_order) VALUES
   ('EN-ZZ-PAGE-01', 'Patrol English question?', 'Patrol English right', 'Patrol English other', 1),
   ('UR-ZZ-PAGE-01', 'Patrol Urdu sawal?', 'Patrol Urdu sahih', 'Patrol Urdu dusra', 1);
+
+DELETE FROM access.user_permissions WHERE reason = 'patrol mcq review';
+INSERT INTO access.user_permissions (user_id, permission, reason)
+SELECT id, 'standard-mcqs:review:all', 'patrol mcq review' FROM identity.users WHERE email = 'persona.finance@demo.invalid';
+
+DELETE FROM assessment.mcq_assignments WHERE token = (SELECT token FROM identity.users WHERE email = 'persona.finance@demo.invalid');
+INSERT INTO assessment.mcq_assignments (set_id, language, token, assigned_by, assigned_at)
+SELECT 9740001, 'gu', token, token, now() FROM identity.users WHERE email = 'persona.finance@demo.invalid';
+
+DELETE FROM assessment.mcq_terms WHERE english = 'Patrol page book';
+INSERT INTO assessment.mcq_terms (language, kind, english, text, changed_by, changed_at)
+SELECT 'gu', 'subject', 'Patrol page book', 'Patrol page pustak', token, now() FROM identity.users WHERE email = 'persona.finance@demo.invalid';

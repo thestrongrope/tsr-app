@@ -34,8 +34,18 @@ class _McqHistoryScreenState extends ConsumerState<McqHistoryScreen> {
     'approved' => 'Put in use',
     'saved' => 'Saved',
     'withdrawn' => 'Taken out of use',
+    'renamed' => 'Name changed under Terms',
     _ => 'Level ${action.replaceFirst('level:', '')} added',
   };
+
+  static String _title(McqHistoryEntry entry) {
+    const drafted = 'drafted:';
+    if (entry.action.startsWith(drafted)) {
+      final app = entry.action.substring(drafted.length);
+      return 'Drafted by AI ($app) for ${entry.by}';
+    }
+    return '${_what(entry.action)} by ${entry.by}';
+  }
 
   Widget _entry(McqHistoryEntry entry) {
     final level = entry.action.startsWith('level:');
@@ -43,7 +53,7 @@ class _McqHistoryScreenState extends ConsumerState<McqHistoryScreen> {
     final before = entry.before;
     return Card(
       child: ExpansionTile(
-        title: Text('${_what(entry.action)} by ${entry.by}'),
+        title: Text(_title(entry)),
         subtitle: Text(before == null && !level ? '$when · first text' : when),
         childrenPadding: const EdgeInsets.all(12),
         children: [

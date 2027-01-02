@@ -176,6 +176,28 @@ void main() {
     });
   }
 
+  testWidgets('TC-REP-R204-02 the MCQ box is offered unticked, and only a '
+      'ticked box sends the consent', (tester) async {
+    const label =
+        'Also let it save draft translations of MCQs. A person approves each '
+        'one in TSR before a class gets it.';
+    repository.offersMcqs = true;
+    await onAPhone(tester);
+    await pump(tester);
+
+    final box = tester.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, label),
+    );
+    expect(box.value, isFalse);
+
+    await tester.tap(find.text(label));
+    await tester.pump();
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['allow req1 with mcqs']);
+  });
+
   testWidgets('TC-REP-R203-02 where feedback is not offered there is no box', (
     tester,
   ) async {

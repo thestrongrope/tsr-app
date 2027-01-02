@@ -13,10 +13,10 @@ import 'package:url_launcher/url_launcher.dart';
 ///
 /// Content screens only, no query string, no `.`: `/classes/../login` and
 /// `//host` do not match. A quiz of our own is `/quiz/...`: the server decides
-/// who sees it.
+/// who sees it. The MCQs to check are the one page under `/standard-mcqs`.
 final _allowedActionLink = RegExp(
   r'^/((classes|quizzes|home|articles|videos|notifications)(/[A-Za-z0-9_-]+)*'
-  r'|quiz(/[A-Za-z0-9_-]+)+)$',
+  r'|quiz(/[A-Za-z0-9_-]+)+|standard-mcqs/reviews)$',
 );
 
 bool isAllowedActionLink(String link) => _allowedActionLink.hasMatch(link);

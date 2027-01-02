@@ -79,6 +79,13 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['mcq updates', 'standard mcqs', 'questions'],
   ),
   SearchDestination(
+    title: 'MCQs to check',
+    subtitle: 'Manage',
+    route: AppRoutes.mcqReviews,
+    allowed: (c) => c.canReviewStandardMcqs,
+    keywords: const ['mcq review', 'translations', 'proofread'],
+  ),
+  SearchDestination(
     title: 'Copy MCQ',
     subtitle: 'Manage',
     route: AppRoutes.adminMcqCopy,

@@ -187,6 +187,9 @@ abstract class AppRoutes {
   static const adminPlaceRegistrants = '/admin/registrations';
   static const adminSearchReport = '/admin/search-report';
   static const adminStandardMcqs = '/admin/standard-mcqs';
+
+  /// A reviewer's list of MCQs to check; the link of the alert (648).
+  static const mcqReviews = '/standard-mcqs/reviews';
   static const adminQuiz = '/admin/quiz';
   static const adminMcqCopy = '/admin/mcq-copy';
   static const adminTeachers = '/admin/teachers';
@@ -688,6 +691,7 @@ abstract class RouteNames {
   static const adminPlaceRegistrants = 'adminPlaceRegistrants';
   static const adminSearchReport = 'adminSearchReport';
   static const adminStandardMcqs = 'adminStandardMcqs';
+  static const mcqReviews = 'mcqReviews';
   static const adminQuiz = 'adminQuiz';
   static const adminMcqCopy = 'adminMcqCopy';
   static const adminTeachers = 'adminTeachers';

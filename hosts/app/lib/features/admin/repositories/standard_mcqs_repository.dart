@@ -3,10 +3,19 @@ import '../../../core/network/api_client.dart';
 import '../models/standard_mcqs.dart';
 
 /// What the list of the MCQ page is narrowed to.
-typedef McqFilter = ({int? level, String topic, String subject, String search});
+typedef McqFilter = ({
+  int? level,
+  String topic,
+  String subject,
+  String search,
+  McqLanguage? language,
+  String state,
+  int? assignee,
+});
 
-/// API calls behind the MCQ page. The server checks `standard-mcqs:update`;
-/// hiding the screen is a courtesy. A refusal arrives as an `ApiException`
+/// API calls behind the MCQ page. The server checks `standard-mcqs:update` or,
+/// for what is assigned to a reviewer, `standard-mcqs:review`; hiding a screen
+/// is a courtesy. A refusal arrives as an `ApiException`
 /// carrying the server's own words.
 class StandardMcqsRepository {
   final ApiClient _apiClient;
@@ -27,6 +36,9 @@ class StandardMcqsRepository {
         if (filter.topic.isNotEmpty) 'topic': filter.topic,
         if (filter.subject.isNotEmpty) 'subject': filter.subject,
         if (filter.search.isNotEmpty) 'q': filter.search,
+        'language': ?filter.language?.id,
+        if (filter.state.isNotEmpty) 'state': filter.state,
+        'assignee': ?filter.assignee,
       },
     );
     return McqPage.fromJson(body);
@@ -96,4 +108,53 @@ class StandardMcqsRepository {
     );
     return McqPaste.fromJson(body);
   }
+
+  /// Gives the translations of the lessons [ids] to the reviewer [token] to
+  /// check, or takes them away with no token. Answers how many changed.
+  Future<int> assign(McqLanguage language, List<int> ids, int? token) async {
+    final body = await _apiClient.post<dynamic>(
+      AppConstants.standardMcqAssignEndpoint,
+      data: {'language': language.id, 'ids': ids, 'token': token},
+    );
+    if (body case {'assigned': final int assigned}) return assigned;
+    throw const FormatException('An assignment came back without its count');
+  }
+
+  Future<List<McqPerson>> reviewers() async {
+    final body = await _apiClient.get<dynamic>(
+      AppConstants.standardMcqReviewersEndpoint,
+    );
+    if (body case {'reviewers': final List<dynamic> reviewers}) {
+      return [
+        for (final reviewer in reviewers)
+          McqPerson.fromJson(reviewer as Map<String, dynamic>),
+      ];
+    }
+    throw const FormatException('No list of reviewers');
+  }
+
+  /// What is assigned to the member and still wants them.
+  Future<McqReviews> myReviews() async => McqReviews.fromJson(
+    await _apiClient.get<dynamic>(AppConstants.myMcqReviewsEndpoint),
+  );
+
+  Future<List<McqTerm>> terms(McqLanguage language) async =>
+      McqTerm.listFromJson(
+        await _apiClient.get<dynamic>(
+          AppConstants.standardMcqTermsEndpoint,
+          queryParameters: {'language': language.id},
+        ),
+      );
+
+  /// An empty text removes a word.
+  Future<void> saveTerm(McqLanguage language, McqTerm term) =>
+      _apiClient.put<dynamic>(
+        AppConstants.standardMcqTermsEndpoint,
+        data: {
+          'language': language.id,
+          'kind': term.kind,
+          'english': term.english,
+          'text': term.text,
+        },
+      );
 }

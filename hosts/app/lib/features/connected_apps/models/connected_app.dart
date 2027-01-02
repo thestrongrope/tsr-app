@@ -1,8 +1,9 @@
 import '../../../core/utils/api_datetime.dart';
 
 /// What the Allow page is told: the name of the app that asks, whether it may
-/// also make changes, and whether it may be let read and answer feedback.
-typedef ConnectRequest = ({String app, bool changes, bool feedback});
+/// also make changes, whether it may be let read and answer feedback, and
+/// whether it may be let save draft translations of MCQs.
+typedef ConnectRequest = ({String app, bool changes, bool feedback, bool mcqs});
 
 /// One AI app a person has connected (535).
 class ConnectedApp {
