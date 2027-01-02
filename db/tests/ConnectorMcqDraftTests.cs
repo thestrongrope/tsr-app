@@ -124,6 +124,21 @@ public sealed partial class ConnectorTests
     }
 
     [Test]
+    public async Task TC_REP_R205_04_an_English_text_without_questions_is_neither_offered_nor_drafted()
+    {
+        await McqDraftWorldAsync();
+        var empty = await LessonAsync("T-01");
+        var whole = await LessonAsync("T-02");
+        await TestDatabase.ExecuteAsync($"update assessment.mcq_texts set questions = '[]' where set_id = {empty}");
+
+        Assert.That(await FoundAsync(Super), Is.EqualTo((int[])[whole]));
+        var saved = await AnswerAsync(Super, SaveDraftsTool, Drafts($$"""{"id":{{empty}},"version":0,"englishVersion":1,"lesson":"1","name":"x","questions":[]}"""));
+
+        Assert.That((string?)saved["results"]![0]!["fault"], Is.EqualTo("The English has no question."));
+        Assert.That(await MembershipTestKit.CountAsync("assessment.mcq_texts", "language = 'gu'"), Is.Zero);
+    }
+
+    [Test]
     public async Task TC_REP_R205_02_TC_MCQT_R11_02_a_text_that_is_a_persons_or_in_use_or_read_old_is_refused_and_unchanged()
     {
         await McqDraftWorldAsync();
@@ -267,7 +282,7 @@ public sealed partial class ConnectorTests
         await GiveAsync(Ann, "standard-mcqs:review:all");
         using var client = connector.CreateClient(new() { AllowAutoRedirect = false });
 
-        async Task<bool> OfferedAsync(int person)
+        async Task<(bool Mcqs, bool Reports)> OfferedAsync(int person)
         {
             using var asked = new HttpRequestMessage(HttpMethod.Get, $"/connected-apps/requests/{await AskAsync(client)}");
             foreach (var (name, value) in TestApi.SignedInAs("uid-" + person, MembershipTestKit.EmailOf(person)))
@@ -278,10 +293,12 @@ public sealed partial class ConnectorTests
             using var reply = await client.SendAsync(asked);
             var body = await reply.Content.ReadAsStringAsync();
             Assert.That(reply.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-            return JsonNode.Parse(body)!["mcqs"]!.GetValue<bool>();
+            var answer = JsonNode.Parse(body)!;
+            return ((bool)answer["mcqs"]!, (bool)answer["reports"]!);
         }
 
-        Assert.That(await OfferedAsync(Super), Is.True);
-        Assert.That(await OfferedAsync(GentsAdmin), Is.False);
+        Assert.That(await OfferedAsync(Super), Is.EqualTo((true, true)));
+        Assert.That(await OfferedAsync(GentsAdmin), Is.EqualTo((false, true)));
+        Assert.That(await OfferedAsync(Ann), Is.EqualTo((true, false)));
     }
 }

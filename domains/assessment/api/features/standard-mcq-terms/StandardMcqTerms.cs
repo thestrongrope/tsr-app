@@ -10,7 +10,7 @@ namespace Tsr.Assessment.Api.Features.StandardMcqTerms;
 
 // Slice: GET /standard-mcqs/terms?language= -> {terms: [{kind, english, text}]}; PUT /standard-mcqs/terms {language, kind, english, text} -> {}: one agreed name; an empty text removes a word (MCQT-R2, R8). Contract: spec/api.yaml.
 // Order of a read: standard-mcqs:update or standard-mcqs:review (401, 403), a language other than English (422). Of a write: standard-mcqs:update (401; 403, or 404 for a reviewer), body (413, 422), the term (422), the lock 5001 (409).
-// A changed topic or subject name is written at once to the translations of that language whose English text has it, in the page's tables and in use, so one book never stands under two names:
+// A changed topic or subject name is written at once to the translations of that language whose English is in use under it, in the page's tables and in use, so one book never stands under two names:
 // history "renamed", the update events, no new version. Class copies are not touched. One transaction.
 
 internal static class StandardMcqTermsSlice
@@ -124,7 +124,8 @@ internal static class StandardMcqTermsSlice
             ct);
     }
 
-    // The translations of the lessons whose English text has this topic or subject, and that have another name for it.
+    // The translations of the lessons whose English is in use under this topic or subject, and that have another name for it. A heading that is only a draft renames
+    // nothing: its translations take the name when they are next put in use.
     private static async Task RenameAsync(DbTx tx, McqLanguage language, McqTerm term, int token, TimeProvider clock, CancellationToken ct)
     {
         var topic = term.Kind == McqTerms.Topic;
@@ -133,7 +134,10 @@ internal static class StandardMcqTermsSlice
             select t.set_id as "SetId" from assessment.mcq_texts t
             join assessment.mcq_texts en on en.set_id = t.set_id and en.language = 'en'
             where t.language = {language.Id}::citext
-              and case when {topic} then en.topic else en.subject end = {term.English}::citext
+              and exists (
+                    select 1 from assessment.standard_mcqs u
+                    where u.code = en.code and u.language_id = {McqLanguage.Of(McqLanguage.English)!.LanguageId} and u.deleted_at is null
+                      and btrim((case when {topic} then u.topic else u.subject end)::text)::citext = {term.English}::citext)
               and (case when {topic} then t.topic else t.subject end)::text <> {term.Text}
             order by t.set_id limit {MaxTexts}
             """,

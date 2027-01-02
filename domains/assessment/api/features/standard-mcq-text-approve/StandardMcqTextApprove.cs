@@ -50,17 +50,19 @@ internal static class StandardMcqTextApproveSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
-        if (!await McqAccess.MayAsync(tx, rights!, setId, of.Id, ct))
-        {
-            return McqStore.NotFound();
-        }
-
         if (!await AssessmentLocks.TryTakeAsync(tx, AssessmentLocks.StandardMcqUpdate, ct))
         {
             return McqStore.Busy();
         }
 
         var set = await McqStore.LockSetAsync(tx, setId, ct);
+
+        // Asked after the lesson's lock, as saving does: an MCQ given to somebody else while this waited is not this reviewer's.
+        if (!await McqAccess.MayAsync(tx, rights!, setId, of.Id, ct))
+        {
+            return McqStore.NotFound();
+        }
+
         var texts = set is null ? [] : await McqStore.TextsAsync(tx, setId, ct);
         var text = texts.SingleOrDefault(t => t.Language == of.Id);
         if (set is null || text is null)

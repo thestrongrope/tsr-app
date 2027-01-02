@@ -71,6 +71,7 @@ public sealed class McqTermsTests
         var used = await world.CreateAsync("T-01");
         var drafted = await world.CreateAsync("T-02");
         await world.ApproveAsync(used, "en", 1);
+        await world.ApproveAsync(drafted, "en", 1);
         McqWorld.Ok(await world.Send(HttpMethod.Put, $"/standard-mcqs/sets/{used}/texts/gu", McqWorld.Text(0)));
         McqWorld.Ok(await world.Send(HttpMethod.Put, $"/standard-mcqs/sets/{drafted}/texts/gu", McqWorld.Text(0)));
         await world.ApproveAsync(used, "gu", 1);

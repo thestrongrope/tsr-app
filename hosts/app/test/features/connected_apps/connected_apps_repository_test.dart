@@ -51,6 +51,7 @@ void main() {
       changes: false,
       feedback: false,
       mcqs: false,
+      reports: true,
     ));
     api.answer = <String, dynamic>{'redirect': 'https://x.invalid/cb'};
     expect(await repository.allow('r1'), 'https://x.invalid/cb');
@@ -102,6 +103,20 @@ void main() {
     await repository.allow('r1', mcqs: true);
 
     expect(api.calls, ['POST /connected-apps/requests/r1/allow {mcqs: true}']);
+  });
+
+  test('TC-REP-R207-02 only a server that says false means a person may not '
+      'open reports', () async {
+    for (final (sent, reports) in [
+      (<String, dynamic>{'reports': false}, false),
+      (<String, dynamic>{'reports': true}, true),
+      (<String, dynamic>{'reports': null}, true),
+      (<String, dynamic>{'reports': 'false'}, true),
+      (<String, dynamic>{}, true),
+    ]) {
+      api.answer = <String, dynamic>{'app': 'ChatGPT', ...sent};
+      expect((await repository.requestingApp('r1')).reports, reports);
+    }
   });
 
   test('TC-REP-R203-02 feedback is offered only when the server says so, and '

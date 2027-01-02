@@ -215,6 +215,26 @@ void main() {
     expect(find.byKey(const Key('mcq-language-ur')), findsNothing);
   });
 
+  testWidgets('a reviewer is not offered to take a text out of use', (
+    tester,
+  ) async {
+    final repo = FakeMcqRepository()
+      ..gujarati = const McqText(
+        language: McqLanguage.gujarati,
+        code: 'GU-T-1',
+        state: 'look_again',
+        version: 1,
+        inUse: true,
+      )
+      ..reviews = const McqReviews(toCheck: 1, toDraft: 0, items: [_review]);
+    await _pump(tester, repo, const McqReviewsScreen(), wide: true);
+
+    await _tap(tester, 'mcq-review-7-gu');
+
+    expect(find.byKey(const Key('mcq-approve-gu')), findsOneWidget);
+    expect(find.byKey(const Key('mcq-withdraw-gu')), findsNothing);
+  });
+
   testWidgets('the list of MCQs to check says when there is none', (
     tester,
   ) async {

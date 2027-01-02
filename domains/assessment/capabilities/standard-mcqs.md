@@ -36,7 +36,7 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
 | MCQT-R1 | IF a translation has not as many questions as its English, or not the same other answers and reasons in each, THEN the system SHALL refuse to put it in use and name the question; its code is the English one's with the language's letters | Must | Test: Review `TC_MCQT_R1_01`, Unit |
 | MCQT-R3 | IF a passage of Arabic of an English field does not stand in the same field of the translation letter for letter and mark for mark (spaces compared as one), or the English text is a draft, THEN the system SHALL refuse to put the translation in use | Must | Test: Review `TC_MCQT_R3_01`, Unit |
 | MCQT-R2 | WHEN a translation is saved, pasted or put in use THEN the system SHALL give it the topic and subject of the terms; IF a name is missing THEN it SHALL refuse to put it in use and name it | Must | Test: Terms; Inspection of the first book |
-| MCQT-R8 | WHEN a topic or subject name is changed THEN the system SHALL write it to every translation of that language with that English name, also where classes read it, and leave the copies classes hold | Must | Test: Terms |
+| MCQT-R8 | WHEN a topic or subject name is changed THEN the system SHALL write it to every translation of that language whose English is in use under that name, also where classes read it, and leave the copies classes hold | Must | Test: Terms |
 | MCQT-R4 | A draft, by a person or an app, SHALL reach no class, lookup or report | Must | Test: Review `TC_MCQT_R4_01`, DB `ConnectorTests` `TC_REP_R205_01` |
 | MCQT-R13 | WHEN an English text is put in use again with other words THEN the system SHALL mark its translations in use "look again" and keep offering them | Must | Test: Review `TC_MCQT_R13_01` |
 | MCQT-R17 | The system SHALL list who has each translation and narrow the list by translation, state and reviewer, and let an editor assign up to 500 at once or take the assignment away | Must | Test: Review, App; Demonstration: Patrol |
@@ -62,12 +62,12 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
   put it in use, see its history. Anything else is 404 for a reviewer. Without either permission: 403. An assignment whose
   holder lost the permission stays without effect and the list still shows the name. English cannot be assigned.
 - **Assigning:** only a holder of the review permission can be named. Assigning again to the same person changes nothing and
-  alerts nobody; assigning to somebody else takes it from the one before, who is not alerted. The alert "Standard MCQs" is in the
+  alerts nobody (assigning takes the lock of putting in use and is refused while that runs); assigning to somebody else takes it from the one before, who is not alerted. The alert "Standard MCQs" is in the
   same transaction and links to `/standard-mcqs/reviews`.
 - **Checks before a translation is put in use** (`api/domain/McqCheck.cs`): MCQT-R1 and R3, and the terms. A set without an
   English text keeps only the checks of any text. If the English is taken out of use, its translations stay in use and one can
   be put in use again only when the English is back. A draft may fail the checks when a person saves it; the page lists the faults.
-- **Terms:** an editor keeps topic, subject and word names for Roman Urdu and Gujarati; reviewers read them. A word is a hint
+- **Terms:** an editor keeps topic, subject and word names for Roman Urdu and Gujarati; reviewers read them. A topic or subject has no space around it. A word is a hint
   for whoever translates and no rule enforces it. Renaming does not raise a text's version and is in the history (`renamed`).
 - The language letters of a code are the server's; nobody types those of a translation.
 - Levels are chosen when a lesson is written; a paste into another level adds that level, which the history records. The level
@@ -107,6 +107,8 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
 
 ## 9. Known limitations, gaps and open questions
 - Nothing removes a lesson or one of its levels.
+- While somebody is correcting an untouched AI draft, their AI app may save a new version of it; their save is then refused
+  and they open it again. Nothing stored is lost.
 - The checks cover the question fields; that the order and the right answers are the same is for the proofreader.
 - A new Gujarati text whose code an old Gujarati MCQ has cannot be put in use until the old ones are archived, which no
   route does yet.

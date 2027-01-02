@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
-import '../../../core/providers/permissions_provider.dart';
 import '../../../core/router/deep_link_provider.dart';
 import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
@@ -160,11 +159,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final text = Theme.of(context).textTheme;
     // The box below sends messages, so the page must not deny that it can.
     final noMessages = request.feedback ? '' : ' It cannot send messages.';
-    // Until the permissions are loaded, the longer words stand.
-    final held = ref.watch(permissionsProvider);
-    final translatesOnly = held.isMemberAnswer && !held.payload!.canReadReports;
-    final reads = translatesOnly
-        ? ' It can read the standard MCQs you may translate. What it reads '
+    final reads = !request.reports
+        ? ' It can read the standard MCQs you may translate. If you are later '
+              'allowed to open reports, it can read those too. What it reads '
               'goes to the company behind that app. TSR keeps what was asked, '
               'not the answers.'
         : ' It can read the reports you may open, and look up people and '

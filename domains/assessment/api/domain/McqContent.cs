@@ -64,8 +64,8 @@ internal sealed record McqQuestion(
 internal sealed record McqContent(string? Topic, string? Subject, string? Lesson, string? Name, IReadOnlyList<McqQuestion>? Questions)
 {
     public McqContent Cleaned() => new(
-        Topic ?? string.Empty,
-        Subject ?? string.Empty,
+        (Topic ?? string.Empty).Trim(),
+        (Subject ?? string.Empty).Trim(),
         Lesson ?? string.Empty,
         Name ?? string.Empty,
         [.. (Questions ?? []).Select(q => (q ?? new McqQuestion(null, null, null, null, null, null, null, null)).Cleaned())]);

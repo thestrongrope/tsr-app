@@ -112,6 +112,11 @@ internal static class McqDrafts
             return "This MCQ has no English text.";
         }
 
+        if (english.Content.Questions!.Count == 0)
+        {
+            return "The English has no question.";
+        }
+
         if (before is not null && await NotTheAppsAsync(tx, before, language, ct) is { } theirs)
         {
             return theirs;
@@ -161,6 +166,7 @@ internal static class McqDrafts
         left join assessment.mcq_texts t on t.set_id = s.id and t.language = {language.Id}::citext
         left join assessment.mcq_assignments a on a.set_id = s.id and a.language = {language.Id}::citext and a.token = {rights.Caller.Token}
         where (t.set_id is null or (t.by_ai and t.state = {McqStore.Draft}::citext))
+          and jsonb_array_length(en.questions) > 0
           and ({rights.Editor} or a.token is not null)
           and ({subject} = '' or strpos(lower(en.subject::text), lower({subject})) > 0)
         order by (a.token is null), (t.set_id is not null), rtrim(s.code_tail::text) collate "geo_ci_ai", s.sort_order

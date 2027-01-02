@@ -151,7 +151,8 @@ class _McqLessonViewState extends ConsumerState<McqLessonView> {
           onPressed: _changing ? null : () => _approve(text),
           child: const Text('Put in use'),
         ),
-      if (text != null && text.inUse)
+      // Taking out of use is an editor's: the server refuses a reviewer.
+      if (widget.only == null && text != null && text.inUse)
         OutlinedButton(
           key: Key('mcq-withdraw-${language.id}'),
           onPressed: _changing ? null : () => _withdraw(text),

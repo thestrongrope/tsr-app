@@ -29,6 +29,8 @@ class ConnectedAppsRepository {
       changes: body is Map<String, dynamic> && body['changes'] == true,
       feedback: body is Map<String, dynamic> && body['feedback'] == true,
       mcqs: body is Map<String, dynamic> && body['mcqs'] == true,
+      // Only a server that says no gets the shorter words.
+      reports: !(body is Map<String, dynamic> && body['reports'] == false),
     );
   }
 

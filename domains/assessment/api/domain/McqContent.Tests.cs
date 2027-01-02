@@ -25,6 +25,14 @@ public sealed class McqContentTests
     }
 
     [Test]
+    public void A_topic_and_subject_have_no_space_around_them()
+    {
+        var cleaned = (Content() with { Topic = " Aqaed ", Subject = "Adl " }).Cleaned();
+
+        Assert.That((cleaned.Topic, cleaned.Subject), Is.EqualTo(("Aqaed", "Adl")));
+    }
+
+    [Test]
     public void A_whole_text_has_no_fault()
     {
         Assert.That(Content().Fault(), Is.Null);

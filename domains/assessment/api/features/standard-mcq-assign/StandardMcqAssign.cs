@@ -57,6 +57,13 @@ internal static class StandardMcqAssignSlice
         }
 
         await using var tx = await source.BeginAsync(ct);
+
+        // The lock of putting in use and pasting: assigning locks the same lessons, in another order.
+        if (!await AssessmentLocks.TryTakeAsync(tx, AssessmentLocks.StandardMcqUpdate, ct))
+        {
+            return McqStore.Busy();
+        }
+
         var changed = input.Token is { } token
             ? await AssignAsync(tx, ids, language!, token, caller!.Token, clock.GetUtcNow(), ct)
             : await tx.ExecuteAsync($"delete from assessment.mcq_assignments where set_id = any({ids}) and language = {language!.Id}::citext", ct);

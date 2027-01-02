@@ -79,6 +79,9 @@ class FakeRepository implements ConnectedAppsRepository {
   /// Whether the Allow page is told that the app may be let draft MCQ texts.
   bool offersMcqs = false;
 
+  /// Whether the server says this person may open reports.
+  bool mayOpenReports = true;
+
   /// The pages of the list of changes, the first first.
   List<List<ConnectedChange>> changePages = [[]];
 
@@ -91,6 +94,7 @@ class FakeRepository implements ConnectedAppsRepository {
       changes: offersChanges,
       feedback: offersFeedback,
       mcqs: offersMcqs,
+      reports: mayOpenReports,
     );
   }
 
