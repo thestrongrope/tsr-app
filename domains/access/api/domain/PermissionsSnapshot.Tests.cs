@@ -76,9 +76,9 @@ public sealed class PermissionsSnapshotTests
     }
 
     [Test]
-    public void There_are_PHPs_18_admin_module_permissions_and_five_of_this_API()
+    public void There_are_PHPs_18_admin_module_permissions_and_six_of_this_API()
     {
-        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(23));
+        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(24));
         Assert.That(PermissionsSnapshot.AdminModulePermissions[^1].Action, Is.EqualTo("teams:manage"));
     }
 

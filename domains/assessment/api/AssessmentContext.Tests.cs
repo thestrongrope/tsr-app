@@ -20,6 +20,7 @@ public sealed class AssessmentContextTests
         "mcq_texts",
         "mcq_text_history",
         "mcq_archive",
+        "mcq_assignments",
         "quiz_campaigns",
         "quiz_state",
         "quiz_registrations",

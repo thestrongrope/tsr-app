@@ -73,6 +73,7 @@ public sealed class AccessPublicApiTests
         "TYPE ClassMemberships",
         "TYPE IClassScopes",
         "TYPE LinkAndDesktopAppPermissions",
+        "TYPE McqReviewPermission",
         "TYPE Meetings",
         "TYPE Permissions",
         "TYPE PublishLinkBlockers",

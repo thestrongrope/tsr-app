@@ -66,7 +66,7 @@ public sealed class Permissions
         return AccessEngine.ReachOf(await ResolveAsync(caller, ct), action, caller.Token);
     }
 
-    /// <summary>The users who hold the action over everything, by their role or by name: for telling them something, never to decide what one of them may do.</summary>
+    /// <summary>The users who hold the action over everything, by their role or by name: for telling them something or for choosing one of them (an MCQ's reviewer), never to decide what a caller may do.</summary>
     public async Task<IReadOnlyList<int>> HoldersAsync(string action, CancellationToken ct)
     {
         await RequireKnownAsync(action, ct);

@@ -524,6 +524,39 @@ namespace Tsr.Assessment.Api.Migrations
                     b.ToTable("mcq_archive", "assessment");
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.McqAssignmentRow", b =>
+                {
+                    b.Property<int>("SetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("set_id");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("citext")
+                        .HasColumnName("language");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<int>("AssignedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("SetId", "Language");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_mcq_assignments_token");
+
+                    b.ToTable("mcq_assignments", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("mcq_assignments_language", "language in ('ur', 'gu')");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.McqSetRow", b =>
                 {
                     b.Property<int>("Id")
@@ -1418,6 +1451,15 @@ namespace Tsr.Assessment.Api.Migrations
                         .WithMany()
                         .HasForeignKey("Covers")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqAssignmentRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.McqSetRow", null)
+                        .WithMany()
+                        .HasForeignKey("SetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.McqTextHistoryRow", b =>

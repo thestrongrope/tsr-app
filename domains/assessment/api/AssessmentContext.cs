@@ -35,6 +35,8 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<McqArchiveRow> McqArchive => Set<McqArchiveRow>();
 
+    public DbSet<McqAssignmentRow> McqAssignments => Set<McqAssignmentRow>();
+
     public DbSet<QuizCampaign> QuizCampaigns => Set<QuizCampaign>();
 
     public DbSet<QuizState> QuizStates => Set<QuizState>();
@@ -288,6 +290,15 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             archive.Property(a => a.Headings).HasColumnType("jsonb");
             archive.Property(a => a.Questions).HasColumnType("jsonb");
             archive.HasOne<McqSetRow>().WithMany().HasForeignKey(a => a.Covers).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<McqAssignmentRow>(assignment =>
+        {
+            assignment.ToTable("mcq_assignments", table => table.HasCheckConstraint("mcq_assignments_language", "language in ('ur', 'gu')"));
+            assignment.HasKey(a => new { a.SetId, a.Language });
+            assignment.Property(a => a.Language).HasColumnType("citext");
+            assignment.HasOne<McqSetRow>().WithMany().HasForeignKey(a => a.SetId).OnDelete(DeleteBehavior.Cascade);
+            assignment.HasIndex(a => a.Token).HasDatabaseName("idx_mcq_assignments_token");
         });
     }
 }
