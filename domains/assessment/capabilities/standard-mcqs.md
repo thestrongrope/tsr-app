@@ -69,6 +69,7 @@ Tests: **DB** = `db/tests/McqPageTests.cs`; **Unit** = `api/domain/PastedRows.Te
 | MCQT-D1 | The page works on tables of its own, and putting in use copies the text across | a draft cannot reach a class by a forgotten filter, and readers do not change |
 | MCQT-D2 | Putting in use replaces the rows of that code and language that are not deleted; a row that is there keeps its id | a list an app holds open still finds it |
 | MCQT-D3 | The sheet is not read any more | one place |
+| MCQT-D4 | A reviewer reaches only the MCQ and language assigned to them, with one deliberate exception to that rule: beside an MCQ assigned to them, their AI app gets up to 2 translations in use (never a draft) of the same subject, whoever they are assigned to | for the wording; a text in use is what every class of that level already reads |
 
 ## 9. Known limitations, gaps and open questions
 - Nothing removes a lesson or one of its levels.

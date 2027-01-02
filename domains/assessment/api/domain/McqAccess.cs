@@ -14,7 +14,8 @@ internal sealed record McqReviewer(int Token, string Name);
 /// <summary>
 /// Who may use the MCQ page: a member who holds <c>standard-mcqs:update</c> (an editor), and for the MCQ and language assigned to them a
 /// member who holds <c>standard-mcqs:review</c> (a reviewer). Both are asked at each request. What is not a reviewer's is 404, so an answer
-/// does not tell what exists.
+/// does not tell what exists. One deliberate exception: with an MCQ assigned to them, <see cref="McqDrafts"/> gives a reviewer's AI app up to 2
+/// translations in use of the same subject, for the wording, whoever they are assigned to.
 /// </summary>
 internal static class McqAccess
 {

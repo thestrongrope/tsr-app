@@ -29,9 +29,9 @@ public sealed partial class ConnectorTests
         allowing[Super] = Consent;
     }
 
-    private async Task<int> LessonAsync(string tail, bool inUse = true)
+    private async Task<int> LessonAsync(string tail, bool inUse = true, string subject = "Book")
     {
-        var body = $$"""{"code":"EN-{{tail}}","levels":[3],"topic":"Aqaed","subject":"Book","lesson":"1","name":"{{tail}}","questions":[{{McqQuestionJson}}]}""";
+        var body = $$"""{"code":"EN-{{tail}}","levels":[3],"topic":"Aqaed","subject":"{{subject}}","lesson":"1","name":"{{tail}}","questions":[{{McqQuestionJson}}]}""";
         var reply = await ScreenAsync(HttpMethod.Post, "/standard-mcqs/sets", body);
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Created), reply.Body);
         var id = reply.Json!["id"]!.GetValue<int>();
@@ -168,6 +168,43 @@ public sealed partial class ConnectorTests
         {
             Assert.That(await RefusalAsync(Coordinator, tool), Is.EqualTo("Unknown tool: " + tool));
         }
+    }
+
+    // The one exception to a reviewer's reach: up to 2 translations in use of the same subject as an MCQ assigned to them, for the wording.
+    [Test]
+    public async Task TC_REP_R206_02_a_reviewer_gets_at_most_2_translations_in_use_and_only_of_the_subject_of_an_assigned_MCQ()
+    {
+        await McqDraftWorldAsync();
+        await ScreenedAsync(HttpMethod.Put, "/standard-mcqs/terms", """{"language":"gu","kind":"subject","english":"Other","text":"બીજી"}""");
+
+        async Task<int> TranslatedAsync(string tail, string name, bool approve, string subject = "Book")
+        {
+            var id = await LessonAsync(tail, subject: subject);
+            await ScreenedAsync(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", GuText(0).Replace("એક", name, StringComparison.Ordinal));
+            if (approve)
+            {
+                await ScreenedAsync(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/gu/approve", """{"version":1}""");
+            }
+
+            return id;
+        }
+
+        await TranslatedAsync("T-01", "draft only", approve: false);
+        await TranslatedAsync("T-02", "other subject", approve: true, subject: "Other");
+        await TranslatedAsync("T-03", "in use 1", approve: true);
+        await TranslatedAsync("T-04", "in use 2", approve: true);
+        await TranslatedAsync("T-05", "in use 3", approve: true);
+        var mine = await LessonAsync("T-06");
+        await GiveAsync(Coordinator, "standard-mcqs:review:all");
+        allowing[Coordinator] = Consent;
+
+        var nothing = await AnswerAsync(Coordinator, FindMcqsTool, """{"language":"gu"}""");
+        await ScreenedAsync(HttpMethod.Post, "/standard-mcqs/assign", $$"""{"language":"gu","ids":[{{mine}}],"token":{{Coordinator}}}""");
+        var found = await AnswerAsync(Coordinator, FindMcqsTool, """{"language":"gu"}""");
+
+        Assert.That(nothing["mcqs"]!.AsArray(), Is.Empty);
+        Assert.That(found["mcqs"]!.AsArray().Select(m => (int)m!["id"]!), Is.EqualTo((int[])[mine]));
+        Assert.That(found["mcqs"]![0]!["examples"]!.AsArray().Select(e => (string)e!["name"]!), Is.EqualTo((string[])["in use 1", "in use 2"]));
     }
 
     [Test]
