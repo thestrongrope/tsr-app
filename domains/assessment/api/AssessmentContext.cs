@@ -37,6 +37,8 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<McqAssignmentRow> McqAssignments => Set<McqAssignmentRow>();
 
+    public DbSet<McqTermRow> McqTerms => Set<McqTermRow>();
+
     public DbSet<QuizCampaign> QuizCampaigns => Set<QuizCampaign>();
 
     public DbSet<QuizState> QuizStates => Set<QuizState>();
@@ -299,6 +301,19 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
             assignment.Property(a => a.Language).HasColumnType("citext");
             assignment.HasOne<McqSetRow>().WithMany().HasForeignKey(a => a.SetId).OnDelete(DeleteBehavior.Cascade);
             assignment.HasIndex(a => a.Token).HasDatabaseName("idx_mcq_assignments_token");
+        });
+
+        modelBuilder.Entity<McqTermRow>(term =>
+        {
+            term.ToTable("mcq_terms", table =>
+            {
+                table.HasCheckConstraint("mcq_terms_language", "language in ('ur', 'gu')");
+                table.HasCheckConstraint("mcq_terms_kind", "kind in ('topic', 'subject', 'word')");
+            });
+            term.HasKey(t => new { t.Language, t.Kind, t.English });
+            term.Property(t => t.Language).HasColumnType("citext");
+            term.Property(t => t.Kind).HasColumnType("citext");
+            term.Property(t => t.English).HasColumnType("citext");
         });
     }
 }

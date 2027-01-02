@@ -589,6 +589,43 @@ namespace Tsr.Assessment.Api.Migrations
                     b.ToTable("mcq_sets", "assessment");
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.McqTermRow", b =>
+                {
+                    b.Property<string>("Language")
+                        .HasColumnType("citext")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Kind")
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("English")
+                        .HasColumnType("citext")
+                        .HasColumnName("english");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("text");
+
+                    b.HasKey("Language", "Kind", "English");
+
+                    b.ToTable("mcq_terms", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("mcq_terms_kind", "kind in ('topic', 'subject', 'word')");
+
+                            t.HasCheckConstraint("mcq_terms_language", "language in ('ur', 'gu')");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.McqTextHistoryRow", b =>
                 {
                     b.Property<long>("Id")

@@ -10,67 +10,29 @@ namespace Tsr.Db.Tests;
 [TestFixture]
 public sealed class McqReviewTests
 {
-    private const int Editor = 924001;
-    private const int Nobody = 924002;
-    private const int Reviewer = 924003;
-    private const int Second = 924004;
-    private const int SuperAdmin = 924005;
+    private const int Editor = McqWorld.Editor;
+    private const int Nobody = McqWorld.Nobody;
+    private const int Reviewer = McqWorld.Reviewer;
+    private const int Second = McqWorld.Second;
+    private const int SuperAdmin = McqWorld.SuperAdmin;
 
-    private MembershipTestKit kit = null!;
+    private McqWorld world = null!;
 
     [SetUp]
-    public async Task SeedAsync()
-    {
-        await MembershipTestKit.ResetAsync();
-        await TestDatabase.ExecuteAsync(
-            "truncate access.user_permissions, platform.outbox, platform.outbound_messages, notifications.user_notifications, notifications.notifications, "
-            + "assessment.standard_mcq_questions, assessment.standard_mcqs, assessment.mcq_sets, assessment.mcq_texts, assessment.mcq_text_history, "
-            + "assessment.mcq_assignments, assessment.mcq_archive restart identity cascade");
-        kit = new MembershipTestKit();
-        await MembershipTestKit.AddMemberAsync(Editor, "Page Editor", "1");
-        await MembershipTestKit.AddMemberAsync(Nobody, "Page Nobody", "1");
-        await MembershipTestKit.AddMemberAsync(Reviewer, "Page Reviewer", "1");
-        await MembershipTestKit.AddMemberAsync(Second, "Second Reviewer", "2");
-        var admin = await MembershipTestKit.AddMemberAsync(SuperAdmin, "Page Admin", "1");
-        await TestDatabase.ExecuteAsync($"insert into access.user_roles (user_id, roleid) values ({admin}, 1)");
-        await GrantAsync(Editor, "standard-mcqs:update:all");
-        await GrantAsync(Reviewer, "standard-mcqs:review:all");
-        await GrantAsync(Second, "standard-mcqs:review:all");
-    }
+    public async Task SeedAsync() => world = await McqWorld.CreateAsync();
 
     [TearDown]
-    public void Stop() => kit.Dispose();
+    public void Stop() => world.Dispose();
 
-    private const string Question = """{"question":"Q1","answer":"A1","option1":"b","option2":null,"option3":null,"reason1":"why","reason2":null,"reason3":null}""";
+    private Task<MembershipTestKit.Reply> Send(HttpMethod method, string path, string? json = null, int caller = Editor) => world.Send(method, path, json, caller);
 
-    private static Task GrantAsync(int token, string permission) => TestDatabase.ExecuteAsync(
-        $"insert into access.user_permissions (user_id, permission) select id, '{permission}' from identity.users where token = {token}");
+    private static JsonNode Ok(MembershipTestKit.Reply reply) => McqWorld.Ok(reply);
 
-    private Task<MembershipTestKit.Reply> Send(HttpMethod method, string path, string? json = null, int caller = Editor) => kit.SendAsync(caller, method, path, json);
+    private static void Refused(MembershipTestKit.Reply reply, HttpStatusCode status, string detail) => McqWorld.Refused(reply, status, detail);
 
-    private static JsonNode Ok(MembershipTestKit.Reply reply)
-    {
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
-        return JsonNode.Parse(reply.Body)!;
-    }
+    private static string Text(int version, string name = "One") => McqWorld.Text(version, name);
 
-    private static void Refused(MembershipTestKit.Reply reply, HttpStatusCode status, string detail)
-    {
-        Assert.That(reply.Status, Is.EqualTo(status), reply.Body);
-        Assert.That(JsonNode.Parse(reply.Body)!["detail"]!.GetValue<string>(), Is.EqualTo(detail));
-    }
-
-    private static string Text(int version, string name = "One") =>
-        $$"""{"version":{{version}},"topic":"Aqaed","subject":"Book","lesson":"1","name":"{{name}}","questions":[{{Question}}]}""";
-
-    private async Task<int> CreateAsync(string tail)
-    {
-        var reply = await Send(
-            HttpMethod.Post, "/standard-mcqs/sets",
-            $$"""{"code":"EN-{{tail}}","levels":[3],"topic":"Aqaed","subject":"Book","lesson":"1","name":"{{tail}}","questions":[{{Question}}]}""");
-        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.Created), reply.Body);
-        return JsonNode.Parse(reply.Body)!["id"]!.GetValue<int>();
-    }
+    private Task<int> CreateAsync(string tail) => world.CreateAsync(tail);
 
     private async Task SaveAsync(int id, string language) => Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/{language}", Text(0)));
 
@@ -85,6 +47,91 @@ public sealed class McqReviewTests
     private static int Assigned(MembershipTestKit.Reply reply) => Ok(reply)["assigned"]!.GetValue<int>();
 
     private static Task<long> InboxAsync(int token) => MembershipTestKit.CountAsync("notifications.user_notifications", $"user_token = {token}");
+
+    private static async Task<string> InUseAsync(int languageId) => await TestDatabase.ScalarAsync<string>(
+        $"select coalesce(string_agg(q.question::text, ';' order by q.id), '') from assessment.standard_mcqs m join assessment.standard_mcq_questions q on q.mcq_code = m.code where m.language_id = {languageId}",
+        TestDatabase.OwnerConnection);
+
+    private static async Task<string> StatesAsync(int id) => await TestDatabase.ScalarAsync<string>(
+        $"select string_agg(language || ' ' || state, ';' order by language) from assessment.mcq_texts where set_id = {id}", TestDatabase.OwnerConnection);
+
+    private async Task<(int Id, string Approve)> TranslatedAsync(string englishQuestion, string translatedQuestion)
+    {
+        await world.TermAsync("gu", "topic", "Aqaed", "અકાએદ");
+        await world.TermAsync("gu", "subject", "Book", "કિતાબ");
+        var id = await CreateAsync("T-01");
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", McqWorld.Text(1, questions: McqWorld.Question.Replace("Q1", englishQuestion))));
+        await world.ApproveAsync(id, "en", 2);
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", McqWorld.Text(0, questions: translatedQuestion)));
+        return (id, $"/standard-mcqs/sets/{id}/texts/gu/approve");
+    }
+
+    // ---------------------------------------------------------------- the checks, putting in use and look again
+
+    [Test]
+    public async Task TC_MCQT_R1_01_A_translation_short_of_a_field_is_refused_and_a_right_one_gets_the_code_of_the_English()
+    {
+        var (id, approve) = await TranslatedAsync("Q1", McqWorld.Question.Replace("\"why\"", "null"));
+
+        Refused(
+            await Send(HttpMethod.Post, approve, """{"version":1}"""), HttpStatusCode.UnprocessableEntity,
+            "Question 1: the reason of the first other answer is filled in the English and empty here.");
+
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", McqWorld.Text(1)));
+        await world.ApproveAsync(id, "gu", 2);
+        Assert.That(
+            await TestDatabase.ScalarAsync<string>("select string_agg(code::text, ';' order by language_id) from assessment.standard_mcqs", TestDatabase.OwnerConnection),
+            Is.EqualTo("EN-T-01;GU-T-01"));
+    }
+
+    [Test]
+    public async Task TC_MCQT_R3_01_Changed_Arabic_and_an_English_draft_are_refused()
+    {
+        const string Verse = "إِنَّا أَعْطَيْنَاكَ";
+        var (id, approve) = await TranslatedAsync(Verse, McqWorld.Question.Replace("Q1", "પ્ર " + Verse[..^1]));
+
+        Refused(await Send(HttpMethod.Post, approve, """{"version":1}"""), HttpStatusCode.UnprocessableEntity, "Question 1: the Arabic of the question is not as in the English.");
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", McqWorld.Text(1, questions: McqWorld.Question.Replace("Q1", "પ્ર " + Verse.Replace(" ", "   ")))));
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", McqWorld.Text(2, "Other", McqWorld.Question.Replace("Q1", Verse))));
+        Refused(await Send(HttpMethod.Post, approve, """{"version":2}"""), HttpStatusCode.UnprocessableEntity, "The English is being changed. Put it in use first.");
+        await world.ApproveAsync(id, "en", 3);
+        await world.ApproveAsync(id, "gu", 2);
+    }
+
+    [Test]
+    public async Task TC_MCQT_R4_01_A_draft_is_not_among_the_MCQs_classes_are_offered_and_TC_MCQT_R12_01_a_reviewer_puts_it_there()
+    {
+        var (id, approve) = await TranslatedAsync("Q1", McqWorld.Question.Replace("Q1", "પ્ર1"));
+        Assert.That(Assigned(await AssignAsync("gu", [id], Reviewer)), Is.EqualTo(1));
+        Assert.That(await MembershipTestKit.CountAsync("assessment.v_standard_mcqs", "language_id = 3"), Is.Zero);
+
+        Ok(await Send(HttpMethod.Post, approve, """{"version":1}""", Reviewer));
+
+        Assert.That(await MembershipTestKit.CountAsync("assessment.v_standard_mcqs", "language_id = 3 and level_id = 3"), Is.EqualTo(1));
+        Assert.That(await InUseAsync(3), Is.EqualTo("પ્ર1"));
+    }
+
+    [Test]
+    public async Task TC_MCQT_R13_01_Other_English_words_mark_the_translations_in_use_for_another_look()
+    {
+        var (id, _) = await TranslatedAsync("Q1", McqWorld.Question.Replace("Q1", "પ્ર1"));
+        await world.ApproveAsync(id, "gu", 1);
+
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", McqWorld.Text(2)));
+        await world.ApproveAsync(id, "en", 3);
+        Assert.That(await StatesAsync(id), Is.EqualTo("en in_use;gu in_use"), "the same words");
+
+        Ok(await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/en/withdraw", """{"version":3}"""));
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", McqWorld.Text(3, "Other")));
+        await world.ApproveAsync(id, "en", 4);
+        Assert.That(await StatesAsync(id), Is.EqualTo("en in_use;gu look_again"), "taken out, edited and put in use");
+        Assert.That(await InUseAsync(3), Is.EqualTo("પ્ર1"));
+
+        await world.ApproveAsync(id, "gu", 1);
+        Ok(await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/en", McqWorld.Text(4, "Third")));
+        await world.ApproveAsync(id, "en", 5);
+        Assert.That(await StatesAsync(id), Is.EqualTo("en in_use;gu look_again"));
+    }
 
     // ---------------------------------------------------------------- the list, assigning and its alert
 
@@ -244,7 +291,7 @@ public sealed class McqReviewTests
     public async Task Without_a_permission_the_new_editor_routes_are_refused(string method, string path)
     {
         var reply = await Send(new HttpMethod(method), path, method == "GET" ? null : "{}", Nobody);
-        var unsigned = await kit.SendUnsignedAsync(new HttpMethod(method), path);
+        var unsigned = await world.SendUnsigned(new HttpMethod(method), path);
 
         Refused(reply, HttpStatusCode.Forbidden, "You do not have permission to do that");
         Assert.That(unsigned.Status, Is.EqualTo(HttpStatusCode.Unauthorized));
@@ -274,6 +321,6 @@ public sealed class McqReviewTests
             Is.EqualTo($"{ids[0]} gu GU-T-01 Book T-01 missing;{ids[1]} gu GU-T-02 Book T-02 draft;{ids[2]} gu GU-T-03 Book T-03 look_again"));
         var none = Ok(await Send(HttpMethod.Get, "/me/mcq-reviews", caller: Nobody));
         Assert.That(none["toCheck"]!.GetValue<int>() + none["toDraft"]!.GetValue<int>() + none["items"]!.AsArray().Count, Is.Zero);
-        Assert.That((await kit.SendUnsignedAsync(HttpMethod.Get, "/me/mcq-reviews")).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        Assert.That((await world.SendUnsigned(HttpMethod.Get, "/me/mcq-reviews")).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 }

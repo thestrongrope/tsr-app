@@ -29,12 +29,15 @@ public sealed class McqPageTests
         await MembershipTestKit.ResetAsync();
         await TestDatabase.ExecuteAsync(
             "truncate access.user_permissions, platform.outbox, assessment.standard_mcq_questions, assessment.standard_mcqs, assessment.mcq_sets, "
-            + "assessment.mcq_texts, assessment.mcq_text_history, assessment.mcq_archive, assessment.spot_quiz_questions, assessment.spot_quizzes restart identity cascade");
+            + "assessment.mcq_texts, assessment.mcq_text_history, assessment.mcq_assignments, assessment.mcq_terms, assessment.mcq_archive, assessment.spot_quiz_questions, assessment.spot_quizzes restart identity cascade");
         kit = new MembershipTestKit();
         await MembershipTestKit.AddMemberAsync(Editor, "Page Editor", "1");
         await MembershipTestKit.AddMemberAsync(Nobody, "Page Nobody", "1");
         await TestDatabase.ExecuteAsync(
             $"insert into access.user_permissions (user_id, permission) select id, 'standard-mcqs:update:all' from identity.users where token = {Editor}");
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.mcq_terms (language, kind, english, text, changed_by, changed_at) "
+            + "select l, k, e, e, 0, now() from (values ('ur'), ('gu')) a(l), (values ('topic', 'Aqaed'), ('subject', 'Book')) b(k, e)");
     }
 
     [TearDown]
@@ -479,11 +482,12 @@ public sealed class McqPageTests
     public async Task A_text_whose_code_an_old_Gujarati_MCQ_still_has_is_saved_but_not_put_in_use()
     {
         var id = await CreateAsync();
+        await ApproveAsync(id, "en", 1);
         await TestDatabase.ExecuteAsync("insert into assessment.mcq_archive (code, level_id, headings, questions) values ('gu-t-aa-01', 2, '[]', '[]')");
 
         var saved = await Send(HttpMethod.Put, $"/standard-mcqs/sets/{id}/texts/gu", Text(0));
         var refused = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/gu/approve", """{"version":1}""");
-        var inUseBefore = await CountAsync("assessment.standard_mcqs");
+        var inUseBefore = await CountAsync("assessment.standard_mcqs", "language_id = 3");
         await TestDatabase.ExecuteAsync("update assessment.mcq_archive set archived_at = now()");
         var approved = await Send(HttpMethod.Post, $"/standard-mcqs/sets/{id}/texts/gu/approve", """{"version":1}""");
 

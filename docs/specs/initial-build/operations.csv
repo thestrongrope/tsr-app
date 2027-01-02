@@ -308,6 +308,8 @@ POST,/standard-mcqs/sets/{id}/texts/{language}/withdraw,assessment,create,built
 GET,/standard-mcqs/sets/{id}/texts/{language}/history,assessment,create,built
 POST,/standard-mcqs/paste,assessment,create,built
 GET,/standard-mcqs/reviewers,assessment,create,built
+GET,/standard-mcqs/terms,assessment,create,built
+PUT,/standard-mcqs/terms,assessment,create,built
 POST,/standard-mcqs/assign,assessment,create,built
 GET,/me/mcq-reviews,assessment,create,built
 GET,/admin/teachers,classes,create,built

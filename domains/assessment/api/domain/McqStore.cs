@@ -21,6 +21,7 @@ internal static class McqStore
 {
     public const string Draft = "draft";
     public const string InUse = "in_use";
+    public const string LookAgain = "look_again";
 
     /// <summary>Tells lists and search that the standard MCQs of these levels in one language changed, one event for each level.</summary>
     public static async Task AnnounceAsync(DbTx tx, McqLanguage language, IEnumerable<int> levels, TimeProvider clock, CancellationToken ct)
@@ -44,6 +45,36 @@ internal static class McqStore
         """,
         row => row.Text("Code"),
         ct)).Count > 0;
+
+    /// <summary>The words classes have for this code and language now; null when they have none. The headings are those of the lowest level.</summary>
+    public static async Task<McqContent?> InUseAsync(DbTx tx, string code, McqLanguage language, CancellationToken ct)
+    {
+        var headings = await tx.ListAsync(
+            $"""
+            select topic::text as "Topic", subject::text as "Subject", lesson::text as "Lesson", name::text as "Name" from assessment.standard_mcqs
+            where code = {code}::citext and language_id = {language.LanguageId} and deleted_at is null
+            order by level_id, id limit 1
+            """,
+            row => new McqContent(row.TextOrNull("Topic"), row.TextOrNull("Subject"), row.TextOrNull("Lesson"), row.TextOrNull("Name"), []),
+            ct);
+        if (headings.Count == 0)
+        {
+            return null;
+        }
+
+        var questions = await tx.ListAsync(
+            $"""
+            select question::text as "Question", answer::text as "Answer", option1::text as "Option1", option2::text as "Option2", option3::text as "Option3",
+                   reason_option1::text as "Reason1", reason_option2::text as "Reason2", reason_option3::text as "Reason3"
+            from assessment.standard_mcq_questions where mcq_code = {code}::citext and deleted_at is null
+            order by id
+            """,
+            row => new McqQuestion(
+                row.TextOrNull("Question"), row.TextOrNull("Answer"), row.TextOrNull("Option1"), row.TextOrNull("Option2"), row.TextOrNull("Option3"),
+                row.TextOrNull("Reason1"), row.TextOrNull("Reason2"), row.TextOrNull("Reason3")),
+            ct);
+        return (headings[0] with { Questions = questions }).Cleaned();
+    }
 
     public static IResult NotFound() => Problem.Detail(StatusCodes.Status404NotFound, "Standard MCQ not found");
 

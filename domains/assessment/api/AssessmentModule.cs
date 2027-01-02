@@ -54,6 +54,7 @@ using Tsr.Assessment.Api.Features.QuizSubmit;
 using Tsr.Assessment.Api.Features.StandardMcqAssign;
 using Tsr.Assessment.Api.Features.StandardMcqReviewers;
 using Tsr.Assessment.Api.Features.StandardMcqSets;
+using Tsr.Assessment.Api.Features.StandardMcqTerms;
 using Tsr.Assessment.Api.Features.StandardMcqSet;
 using Tsr.Assessment.Api.Features.StandardMcqSetCreate;
 using Tsr.Assessment.Api.Features.StandardMcqTextSave;
@@ -154,6 +155,7 @@ public static class AssessmentModule
         routes.MapStandardMcqSheetGone();
         routes.MapStandardMcqAssign();
         routes.MapStandardMcqReviewers();
+        routes.MapStandardMcqTerms();
         routes.MapMyMcqReviews();
         routes.MapAdminCompetitions();
         routes.MapAdminCompetition();

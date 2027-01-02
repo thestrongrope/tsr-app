@@ -10,13 +10,13 @@ using Tsr.Shared.Api;
 namespace Tsr.Assessment.Api.Features.StandardMcqSet;
 
 // Slice: GET /standard-mcqs/sets/{id} -> one lesson with its texts (English, Roman Urdu, Gujarati; only those written). Contract: spec/api.yaml.
-// inUse: classes are offered the text, which may be an older wording than the draft shown.
+// inUse: classes are offered the text, which may be an older wording than the draft shown. faults: what keeps a translation out of use (domain/McqCheck.cs).
 // Order: standard-mcqs:update or standard-mcqs:review (401, 403), the lesson (404 "Standard MCQ not found"). A reviewer gets the English text and the languages assigned to them, and 404 for a lesson of which nothing is. Reads only.
 
 internal static class StandardMcqSetSlice
 {
     internal sealed record Text(
-        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version, bool InUse);
+        string Language, string Code, string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version, bool InUse, IReadOnlyList<string> Faults);
 
     internal sealed record Body(int Id, string Code, int[] Levels, IReadOnlyList<Text> Texts);
 
@@ -49,11 +49,15 @@ internal static class StandardMcqSetSlice
         }
 
         var texts = new List<Text>();
-        foreach (var t in (await McqStore.TextsAsync(tx, setId, ct)).Where(t => assigned is null || t.Language == McqLanguage.English || assigned.Contains(t.Language)))
+        var all = await McqStore.TextsAsync(tx, setId, ct);
+        var english = all.SingleOrDefault(t => t.Language == McqLanguage.English);
+        foreach (var t in all.Where(t => assigned is null || t.Language == McqLanguage.English || assigned.Contains(t.Language)))
         {
-            var inUse = await McqStore.IsInUseAsync(tx, t.Code, McqLanguage.Of(t.Language)!, ct);
+            var language = McqLanguage.Of(t.Language)!;
+            var inUse = await McqStore.IsInUseAsync(tx, t.Code, language, ct);
+            var faults = language.Id == McqLanguage.English ? [] : McqCheck.Faults(english, t.Content, await McqTerms.LoadAsync(tx, language, ct));
             var words = t.Content;
-            texts.Add(new Text(t.Language, t.Code, words.Topic!, words.Subject!, words.Lesson!, words.Name!, words.Questions!, t.State, t.Version, inUse));
+            texts.Add(new Text(t.Language, t.Code, words.Topic!, words.Subject!, words.Lesson!, words.Name!, words.Questions!, t.State, t.Version, inUse, faults));
         }
 
         return Results.Json(new Body(set.Id, set.Code, set.Levels, texts), AssessmentJson.Answers.StandardMcqSet);
