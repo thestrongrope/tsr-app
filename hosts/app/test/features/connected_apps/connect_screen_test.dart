@@ -176,6 +176,59 @@ void main() {
     });
   }
 
+  testWidgets('TC-REP-R204-02 the MCQ box is offered unticked, and only a '
+      'ticked box sends the consent', (tester) async {
+    const label =
+        'Also let it save draft translations of MCQs. A person approves each '
+        'one in TSR before a class gets it.';
+    repository.offersMcqs = true;
+    await onAPhone(tester);
+    await pump(tester);
+
+    final box = tester.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, label),
+    );
+    expect(box.value, isFalse);
+
+    await tester.tap(find.text(label));
+    await tester.pump();
+    await tester.tap(button('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(repository.posted, ['allow req1 with mcqs']);
+  });
+
+  const forTranslator =
+      'Claude Code wants to connect to TSR as you. It can read the standard '
+      'MCQs you may translate. If you are later allowed to open reports, it can '
+      'read those too. What it reads goes to the company behind that app. TSR '
+      'keeps what was asked, not the answers. It cannot send messages.';
+
+  testWidgets(
+    'TC-REP-R207-02 a person who may not open reports is told the app '
+    'reads the MCQs they may translate',
+    (tester) async {
+      repository
+        ..offersMcqs = true
+        ..mayOpenReports = false;
+      await onAPhone(tester);
+      await pump(tester);
+
+      expect(words(forTranslator), findsOneWidget);
+      expect(words(binding), findsNothing);
+    },
+  );
+
+  testWidgets('TC-REP-R207-02 a person who may open reports is told the same '
+      'as before', (tester) async {
+    repository.offersMcqs = true;
+    await onAPhone(tester);
+    await pump(tester);
+
+    expect(words(binding), findsOneWidget);
+    expect(words(forTranslator), findsNothing);
+  });
+
   testWidgets('TC-REP-R203-02 where feedback is not offered there is no box', (
     tester,
   ) async {

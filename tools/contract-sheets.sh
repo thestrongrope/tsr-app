@@ -4,10 +4,10 @@
 #   test    the new API on the synthetic TEST stack (TSR_STACK=n picks lane n; tools/test-stack.sh up); never the dev stack (real data)
 #   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; the quiz_reset migration is read from the tsr-account checkout, TSR_ACCOUNT_DIR)
 #   --prepare  load the fixtures, mint the tokens and stop
-# Loads ONLY this lane's members (tokens 923001 to 923008: db/synthetic/sheets-fixtures.sql, tools/parity-php/sheets-fixtures.sql) and writes <vars folder>/sheets.vars (auth_sheets_<alias>=Bearer ...).
+# Loads ONLY this lane's members (tokens 923001 to 923009: db/synthetic/sheets-fixtures.sql, tools/parity-php/sheets-fixtures.sql) and writes <vars folder>/sheets.vars (auth_sheets_<alias>=Bearer ...).
 # Neither side has Google credentials and no request goes to Google: PHP answers "not configured" from its own code and the new API likewise.
 # Hurl runs files in parallel and the advisory locks are global: every case that reaches a lock sits in ONE file per lock (standard-mcq-sets-new-api.hurl: 5001; admin-quiz-locked.hurl: 5002);
-# the other files only test refusals that happen before any lock.
+# the other files only test refusals that happen before any lock, and standard-mcq-review-new-api.hurl runs on its own.
 # quiz-info-new-api.hurl (GET /quiz/info, public) runs on its own after the batch (a request tries lock 5002).
 # Files named *-new-api.hurl hold what only the new API answers; they run on the new API only. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
@@ -40,6 +40,7 @@ MEMBERS=(
   "quizreset=sh.923006@example.invalid"
   "reset=sh.923007@example.invalid"
   "revoked=sh.923008@example.invalid"
+  "reviewer=sh.923009@example.invalid"
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
@@ -85,7 +86,14 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+# The review file (new API only) reaches the standard MCQ lock too, so it runs alone, after the parallel batch.
+REVIEW=domains/assessment/spec/tests/standard-mcq-review-new-api.hurl
+BATCH=()
+for f in "${FILES[@]}"; do [ "$f" = "$REVIEW" ] || BATCH+=("$f"); done
+hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${BATCH[@]}"
+if [ "$SIDE" = test ]; then
+  hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "$REVIEW"
+fi
 # GET /quiz/info tries the quiz admin lock for a request, so its file (new API only) runs alone, after the parallel batch.
 if [ "$SIDE" = test ]; then
   hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" domains/assessment/spec/tests/quiz-info-new-api.hurl

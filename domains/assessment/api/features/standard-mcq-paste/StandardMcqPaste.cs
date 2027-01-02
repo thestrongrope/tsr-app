@@ -99,21 +99,24 @@ internal static class StandardMcqPasteSlice
     {
         var tail = McqLanguage.TailOf(lesson.Code);
         var set = paste.Save ? await McqStore.LockSetByCodeAsync(tx, tail, ct) : await McqStore.FindSetByCodeAsync(tx, tail, ct);
-        var before = set is null ? null : (await McqStore.TextsAsync(tx, set.Id, ct)).SingleOrDefault(t => t.Language == paste.Language.Id);
+        var texts = set is null ? [] : await McqStore.TextsAsync(tx, set.Id, ct);
+        var before = texts.SingleOrDefault(t => t.Language == paste.Language.Id);
         if (paste.Save && paste.Versions.GetValueOrDefault(lesson.Code) != (before?.Version ?? 0))
         {
             return null;
         }
 
+        // A translation takes its topic and subject from the terms, so that is what is compared and saved.
+        var terms = await McqTerms.LoadAsync(tx, paste.Language, ct);
+        var text = terms.Apply(lesson.Content, texts.SingleOrDefault(t => t.Language == McqLanguage.English)?.Content);
         var addsLevel = set is not null && !set.Levels.Contains(paste.Level) ? McqLevels.NameOf(paste.Level) : null;
-        var same = before is not null && addsLevel is null && before.Content.SameAs(lesson.Content);
+        var same = before is not null && addsLevel is null && before.Content.SameAs(text);
         if (paste.Save && !same)
         {
-            await SaveAsync(tx, paste, set, before, lesson, ct);
+            await SaveAsync(tx, paste, set, before, lesson with { Content = text }, ct);
         }
 
         var change = same ? "same" : before is null ? "new" : "changed";
-        var text = lesson.Content;
         return new McqPasted(
             lesson.Code, text.Topic!, text.Subject!, text.Name!, text.Lesson!, text.Questions!.Count, change, before?.Version ?? 0, before?.Content.Questions!.Count, addsLevel);
     }

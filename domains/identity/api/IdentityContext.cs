@@ -208,6 +208,9 @@ internal sealed class AppConnection
 
     /// <summary>When they allowed it to read members' feedback and answer it; a consent of its own, beside <see cref="ChangesAllowedAt"/>.</summary>
     public DateTimeOffset? FeedbackAllowedAt { get; set; }
+
+    /// <summary>When they allowed it to save draft translations of MCQs; a consent of its own.</summary>
+    public DateTimeOffset? McqsAllowedAt { get; set; }
 }
 
 /// <summary>

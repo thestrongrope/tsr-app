@@ -9,8 +9,11 @@ internal sealed record SignInRequest(string App, string RedirectUri, string? Sta
 /// <summary>A request that was just taken for an answer: what is needed to send the person back.</summary>
 internal sealed record TakenRequest(string App, string RedirectUri, string? State);
 
+/// <summary>What the person ticked on the Allow page.</summary>
+internal sealed record Consents(bool Changes, bool Feedback, bool Mcqs);
+
 /// <summary>The connection an access key belongs to, and its member.</summary>
-internal sealed record LiveConnection(int Id, string App, int UserId, int Token, bool Changes, bool Feedback);
+internal sealed record LiveConnection(int Id, string App, int UserId, int Token, bool Changes, bool Feedback, bool Mcqs);
 
 /// <summary>A connection as the lists show it; <c>Person</c> is filled for the super admin's list only.</summary>
 internal sealed record ConnectionRow(int Id, string App, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, string? Person);
@@ -75,12 +78,13 @@ internal static class AppConnections
             ct)).FirstOrDefault();
 
     /// <summary>A new connection of the member with its one-time code, which carries over the request's return address and challenge.</summary>
-    public static async Task AddConnectionAsync(DbTx tx, int userId, string code, string requestKey, string app, bool changes, bool feedback, DateTimeOffset now, CancellationToken ct)
+    public static async Task AddConnectionAsync(DbTx tx, int userId, string code, string requestKey, string app, Consents consents, DateTimeOffset now, CancellationToken ct)
     {
         var id = await tx.ScalarAsync<int>(
             $"""
-            insert into identity.app_connections (user_id, app, created_at, changes_allowed_at, feedback_allowed_at)
-            values ({userId}, {app}, {now}, case when {changes} then {now}::timestamptz end, case when {feedback} then {now}::timestamptz end)
+            insert into identity.app_connections (user_id, app, created_at, changes_allowed_at, feedback_allowed_at, mcqs_allowed_at)
+            values ({userId}, {app}, {now}, case when {consents.Changes} then {now}::timestamptz end, case when {consents.Feedback} then {now}::timestamptz end,
+                    case when {consents.Mcqs} then {now}::timestamptz end)
             returning id as "Value"
             """,
             ct) ?? throw new InvalidOperationException("Insert returned no id");
@@ -154,14 +158,15 @@ internal static class AppConnections
     public static async Task<LiveConnection?> FindAsync(NpgsqlDataSource source, string access, DateTimeOffset now, CancellationToken ct) =>
         (await source.ListAsync(
             $"""
-            select c.id as "Id", c.app::text as "App", u.id as "UserId", u.token as "Token", c.changes_allowed_at is not null as "Changes", c.feedback_allowed_at is not null as "Feedback"
+            select c.id as "Id", c.app::text as "App", u.id as "UserId", u.token as "Token", c.changes_allowed_at is not null as "Changes", c.feedback_allowed_at is not null as "Feedback",
+                   c.mcqs_allowed_at is not null as "Mcqs"
             from identity.app_connection_keys k
             join identity.app_connections c on c.id = k.connection_id
             join identity.users u on u.id = c.user_id
             where k.key_hash = {ConnectorKeys.Hash(access)} and k.kind = 'access' and k.expires_at > {now}
               and c.ended_at is null and coalesce(c.last_used_at, c.created_at) > {now - IdleLife}
             """,
-            row => new LiveConnection(row.Int("Id"), row.Text("App"), row.Int("UserId"), row.Int("Token"), row.Bool("Changes"), row.Bool("Feedback")),
+            row => new LiveConnection(row.Int("Id"), row.Text("App"), row.Int("UserId"), row.Int("Token"), row.Bool("Changes"), row.Bool("Feedback"), row.Bool("Mcqs")),
             ct)).FirstOrDefault();
 
     /// <summary>Records the use, at most once a minute.</summary>

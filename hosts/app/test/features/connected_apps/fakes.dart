@@ -76,6 +76,12 @@ class FakeRepository implements ConnectedAppsRepository {
   /// Whether the Allow page is told that the app may be let read feedback.
   bool offersFeedback = false;
 
+  /// Whether the Allow page is told that the app may be let draft MCQ texts.
+  bool offersMcqs = false;
+
+  /// Whether the server says this person may open reports.
+  bool mayOpenReports = true;
+
   /// The pages of the list of changes, the first first.
   List<List<ConnectedChange>> changePages = [[]];
 
@@ -87,6 +93,8 @@ class FakeRepository implements ConnectedAppsRepository {
       app: 'Claude Code',
       changes: offersChanges,
       feedback: offersFeedback,
+      mcqs: offersMcqs,
+      reports: mayOpenReports,
     );
   }
 
@@ -102,8 +110,13 @@ class FakeRepository implements ConnectedAppsRepository {
     String id, {
     bool changes = false,
     bool feedback = false,
+    bool mcqs = false,
   }) {
-    final consents = [if (changes) 'changes', if (feedback) 'feedback'];
+    final consents = [
+      if (changes) 'changes',
+      if (feedback) 'feedback',
+      if (mcqs) 'mcqs',
+    ];
     return _post(
       consents.isEmpty
           ? 'allow $id'

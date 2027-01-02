@@ -58,20 +58,29 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   /// The box for feedback, which only the person ticks.
   bool _feedback = false;
 
-  /// [changes] and [feedback] are the consents, each sent only when the page
+  /// The box for MCQ drafts, which only the person ticks.
+  bool _mcqs = false;
+
+  /// [changes], [feedback] and [mcqs] are the consents, each sent only when the page
   /// offered it.
   Future<void> _answer(
     String id, {
     required bool allow,
     bool changes = false,
     bool feedback = false,
+    bool mcqs = false,
   }) async {
     if (_posting) return;
     setState(() => _posting = true);
     try {
       final repository = ref.read(connectedAppsRepositoryProvider);
       final redirect = allow
-          ? await repository.allow(id, changes: changes, feedback: feedback)
+          ? await repository.allow(
+              id,
+              changes: changes,
+              feedback: feedback,
+              mcqs: mcqs,
+            )
           : await repository.refuse(id);
       if (!mounted) return;
       final opened = await _goBack(redirect);
@@ -150,6 +159,18 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final text = Theme.of(context).textTheme;
     // The box below sends messages, so the page must not deny that it can.
     final noMessages = request.feedback ? '' : ' It cannot send messages.';
+    final reads = !request.reports
+        ? ' It can read the standard MCQs you may translate. If you are later '
+              'allowed to open reports, it can read those too. What it reads '
+              'goes to the company behind that app. TSR keeps what was asked, '
+              'not the answers.'
+        : ' It can read the reports you may open, and look up people and '
+              'classes you may see: names, contact details, attendance, MCQ '
+              'results, recitation and who came to team meetings, children '
+              'too. It can also read your own history of reports, with what '
+              'you searched for. What it reads goes to the company behind that '
+              'app. It can also save queries for you, which only you see; TSR '
+              'keeps what was asked, not the answers.';
     return ListView(
       padding: const EdgeInsets.all(AppTheme.spacingLG),
       children: [
@@ -161,16 +182,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               TextSpan(
-                text:
-                    ' wants to connect to TSR as you. It can read the reports '
-                    'you may open, and look up people and classes you may see: '
-                    'names, contact details, attendance, MCQ results, '
-                    'recitation and who came to team meetings, children too. '
-                    'It can also read your own history of '
-                    'reports, with what you searched for. What it reads goes to the company '
-                    'behind that app. It can also save queries for you, which only '
-                    'you see; TSR keeps what was '
-                    'asked, not the answers.$noMessages',
+                text: ' wants to connect to TSR as you.$reads$noMessages',
               ),
             ],
           ),
@@ -199,6 +211,21 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               "a member's request. That member gets a message each time.",
             ),
             subtitle: const Text('Without this it cannot send messages.'),
+          ),
+        ],
+        if (request.mcqs) ...[
+          const SizedBox(height: AppTheme.spacingLG),
+          CheckboxListTile(
+            value: _mcqs,
+            onChanged: _posting
+                ? null
+                : (v) => setState(() => _mcqs = v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Also let it save draft translations of MCQs. A person approves '
+              'each one in TSR before a class gets it.',
+            ),
           ),
         ],
         const SizedBox(height: AppTheme.spacingLG),
@@ -231,6 +258,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   allow: true,
                   changes: request.changes,
                   feedback: request.feedback && _feedback,
+                  mcqs: request.mcqs && _mcqs,
                 ),
           child: const Text('Allow'),
         ),

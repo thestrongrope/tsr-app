@@ -25,6 +25,7 @@ import 'widgets/store_links_card.dart';
 import 'widgets/latest_videos.dart';
 import 'widgets/latest_articles.dart';
 import 'widgets/my_classes_widget.dart';
+import '../../admin/providers/standard_mcqs_provider.dart';
 import 'widgets/pending_forms_reminder.dart';
 import 'widgets/teaching_shortcuts.dart';
 import 'widgets/this_week_card.dart';
@@ -100,6 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
 
       // The reminder asks again; a failure of it shows nothing (HOME-R10).
       ref.invalidate(pendingFormsProvider);
+      ref.invalidate(myMcqReviewsProvider);
       ref.invalidate(videoGuidesProvider);
 
       if (!mounted) return;
@@ -196,8 +198,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RefreshableMixin {
                             const JumpBackInCard(),
                             const TeachingShortcuts(),
                             const SizedBox(height: 24),
+                            const PendingFormsReminder(),
                             if (showMyClasses) ...[
-                              const PendingFormsReminder(),
                               const MyClassesWidget(),
                               const SizedBox(height: 24),
                             ],

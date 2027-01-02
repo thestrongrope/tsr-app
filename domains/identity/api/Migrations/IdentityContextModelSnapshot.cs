@@ -161,6 +161,10 @@ namespace Tsr.Identity.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_used_at");
 
+                    b.Property<DateTimeOffset?>("McqsAllowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mcqs_allowed_at");
+
                     b.Property<DateTimeOffset?>("StudentsAllowedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("students_allowed_at");

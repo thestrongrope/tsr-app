@@ -38,6 +38,7 @@ extension ManageCapabilities on Capabilities {
   bool get canUpdateSyllabus => payload?.canUpdateSyllabus ?? false;
   bool get canManageGuides => payload?.canManageGuides ?? false;
   bool get canUpdateStandardMcqs => payload?.canUpdateStandardMcqs ?? false;
+  bool get canReviewStandardMcqs => payload?.canReviewStandardMcqs ?? false;
   bool get canCopyMcqs => payload?.canCopyMcqs ?? false;
   bool get canAdminQuiz => payload?.canAdminQuiz ?? false;
   bool get canManagePermissions => payload?.canManagePermissions ?? false;

@@ -11,7 +11,7 @@ internal sealed record McqUpdated(int LanguageId, int LevelId, int Quizzes);
 internal sealed record McqSet(int Id, string Code, int[] Levels, int SortOrder);
 
 /// <summary>A lesson's text in one language, as stored.</summary>
-internal sealed record McqStored(string Language, string Code, McqContent Content, string State, int Version);
+internal sealed record McqStored(string Language, string Code, McqContent Content, string State, int Version, bool ByAi);
 
 /// <summary>What the history keeps: the text before a save or an approval.</summary>
 internal sealed record McqBefore(string Topic, string Subject, string Lesson, string Name, IReadOnlyList<McqQuestion> Questions, string State, int Version);
@@ -21,6 +21,7 @@ internal static class McqStore
 {
     public const string Draft = "draft";
     public const string InUse = "in_use";
+    public const string LookAgain = "look_again";
 
     /// <summary>Tells lists and search that the standard MCQs of these levels in one language changed, one event for each level.</summary>
     public static async Task AnnounceAsync(DbTx tx, McqLanguage language, IEnumerable<int> levels, TimeProvider clock, CancellationToken ct)
@@ -44,6 +45,36 @@ internal static class McqStore
         """,
         row => row.Text("Code"),
         ct)).Count > 0;
+
+    /// <summary>The words classes have for this code and language now; null when they have none. The headings are those of the lowest level.</summary>
+    public static async Task<McqContent?> InUseAsync(DbTx tx, string code, McqLanguage language, CancellationToken ct)
+    {
+        var headings = await tx.ListAsync(
+            $"""
+            select topic::text as "Topic", subject::text as "Subject", lesson::text as "Lesson", name::text as "Name" from assessment.standard_mcqs
+            where code = {code}::citext and language_id = {language.LanguageId} and deleted_at is null
+            order by level_id, id limit 1
+            """,
+            row => new McqContent(row.TextOrNull("Topic"), row.TextOrNull("Subject"), row.TextOrNull("Lesson"), row.TextOrNull("Name"), []),
+            ct);
+        if (headings.Count == 0)
+        {
+            return null;
+        }
+
+        var questions = await tx.ListAsync(
+            $"""
+            select question::text as "Question", answer::text as "Answer", option1::text as "Option1", option2::text as "Option2", option3::text as "Option3",
+                   reason_option1::text as "Reason1", reason_option2::text as "Reason2", reason_option3::text as "Reason3"
+            from assessment.standard_mcq_questions where mcq_code = {code}::citext and deleted_at is null
+            order by id
+            """,
+            row => new McqQuestion(
+                row.TextOrNull("Question"), row.TextOrNull("Answer"), row.TextOrNull("Option1"), row.TextOrNull("Option2"), row.TextOrNull("Option3"),
+                row.TextOrNull("Reason1"), row.TextOrNull("Reason2"), row.TextOrNull("Reason3")),
+            ct);
+        return (headings[0] with { Questions = questions }).Cleaned();
+    }
 
     public static IResult NotFound() => Problem.Detail(StatusCodes.Status404NotFound, "Standard MCQ not found");
 
@@ -87,7 +118,7 @@ internal static class McqStore
     public static Task<List<McqStored>> TextsAsync(DbTx tx, int setId, CancellationToken ct) => tx.ListAsync(
         $"""
         select language::text as "Language", code::text as "Code", topic::text as "Topic", subject::text as "Subject", lesson::text as "Lesson", name::text as "Name",
-               questions::text as "Questions", state::text as "State", version as "Version"
+               questions::text as "Questions", state::text as "State", version as "Version", by_ai as "ByAi"
         from assessment.mcq_texts where set_id = {setId}
         order by array_position(array['en', 'ur', 'gu'], language::text)
         """,
@@ -101,14 +132,18 @@ internal static class McqStore
                 row.Text("Name"),
                 JsonSerializer.Deserialize(row.Text("Questions"), AssessmentJson.Answers.IReadOnlyListMcqQuestion)).Cleaned(),
             row.Text("State"),
-            row.Int("Version")),
+            row.Int("Version"),
+            row.Bool("ByAi")),
         ct);
 
-    /// <summary>Saves a draft of one language with the text before in the history, and returns its new version. The set's row is locked by the caller.</summary>
+    /// <summary>
+    /// Saves a draft of one language with the text before in the history, and returns its new version. The set's row is locked by the caller.
+    /// <paramref name="app"/> is the AI app that drafted it, null for a person.
+    /// </summary>
     public static async Task<int> SaveDraftAsync(
-        DbTx tx, McqSet set, McqLanguage language, McqStored? before, McqContent text, int token, DateTimeOffset at, CancellationToken ct)
+        DbTx tx, McqSet set, McqLanguage language, McqStored? before, McqContent text, int token, DateTimeOffset at, CancellationToken ct, string? app = null)
     {
-        await HistoryAsync(tx, set.Id, language.Id, "saved", before, token, at, ct);
+        await HistoryAsync(tx, set.Id, language.Id, app is null ? "saved" : "drafted:" + app, before, token, at, ct);
         var code = before?.Code ?? language.CodeOf(set.Code);
         var version = (before?.Version ?? 0) + 1;
         var questions = JsonSerializer.Serialize(text.Questions!, AssessmentJson.Answers.IReadOnlyListMcqQuestion);
@@ -116,7 +151,7 @@ internal static class McqStore
         await tx.ExecuteAsync(
             $"""
             insert into assessment.mcq_texts (set_id, language, code, topic, subject, lesson, name, questions, state, version, by_ai, english_version)
-            values ({set.Id}, {language.Id}, {code}::citext, {text.Topic}, {text.Subject}, {text.Lesson}, {text.Name}, {questions}::jsonb, {Draft}, {version}, false,
+            values ({set.Id}, {language.Id}, {code}::citext, {text.Topic}, {text.Subject}, {text.Lesson}, {text.Name}, {questions}::jsonb, {Draft}, {version}, {app is not null},
                     (select version from assessment.mcq_texts where {translation} and set_id = {set.Id} and language = {McqLanguage.English}::citext))
             on conflict (set_id, language) do update set topic = excluded.topic, subject = excluded.subject, lesson = excluded.lesson, name = excluded.name,
                     questions = excluded.questions, state = excluded.state, version = excluded.version, by_ai = excluded.by_ai, english_version = excluded.english_version

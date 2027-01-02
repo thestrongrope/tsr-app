@@ -524,6 +524,39 @@ namespace Tsr.Assessment.Api.Migrations
                     b.ToTable("mcq_archive", "assessment");
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.McqAssignmentRow", b =>
+                {
+                    b.Property<int>("SetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("set_id");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("citext")
+                        .HasColumnName("language");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<int>("AssignedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<int>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("SetId", "Language");
+
+                    b.HasIndex("Token")
+                        .HasDatabaseName("idx_mcq_assignments_token");
+
+                    b.ToTable("mcq_assignments", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("mcq_assignments_language", "language in ('ur', 'gu')");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.McqSetRow", b =>
                 {
                     b.Property<int>("Id")
@@ -554,6 +587,43 @@ namespace Tsr.Assessment.Api.Migrations
                         .HasDatabaseName("mcq_sets_code_tail");
 
                     b.ToTable("mcq_sets", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqTermRow", b =>
+                {
+                    b.Property<string>("Language")
+                        .HasColumnType("citext")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Kind")
+                        .HasColumnType("citext")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("English")
+                        .HasColumnType("citext")
+                        .HasColumnName("english");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("text");
+
+                    b.HasKey("Language", "Kind", "English");
+
+                    b.ToTable("mcq_terms", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("mcq_terms_kind", "kind in ('topic', 'subject', 'word')");
+
+                            t.HasCheckConstraint("mcq_terms_language", "language in ('ur', 'gu')");
+                        });
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.McqTextHistoryRow", b =>
@@ -1418,6 +1488,15 @@ namespace Tsr.Assessment.Api.Migrations
                         .WithMany()
                         .HasForeignKey("Covers")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqAssignmentRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.McqSetRow", null)
+                        .WithMany()
+                        .HasForeignKey("SetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Tsr.Assessment.Api.McqTextHistoryRow", b =>

@@ -77,6 +77,10 @@ class AppConstants {
   static String adminParentLinkEndpoint(int id) => '/admin/parent-links/$id';
   static const String standardMcqSetsEndpoint = '/standard-mcqs/sets';
   static const String standardMcqPasteEndpoint = '/standard-mcqs/paste';
+  static const String standardMcqAssignEndpoint = '/standard-mcqs/assign';
+  static const String standardMcqReviewersEndpoint = '/standard-mcqs/reviewers';
+  static const String standardMcqTermsEndpoint = '/standard-mcqs/terms';
+  static const String myMcqReviewsEndpoint = '/me/mcq-reviews';
   // Quiz admin (#673): Grand and Mega.
   static const String quizAdminEndpoint = '/admin/quiz';
   static const String quizAdminRefreshEndpoint = '/admin/quiz/settings/refresh';

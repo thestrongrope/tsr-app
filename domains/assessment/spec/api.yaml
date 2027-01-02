@@ -221,7 +221,7 @@ paths:
       operationId: standardMcqSets
       summary: The lessons of the MCQ page, with the state of each language
       description: |
-        Permission standard-mcqs:update (401, 403). q matches the code, headings, names and question texts of any language. Headings are those of the English text, else Roman Urdu, else Gujarati. Slice: features/standard-mcq-sets/StandardMcqSets.cs.
+        Permission standard-mcqs:update (401; 403, or 404 for a reviewer). state (missing, draft, look_again, in_use) is that of the text in language and needs it; assignee is the member number of who has it to check, in language or in any. q matches the code, headings, names and question texts of any language. Headings are those of the English text, else Roman Urdu, else Gujarati. Slice: features/standard-mcq-sets/StandardMcqSets.cs.
       security:
         - memberToken: []
       parameters:
@@ -229,9 +229,12 @@ paths:
         - {name: topic, in: query, required: false, schema: {type: string}}
         - {name: subject, in: query, required: false, schema: {type: string}}
         - {name: q, in: query, required: false, schema: {type: string}}
+        - {name: language, in: query, required: false, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string}}
+        - {name: assignee, in: query, required: false, schema: {type: string}}
       responses:
         "200":
-          description: "{levels: [{id, name}], books: [{topic, subject}], sets: [{id, code, levels: [id], topic, subject, lesson, name, questionCount, en, ur, gu}]} (en, ur, gu: draft, in_use, look_again or null)"
+          description: "{levels: [{id, name}], books: [{topic, subject}], sets: [{id, code, levels: [id], topic, subject, lesson, name, questionCount, en, ur, gu, urAssignee, guAssignee}]} (en, ur, gu: draft, in_use, look_again or null; an assignee: {token, name} or null)"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
     post:
@@ -268,14 +271,14 @@ paths:
       operationId: standardMcqSet
       summary: One lesson with its texts
       description: |
-        Permission standard-mcqs:update (401, 403). Slice: features/standard-mcq-set/StandardMcqSet.cs.
+        Permission standard-mcqs:update or standard-mcqs:review (401, 403). A reviewer gets the English text and the languages assigned to them, and 404 for a lesson of which nothing is. Slice: features/standard-mcq-set/StandardMcqSet.cs.
       security:
         - memberToken: []
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{id, code, levels, texts: [{language: en|ur|gu, code, topic, subject, lesson, name, questions, state, version, inUse: classes are offered it, maybe in an older wording}]}"
+          description: "{id, code, levels, texts: [{language: en|ur|gu, code, topic, subject, lesson, name, questions, state, version, inUse: classes are offered it, maybe in an older wording, faults: what keeps a translation out of use}]}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
@@ -284,7 +287,7 @@ paths:
       operationId: standardMcqTextSave
       summary: Save a draft of one language
       description: |
-        Permission standard-mcqs:update (401, 403). version is the one the text was read with, 0 for a language not written yet; another one is 409. Changes nothing a class sees. Slice: features/standard-mcq-text-save/StandardMcqTextSave.cs.
+        Permission standard-mcqs:update, or standard-mcqs:review for an MCQ and language assigned to the caller (401, 403; anything else is 404 for a reviewer). version is the one the text was read with, 0 for a language not written yet; another one is 409. A translation's topic and subject are the terms' names of the English ones, whatever is sent. Changes nothing a class sees. Slice: features/standard-mcq-text-save/StandardMcqTextSave.cs.
       security:
         - memberToken: []
       parameters:
@@ -346,7 +349,7 @@ paths:
       operationId: standardMcqTextApprove
       summary: Put a text in use
       description: |
-        Permission standard-mcqs:update (401, 403). A text needs at least one question and every question its right answer (422; a draft may still lack them). A code an old Gujarati MCQ in the archive still has, while that one is not archived, is 409 "An older Gujarati MCQ has this code. It can be put in use when the older ones are archived." Deleted rows of the tables in use are left as they are. Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
+        Permission standard-mcqs:update, or standard-mcqs:review for an MCQ and language assigned to the caller (401, 403; anything else is 404 for a reviewer). A text needs at least one question and every question its right answer (422; a draft may still lack them). A translation also needs, where the lesson has an English text: that text in use, as many questions, the same other answers and reasons filled, every Arabic passage of a question field in the same field, and an agreed name for the topic and subject (422, the first fault). English with other words than classes have marks its translations in use look_again. A code an old Gujarati MCQ in the archive still has, while that one is not archived, is 409 "An older Gujarati MCQ has this code. It can be put in use when the older ones are archived." Deleted rows of the tables in use are left as they are. Copies the text into the standard MCQs of each level of the lesson, under the update lock (409 while it is held, or when the version is not the one read). Slice: features/standard-mcq-text-approve/StandardMcqTextApprove.cs.
       security:
         - memberToken: []
       parameters:
@@ -374,7 +377,7 @@ paths:
       operationId: standardMcqTextHistory
       summary: Who saved and approved a text, with the text before
       description: |
-        Permission standard-mcqs:update (401, 403). Newest first, at most 100. Slice: features/standard-mcq-text-history/StandardMcqTextHistory.cs.
+        Permission standard-mcqs:update, or standard-mcqs:review for an MCQ and language assigned to the caller (401, 403; anything else is 404 for a reviewer). Newest first, at most 100. Slice: features/standard-mcq-text-history/StandardMcqTextHistory.cs.
       security:
         - memberToken: []
       parameters:
@@ -382,7 +385,7 @@ paths:
         - {name: language, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{history: [{at, by, action: "saved|approved|withdrawn|level:<name>", before: {topic, subject, lesson, name, questions, state, version} or null}]}"
+          description: "{history: [{at, by, action: "saved|approved|withdrawn|renamed|level:<name>", before: {topic, subject, lesson, name, questions, state, version} or null}]}"
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
@@ -417,6 +420,103 @@ paths:
         "409": {$ref: "#/components/responses/Problem"}
         "413": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/reviewers:
+    get:
+      operationId: standardMcqReviewers
+      summary: Who an MCQ can be assigned to
+      description: |
+        Permission standard-mcqs:update (401; 403, or 404 for a reviewer). Every holder of standard-mcqs:review, by role or by name, sorted by name. Slice: features/standard-mcq-reviewers/StandardMcqReviewers.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: "{reviewers: [{token, name}]}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/terms:
+    get:
+      operationId: standardMcqTerms
+      summary: The agreed names of one language
+      description: |
+        Permission standard-mcqs:update or standard-mcqs:review (401, 403). Slice: features/standard-mcq-terms/StandardMcqTerms.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: language, in: query, required: true, schema: {type: string, enum: [ur, gu]}}
+      responses:
+        "200":
+          description: "{terms: [{kind: topic|subject|word, english, text}]}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+    put:
+      operationId: standardMcqTermSave
+      summary: Set one agreed name
+      description: |
+        Permission standard-mcqs:update (401; 403, or 404 for a reviewer). An empty text removes a word; a topic or subject needs one. A changed topic or subject name is written at once to the translations of that language, also in use; class copies keep theirs. Under the update lock (409). Slice: features/standard-mcq-terms/StandardMcqTerms.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language, kind, english, text]
+              properties:
+                language: {type: string, enum: [ur, gu]}
+                kind: {type: string, enum: [topic, subject, word]}
+                english: {type: string}
+                text: {type: string}
+      responses:
+        "200":
+          description: "{}"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /standard-mcqs/assign:
+    post:
+      operationId: standardMcqAssign
+      summary: Give the translations of some MCQs to a reviewer, or take them back
+      description: |
+        Permission standard-mcqs:update (401; 403, or 404 for a reviewer). token null takes them back. At most 500 ids (422); a holder of standard-mcqs:review only (422). The same person again changes nothing. A call that gives at least one sends the reviewer one alert that opens /standard-mcqs/reviews. Slice: features/standard-mcq-assign/StandardMcqAssign.cs.
+      security:
+        - memberToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language, ids]
+              properties:
+                language: {type: string, enum: [ur, gu]}
+                ids: {type: array, maxItems: 500, items: {type: integer}}
+                token: {type: [integer, "null"]}
+      responses:
+        "200":
+          description: "{assigned}: how many changed"
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+  /me/mcq-reviews:
+    get:
+      operationId: myMcqReviews
+      summary: The MCQs assigned to me that still want me
+      description: |
+        Any member; empty without standard-mcqs:review. state is draft or look_again (to be checked, counted in toCheck) or missing (waits for a draft, counted in toDraft). Slice: features/my-mcq-reviews/MyMcqReviews.cs.
+      security:
+        - memberToken: []
+      responses:
+        "200":
+          description: "{toCheck, toDraft, items: [{setId, language, code, subject, lesson, name, state}]}"
+        "401": {$ref: "#/components/responses/Problem"}
   /quiz/info:
     get:
       operationId: quizInfo

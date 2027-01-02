@@ -16,9 +16,13 @@ import 'mcq_words.dart';
 /// One lesson in its languages: side by side on a wide window, else one at a
 /// time under the English.
 class McqLessonView extends ConsumerStatefulWidget {
-  const McqLessonView({super.key, required this.id});
+  const McqLessonView({super.key, required this.id, this.only});
 
   final int id;
+
+  /// A reviewer's view: this translation under the English, which they read
+  /// and do not change.
+  final McqLanguage? only;
 
   @override
   ConsumerState<McqLessonView> createState() => _McqLessonViewState();
@@ -35,6 +39,7 @@ class _McqLessonViewState extends ConsumerState<McqLessonView> {
   void _reload() {
     ref.invalidate(mcqSetProvider(widget.id));
     ref.invalidate(mcqPageProvider);
+    ref.invalidate(myMcqReviewsProvider);
   }
 
   /// Runs one change of what classes are offered, says how it went and reads
@@ -121,44 +126,51 @@ class _McqLessonViewState extends ConsumerState<McqLessonView> {
         ),
         if (text != null && text.inUse && text.state != 'in_use')
           const Text('An older wording is still in use.'),
+        if (text?.byAi ?? false) const Text('Drafted by AI'),
         for (final heading in headings)
           if (heading.isNotEmpty) McqWords(heading),
-        Wrap(
-          spacing: 4,
-          children: [
-            TextButton(
-              key: Key('mcq-edit-${language.id}'),
-              onPressed: () => _edit(set, language),
-              child: Text(text == null ? 'Write' : 'Edit'),
-            ),
-            if (text != null && text.state != 'in_use')
-              FilledButton(
-                key: Key('mcq-approve-${language.id}'),
-                onPressed: _changing ? null : () => _approve(text),
-                child: const Text('Put in use'),
-              ),
-            if (text != null && text.inUse)
-              OutlinedButton(
-                key: Key('mcq-withdraw-${language.id}'),
-                onPressed: _changing ? null : () => _withdraw(text),
-                child: const Text('Take out of use'),
-              ),
-            if (text != null)
-              TextButton(
-                key: Key('mcq-history-${language.id}'),
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        McqHistoryScreen(setId: set.id, language: language),
-                  ),
-                ),
-                child: const Text('History'),
-              ),
-          ],
-        ),
+        for (final fault in text?.faults ?? const <String>[])
+          Text(fault, style: TextStyle(color: theme.colorScheme.error)),
+        if (widget.only == null || language != McqLanguage.english)
+          _actions(set, language, text),
       ],
     );
   }
+
+  Widget _actions(McqSet set, McqLanguage language, McqText? text) => Wrap(
+    spacing: 4,
+    children: [
+      TextButton(
+        key: Key('mcq-edit-${language.id}'),
+        onPressed: () => _edit(set, language),
+        child: Text(text == null ? 'Write' : 'Edit'),
+      ),
+      if (text != null && text.state != 'in_use')
+        FilledButton(
+          key: Key('mcq-approve-${language.id}'),
+          onPressed: _changing ? null : () => _approve(text),
+          child: const Text('Put in use'),
+        ),
+      // Taking out of use is an editor's: the server refuses a reviewer.
+      if (widget.only == null && text != null && text.inUse)
+        OutlinedButton(
+          key: Key('mcq-withdraw-${language.id}'),
+          onPressed: _changing ? null : () => _withdraw(text),
+          child: const Text('Take out of use'),
+        ),
+      if (text != null)
+        TextButton(
+          key: Key('mcq-history-${language.id}'),
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  McqHistoryScreen(setId: set.id, language: language),
+            ),
+          ),
+          child: const Text('History'),
+        ),
+    ],
+  );
 
   static int _questionCount(McqSet set) => set.texts.fold(
     0,
@@ -185,46 +197,56 @@ class _McqLessonViewState extends ConsumerState<McqLessonView> {
     children: [for (final cell in cells) Expanded(child: cell)],
   );
 
+  List<McqLanguage> get _languages => switch (widget.only) {
+    final only? => [McqLanguage.english, only],
+    null => McqLanguage.values,
+  };
+
   Widget _wide(McqSet set) => ListView.builder(
     padding: withTabBarInset(context, const EdgeInsets.all(16)),
     itemCount: _questionCount(set) + 1,
     itemBuilder: (_, i) => _columns([
-      for (final language in McqLanguage.values)
+      for (final language in _languages)
         i == 0 ? _header(set, language) : _cell(set, language, i - 1),
     ]),
   );
 
-  Widget _narrow(McqSet set) => ListView.builder(
-    padding: withTabBarInset(context, const EdgeInsets.all(16)),
-    itemCount: _questionCount(set) + 1,
-    itemBuilder: (_, i) => i == 0
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _header(set, McqLanguage.english),
-              const Divider(),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final language in McqLanguage.values.skip(1))
-                    ChoiceChip(
-                      key: Key('mcq-language-${language.id}'),
-                      label: Text(language.label),
-                      selected: _second == language,
-                      onSelected: (_) => setState(() => _second = language),
-                    ),
-                ],
-              ),
-              _header(set, _second),
-            ],
-          )
-        : Column(
-            children: [
-              _cell(set, McqLanguage.english, i - 1),
-              _cell(set, _second, i - 1, named: true),
-            ],
-          ),
+  Widget _chips() => Wrap(
+    spacing: 8,
+    children: [
+      for (final language in McqLanguage.values.skip(1))
+        ChoiceChip(
+          key: Key('mcq-language-${language.id}'),
+          label: Text(language.label),
+          selected: _second == language,
+          onSelected: (_) => setState(() => _second = language),
+        ),
+    ],
   );
+
+  Widget _narrow(McqSet set) {
+    final second = widget.only ?? _second;
+    return ListView.builder(
+      padding: withTabBarInset(context, const EdgeInsets.all(16)),
+      itemCount: _questionCount(set) + 1,
+      itemBuilder: (_, i) => i == 0
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _header(set, McqLanguage.english),
+                const Divider(),
+                if (widget.only == null) _chips(),
+                _header(set, second),
+              ],
+            )
+          : Column(
+              children: [
+                _cell(set, McqLanguage.english, i - 1),
+                _cell(set, second, i - 1, named: true),
+              ],
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

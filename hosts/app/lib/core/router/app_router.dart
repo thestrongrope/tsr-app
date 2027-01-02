@@ -32,6 +32,7 @@ import '../../features/wordpress/screens/all_articles_screen.dart';
 import '../../features/wordpress/screens/all_videos_screen.dart';
 import '../../features/wordpress/screens/video_detail_screen.dart';
 import '../../features/wordpress/models/tsr_article.dart';
+import '../../features/admin/screens/mcq_reviews_screen.dart';
 import '../../features/admin/screens/notification_dashboard_screen.dart';
 import '../../features/admin/screens/class_events_picker_screen.dart';
 import '../../features/admin/screens/access_log_screen.dart';
@@ -418,6 +419,12 @@ String? _handleRedirect(
           debugPrint('🚫 No class roster permission, redirecting to classes');
           return AppRoutes.classes;
         }
+      }
+
+      if (currentLocation == AppRoutes.mcqReviews &&
+          !capabilities.canReviewStandardMcqs) {
+        debugPrint('🚫 No standard-mcqs:review permission');
+        return AppRoutes.home;
       }
 
       // Admin route guard: each admin screen needs the permission of its
@@ -1800,6 +1807,11 @@ List<RouteBase> buildRoutes(
               path: AppRoutes.myTeams,
               name: RouteNames.myTeams,
               builder: (context, state) => const MyTeamsScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.mcqReviews,
+              name: RouteNames.mcqReviews,
+              builder: (context, state) => const McqReviewsScreen(),
             ),
             GoRoute(
               path: AppRoutes.connectedApps,

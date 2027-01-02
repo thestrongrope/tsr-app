@@ -1,12 +1,37 @@
+using System.Text.Json;
+using Npgsql;
+using Tsr.Access.Api;
+using Tsr.Assessment.Api.Domain;
 using Tsr.Shared.Api;
 
 namespace Tsr.Assessment.Api;
 
 /// <summary>
-/// The commands assessment publishes to other domains (domains/CLAUDE.md rule 3): public static methods that write assessment's tables on the caller's own transaction. Plain parameters, no public records.
+/// The commands assessment publishes to other domains (domains/CLAUDE.md rule 3): public static methods that write assessment's tables on the caller's own transaction, and the two
+/// that a member's AI app drafts MCQ translations with, which commit each draft at once. Plain parameters, no public records.
 /// </summary>
 public static class AssessmentCommands
 {
+    /// <summary>Does the member hold either MCQ permission now (an editor's or a reviewer's)?</summary>
+    public static async Task<bool> MayTranslateAsync(Permissions permissions, Caller caller, CancellationToken ct) =>
+        await McqAccess.RightsAsync(permissions, caller, ct) is not null;
+
+    /// <summary>
+    /// At most 5 MCQs the member may draft in this language (<c>ur</c> or <c>gu</c>), as the JSON the AI app gets: {mcqs, terms, total, nextOffset}.
+    /// <paramref name="subject"/> is part of an English subject. Count is the number of MCQs in the answer.
+    /// </summary>
+    public static Task<(string Answer, int Count)> FindMcqsToTranslateAsync(
+        NpgsqlDataSource source, Permissions permissions, Caller caller, string language, string? subject, int offset, CancellationToken ct) =>
+        McqDrafts.FindAsync(source, permissions, caller, language, subject, offset, ct);
+
+    /// <summary>
+    /// Saves up to 5 drafts an AI app made, each on its own: {saved, results: [{id, saved, fault}]}; Count is the number saved. Refusal is set, and nothing is
+    /// saved, when <paramref name="drafts"/> is not 1 to 5 of {id, version, englishVersion, lesson, name, questions}. It can only save drafts.
+    /// </summary>
+    public static Task<(string? Refusal, string Answer, int Count)> SaveMcqDraftsAsync(
+        NpgsqlDataSource source, Permissions permissions, Caller caller, string language, JsonElement drafts, string app, TimeProvider clock, CancellationToken ct) =>
+        McqDrafts.SaveAsync(source, permissions, caller, McqLanguage.Of(language)!, drafts, app, clock, ct);
+
     /// <summary>
     /// PHP's extra-student link, the quiz step (studentlink.php MOVES and <c>deleteItem</c> for kind quiz, :296-302): deletes <paramref name="fromToken"/>'s submissions and responses for the quizzes in
     /// <paramref name="dropFromQuizIds"/> and <paramref name="toToken"/>'s for those in <paramref name="dropToQuizIds"/> (the losing side of each conflict), then moves every row left from <paramref name="fromToken"/>

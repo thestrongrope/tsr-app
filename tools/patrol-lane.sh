@@ -24,7 +24,7 @@
 #   and Conduction report figures open their rows), patrol-notification-history.sql (sent messages for the send history),
 #   patrol-teach-coordinator.sql (a coordinator who also teaches, with a taught and an assigned class),
 #   patrol-mcq-after-form.sql (two standard MCQs for the offer after the class form) and, for its journey only,
-#   patrol-standard-mcqs.sql (a lesson of the MCQ page in three languages).
+#   patrol-standard-mcqs.sql (a lesson of the MCQ page in three languages, and one assigned to a reviewer).
 #
 # The cohort is defined ONCE, in db/synthetic/cohort-source/reviewer-demo-cohort.sql (MariaDB SQL, brought from tsr-account). It is applied to a
 # scratch database in the synthetic parity MariaDB (`tsr_patrol`, or `tsr_patrol_personas` for the persona commands; schema
@@ -262,9 +262,12 @@ load_patrol_mcq_after_form() {
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_MCQ_AFTER_FORM" > /dev/null
 }
 
-# A lesson in three languages and a class to offer it to, for the MCQ page journey only (issue 648).
+# A lesson in three languages, a class to offer it to and a reviewer of one language, for the two MCQ page journeys only (issue 648).
 load_patrol_standard_mcqs() {
-  [ "${TSR_PATROL_JOURNEY:-}" = persona_super_admin_standard_mcqs_test.dart ] || return 0
+  case "${TSR_PATROL_JOURNEY:-}" in
+    persona_super_admin_standard_mcqs_test.dart | persona_reviewer_mcqs_test.dart) ;;
+    *) return 0 ;;
+  esac
   docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr < "$PATROL_STANDARD_MCQS" > /dev/null
 }
 

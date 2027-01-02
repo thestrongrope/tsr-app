@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Tsr.Access.Api;
+using Tsr.Assessment.Api;
 using Tsr.Shared.Api;
 
 namespace Tsr.Identity.Api.Domain;
@@ -30,9 +31,10 @@ internal static class Connector
         return false;
     }
 
-    /// <summary>A member may connect when they may open reports and, during a pilot, are on the list.</summary>
+    /// <summary>A member may connect when they may open reports or work on the standard MCQs and, during a pilot, are on the list. Each tool asks its own right again.</summary>
     public static async Task<bool> MayConnectAsync(ConnectorSettings settings, Permissions permissions, Caller caller, CancellationToken ct) =>
-        caller.Token != 0 && settings.MayUse(caller.UserId) && await permissions.CanAsync(caller, "reports:read", AccessTarget.None, ct);
+        caller.Token != 0 && settings.MayUse(caller.UserId)
+        && (await permissions.CanAsync(caller, "reports:read", AccessTarget.None, ct) || await AssessmentCommands.MayTranslateAsync(permissions, caller, ct));
 
     /// <summary>The app's return address with our answer on it; <c>state</c> as the app sent it and <c>iss</c>, our address (RFC 9207).</summary>
     public static string Back(string redirect, string name, string value, string? state, string issuer)

@@ -8,7 +8,7 @@ namespace Tsr.Identity.Api;
 
 /// <summary>
 /// Who calls an endpoint marked <see cref="ConnectionRoute"/>. Every request reads the state: the connection live, its app still on the list, the <c>users</c> row there,
-/// no live deletion, and the member still allowed to connect and to open reports. Only our access key opens it; the key is never logged.
+/// no live deletion, and the member still allowed to connect (to open reports, or to translate MCQs). Only our access key opens it; the key is never logged.
 /// </summary>
 internal sealed class ConnectionGate(
     ConnectorSettings settings, NpgsqlDataSource source, MemberDirectory members, Permissions permissions, TimeProvider clock)
@@ -49,6 +49,11 @@ internal sealed class ConnectionGate(
         if (connection.Feedback)
         {
             context.SetConnectionAllowsFeedback();
+        }
+
+        if (connection.Mcqs)
+        {
+            context.SetConnectionAllowsMcqs();
         }
 
         return null;

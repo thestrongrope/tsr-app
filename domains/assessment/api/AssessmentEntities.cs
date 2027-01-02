@@ -539,3 +539,31 @@ internal sealed class McqArchiveRow
 
     public DateTimeOffset? ArchivedAt { get; set; }
 }
+
+internal sealed class McqAssignmentRow
+{
+    public int SetId { get; set; }
+
+    public string Language { get; set; } = string.Empty;
+
+    public int Token { get; set; }
+
+    public int AssignedBy { get; set; }
+
+    public DateTimeOffset AssignedAt { get; set; }
+}
+
+internal sealed class McqTermRow
+{
+    public string Language { get; set; } = string.Empty;
+
+    public string Kind { get; set; } = string.Empty;
+
+    public string English { get; set; } = string.Empty;
+
+    public string Text { get; set; } = string.Empty;
+
+    public int ChangedBy { get; set; }
+
+    public DateTimeOffset ChangedAt { get; set; }
+}

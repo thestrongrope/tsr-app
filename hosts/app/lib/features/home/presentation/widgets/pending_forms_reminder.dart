@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/api_datetime.dart';
 import '../../models/pending_class_forms.dart';
@@ -10,7 +11,8 @@ import '../../providers/pending_forms_provider.dart';
 
 /// One attention row per class of the member's with conduction forms pending,
 /// then one per recent MCQ some students have not attempted (issue 329); a tap
-/// opens that class's conduction forms, or that MCQ's scores. Nothing while it
+/// opens that class's conduction forms, or that MCQ's scores. A reviewer also
+/// gets the number of MCQ translations to check (648). Nothing while it
 /// loads, when nothing is pending, or when the call fails: Home must never be
 /// the place this failure shows up.
 class PendingFormsReminder extends ConsumerWidget {
@@ -19,14 +21,20 @@ class PendingFormsReminder extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(pendingFormsProvider).asData?.value;
-    if (pending == null || pending.isEmpty) return const SizedBox.shrink();
+    final toCheck = ref.watch(mcqsToCheckProvider).asData?.value ?? 0;
     return Column(
       children: [
-        for (final form in pending.forms) _formRow(context, form),
-        for (final mcq in pending.mcqs) _mcqRow(context, mcq),
+        if (toCheck > 0) _reviewRow(toCheck),
+        for (final form in pending?.forms ?? const []) _formRow(context, form),
+        for (final mcq in pending?.mcqs ?? const []) _mcqRow(context, mcq),
       ],
     );
   }
+
+  Widget _reviewRow(int toCheck) => _Row(
+    text: '$toCheck standard ${toCheck == 1 ? 'MCQ' : 'MCQs'} to check',
+    route: AppRoutes.mcqReviews,
+  );
 
   Widget _formRow(BuildContext context, PendingClassForms form) {
     final noun = form.formsPending == 1 ? 'form' : 'forms';

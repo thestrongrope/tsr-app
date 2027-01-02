@@ -11,6 +11,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Npgsql;
 using Tsr.Access.Api;
+using Tsr.Assessment.Api;
 using Tsr.Classes.Api;
 using Tsr.Platform.Api;
 using Tsr.Reporting.Api.Domain;
@@ -21,7 +22,8 @@ namespace Tsr.Reporting.Api.Features.Connector;
 // Slice: POST /mcp -> the Model Context Protocol, stateless, for a member's connected AI app: the tools of ConnectorTools. Contract: capabilities/connector.md.
 // identity's middleware (RequireConnection) sets the caller and the app, or refuses the request. The tools that change teams are listed and found only when the connection allows changes and the caller is a super admin now; those of feedback only when it allows feedback and
 // the caller may review it now (feedback:review). meeting_report is listed and found only for a caller who holds teams:manage, on any connection.
-// Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool (refused, not recorded), reports:read (403),
+// The two tools of MCQ translations are for a connection that allows them and a caller who holds an MCQ permission; every other tool needs reports:read.
+// Order of a tool call: the caller (refused), the limits (refused, not recorded), the tool and the right to it (refused as an unknown tool, not recorded),
 // the arguments, then what the route of the same report does. A refusal is a tool error with the route's text. Every other call is a row of report_runs.
 
 /// <summary>The day of the last clean-up of old rows by this process.</summary>
@@ -78,24 +80,23 @@ internal static partial class ConnectorSlice
     }
 
     /// <summary>
-    /// What the caller may do through this connection now: change teams, read and answer feedback, change classes, and read the meetings report. Each needs its own right, and each but the report its own consent; the right is asked each time,
-    /// so that it stops at once when it is taken away (REP-R182).
+    /// What the caller may do through this connection now: read reports, change teams, read and answer feedback, change classes, read the meetings report and translate MCQs. Each needs its own right, and the
+    /// changes, the feedback and the translating each their own consent; the right is asked each time, so that it stops at once when it is taken away (REP-R182).
     /// </summary>
-    private static async Task<(bool Teams, bool Feedback, bool Classes, bool Meetings)> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
+    private static async Task<ToolRights> AllowedAsync(HttpContext context, Caller caller, CancellationToken ct)
     {
         var permissions = context.RequestServices.GetRequiredService<Permissions>();
+        var reports = await context.RequestServices.GetRequiredService<ClassReports>().MayReadAsync(caller, ct);
         var teams = context.ConnectionAllowsChanges() && await permissions.IsSuperAdminAsync(caller, ct);
         var feedback = context.ConnectionAllowsFeedback() && await FeedbackChanges.MayAsync(permissions, caller, ct);
         var classes = context.ConnectionAllowsChanges() && await ClassChanges.MayAsync(permissions, caller, ct);
         var meetings = await MeetingReports.MayAsync(permissions, caller, ct);
-        return (teams, feedback, classes, meetings);
+        var mcqs = context.ConnectionAllowsMcqs() && await AssessmentCommands.MayTranslateAsync(permissions, caller, ct);
+        return new ToolRights(reports, teams, feedback, classes, meetings, mcqs);
     }
 
-    private static async Task<IEnumerable<ConnectorTool>> OfferedAsync(HttpContext context, Caller caller, CancellationToken ct)
-    {
-        var (teams, feedback, classes, meetings) = await AllowedAsync(context, caller, ct);
-        return ConnectorTools.For(teams, feedback, classes, meetings, context.RequestServices.GetServices<ConnectorTool>());
-    }
+    private static async Task<IEnumerable<ConnectorTool>> OfferedAsync(HttpContext context, Caller caller, CancellationToken ct) =>
+        ConnectorTools.For(await AllowedAsync(context, caller, ct), context.RequestServices.GetServices<ConnectorTool>());
 
     private static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request, CancellationToken ct)
     {
@@ -145,20 +146,8 @@ internal static partial class ConnectorSlice
         return (RecordedFirst.Contains(tool.Name) || outcome.Named) && !recorded ? Result(Failed, isError: true) : Result(outcome.Text, outcome.IsError);
     }
 
-    private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call)
-    {
-        if (await ReportsRefusalAsync(call) is { } refused)
-        {
-            return refused;
-        }
-
-        return call.Arguments.Unknown(tool.Arguments) is { } unknown ? ToolOutcome.Refused(unknown) : await tool.RunAsync(call);
-    }
-
-    private static async Task<ToolOutcome?> ReportsRefusalAsync(ToolCall call) =>
-        await call.Context.RequestServices.GetRequiredService<ClassReports>().MayReadAsync(call.Caller, call.Ct)
-            ? null
-            : await call.RefuseAsync(ReportOpening.Refused(noAccess: true, invalid: null));
+    private static async Task<ToolOutcome> OutcomeAsync(ConnectorTool tool, ToolCall call) =>
+        call.Arguments.Unknown(tool.Arguments) is { } unknown ? ToolOutcome.Refused(unknown) : await tool.RunAsync(call);
 
     // The seconds to wait when a limit of the member is reached, else null.
     private static int? Wait(MemberRateLimit limit, int token)
