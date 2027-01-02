@@ -72,7 +72,7 @@ final List<SearchDestination> searchDestinations = [
     keywords: const ['library searches', 'found nothing'],
   ),
   SearchDestination(
-    title: 'Update MCQs',
+    title: 'Standard MCQs',
     subtitle: 'Manage',
     route: AppRoutes.adminStandardMcqs,
     allowed: (c) => c.canUpdateStandardMcqs,

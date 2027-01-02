@@ -34,3 +34,8 @@ SELECT u.id, v.permission, 'synthetic fixture', v.revoked_at FROM (VALUES
   (923008, 'quiz:admin:all', '2026-01-01 00:00:00+00'),
   (923008, 'standard-mcqs:update:all', '2026-01-01 00:00:00+00')
 ) AS v (token, permission, revoked_at) JOIN identity.users u ON u.token = v.token;
+
+-- The lessons standard-mcq-sets-new-api.hurl makes (their texts and history go with them).
+DELETE FROM assessment.standard_mcq_questions WHERE mcq_code LIKE '%-HURL-MCQ-%';
+DELETE FROM assessment.standard_mcqs WHERE code LIKE '%-HURL-MCQ-%';
+DELETE FROM assessment.mcq_sets WHERE code_tail LIKE 'HURL-MCQ-%';

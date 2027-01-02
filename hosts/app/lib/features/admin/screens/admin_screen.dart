@@ -258,8 +258,8 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
           ),
         if (capabilities.canUpdateStandardMcqs)
           const _AdminTool(
-            title: 'Update MCQs',
-            description: 'Replace the Standard MCQs from the source sheet',
+            title: 'Standard MCQs',
+            description: 'Write the standard MCQs and put them in use',
             icon: Icons.quiz_outlined,
             color: AppTheme.warningOrange,
             route: AppRoutes.adminStandardMcqs,

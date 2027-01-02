@@ -466,6 +466,201 @@ namespace Tsr.Assessment.Api.Migrations
                     b.ToTable("competition_winners", "assessment");
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.McqArchiveRow", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("citext")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<int?>("Covers")
+                        .HasColumnType("integer")
+                        .HasColumnName("covers");
+
+                    b.Property<string>("Headings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("headings");
+
+                    b.Property<int>("LevelId")
+                        .HasColumnType("integer")
+                        .HasColumnName("level_id");
+
+                    b.Property<string>("Questions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("questions");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("Covers");
+
+                    b.ToTable("mcq_archive", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqSetRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodeTail")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("code_tail");
+
+                    b.PrimitiveCollection<int[]>("Levels")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("levels");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodeTail")
+                        .IsUnique()
+                        .HasDatabaseName("mcq_sets_code_tail");
+
+                    b.ToTable("mcq_sets", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqTextHistoryRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("At")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Before")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before");
+
+                    b.Property<int>("ByToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("by_token");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("language");
+
+                    b.Property<int>("SetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("set_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SetId", "Language")
+                        .HasDatabaseName("idx_mcq_text_history_text");
+
+                    b.ToTable("mcq_text_history", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqTextRow", b =>
+                {
+                    b.Property<int>("SetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("set_id");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("citext")
+                        .HasColumnName("language");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<int?>("ApprovedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("approved_by");
+
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<int?>("AssignedTo")
+                        .HasColumnType("integer")
+                        .HasColumnName("assigned_to");
+
+                    b.Property<bool>("ByAi")
+                        .HasColumnType("boolean")
+                        .HasColumnName("by_ai");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("code");
+
+                    b.Property<int?>("EnglishVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("english_version");
+
+                    b.Property<string>("Lesson")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("lesson");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Questions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("questions");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("topic");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("SetId", "Language");
+
+                    b.ToTable("mcq_texts", "assessment", t =>
+                        {
+                            t.HasCheckConstraint("mcq_texts_language", "language in ('en', 'ur', 'gu')");
+
+                            t.HasCheckConstraint("mcq_texts_state", "state in ('draft', 'in_use', 'look_again')");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.QuizCampaign", b =>
                 {
                     b.Property<int>("Id")
@@ -1181,6 +1376,32 @@ namespace Tsr.Assessment.Api.Migrations
                     b.HasOne("Tsr.Assessment.Api.CompetitionRow", null)
                         .WithMany()
                         .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqArchiveRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.McqSetRow", null)
+                        .WithMany()
+                        .HasForeignKey("Covers")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqTextHistoryRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.McqSetRow", null)
+                        .WithMany()
+                        .HasForeignKey("SetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.McqTextRow", b =>
+                {
+                    b.HasOne("Tsr.Assessment.Api.McqSetRow", null)
+                        .WithMany()
+                        .HasForeignKey("SetId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

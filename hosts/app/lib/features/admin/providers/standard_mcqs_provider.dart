@@ -8,9 +8,12 @@ final standardMcqsRepositoryProvider = Provider<StandardMcqsRepository>(
   (ref) => StandardMcqsRepository(),
 );
 
-/// The languages and levels the update offers.
-final standardMcqSourcesProvider =
-    FutureProvider.autoDispose<StandardMcqSources>(
-      (ref) => ref.watch(standardMcqsRepositoryProvider).getSources(),
-      retry: (retryCount, error) => null,
-    );
+final mcqPageProvider = FutureProvider.autoDispose.family<McqPage, McqFilter>(
+  (ref, filter) => ref.watch(standardMcqsRepositoryProvider).list(filter),
+  retry: (retryCount, error) => null,
+);
+
+final mcqSetProvider = FutureProvider.autoDispose.family<McqSet, int>(
+  (ref, id) => ref.watch(standardMcqsRepositoryProvider).get(id),
+  retry: (retryCount, error) => null,
+);
